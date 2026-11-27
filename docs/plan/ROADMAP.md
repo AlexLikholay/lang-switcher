@@ -30,6 +30,8 @@ Questions raised while reading the baseline and the answers given; recorded as A
 | 11 | Projects/data outside §3 | Platform.Fake, Updates, LayoutMapDump, snapshots, extra test projects | ADR-0020 |
 | 12 | Tests needing an interactive desktop | `RequiresDesktop` trait; always run locally on Windows; in CI only if the runner supports it | ADR-0020 |
 | 13 | Milestone order | Proposed order kept, with the adjustments below | this file |
+| 14 | Undo from the correction journal | Only when verification confirms the text is still before the caret | ADR-0028 |
+| 15 | Crash dumps may contain typed text | Exclude the app from WER; content-free crash log | ADR-0029 |
 | A | Keystroke model, gate arming, atomic injection | Accepted | ADR-0021 |
 | A | Same-script tie-break, context-history rules, margin = ∞ | Accepted | ADR-0026 |
 
@@ -170,6 +172,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0012 Language packs | 040–046 |
 | 0013 User data, learning | 028, 060, 061, 062 |
 | 0014 Manual controls, undo | 027, 028, 074, 094, 097 |
+| 0028 Journal undo only when verified | 092 |
+| 0029 WER opt-out, content-free crash log | 090, 104 |
 | 0015 Quality gate, performance | 050–054, 075, 091, 100 |
 | 0016 Threading, fail-open | 012, 026, 075, 090 |
 | 0017 Distribution | 100, 101, 102, 103 |

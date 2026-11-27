@@ -22,13 +22,14 @@
 - Autostart toggle via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
 - Content-free diagnostics log in `%LOCALAPPDATA%\LangSwitcher\logs` with rotation.
 - Remove the tracer-only rules of 015 (allowlist, hard-coded lexicon).
+- Crash handling per ADR-0029: exclude the process from Windows Error Reporting at startup; no .NET runtime dumps; unhandled exceptions logged content-free (type, stack trace, versions, engine state — never the message).
 - **Privacy sentinel test** (E2E): type a unique sentinel word through the full app (auto-correction, undo, manual conversion), then scan every file under the data directory and the app's temp files: the sentinel must not appear, except in user-data records the test explicitly created (ADR-0027).
 - Cold-start measurement (process start → hook installed).
 
 **Out:** tray and windows (091+).
 
 ## References
-ARCHITECTURE §3, §4, §8, §9, §11.2; ADR-0011, ADR-0016, ADR-0017, ADR-0023, ADR-0027.
+ARCHITECTURE §3, §4, §8, §9, §11.2; ADR-0011, ADR-0016, ADR-0017, ADR-0023, ADR-0027, ADR-0029.
 
 ## Projects and interfaces
 `App`, `App.Tests`, `E2E.Tests`.
@@ -40,6 +41,7 @@ ARCHITECTURE §3, §4, §8, §9, §11.2; ADR-0011, ADR-0016, ADR-0017, ADR-0023,
 - [ ] Invalid `thresholds.json` → `Degraded`, typing unaffected.
 - [ ] Process killed → no hook remains (OS cleanup), restart works.
 - [ ] Privacy sentinel test green.
+- [ ] WER exclusion is registered for the executable; a forced crash (test-only switch) after typing the sentinel leaves no dump in the WER folders or `%LOCALAPPDATA%\CrashDumps`, and the crash log entry has type and stack trace but no message and no sentinel.
 - [ ] No tracer-only code remains (search documented in the report).
 
 ## Test plan

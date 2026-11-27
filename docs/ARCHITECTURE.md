@@ -313,13 +313,14 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 - Typed text is never written to logs, and never to disk except as the user-data records allowed by ADR-0027 (user lexicon entries, exceptions). The correction journal (20 entries) lives in memory only.
 - Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls).
 - Debug mode with token contents is **out of v1** (ADR-0027).
+- Crashes: the process is excluded from Windows Error Reporting (no memory dumps); unhandled exceptions are logged content-free — type and stack trace, never the message (ADR-0029).
 
 ---
 
 ## 10. Feedback and UI
 
 - Tray icon shows current language and engine state; brief icon flash on correction; optional sound.
-- Correction journal: last 20 corrections with **Undo** and **Never like this** (creates exception).
+- Correction journal: last 20 corrections with **Undo** (only when verification confirms the corrected text is still right before the caret in the same focus context, ADR-0028) and **Never like this** (creates exception).
 - Settings: languages, hotkeys (with conflict detection), app profiles/exclusions, user lexicon editor, import/export, feedback, retroactive pair rule, about/licenses.
 - UI localized EN/RU/UK via resource files. Code, comments and docs in English.
 
@@ -464,3 +465,5 @@ public interface IUserStore { /* lexicon, exceptions, learning counters */ }
 | [0025](adr/0025-undo-window-manual-conversion.md) | Undo window and manual conversion details |
 | [0026](adr/0026-same-script-candidates.md) | Same-script candidates and generalised tie-break |
 | [0027](adr/0027-persistence-of-typed-content.md) | Persistence boundaries for typed content |
+| [0028](adr/0028-journal-undo.md) | Undo from the correction journal only when verified |
+| [0029](adr/0029-crash-reporting.md) | Opt out of Windows Error Reporting; content-free crash log |

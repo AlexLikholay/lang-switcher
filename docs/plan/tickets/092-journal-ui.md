@@ -16,15 +16,12 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
 **In**
 - Window listing the in-memory journal (as-typed → result, language direction, time); nothing is persisted.
 - **Never like this** → exception (source `manual`) via the engine.
-- **Undo** from the journal — **needs a decision before this ticket starts** (see Open question).
+- **Undo** from the journal per ADR-0028: enabled only when UIA verification confirms the corrected text is still immediately before the caret in the same focus context; it then restores the as-typed text and records an exception. Otherwise disabled; only **Never like this** is offered.
 
 **Out:** tray (091).
 
-## Open question (blocking)
-ARCHITECTURE §10 offers **Undo** in the journal, but by the time the user opens the journal the caret has usually moved, so re-typing could damage text. Proposal for the user to confirm or change: offer **Undo** only when UIA verification confirms the corrected text is still immediately before the caret in the same focus context; otherwise disable it and offer only **Never like this**. If the decision changes ADR-0014's behaviour, record it in a new ADR.
-
 ## References
-ARCHITECTURE §10; ADR-0008, ADR-0011, ADR-0014.
+ARCHITECTURE §10; ADR-0008, ADR-0011, ADR-0014, ADR-0028.
 
 ## Projects and interfaces
 `App` (journal view), `App.Tests`.
@@ -32,7 +29,7 @@ ARCHITECTURE §10; ADR-0008, ADR-0011, ADR-0014.
 ## Acceptance criteria
 - [ ] Shows exactly the engine's last 20 corrections, newest first.
 - [ ] **Never like this** creates an exception; the same key sequence is not converted afterwards (E2E).
-- [ ] **Undo** behaves per the decided rule (test for both the allowed and the disabled case).
+- [ ] **Undo** per ADR-0028: enabled and restoring the text when verification confirms it is right before the caret; disabled when the caret moved, the focus changed, or verification is unavailable (a test for each case).
 - [ ] Closing the window releases it (memory check).
 - [ ] All strings localised (en/ru/uk).
 

@@ -49,7 +49,7 @@ The shared vocabulary of Lang Switcher. Code, docs, tests and issues use these t
 | **Language pack** | Versioned, immutable, separately licensed data artifact for one language: manifest, word-form lexicon (FST with frequencies), character n-gram model; later a word n-gram model. |
 | **Lexicon** | The FST of all word forms of a language with quantized frequencies, inside a language pack. |
 | **Character model** | Character n-gram language model inside a language pack; used as supporting signal and for vetoes, not as a sole basis for conversion in v1. |
-| **Correction journal** | In-memory list of the last 20 corrections with undo / "never like this" actions. Never persisted. |
+| **Correction journal** | In-memory list of the last 20 corrections with undo (only when verified, ADR-0028) / "never like this" actions. Never persisted. |
 | **False positive (FP)** | Any change the user did not want: converting correct text, or converting to the wrong language (e.g. ru instead of uk). The primary quality metric. |
 | **Wrong-language rate** | Conversions to the wrong language per word of broken corpora; the FP measure on broken text (ADR-0023). |
 | **Correctable token** | A wrong-layout token the v1 policy can fix: rendered length ≥ 3, true rendering in the target lexicon, as-typed rendering not a valid source word, passes the token filter, no dead keys (ADR-0023). |
