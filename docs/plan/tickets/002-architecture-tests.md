@@ -35,7 +35,7 @@ ARCHITECTURE §3, §13; ADR-0001, ADR-0011, ADR-0020.
 ## Acceptance criteria
 - [x] All nine rules pass on the real solution.
 - [x] Each rule has a negative test proving it fails on a deliberate violation (fixture), with a message naming the offending type or reference.
-- [x] Runs on Linux and Windows. Linux verified; the tests are OS-neutral (metadata-only inspection, no OS conditions), and their first Windows run is the CI job of 003 — pending until then, as 001's Linux check was.
+- [x] Runs on Linux and Windows. Linux verified; the tests are OS-neutral (metadata-only inspection, no OS conditions), and their first Windows run is the CI job of 003 — pending until then, as 001's Linux check was. Windows verified by 003's [run 1](https://github.com/AlexLikholay/lang-switcher/actions/runs/46084498749): 41 of 41 pass.
 
 ## Test plan
 Positive test per rule against the product assemblies; negative test per rule against fixtures. No golden pairs or metrics.
