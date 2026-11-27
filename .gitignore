@@ -3,6 +3,16 @@
 ##
 ## Get latest from https://github.com/github/gitignore/blob/main/VisualStudio.gitignore
 
+# Lang Switcher
+data/raw/
+data/downloads/
+artifacts/
+*.lspack
+eval/corpora/
+CLAUDE.local.md
+.claude/settings.local.json
+.idea/
+
 # User-specific files
 *.rsuser
 *.suo
