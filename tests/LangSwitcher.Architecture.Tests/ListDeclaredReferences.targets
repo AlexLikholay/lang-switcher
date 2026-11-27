@@ -3,7 +3,8 @@
   <!--
     Ticket 002: imported into every project that ArchitectureSubjects.targets evaluates (CustomAfterMicrosoftCommonTargets),
     never into a normal build. Returns the references the project declares after evaluation: project references
-    (as full paths), package references (with IsImplicitlyDefined for SDK-implicit ones) and plain assembly references.
+    (as full paths), package references (with their IsImplicitlyDefined and PrivateAssets metadata) and plain assembly
+    references.
   -->
   <Target Name="ListDeclaredReferences" Returns="@(_ArchitectureDeclaredReference)">
     <ItemGroup>

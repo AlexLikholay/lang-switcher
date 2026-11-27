@@ -16,7 +16,7 @@
 
   <!--
     Architecture tests (ticket 002): ArchUnitNET (Apache-2.0) for type-dependency rules; Mono.Cecil (MIT, the metadata
-    reader ArchUnitNET is built on) for the rules its model cannot express (P/Invoke flags, public signatures).
+    reader ArchUnitNET is built on) for what its model cannot express (P/Invoke flags, public signatures, assembly references).
   -->
   <ItemGroup Label="Architecture tests">
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />

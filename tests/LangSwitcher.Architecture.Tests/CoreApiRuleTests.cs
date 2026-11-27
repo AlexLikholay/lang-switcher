@@ -1,6 +1,8 @@
 using LangSwitcher.Architecture.Tests.Fixtures.FileSystem;
 using LangSwitcher.Architecture.Tests.Fixtures.MemoryMappedFiles;
 using LangSwitcher.Architecture.Tests.Fixtures.Networking;
+using LangSwitcher.Architecture.Tests.Fixtures.OsCalls;
+using LangSwitcher.Architecture.Tests.Fixtures.Output;
 using LangSwitcher.Architecture.Tests.Fixtures.PInvoke;
 using LangSwitcher.Architecture.Tests.Fixtures.Threads;
 using LangSwitcher.Architecture.Tests.Inspection;
@@ -71,6 +73,39 @@ public sealed class CoreApiRuleTests
             (typeof(StartsTimersTimer), "\"System.Timers.Timer\""),
         ],
         typeof(AwaitsTasks));
+
+    [Fact]
+    public void Rule6_OsCalls_HoldsForCore() => RuleAssert.Holds(ApiRules.Rule6OsCalls, Core);
+
+    [Fact]
+    public void Rule6_OsCalls_FailsOnTheFixture() => RuleAssert.Reports(
+        ApiRules.Rule6OsCalls,
+        CodeUnderTest.Fixture(typeof(LoadsNativeLibrary).Namespace!),
+        [
+            (typeof(LoadsNativeLibrary), "\"System.Runtime.InteropServices.NativeLibrary\""),
+            (typeof(AllocatesNativeMemory), "\"System.Runtime.InteropServices.Marshal\""),
+            (typeof(StartsProcess), "\"System.Diagnostics.Process\""),
+            (typeof(UsesWin32Handle), "\"Microsoft.Win32.SafeHandles.SafeWaitHandle\""),
+            (typeof(UsesWindowsProjection), "\"Windows.Win32.Foundation.HWND\""),
+        ],
+        typeof(UsesMemoryMarshal));
+
+    [Fact]
+    public void Rule6_Output_HoldsForCore() => RuleAssert.Holds(ApiRules.Rule6Output, Core);
+
+    [Fact]
+    public void Rule6_Output_FailsOnTheFixture() => RuleAssert.Reports(
+        ApiRules.Rule6Output,
+        CodeUnderTest.Fixture(typeof(WritesToConsole).Namespace!),
+        [
+            (typeof(WritesToConsole), "\"System.Console\""),
+            (typeof(WritesTrace), "\"System.Diagnostics.Trace\""),
+            (typeof(UsesTraceSource), "\"System.Diagnostics.TraceSource\""),
+            (typeof(EmitsEvents), "\"System.Diagnostics.Tracing.EventSource\""),
+            (typeof(RecordsMetrics), "\"System.Diagnostics.Metrics.Meter\""),
+            (typeof(StartsActivity), "\"System.Diagnostics.ActivitySource\""),
+        ],
+        typeof(AssertsInvariant));
 
     [Fact]
     public void Rule6_PInvoke_HoldsForCore() => RuleAssert.Holds(ApiRules.Rule6PInvoke, Core);

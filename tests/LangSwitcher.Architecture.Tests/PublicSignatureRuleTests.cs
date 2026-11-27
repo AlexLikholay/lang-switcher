@@ -31,9 +31,17 @@ public sealed class PublicSignatureRuleTests
             (typeof(WindowCallback), "System.IntPtr"),
             (typeof(RaisesWindowEvent), "System.IntPtr"),
             (typeof(Outer.NestedTakesIntPtr), "System.IntPtr"),
+            (typeof(TakesNuint), "System.UIntPtr"),
+            (typeof(ReturnsPointer), "System.Byte*"),
+            (typeof(TakesFunctionPointer), "a function pointer"),
+            (typeof(ExposesSafeHandle), "System.Runtime.InteropServices.SafeHandle"),
+            (typeof(DerivesFromSafeHandle), "System.Runtime.InteropServices.SafeHandle"),
+            (typeof(TakesHandleRef), "System.Runtime.InteropServices.HandleRef"),
         ],
         typeof(HidesIntPtr),
         typeof(HidesIntPtrFromOtherAssemblies),
         typeof(OuterClean),
-        typeof(InternalTakesIntPtr));
+        typeof(InternalTakesIntPtr),
+        typeof(IReadsByReference),
+        typeof(MarkedWithStructLayout));
 }

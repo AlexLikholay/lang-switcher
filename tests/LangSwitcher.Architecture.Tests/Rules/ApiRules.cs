@@ -62,6 +62,37 @@ internal static class ApiRules
 
     private static readonly string[] _windowsNamespaces = ["Microsoft.Win32", "Windows", "System.Windows"];
 
+    /// <summary>OS calls that need no P/Invoke declaration of Core's own; the Windows namespaces are added to them.</summary>
+    private static readonly string[] _osCallTypes =
+    [
+        "System.Diagnostics.Process",
+        "System.Runtime.InteropServices.Marshal",
+        "System.Runtime.InteropServices.NativeLibrary",
+    ];
+
+    /// <summary>
+    /// Every BCL channel that could carry typed text out of Core: console, trace listeners, event sources, metrics and
+    /// activities. Core reports diagnostics only through its IDiagnosticsSink port (ticket 004; ADR-0011).
+    /// </summary>
+    private static readonly string[] _outputTypes =
+    [
+        "System.Console",
+        "System.Diagnostics.Activity",
+        "System.Diagnostics.ActivitySource",
+        "System.Diagnostics.DiagnosticListener",
+        "System.Diagnostics.DiagnosticSource",
+        "System.Diagnostics.Trace",
+        "System.Diagnostics.TraceSource",
+    ];
+
+    private static readonly string[] _outputNamespaces = ["System.Diagnostics.Metrics", "System.Diagnostics.Tracing"];
+
+    /// <summary>Native-sized integers: how window, layout and other OS handles travel (HWND, HKL, WPARAM).</summary>
+    private static readonly string[] _nativeIntegerTypes = ["System.IntPtr", "System.UIntPtr"];
+
+    /// <summary>Namespaces whose types may not appear in visible signatures: Windows APIs and native interop (handles).</summary>
+    private static readonly string[] _forbiddenSignatureNamespaces = [.. _windowsNamespaces, "System.Runtime.InteropServices"];
+
     public static ArchitectureRule<CodeUnderTest> Rule6Networking { get; } = new(
         "Rule 6: Core uses no System.Net.*",
         code => code.Evaluate(UsesNoSystemNet));
@@ -89,13 +120,27 @@ internal static class ApiRules
         "Rule 6: Core has no P/Invoke (DllImport/LibraryImport)",
         code => code.Inspect(PInvokeMethods));
 
+    public static ArchitectureRule<CodeUnderTest> Rule6OsCalls { get; } = new(
+        "Rule 6 (extended): Core makes no OS calls outside P/Invoke either: no NativeLibrary, Marshal, Process "
+        + "or Microsoft.Win32.*, Windows.*, System.Windows.* types",
+        code => code.Evaluate(types => types.Should()
+            .NotDependOnAny(TypesNamed(_osCallTypes, _windowsNamespaces))
+            .WithoutRequiringPositiveResults()));
+
+    public static ArchitectureRule<CodeUnderTest> Rule6Output { get; } = new(
+        "Rule 6 (extended): Core writes no console, trace or telemetry output",
+        code => code.Evaluate(types => types.Should()
+            .NotDependOnAny(TypesNamed(_outputTypes, _outputNamespaces))
+            .WithoutRequiringPositiveResults()));
+
     /// <summary>Applies to every src assembly given; the one named <see cref="ProjectNames.Updates"/> is exempt.</summary>
     public static ArchitectureRule<IReadOnlyList<CodeUnderTest>> Rule7 { get; } = new(
         "Rule 7: only Updates uses System.Net.* among src assemblies",
         assemblies => [.. assemblies.Where(code => code.Name != ProjectNames.Updates).SelectMany(code => code.Evaluate(UsesNoSystemNet))]);
 
     public static ArchitectureRule<CodeUnderTest> Rule8 { get; } = new(
-        "Rule 8: public/protected signatures use no IntPtr/nint and no types from Microsoft.Win32.*, Windows.* or System.Windows.*",
+        "Rule 8: public/protected signatures expose no native handles (IntPtr/nint, UIntPtr/nuint, pointers, "
+        + "System.Runtime.InteropServices.* types) and no types from Microsoft.Win32.*, Windows.* or System.Windows.*",
         code => code.Inspect(VisibleSignatureViolations));
 
     private static IArchRule UsesNoSystemNet(GivenTypesConjunction types) => types.Should()
@@ -228,17 +273,19 @@ internal static class ApiRules
     private static bool IsVisible(MethodDefinition? method) =>
         method is not null && (method.IsPublic || method.IsFamily || method.IsFamilyOrAssembly);
 
-    /// <summary>Forbidden types anywhere in a type reference: generic arguments, element types, function pointers.</summary>
+    /// <summary>Forbidden types anywhere in a type reference: generic arguments, element types, pointers.</summary>
     private static IEnumerable<string> ForbiddenTypesIn(TypeReference type)
     {
         switch (type)
         {
             case GenericInstanceType generic:
                 return ForbiddenTypesIn(generic.ElementType).Concat(generic.GenericArguments.SelectMany(ForbiddenTypesIn));
-            case FunctionPointerType pointer:
-                return ForbiddenTypesIn(pointer.ReturnType).Concat(pointer.Parameters.SelectMany(p => ForbiddenTypesIn(p.ParameterType)));
+            case FunctionPointerType:
+                return ["a function pointer"];
+            case PointerType pointer:
+                return [MetadataNames.FullNameOf(pointer), .. ForbiddenTypesIn(pointer.ElementType)];
             case TypeSpecification specification:
-                // Arrays, pointers, by-ref, pinned and modified types (modreq/modopt markers are not part of the API).
+                // Arrays, by-ref, pinned and modified types; modreq/modopt markers (e.g. InAttribute) are not part of the API.
                 return ForbiddenTypesIn(specification.ElementType);
             case GenericParameter:
                 return [];
@@ -250,6 +297,7 @@ internal static class ApiRules
     private static bool IsForbidden(TypeReference type)
     {
         string namespaceName = MetadataNames.NamespaceOf(type);
-        return type.FullName == "System.IntPtr" || _windowsNamespaces.Any(root => MetadataNames.IsInNamespace(namespaceName, root));
+        return _nativeIntegerTypes.Contains(type.FullName)
+            || _forbiddenSignatureNamespaces.Any(root => MetadataNames.IsInNamespace(namespaceName, root));
     }
 }

@@ -45,12 +45,12 @@
       <Output TaskParameter="TargetOutputs" ItemName="_ArchitectureFixtureReference" />
     </MSBuild>
 
-    <!-- Line format (read by Inspection/ProjectGraph.cs): kind, declaring project, item identity, IsImplicitlyDefined. -->
+    <!-- Line format (read by Inspection/ProjectGraph.cs): kind, declaring project, item identity, IsImplicitlyDefined, PrivateAssets. -->
     <ItemGroup>
       <_SolutionGraphLine Include="#root%09$(_ArchitectureRepositoryRoot)" />
-      <_SolutionGraphLine Include="@(_ArchitectureSolutionReference->'%(ArchitectureKind)%09%(ArchitectureProject)%09%(Identity)%09%(IsImplicitlyDefined)')" />
+      <_SolutionGraphLine Include="@(_ArchitectureSolutionReference->'%(ArchitectureKind)%09%(ArchitectureProject)%09%(Identity)%09%(IsImplicitlyDefined)%09%(PrivateAssets)')" />
       <_FixtureGraphLine Include="#root%09$(_ArchitectureFixtureRoot)" />
-      <_FixtureGraphLine Include="@(_ArchitectureFixtureReference->'%(ArchitectureKind)%09%(ArchitectureProject)%09%(Identity)%09%(IsImplicitlyDefined)')" />
+      <_FixtureGraphLine Include="@(_ArchitectureFixtureReference->'%(ArchitectureKind)%09%(ArchitectureProject)%09%(Identity)%09%(IsImplicitlyDefined)%09%(PrivateAssets)')" />
     </ItemGroup>
 
     <WriteLinesToFile File="$(_SolutionGraphFile)" Lines="@(_SolutionGraphLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />

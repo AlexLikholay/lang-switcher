@@ -10,7 +10,11 @@ internal enum ReferenceKind
     Assembly,
 }
 
-/// <summary>A reference as declared in a project file (after MSBuild evaluation, SDK-implicit ones excluded).</summary>
+/// <summary>
+/// A reference as declared in a project file, after MSBuild evaluation. SDK-implicit packages and development-only
+/// packages (<c>PrivateAssets="all"</c>: analyzers, source generators) are excluded: they add no dependency to the
+/// built assembly, which BuiltReferenceRules checks separately.
+/// </summary>
 internal sealed record DeclaredReference(ReferenceKind Kind, string Name)
 {
     public string Describe() => $"{Kind.ToString().ToLowerInvariant()} {Name}";
@@ -109,7 +113,8 @@ internal sealed class ProjectGraph
     /// <summary>
     /// Parses the manifest written by ArchitectureSubjects.targets: a <c>#root</c> line with the graph root, then one
     /// tab-separated line per item: kind (<c>Self</c>, <c>Project</c>, <c>Package</c>, <c>Assembly</c>), the full path
-    /// of the declaring project, the item identity (a full path for projects) and its <c>IsImplicitlyDefined</c> value.
+    /// of the declaring project, the item identity (a full path for projects), and its <c>IsImplicitlyDefined</c> and
+    /// <c>PrivateAssets</c> values.
     /// </summary>
     private static ProjectGraph Parse(string source, TextReader reader)
     {
@@ -148,7 +153,8 @@ internal sealed class ProjectGraph
                 ? list
                 : references[projectName] = [];
 
-            bool isImplicit = fields.Length > 3 && string.Equals(fields[3], "true", StringComparison.OrdinalIgnoreCase);
+            bool isImplicit = fields.Length > 3 && string.Equals(fields[3].Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            bool isDevelopmentOnly = fields.Length > 4 && string.Equals(fields[4].Trim(), "all", StringComparison.OrdinalIgnoreCase);
             switch (fields[0])
             {
                 case "Self":
@@ -156,7 +162,7 @@ internal sealed class ProjectGraph
                 case "Project":
                     declared.Add(new DeclaredReference(ReferenceKind.Project, Path.GetFileNameWithoutExtension(fields[2])));
                     break;
-                case "Package" when !isImplicit:
+                case "Package" when !isImplicit && !isDevelopmentOnly:
                     declared.Add(new DeclaredReference(ReferenceKind.Package, fields[2]));
                     break;
                 case "Package":

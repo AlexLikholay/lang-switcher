@@ -42,6 +42,10 @@ internal sealed class CodeUnderTest
     public static CodeUnderTest Fixture(string @namespace, string? standsFor = null) =>
         new(standsFor ?? @namespace, typeof(CodeUnderTest).Assembly.Location, @namespace);
 
+    /// <summary>This whole test assembly: a fixture for assembly-level checks, as it references xUnit, ArchUnitNET and Mono.Cecil.</summary>
+    public static CodeUnderTest TestAssembly() =>
+        new(typeof(CodeUnderTest).Assembly.GetName().Name!, typeof(CodeUnderTest).Assembly.Location, null);
+
     /// <summary>The single assembly this code lives in, as ArchUnitNET models it.</summary>
     public ArchitectureModel Architecture => _architectures
         .GetOrAdd(_assemblyPath, path => new Lazy<ArchitectureModel>(() => new ArchLoader()
@@ -67,14 +71,22 @@ internal sealed class CodeUnderTest
     /// <summary>Runs <paramref name="check"/> on every type of this code read with Mono.Cecil, nested ones included.</summary>
     public IReadOnlyList<string> Inspect(Func<TypeDefinition, IEnumerable<string>> check)
     {
-        using ModuleDefinition module = ModuleDefinition.ReadModule(
-            _assemblyPath,
-            new ReaderParameters { ReadingMode = ReadingMode.Immediate, ReadSymbols = false });
-
+        using ModuleDefinition module = ReadModule();
         return [.. module.GetTypes().Where(IsInScope).SelectMany(check)];
     }
 
+    /// <summary>The names of the assemblies this code's assembly references (its AssemblyRef table).</summary>
+    public IReadOnlyList<string> ReferencedAssemblies()
+    {
+        using ModuleDefinition module = ReadModule();
+        return [.. module.AssemblyReferences.Select(reference => reference.Name)];
+    }
+
     public override string ToString() => Name;
+
+    private ModuleDefinition ReadModule() => ModuleDefinition.ReadModule(
+        _assemblyPath,
+        new ReaderParameters { ReadingMode = ReadingMode.Immediate, ReadSymbols = false });
 
     private bool IsInScope(TypeDefinition type) =>
         _namespace is null || MetadataNames.IsInNamespace(MetadataNames.NamespaceOf(type), _namespace);
