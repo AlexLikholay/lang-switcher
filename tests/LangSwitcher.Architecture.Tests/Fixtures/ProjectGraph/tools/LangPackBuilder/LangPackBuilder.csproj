@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rule 9 violated: references Platform.Windows directly. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

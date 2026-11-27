@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rule 4 violated: references Core (and through it Platform.Fake) and a package. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LangSwitcher.Core\LangSwitcher.Core.csproj" />
+    <PackageReference Include="Fixture.ThirdParty" Version="1.0.0" />
+  </ItemGroup>
+
+</Project>

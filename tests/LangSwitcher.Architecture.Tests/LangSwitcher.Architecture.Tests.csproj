@@ -2,8 +2,16 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- The P/Invoke fixture uses [LibraryImport], whose generated marshalling code needs unsafe blocks (SYSLIB1062). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" />
+    <PackageReference Include="TngTech.ArchUnitNET" />
+  </ItemGroup>
+
+  <!-- OS-neutral product assemblies: referenced normally and inspected from the output directory. -->
   <ItemGroup>
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Abstractions\LangSwitcher.Platform.Abstractions.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Core\LangSwitcher.Core.csproj" />
@@ -12,5 +20,22 @@
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Updates\LangSwitcher.Updates.csproj" />
   </ItemGroup>
+
+  <!--
+    Windows-only product assemblies (net10.0-windows) cannot be referenced from net10.0. They are built first and
+    inspected as files, metadata only, which also works on Linux. ArchitectureSubjects.targets records their paths.
+  -->
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      OutputItemType="WindowsOnlySubjectAssembly" />
+    <ProjectReference Include="..\..\src\LangSwitcher.App\LangSwitcher.App.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true"
+                      OutputItemType="WindowsOnlySubjectAssembly" />
+  </ItemGroup>
+
+  <Import Project="ArchitectureSubjects.targets" />
 
 </Project>

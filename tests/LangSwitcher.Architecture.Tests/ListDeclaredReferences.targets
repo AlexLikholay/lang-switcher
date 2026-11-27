@@ -1,0 +1,17 @@
+<Project>
+
+  <!--
+    Ticket 002: imported into every project that ArchitectureSubjects.targets evaluates (CustomAfterMicrosoftCommonTargets),
+    never into a normal build. Returns the references the project declares after evaluation: project references
+    (as full paths), package references (with IsImplicitlyDefined for SDK-implicit ones) and plain assembly references.
+  -->
+  <Target Name="ListDeclaredReferences" Returns="@(_ArchitectureDeclaredReference)">
+    <ItemGroup>
+      <_ArchitectureDeclaredReference Include="$(MSBuildProjectFullPath)" ArchitectureKind="Self" ArchitectureProject="$(MSBuildProjectFullPath)" />
+      <_ArchitectureDeclaredReference Include="@(ProjectReference->'%(FullPath)')" ArchitectureKind="Project" ArchitectureProject="$(MSBuildProjectFullPath)" />
+      <_ArchitectureDeclaredReference Include="@(PackageReference)" ArchitectureKind="Package" ArchitectureProject="$(MSBuildProjectFullPath)" />
+      <_ArchitectureDeclaredReference Include="@(Reference)" ArchitectureKind="Assembly" ArchitectureProject="$(MSBuildProjectFullPath)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rules 3 and 5 violated: references UserData. The package is allowed by rule 3. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LangSwitcher.UserData\LangSwitcher.UserData.csproj" />
+    <PackageReference Include="Fixture.Allowed" Version="1.0.0" />
+  </ItemGroup>
+
+</Project>

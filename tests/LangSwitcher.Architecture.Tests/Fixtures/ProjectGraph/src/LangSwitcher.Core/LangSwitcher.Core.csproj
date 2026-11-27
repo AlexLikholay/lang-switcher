@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rule 2 violated: a project other than Platform.Abstractions, a package and a plain assembly reference. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
+    <PackageReference Include="Fixture.ThirdParty" Version="1.0.0" />
+    <Reference Include="Fixture.Binary" HintPath="..\..\lib\Fixture.Binary.dll" />
+  </ItemGroup>
+
+</Project>

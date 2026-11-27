@@ -1,0 +1,7 @@
+<Project>
+  <!--
+    Isolates the project-graph fixture from the repository's build settings. The projects below are deliberate
+    violations of the reference rules (ticket 002): ArchitectureSubjects.targets evaluates them with MSBuild, nothing
+    builds or restores them.
+  -->
+</Project>
