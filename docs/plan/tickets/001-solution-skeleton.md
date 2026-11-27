@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `windows-local` (creates the `Platform.Windows` and `App` projects) |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | — (human task H1: .NET 10 SDK installed) |
 | Blocks | 002, 003, 004, 016 |
 
@@ -32,12 +32,12 @@ ARCHITECTURE §3; ADR-0001, ADR-0020; CLAUDE.md "Commands".
 All projects are created; none has public API yet.
 
 ## Acceptance criteria
-- [ ] `dotnet build -warnaserror` succeeds on Windows from a clean clone.
-- [ ] `dotnet test` on Windows discovers and passes the smoke test of every test project (count reported).
-- [ ] A deliberately introduced compiler warning fails the build (demonstrated, then reverted).
-- [ ] Project references match the §3 graph (no extra edges); listed in the report.
-- [ ] `.gitignore` contains the project block; `git status` is clean after build + test.
-- [ ] Linux behaviour (Windows-only test projects not run) is verified by the CI job of 003; noted in the report as pending until then.
+- [x] `dotnet build -warnaserror` succeeds on Windows from a clean clone.
+- [x] `dotnet test` on Windows discovers and passes the smoke test of every test project (count reported).
+- [x] A deliberately introduced compiler warning fails the build (demonstrated, then reverted).
+- [x] Project references match the §3 graph (no extra edges); listed in the report.
+- [x] `.gitignore` contains the project block; `git status` is clean after build + test.
+- [x] Linux behaviour (Windows-only test projects not run) is verified by the CI job of 003; noted in the report as pending until then.
 
 ## Test plan
 - Smoke test per test project.
@@ -45,11 +45,18 @@ All projects are created; none has public API yet.
 - No golden pairs or metrics (no engine behaviour).
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows (no skipped tests)
-- [ ] EvalHarness gates: n/a (no engine behaviour)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ARCHITECTURE / CONTEXT if needed, this ticket's status, ROADMAP board); commit message references `#001`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows (no skipped tests)
+- [x] EvalHarness gates: n/a (no engine behaviour)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE / CONTEXT if needed, this ticket's status, ROADMAP board); commit message references `#001`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-11-27)
+- **Test runner: VSTest mode with `xunit.v3.mtp-off`.** The `xunit.v3` 4.x package is an alias of `xunit.v3.mtp-v2`, which runs only in the MTP mode of `dotnet test` (opt-in via `global.json`). In MTP mode a project with `IsTestingPlatformApplication=true` is run whatever its `IsTestProject` value, so the ADR-0020 switch would not exclude the Windows-only test projects on Linux. `xunit.v3.mtp-off` + `xunit.runner.visualstudio` + `Microsoft.NET.Test.Sdk` keep the default VSTest mode, where the switch works as written. Consequence for 003/011: VSTest options apply (`--logger trx`, `--filter` on traits).
+- **Test project references** (outside the §3 graph): each test project references only its subject. `Architecture.Tests` references the six OS-neutral `src` projects; how it inspects `Platform.Windows`, `App` and the tools is left to 002. `E2E.Tests` references `Platform.Windows` and `Core`.
+- **Shared settings:** root `Directory.Build.props` (all projects); `src/Directory.Build.props` adds `IsAotCompatible`/`IsTrimmable` and, for `Platform.Abstractions` only, `GenerateDocumentationFile`; `tests/Directory.Build.props` adds the xUnit packages and `OutputType=Exe`. Plain `dotnet build` also fails on warnings (`TreatWarningsAsErrors`, `MSBuildTreatWarningsAsErrors`).
+- **Linux behaviour** was simulated on Windows with `dotnet test --no-build -p:OS=Unix` (8 of 11 test projects run; the three Windows-only ones are not); the real check is pending CI (003).
+- `.gitignore` already covered everything the skeleton produces (`bin/`, `obj/`, `TestResults/`, `*.trx`); no entry was added.

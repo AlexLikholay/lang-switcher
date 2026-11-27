@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LangSwitcher.Core\LangSwitcher.Core.csproj" />
+    <ProjectReference Include="..\LangSwitcher.LanguagePacks\LangSwitcher.LanguagePacks.csproj" />
+    <ProjectReference Include="..\LangSwitcher.UserData\LangSwitcher.UserData.csproj" />
+    <ProjectReference Include="..\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
+    <ProjectReference Include="..\LangSwitcher.Updates\LangSwitcher.Updates.csproj" />
+  </ItemGroup>
+
+</Project>

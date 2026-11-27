@@ -90,7 +90,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 
 | ID | Title | M | Env | Size | Blocked by | Status |
 |---|---|---|---|---|---|---|
-| [001](tickets/001-solution-skeleton.md) | Solution skeleton | M0 | win | M | — | Todo |
+| [001](tickets/001-solution-skeleton.md) | Solution skeleton | M0 | win | M | — | Done |
 | [002](tickets/002-architecture-tests.md) | Architecture tests | M0 | cloud | S | 001 | Todo |
 | [003](tickets/003-ci-pipeline.md) | CI on Linux and Windows | M0 | cloud | S | 001 | Todo |
 | [004](tickets/004-abstractions-contract.md) | OS-neutral primitives and ports | M0 | cloud | M | 001, 002 | Todo |

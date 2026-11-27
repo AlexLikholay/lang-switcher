@@ -1,0 +1,14 @@
+<Project>
+  <Import Project="$([MSBuild]::GetPathOfFileAbove('Directory.Build.props', '$(MSBuildThisFileDirectory)../'))" />
+
+  <!-- Product assemblies: trim/AOT analyzers on from the start (ADR-0020). -->
+  <PropertyGroup>
+    <IsAotCompatible>true</IsAotCompatible>
+    <IsTrimmable>true</IsTrimmable>
+  </PropertyGroup>
+
+  <!-- The OS-neutral contract must be fully documented; missing XML docs fail the build. -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'LangSwitcher.Platform.Abstractions'">
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+  </PropertyGroup>
+</Project>

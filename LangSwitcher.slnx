@@ -1,0 +1,30 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LangSwitcher.App/LangSwitcher.App.csproj" />
+    <Project Path="src/LangSwitcher.Core/LangSwitcher.Core.csproj" />
+    <Project Path="src/LangSwitcher.LanguagePacks/LangSwitcher.LanguagePacks.csproj" />
+    <Project Path="src/LangSwitcher.Platform.Abstractions/LangSwitcher.Platform.Abstractions.csproj" />
+    <Project Path="src/LangSwitcher.Platform.Fake/LangSwitcher.Platform.Fake.csproj" />
+    <Project Path="src/LangSwitcher.Platform.Windows/LangSwitcher.Platform.Windows.csproj" />
+    <Project Path="src/LangSwitcher.Updates/LangSwitcher.Updates.csproj" />
+    <Project Path="src/LangSwitcher.UserData/LangSwitcher.UserData.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/EvalHarness.Tests/EvalHarness.Tests.csproj" />
+    <Project Path="tests/LangPackBuilder.Tests/LangPackBuilder.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.App.Tests/LangSwitcher.App.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.Architecture.Tests/LangSwitcher.Architecture.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.Core.Tests/LangSwitcher.Core.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.E2E.Tests/LangSwitcher.E2E.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.LanguagePacks.Tests/LangSwitcher.LanguagePacks.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.Platform.Fake.Tests/LangSwitcher.Platform.Fake.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.Platform.Windows.Tests/LangSwitcher.Platform.Windows.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.Updates.Tests/LangSwitcher.Updates.Tests.csproj" />
+    <Project Path="tests/LangSwitcher.UserData.Tests/LangSwitcher.UserData.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/EvalHarness/EvalHarness.csproj" />
+    <Project Path="tools/LangPackBuilder/LangPackBuilder.csproj" />
+    <Project Path="tools/LayoutMapDump/LayoutMapDump.csproj" />
+  </Folder>
+</Solution>

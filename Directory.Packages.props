@@ -1,0 +1,16 @@
+<Project>
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <!--
+    xUnit v3 on the VSTest runner. `xunit.v3` 4.x is an alias of `xunit.v3.mtp-v2`, which only runs
+    under the MTP mode of `dotnet test`; in that mode IsTestProject=false does not exclude a project,
+    which would break the Windows-only test switch of ADR-0020. `mtp-off` keeps the default VSTest mode.
+  -->
+  <ItemGroup Label="Testing">
+    <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
+    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
+    <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.3" />
+  </ItemGroup>
+</Project>

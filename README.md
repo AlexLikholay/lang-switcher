@@ -12,5 +12,15 @@ Open-source (Apache-2.0) Windows background app that detects words typed in the 
 - [Architecture](docs/ARCHITECTURE.md)
 - [Architecture Decision Records](docs/adr/)
 - [Domain glossary](CONTEXT.md)
+- [Delivery roadmap](docs/plan/ROADMAP.md)
 
-Status: design baseline, implementation not started.
+Status: implementation in progress (milestone M0, solution skeleton in place).
+
+## Building
+
+Requires the .NET 10 SDK.
+
+```
+dotnet build -warnaserror
+dotnet test
+```
