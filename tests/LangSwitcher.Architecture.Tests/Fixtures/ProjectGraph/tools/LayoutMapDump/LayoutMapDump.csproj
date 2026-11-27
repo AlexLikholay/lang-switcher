@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Allowed: LayoutMapDump may reference Platform.Windows (ARCHITECTURE §3 graph). -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

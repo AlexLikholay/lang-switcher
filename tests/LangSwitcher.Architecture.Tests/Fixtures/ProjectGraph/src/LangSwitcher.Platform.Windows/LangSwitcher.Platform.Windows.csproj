@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Rule 4 violated: references Core (and through it Platform.Fake) and a package. Allowed: a development-only
+       package such as a P/Invoke source generator. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\LangSwitcher.Core\LangSwitcher.Core.csproj" />
+    <PackageReference Include="Fixture.ThirdParty" Version="1.0.0" />
+    <PackageReference Include="Fixture.PInvokeGenerator" Version="1.0.0" PrivateAssets="All" />
+  </ItemGroup>
+
+</Project>

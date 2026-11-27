@@ -1,0 +1,68 @@
+<Project>
+
+  <!--
+    Ticket 002. Before the architecture tests compile, record what they inspect as embedded resources:
+      SolutionProjectGraph.tsv   references declared by every src and tools project, as MSBuild evaluates them;
+      FixtureProjectGraph.tsv    the same for the deliberate-violation fixture in Fixtures/ProjectGraph;
+      WindowsOnlyAssemblies.txt  build output of the Windows-only product assemblies (net10.0-windows), which this
+                                 net10.0 project builds first but cannot reference.
+    Evaluating a project builds and restores nothing and works on any OS, so the reference rules also cover the
+    Windows-only projects and the tools on Linux. Evaluation includes Directory.Build.props/targets and conditions.
+  -->
+
+  <PropertyGroup>
+    <_ArchitectureRepositoryRoot>$([MSBuild]::GetDirectoryNameOfFileAbove('$(MSBuildProjectDirectory)', 'LangSwitcher.slnx'))</_ArchitectureRepositoryRoot>
+    <_ArchitectureFixtureRoot>$(MSBuildThisFileDirectory)Fixtures/ProjectGraph</_ArchitectureFixtureRoot>
+    <_ArchitectureListTargets>$(MSBuildThisFileDirectory)ListDeclaredReferences.targets</_ArchitectureListTargets>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_ArchitectureSolutionProject Include="$(_ArchitectureRepositoryRoot)/src/*/*.csproj;$(_ArchitectureRepositoryRoot)/tools/*/*.csproj" />
+    <_ArchitectureFixtureProject Include="$(_ArchitectureFixtureRoot)/src/*/*.csproj;$(_ArchitectureFixtureRoot)/tools/*/*.csproj" />
+  </ItemGroup>
+
+  <!-- Embedded resources must exist before AssignTargetPaths; the Windows-only paths come from ResolveProjectReferences. -->
+  <Target Name="WriteArchitectureSubjects" BeforeTargets="AssignTargetPaths" DependsOnTargets="ResolveProjectReferences">
+    <PropertyGroup>
+      <_SolutionGraphFile>$(IntermediateOutputPath)SolutionProjectGraph.tsv</_SolutionGraphFile>
+      <_FixtureGraphFile>$(IntermediateOutputPath)FixtureProjectGraph.tsv</_FixtureGraphFile>
+      <_WindowsOnlyAssembliesFile>$(IntermediateOutputPath)WindowsOnlyAssemblies.txt</_WindowsOnlyAssembliesFile>
+    </PropertyGroup>
+
+    <!-- ListDeclaredReferences.targets is imported into each evaluated project through CustomAfterMicrosoftCommonTargets. -->
+    <MSBuild Projects="@(_ArchitectureSolutionProject)"
+             Targets="ListDeclaredReferences"
+             Properties="CustomAfterMicrosoftCommonTargets=$(_ArchitectureListTargets)"
+             RemoveProperties="TargetFramework;RuntimeIdentifier"
+             BuildInParallel="$(BuildInParallel)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ArchitectureSolutionReference" />
+    </MSBuild>
+    <MSBuild Projects="@(_ArchitectureFixtureProject)"
+             Targets="ListDeclaredReferences"
+             Properties="CustomAfterMicrosoftCommonTargets=$(_ArchitectureListTargets)"
+             RemoveProperties="TargetFramework;RuntimeIdentifier"
+             BuildInParallel="$(BuildInParallel)">
+      <Output TaskParameter="TargetOutputs" ItemName="_ArchitectureFixtureReference" />
+    </MSBuild>
+
+    <!-- Line format (read by Inspection/ProjectGraph.cs): kind, declaring project, item identity, IsImplicitlyDefined, PrivateAssets. -->
+    <ItemGroup>
+      <_SolutionGraphLine Include="#root%09$(_ArchitectureRepositoryRoot)" />
+      <_SolutionGraphLine Include="@(_ArchitectureSolutionReference->'%(ArchitectureKind)%09%(ArchitectureProject)%09%(Identity)%09%(IsImplicitlyDefined)%09%(PrivateAssets)')" />
+      <_FixtureGraphLine Include="#root%09$(_ArchitectureFixtureRoot)" />
+      <_FixtureGraphLine Include="@(_ArchitectureFixtureReference->'%(ArchitectureKind)%09%(ArchitectureProject)%09%(Identity)%09%(IsImplicitlyDefined)%09%(PrivateAssets)')" />
+    </ItemGroup>
+
+    <WriteLinesToFile File="$(_SolutionGraphFile)" Lines="@(_SolutionGraphLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(_FixtureGraphFile)" Lines="@(_FixtureGraphLine)" Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <WriteLinesToFile File="$(_WindowsOnlyAssembliesFile)" Lines="@(WindowsOnlySubjectAssembly->'%(FullPath)')" Overwrite="true" WriteOnlyWhenDifferent="true" />
+
+    <ItemGroup>
+      <EmbeddedResource Include="$(_SolutionGraphFile)" LogicalName="SolutionProjectGraph.tsv" />
+      <EmbeddedResource Include="$(_FixtureGraphFile)" LogicalName="FixtureProjectGraph.tsv" />
+      <EmbeddedResource Include="$(_WindowsOnlyAssembliesFile)" LogicalName="WindowsOnlyAssemblies.txt" />
+      <FileWrites Include="$(_SolutionGraphFile);$(_FixtureGraphFile);$(_WindowsOnlyAssembliesFile)" />
+    </ItemGroup>
+  </Target>
+
+</Project>

@@ -13,4 +13,13 @@
     <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.1" />
     <PackageVersion Include="xunit.v3.mtp-off" Version="4.0.3" />
   </ItemGroup>
+
+  <!--
+    Architecture tests (ticket 002): ArchUnitNET (Apache-2.0) for type-dependency rules; Mono.Cecil (MIT, the metadata
+    reader ArchUnitNET is built on) for what its model cannot express (P/Invoke flags, public signatures, assembly references).
+  -->
+  <ItemGroup Label="Architecture tests">
+    <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
+    <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
+  </ItemGroup>
 </Project>
