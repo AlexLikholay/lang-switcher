@@ -1,6 +1,6 @@
 # Lang Switcher — Architecture
 
-Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md).
+Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
 
 ---
 
@@ -66,23 +66,36 @@ src/
   LangSwitcher.Core                    engine: tokenization, filters, scoring, decision policy,
                                        context, manual conversion, undo, journal; data ports
   LangSwitcher.LanguagePacks           pack format, memory-mapped loader, FST, char model
-  LangSwitcher.UserData                SQLite store: user lexicon, exceptions, learning counters
+  LangSwitcher.UserData                SQLite store: user lexicon, exceptions; settings.json
   LangSwitcher.Platform.Windows        hook, input gate, SendInput injector, UIA, HKL, WinEvents
+  LangSwitcher.Platform.Fake           fake ports, in-memory text surface, keystroke scripts,
+                                       layout-map snapshot format (tests/tools only, ADR-0020)
+  LangSwitcher.Updates                 isolated update checker; the only networked assembly
   LangSwitcher.App                     Avalonia tray + settings, composition root, onboarding
 tools/
   LangPackBuilder                      builds packs from pinned upstream sources; license ledger
   EvalHarness                          FP/recall/perf evaluation; threshold calibration; CI gate
+  LayoutMapDump                        Windows-only: captures layout-map snapshots (ADR-0020)
 tests/
   LangSwitcher.Core.Tests              unit + golden pairs + replayed keystroke streams
   LangSwitcher.LanguagePacks.Tests
   LangSwitcher.UserData.Tests
-  LangSwitcher.Platform.Windows.Tests  integration tests (Windows runner)
+  LangSwitcher.Platform.Fake.Tests
+  LangSwitcher.Architecture.Tests      dependency and API rules of this section
+  LangSwitcher.Updates.Tests
+  LangPackBuilder.Tests, EvalHarness.Tests
+  LangSwitcher.Platform.Windows.Tests  integration tests (Windows)
+  LangSwitcher.App.Tests               composition, resources (Windows)
+  LangSwitcher.E2E.Tests               real hook + real engine against a test window (Windows)
 data/
   sources/                             download scripts with pinned versions + SHA-256 (no raw data)
   profiles/app-profiles.json           built-in app profiles
   thresholds/thresholds.json           calibrated thresholds produced by EvalHarness
+  layouts/                             layout-map snapshots for tests and tools (ADR-0020)
+  eval/                                authored evaluation sets (ADR-0023)
+  perf/baseline.json                   performance baseline for the CI gate (ADR-0023)
 docs/
-  ARCHITECTURE.md, adr/
+  ARCHITECTURE.md, adr/, plan/
 CONTEXT.md
 ```
 
@@ -97,8 +110,13 @@ graph TD
   App --> LP
   App --> UD
   App --> PW
-  Tools[tools/*] --> Core
+  App --> Updates
+  Fake[Platform.Fake] --> PA
+  Tools[LangPackBuilder, EvalHarness] --> Core
   Tools --> LP
+  Tools --> Fake
+  Dump[LayoutMapDump] --> PW
+  Dump --> Fake
 ```
 
 Rules (enforced by architecture tests):
@@ -108,6 +126,8 @@ Rules (enforced by architecture tests):
 - `Core` defines data ports (`ILexiconProvider`, `ICharModel`, `IUserStore`); `LanguagePacks` and `UserData` implement them.
 - `Platform.Windows` never references `Core`.
 - `App` is the only composition root.
+- `App` never references `Platform.Fake`. `Updates` is the only assembly that uses network APIs and is referenced only by `App` (ADR-0020).
+- Test categories (ADR-0020): Windows-only test projects are not run on non-Windows hosts; `RequiresDesktop` tests (global hooks, injected input) always run locally on Windows and in CI only where the runner has an interactive desktop.
 
 ---
 
@@ -144,10 +164,10 @@ sequenceDiagram
   participant P as Platform worker (UIA)
   participant A as Target app
   K->>H: keystroke
-  alt not boundary
+  alt not an armed boundary (ADR-0021)
     H->>A: pass through
     H->>E: Keystroke
-  else boundary (Space/Enter/Tab)
+  else armed boundary (Space/Enter/Tab)
     H->>H: close gate, hold boundary key
     H->>E: Boundary
     E->>E: filters → veto → candidates → score → decision
@@ -169,6 +189,8 @@ sequenceDiagram
 - Printable keys append; Backspace pops; *buffer reset triggers* clear (see CONTEXT).
 - Our own injected events are recognised by `LLKHF_INJECTED` + a magic `dwExtraInfo` marker and ignored. Replayed held keys carry a distinct "replay" marker and are ignored too (they were already delivered to the engine when held). Foreign injected input (other tools, text expanders) is a *buffer reset trigger*.
 - Nothing is buffered until the *focus context* is classified; if it is a password field, nothing is buffered at all (ADR-0010).
+- A *keystroke* carries the scan code with its extended flag, an OS-neutral key kind, modifiers, direction and timestamp — never a virtual key. Modifier-only presses are not reset triggers (ADR-0021).
+- **Gate arming (ADR-0021):** the hook holds a boundary only when the engine is armed (`Active`, focus classified, not a password field) and at least 3 printable keys were typed since the last reset; otherwise the boundary passes through untouched.
 
 ### 5.2 Layout maps (ADR-0003)
 
@@ -184,17 +206,19 @@ Decisions happen **only** on Space, Enter or Tab. The boundary key is *held* by 
 
 Input: key sequence `K`, current layout `Lc`, candidate layouts `{Li}`, focus context `C`, app profile `P`.
 
+Preconditions: engine `Active`, focus classified, password status `NotPassword` — or `Unknown` only if the profile sets `passwordUnknown: allow`, else `NoAction(PasswordUnknown)` (ADR-0024).
+
 1. **Segmentation.** Split ambiguous edge keys: produce interpretations where each leading/trailing ambiguous key is either part of the word or punctuation. Inner apostrophe/hyphen are part of the word when the pack's manifest allows them (`uk`: `'`, `ʼ`; `en`: `'`; all: `-`).
-2. **Token filter** on as-typed text `s_c = Render(K, Lc)`: reject if it contains digits, `@`, `://`, `\`, `/`, `_`, an inner `.`, camelCase/PascalCase, mixed scripts not explainable by a single layout, or is ALL CAPS of length 2–4. → `NoAction(Filtered)`.
-3. **Length.** Rendered length ≤ 2 → `NoAction(ShortWord)` (pair rule may revisit later, step 9).
+2. **Length.** Rendered length of the core ≤ 2 → `NoAction(ShortWord)` (pair rule may revisit later, step 9).
+3. **Token filter** (ADR-0022) on the core of each interpretation, `s_c = Render(K, Lc)`. Shape rules on `s_c`: camelCase/PascalCase, mixed scripts not explainable by a single layout, ALL CAPS of length 2–4. Character rules per candidate `Li`: digits, `@`, `://`, `\`, `/`, `_`, an inner `.` block `Li` only if the producing key is also a non-letter in `Li`. No candidate left → `NoAction(Filtered)`.
 4. **Veto.** If `s_c` is in the current language lexicon with frequency ≥ `minVetoFreq`, or in the user lexicon for that language → `NoAction(Veto)`.
-5. **Candidates.** For each `Li ≠ Lc` in the candidate set: `s_i = Render(K, Li)`. Drop if an *exception* exists for `(K, lang(Lc)→lang(Li))`. Keep only **eligible** ones: `s_i` in pack lexicon or user lexicon of `lang(Li)` (v1: no OOV targets).
+5. **Candidates.** For each `Li ≠ Lc` in the candidate set: `s_i = Render(K, Li)`. Drop if an *exception* exists for `(K, lang(Lc)→lang(Li))`. Keep only **eligible** ones: `s_i` in pack lexicon or user lexicon of `lang(Li)` (v1: no OOV targets). Identical renderings are deduplicated into one text candidate with a set of layouts (ADR-0026).
 6. **Score** each eligible candidate and the as-typed text:
    `S = lexicon log-frequency + char-model log-prob (length-normalised) + context prior(C) + user-lexicon boost`, combined with calibrated weights.
-7. **Thresholds.** Pick the threshold set: `verified` if focus supports verification, else the profile's `unverified` (stricter) set. Require `Evidence ≥ T_act` and `Margin ≥ T_margin`.
-8. **RU/UK tie-break.** If the top two are `ru` and `uk` and `Margin < T_margin`: use *context history* of `C`; else the *last manual Cyrillic layout*; if neither exists (*session start*) → `NoAction(Ambiguous)`.
+7. **Thresholds.** Pick the threshold set: `verified` if focus supports verification, else the profile's `unverified` (stricter) set. Require `Evidence ≥ T_act` and `Margin ≥ T_margin`; `Margin` is +∞ with a single eligible candidate (ADR-0026). A profile with `verification: required` and no verification available → `NoAction(VerificationRequired)` (ADR-0024).
+8. **Same-script tie-break** (ADR-0026; v1: ru/uk). If the top two share a script and `Margin < T_margin`: use *context history* of `C`; else the *last manual layout* of that script; if neither exists (*session start*) → `NoAction(Ambiguous)`. When their texts are identical, the text is converted and the layout is switched only if the tie-break resolves it.
 9. **Retroactive pair (optional, off by default).** If a correction is decided and the previous token was a short word, immediately adjacent, unconverted, whose rendering in the same target language is a lexicon word and whose as-typed form is not a valid word in the source language — extend the replacement to cover it. Uses a stricter dedicated threshold.
-10. **Case.** Preserve the case pattern of the as-typed text (lower / Title / UPPER). Caps Lock state is part of the key sequence, so rendering already yields the right case; ALL CAPS words ≥ 5 chars are eligible with the strict threshold set.
+10. **Case.** Preserve the case pattern of the as-typed text (lower / Title / UPPER). Caps Lock state is part of the key sequence, so rendering already yields the right case; ALL CAPS words ≥ 5 chars are eligible with the profile's `unverified` threshold set (ADR-0023).
 
 Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are counted (content-free) for diagnostics and EvalHarness.
 
@@ -202,19 +226,19 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
 
 1. Gate is already closed (boundary held). Further physical keys are queued.
 2. **Verify** (if capability available): UIA `TextPattern` — text before caret must end with `s_c`. Mismatch → abort, `NoAction(VerifyMismatch)`. Timeout/unavailable → continue only if the unverified threshold set was used in 5.4.
-3. **Inject** with `SendInput`: `len(s_c)` × Backspace, target text via `KEYEVENTF_UNICODE`, then re-emit the original boundary key as a real VK (so Enter/Tab keep their semantics).
-4. **Switch layout** of the foreground window: `PostMessage(WM_INPUTLANGCHANGEREQUEST)`; fallback: emulate the user's configured system switch hotkey for windows that ignore the message. Respect the system "per-app window input method" setting. Wait (≤ 50 ms, polling `GetKeyboardLayout` of the foreground thread) for confirmation.
+3. **Inject** with `SendInput`: `len(s_c)` × Backspace, target text via `KEYEVENTF_UNICODE`, then re-emit the original boundary key as a real VK (so Enter/Tab keep their semantics) — all in **one** `SendInput` call. If the gate watchdog force-opened the gate before this step, abort with `NoAction(GateTimeout)` (ADR-0021).
+4. **Switch layout** of the foreground window: `PostMessage(WM_INPUTLANGCHANGEREQUEST)`; fallback (kept or dropped by spike ticket 017, §16): emulate the user's configured system switch hotkey for windows that ignore the message. Respect the system "per-app window input method" setting. Wait (≤ 50 ms, polling `GetKeyboardLayout` of the foreground thread) for confirmation.
 5. **Replay** queued keys as scan codes (`KEYEVENTF_SCANCODE`) so they are interpreted under the new layout. Open the gate.
-6. Record in journal, open the **undo window**, update context history (language label only).
+6. Record in journal, open the **undo window** (Space boundary only, ADR-0025), update context history (language label only; recording rules in ADR-0026).
 
 ### 5.6 Undo and manual conversion (ADR-0014)
 
-- **Undo:** if the very next key after a correction is Backspace, swallow it, restore `s_c` + boundary, restore the previous layout, create an exception `(K, from→to)` with source `undo`. Any other key closes the undo window.
+- **Undo (ADR-0025):** only after an automatic correction whose boundary was Space. If the next non-modifier key within 3 s is Backspace, swallow it, restore `s_c` + Space, restore the previous layout, create an exception `(K, from→to)` with source `undo` (matched ignoring Shift/Caps Lock). Any other non-modifier key, a reset trigger or the timeout closes the undo window. No undo window after Enter/Tab.
 - **Manual conversion hotkey (default: double Right Ctrl):** two Right Ctrl press/release cycles, no other key in between, ≤ 300 ms apart (configurable). Ctrl is not swallowed. AltGr's synthetic LCtrl does not interfere.
-  - If UIA reports a non-empty selection → convert selection; else convert the last word (current or just-finished token).
-  - Repeated presses cycle: best candidate → next candidates by score → original.
-  - Manual conversion ignores veto and thresholds (user intent is explicit) but never runs in password fields.
-  - Two manual conversions of the same `K` to the same language ⇒ learned user-lexicon entry.
+  - If UIA reports a non-empty selection → convert selection (source layout detected per word by script; each press converts the whole selection to the next target language); else convert the last word (current token, or the just-finished token only if its boundary was Space — ADR-0025).
+  - Repeated presses cycle: best candidate → next candidates by score → original. Manual conversion switches the layout to the target; returning to the original restores the previous layout (ADR-0025).
+  - Manual conversion ignores veto, thresholds and eligibility (OOV targets allowed; user intent is explicit) but never runs in password fields.
+  - Two manual conversions of the same `K` (Shift/Caps ignored) to the same language ⇒ learned user-lexicon entry. Counters live in memory only (ADR-0027).
 - **Explicit "convert selection" hotkey** (unassigned by default): works everywhere via clipboard (Ctrl+C → convert → type → restore previous clipboard content including formats).
 - **Pause**, **add last word to dictionary**: tray menu / journal; hotkeys unassigned by default.
 - Onboarding wizard asks the user to press Right Ctrl to confirm the key exists (Copilot-key laptops often lack it) and offers alternatives (double Right Shift, Pause).
@@ -223,12 +247,13 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
 
 ## 6. Focus context, exclusions, profiles (ADR-0007, 0010)
 
-`IFocusContextProvider` publishes `FocusSnapshot { Id, ProcessName, IsPassword, IsElevated, CanReadText, CanReadSelection }` on focus/foreground change.
+`IFocusContextProvider` publishes `FocusSnapshot { Id, ProcessName, PasswordStatus, IsElevated, CanReadText, CanReadSelection }` on focus/foreground change.
 
 - **Password:** UIA `IsPassword` or `ES_PASSWORD`. While true, the engine is in `PasswordField` state: no buffering, no manual conversion.
+- **Password status unknown** (no positive evidence either way, ADR-0024): no automatic correction unless the app profile sets `passwordUnknown: allow`; manual conversion still works.
 - **Elevated target:** foreground process integrity level above ours ⇒ `Unsupported` (UIPI would drop our input anyway). Shown in tray.
 - **Default-excluded processes:** password managers (KeePass, KeePassXC, 1Password, Bitwarden, …), remote/VM clients (mstsc, VMware, VirtualBox, vmconnect, Parsec, AnyDesk, …).
-- **App profiles** (`data/profiles/app-profiles.json`, user overrides in settings): `mode: normal|strict|disabled`, `verification: required|preferred`, quirks (e.g. `word.autocorrect`). Default for unknown apps: `normal` with `preferred` verification ⇒ unverified path uses strict thresholds.
+- **App profiles** (`data/profiles/app-profiles.json`, user overrides in settings): `mode: normal|strict|disabled`, `verification: required|preferred`, `passwordUnknown: block|allow` (default `block`), quirks (e.g. `word.autocorrect`). Default for unknown apps: `normal` with `preferred` verification ⇒ unverified path uses strict thresholds.
 - **Context history** is keyed by `FocusContextId` (window + UIA element runtime id; window only if no element). Stores language labels and timestamps, never words. TTL 10 min idle.
 
 ---
@@ -272,9 +297,10 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 
 - `user.db` (SQLite, via Microsoft.Data.Sqlite):
   - `user_lexicon(id, lang, word, source: manual|learned, created_at, last_used_at)`
-  - `exceptions(id, key_seq BLOB, from_lang, to_lang, source: manual|undo, created_at)`
-  - `learning_counters(key_seq BLOB, to_lang, count, updated_at)` — only for manual conversions
+  - `exceptions(id, key_seq BLOB, from_lang, to_lang, source: manual|undo, created_at)` — key sequence with Shift/Caps Lock normalised (ADR-0025)
   - schema version table + forward migrations
+  - Learning counters are kept in memory only, never persisted (ADR-0027).
+- The store caches lexicon and exceptions in memory and writes off the engine thread; Core never waits on SQLite while deciding (ADR-0027).
 - `settings.json` — human-readable settings (enabled languages, hotkeys, profiles overrides, feedback options).
 - Import/export of lexicon and exceptions as UTF-8 text. "Delete all my data" action.
 - Phase 2: `ngrams.dat` encrypted with DPAPI (CurrentUser).
@@ -284,9 +310,9 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 ## 9. Privacy and diagnostics (ADR-0011)
 
 - Core performs **no network I/O**. The only networked component is an isolated update checker (off by default for downloading; may only check for new versions when the user allows).
-- Typed text is never written to disk or logs. The correction journal (20 entries) lives in memory only.
+- Typed text is never written to logs, and never to disk except as the user-data records allowed by ADR-0027 (user lexicon entries, exceptions). The correction journal (20 entries) lives in memory only.
 - Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls).
-- Debug mode (explicit, auto-off after 15 min) may log token contents, in a separate file deleted when debug mode ends.
+- Debug mode with token contents is **out of v1** (ADR-0027).
 
 ---
 
@@ -306,9 +332,10 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 - **Clean corpora** (en/ru/uk prose, chats, code, logs, mixed-language text, names, abbreviations): expected 0 actions.
 - **Broken corpora:** clean text → key sequences in its true layout → rendered in each other layout; expected conversion back to the true language.
 - **Regression set** from real reports; **golden pairs** (`ghbdtn→привет`, `руддщ→hello`, uk examples, forbidden cases) as unit tests.
-- Metrics: FP rate (wrong change *or* wrong target language), recall, per-reason counters, latency, memory.
-- **CI gate:** FP ≤ 1 / 10,000 words on clean corpora; recall ≥ 90 % on broken; perf regression > 20 % fails.
-- Thresholds are calibrated by EvalHarness under the FP constraint and committed to `data/thresholds/thresholds.json`.
+- Metrics (ADR-0023): FP rate on clean corpora, wrong-language rate on broken corpora, recall over *correctable tokens* per direction (raw recall reported, not gated), per-reason counters, latency, memory.
+- **CI gate:** FP ≤ 1 / 10,000 clean words (`normal.verified`); wrong-language ≤ 1 / 10,000 broken words; correctable recall ≥ 90 %; absolute performance budgets; perf regression > 20 % against `data/perf/baseline.json` fails.
+- Threshold sets (`normal`/`strict` × `verified`/`unverified`, plus `pair`) are calibrated by EvalHarness on the calibration split under their FP targets and committed to `data/thresholds/thresholds.json`; the gate runs on the held-out split.
+- Corpora: no NC/ND sources even for evaluation; ≥ 300k clean words per language; authored adversarial sets in `data/eval/`.
 
 ### 11.2 Performance budgets
 
@@ -324,7 +351,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 
 ### 11.3 Test layers
 
-Unit (Core, Linux) → replayed keystroke streams through a fake platform (Core, Linux) → Windows integration tests against a test window (Platform.Windows, Windows runner) → EvalHarness gate.
+Unit (Core, Linux) → replayed keystroke streams through a fake platform (Core, Linux) → Windows integration tests against a test window (Platform.Windows, E2E; Windows) → EvalHarness gate. Replayed streams are synthesized from text through layout-map snapshots, never recorded from real typing. Test categories per ADR-0020.
 
 ---
 
@@ -360,10 +387,13 @@ A future `Platform.MacOS` would implement the same ports with: CGEventTap (Input
 // LangSwitcher.Platform.Abstractions
 public readonly record struct LayoutId(string Value);          // opaque, OS-neutral
 public readonly record struct FocusContextId(string Value);
-public readonly record struct Keystroke(ushort ScanCode, ModifierState Mods, KeyKind Kind, long TimestampMs);
+public readonly record struct Keystroke(ScanCode Code, KeyKind Kind, ModifierState Mods,
+                                        KeyDirection Direction, long TimestampMs); // ScanCode incl. extended flag; no VK (ADR-0021)
+public enum PasswordStatus { Password, NotPassword, Unknown }                     // ADR-0024
 
 public interface IKeyboardSource {            // hook + gate
     IAsyncEnumerable<InputEvent> Events { get; }  // keystrokes, boundaries, mouse-down, foreign input
+    void SetArming(GateArming arming);            // armed / undo pending (ADR-0021)
     void OpenGate(GateRelease release);           // replay held keys, optionally under a new layout
 }
 public interface ILayoutService {
@@ -401,6 +431,7 @@ public interface IUserStore { /* lexicon, exceptions, learning counters */ }
 - Request to dict_uk authors regarding VESUM use in an Apache-2.0 distribution.
 - SignPath Foundation application after the first release.
 - FST implementation: own DAFSA vs. an Apache-compatible library — decide during LanguagePacks implementation (performance + licence).
+- Layout-switch fallback (system switch-hotkey emulation, §5.5 step 4): keep or drop, decided by spike ticket 017; dropping it needs an ADR.
 
 ## 17. ADR index
 
@@ -425,3 +456,11 @@ public interface IUserStore { /* lexicon, exceptions, learning counters */ }
 | [0017](adr/0017-distribution.md) | Distribution, signing, updates |
 | [0018](adr/0018-open-source-licensing.md) | Apache-2.0 and data licensing |
 | [0019](adr/0019-suggestions-phase-2.md) | Suggestions deferred to phase 2 |
+| [0020](adr/0020-solution-additions-test-infrastructure.md) | Solution additions, test infrastructure and test categories |
+| [0021](adr/0021-input-event-model-gate-arming.md) | Input event model, gate arming and atomic injection |
+| [0022](adr/0022-token-filter-per-candidate.md) | Token filter applies per candidate after segmentation |
+| [0023](adr/0023-quality-metrics-thresholds-corpora.md) | Quality metrics, threshold sets and evaluation corpora |
+| [0024](adr/0024-unknown-password-status.md) | Unknown password status disables automatic correction |
+| [0025](adr/0025-undo-window-manual-conversion.md) | Undo window and manual conversion details |
+| [0026](adr/0026-same-script-candidates.md) | Same-script candidates and generalised tie-break |
+| [0027](adr/0027-persistence-of-typed-content.md) | Persistence boundaries for typed content |

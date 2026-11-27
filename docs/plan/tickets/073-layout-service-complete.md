@@ -1,0 +1,48 @@
+# 073 — Layout service complete + mouse reset [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M6 — Full Platform.Windows |
+| Environment | `windows-local` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 010, 011, 013, 017 |
+| Blocks | 077, 090 |
+
+## Goal
+Complete `ILayoutService` (list changes, user-initiated switch detection, per-app setting) and add the mouse button-down reset trigger.
+
+## Scope
+**In**
+- Layout-list change detection → rebuild maps → publish.
+- `LayoutChanged` with `IsUserInitiated` (feeds the last manual layout per script; our own `SwitchToAsync` reports `false`).
+- Honour "Let me use a different input method for each app window" as measured in spike 017.
+- Undo/manual paths: restore a previous layout via `SwitchToAsync`.
+- `WH_MOUSE_LL` on the hook thread: button-down only → `MouseDown` input event; minimal callback.
+
+**Out:** hotkey-emulation fallback (077, conditional).
+
+## References
+ARCHITECTURE §5.2, §5.5 step 4; ADR-0003, ADR-0009, ADR-0026; spike 017.
+
+## Projects and interfaces
+`Platform.Windows` (`ILayoutService`, mouse hook), `Platform.Windows.Tests`.
+
+## Acceptance criteria
+- [ ] Loading and unloading a layout in the test (`LoadKeyboardLayout`/`UnloadKeyboardLayout`) → list-changed event and correct maps.
+- [ ] A user-style switch (simulated hotkey with the test marker) → `IsUserInitiated = true`; our own switch → `false`.
+- [ ] `RequiresDesktop`: click in the test window → `MouseDown`; mouse move → nothing.
+- [ ] Mouse callback p99 < 0.5 ms.
+
+## Test plan
+`RequiresDesktop` integration tests; timing measurement.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (RISKS R8, ticket status, ROADMAP board); commit message references `#073`
+- [ ] Report: what was done, test counts, deferred items, open questions

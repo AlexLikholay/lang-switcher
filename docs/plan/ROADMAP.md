@@ -1,0 +1,249 @@
+# Lang Switcher — Delivery Roadmap
+
+Status: **Planned** · 2026-11-27. Source of truth for *what* to build: [ARCHITECTURE](../ARCHITECTURE.md), [ADRs](../adr/), [CONTEXT](../../CONTEXT.md). This file defines *order*. Risks: [RISKS.md](RISKS.md). Tickets: [`tickets/`](tickets/).
+
+## How to use this plan
+
+- **One ticket per agent session.** Read CLAUDE.md, ARCHITECTURE, CONTEXT, the ADRs named in the ticket, then the ticket.
+- **Environment** (also in every ticket title): `[cloud]` runs anywhere (Linux is fine); `[win]` = `windows-local`: the ticket touches `Platform.Windows`, `App` (UI, tray, onboarding), packaging/installer, or needs manual checks in real applications.
+- **Size:** S ≈ half a session, M ≈ one session. There are no L tickets; anything larger was split.
+- **Status** lives in each ticket (`Todo → In progress → Done`, or `Blocked` with a reason) and in the board below; update both in the ticket's commit.
+- **Definition of Done** = the CLAUDE.md workflow; every ticket repeats it as a checklist. `RequiresDesktop` tests are mandatory for `[win]` tickets (ADR-0020).
+- A ticket may start only when everything in its *Blocked by* is `Done`.
+
+## Planning decisions (2026-11-27)
+
+Questions raised while reading the baseline and the answers given; recorded as ADRs and already applied to ARCHITECTURE and CONTEXT.
+
+| # | Topic | Decision | Record |
+|---|---|---|---|
+| 1 | Token filter vs punctuation keys that are letters in ru/uk | Filter after segmentation; character rules per candidate | ADR-0022 |
+| 2 | Recall definition | Over correctable tokens, per direction; raw recall reported only | ADR-0023 |
+| 3 | Password status unknown | No automatic correction unless the profile allows it | ADR-0024 |
+| 4 | Enter/Tab and undo | Undo only after Space, 3 s window, modifier-only keys do not close it | ADR-0025 |
+| 5 | Threshold sets and FP targets | `normal`/`strict` × `verified`/`unverified` + `pair`; 1/10k, 1/30k, 1/100k | ADR-0023 |
+| 6 | Evaluation corpora | No NC/ND even for evaluation; ≥ 300k words/language; calibration vs gate split | ADR-0023 |
+| 7 | ru↔uk and identical renderings | In scope; convert identical text, switch layout only if resolved | ADR-0026 |
+| 8 | Persisting typed content | Only user-data records; learning counters in memory; no debug-content mode in v1 | ADR-0027 |
+| 9 | Manual conversion details | Switches layout; OOV allowed; selection per-word source by script | ADR-0025 |
+| 10 | Layout-switch fallback | Decided by spike 017 (an ADR if dropped) | §16, ticket 017 |
+| 11 | Projects/data outside §3 | Platform.Fake, Updates, LayoutMapDump, snapshots, extra test projects | ADR-0020 |
+| 12 | Tests needing an interactive desktop | `RequiresDesktop` trait; always run locally on Windows; in CI only if the runner supports it | ADR-0020 |
+| 13 | Milestone order | Proposed order kept, with the adjustments below | this file |
+| A | Keystroke model, gate arming, atomic injection | Accepted | ADR-0021 |
+| A | Same-script tie-break, context-history rules, margin = ∞ | Accepted | ADR-0026 |
+
+## Milestones (dependency order)
+
+| M | Name | Tickets | Env | Exit criteria |
+|---|---|---|---|---|
+| M0 | Skeleton & guardrails | 001–004 | 1 win, 3 cloud | Solution builds `-warnaserror` and tests green on Linux + Windows CI; architecture rules enforced; ports and primitives defined |
+| M1 | Tracer bullet & technical spikes | 010–017 | 7 win, 1 cloud | `ghbdtn␣` → `привет␣` in Notepad via the real hook, gate, engine, injector and layout switch; UIA and layout-switch spikes measured; CI desktop capability known |
+| M2 | Core on the fake platform + golden pairs | 020–032 | cloud | Full decision pipeline, correction flow, undo, manual conversion, states and profiles; golden suite green on Linux |
+| M3 | Language packs | 040–046 | cloud | en/ru/uk packs built reproducibly in CI from pinned sources with a clean licence ledger |
+| M4 | EvalHarness, calibration, CI gates | 050–054 | cloud | Calibrated `thresholds.json`; CI fails on FP / wrong-language / recall / perf regressions |
+| M5 | UserData | 060–062 | cloud | SQLite user store, settings store, import/export, delete-all |
+| M6 | Full Platform.Windows | 070–075, 077 | win | Focus/password/elevation, verification, selection/clipboard, layout service, hotkeys, hook resilience — each with integration tests |
+| M7 | App, UI, onboarding | 090–098 | win | Composed tray app with settings, journal, onboarding; privacy and memory budgets verified; real-app matrix passed |
+| M8 | Packaging, signing, release | 100–104 | win | Velopack installer, release pipeline, opt-in update check, release readiness; signing after the first release |
+
+### Why this order (deviations from the proposed one)
+
+1. **Ports in M0 (004).** Defining the OS-neutral contract up front lets the Windows lane (M1) and the cloud lane (M2, M3) proceed in parallel without guessing interfaces.
+2. **Spikes inside M1 (016, 017) and a CI desktop probe (011).** UIA verification latency, password detection and layout switching are the riskiest unknowns; measuring them before M2 hardens Core policies (031) and before M6 implements them avoids rework.
+3. **Layout-map snapshots first in M1 (010).** M2 runs on Linux but must render key sequences through *real* Windows layouts; 010 captures them.
+4. **M3 may start right after 004.** Packs do not depend on the engine; running M3 in parallel with M1/M2 shortens the critical path.
+5. **M5 starts after 027/028**, in parallel with M3/M4: the store's semantics (exceptions, learning) are fixed by Core first.
+6. **M6 focus/password (070) waits for 031.** Core owns policy (what to do with `Unknown`); the platform only reports facts.
+
+### Critical path
+
+`001 → 002 → 004 → 010 → 014 → 020 → 021 → 022 → 023 → 024 → 025 → 026 → 031 → 032 → 050 → 051 → 052 → 054 → 101 → 104`
+
+```mermaid
+graph LR
+  M0[M0 Skeleton] --> M1[M1 Tracer + spikes]
+  M0 --> M3[M3 Packs]
+  M1 --> M2[M2 Core]
+  M2 --> M4[M4 Eval + gates]
+  M3 --> M4
+  M2 --> M5[M5 UserData]
+  M1 --> M6[M6 Platform.Windows]
+  M2 --> M6
+  M4 --> M7[M7 App/UI]
+  M5 --> M7
+  M6 --> M7
+  M7 --> M8[M8 Release]
+  M4 --> M8
+```
+
+### Parallel lanes
+
+- **Cloud lane:** 002, 003, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028).
+- **Windows lane:** 001 → 010…013, 015…017 → 070…075, 077 → 090…098 → 100…104.
+
+The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
+
+## Ticket board
+
+| ID | Title | M | Env | Size | Blocked by | Status |
+|---|---|---|---|---|---|---|
+| [001](tickets/001-solution-skeleton.md) | Solution skeleton | M0 | win | M | — | Todo |
+| [002](tickets/002-architecture-tests.md) | Architecture tests | M0 | cloud | S | 001 | Todo |
+| [003](tickets/003-ci-pipeline.md) | CI on Linux and Windows | M0 | cloud | S | 001 | Todo |
+| [004](tickets/004-abstractions-contract.md) | OS-neutral primitives and ports | M0 | cloud | M | 001, 002 | Todo |
+| [010](tickets/010-layout-maps.md) | Runtime layout maps + snapshots | M1 | win | M | 004 | Todo |
+| [011](tickets/011-keyboard-hook.md) | Low-level keyboard hook | M1 | win | M | 003, 004 | Todo |
+| [012](tickets/012-input-gate.md) | Input gate: arming, hold, replay, watchdog | M1 | win | M | 011 | Todo |
+| [013](tickets/013-injector-basic-switch.md) | SendInput injector + basic layout switch | M1 | win | M | 004 | Todo |
+| [014](tickets/014-tracer-core-slice.md) | Tracer Core slice | M1 | cloud | M | 004, 010 | Todo |
+| [015](tickets/015-tracer-end-to-end.md) | Tracer bullet end-to-end in Notepad | M1 | win | M | 010, 011, 012, 013, 014 | Todo |
+| [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Todo |
+| [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Todo |
+| [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Todo |
+| [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Todo |
+| [022](tickets/022-token-filter.md) | Per-candidate token filter | M2 | cloud | S | 021 | Todo |
+| [023](tickets/023-veto-eligibility.md) | Length, veto, candidates, exceptions, eligibility | M2 | cloud | M | 021, 022 | Todo |
+| [024](tickets/024-scoring-thresholds.md) | Scoring and threshold sets | M2 | cloud | M | 023 | Todo |
+| [025](tickets/025-context-tiebreak.md) | Context history and same-script tie-break | M2 | cloud | M | 024 | Todo |
+| [026](tickets/026-correction-flow.md) | Correction flow | M2 | cloud | M | 020, 024, 025 | Todo |
+| [027](tickets/027-undo-window.md) | Undo window | M2 | cloud | S | 026 | Todo |
+| [028](tickets/028-manual-conversion.md) | Manual conversion + learning | M2 | cloud | M | 023, 026 | Todo |
+| [029](tickets/029-selection-conversion.md) | Selection conversion (Core) | M2 | cloud | S | 028 | Todo |
+| [030](tickets/030-retroactive-pair.md) | Retroactive pair correction | M2 | cloud | S | 024, 026 | Todo |
+| [031](tickets/031-engine-states-profiles.md) | Engine states, app profiles, password policy | M2 | cloud | M | 026 | Todo |
+| [032](tickets/032-golden-suite.md) | Golden-pair regression suite | M2 | cloud | S | 025, 026, 027, 028, 030, 031 | Todo |
+| [040](tickets/040-pack-format.md) | Pack format and reader | M3 | cloud | M | 004 | Todo |
+| [041](tickets/041-lexicon-fst.md) | Lexicon FST | M3 | cloud | M | 040 | Todo |
+| [042](tickets/042-char-model.md) | Character n-gram model | M3 | cloud | M | 040 | Todo |
+| [043](tickets/043-builder-pipeline.md) | LangPackBuilder pipeline + licence ledger | M3 | cloud | M | 040 | Todo |
+| [044](tickets/044-affix-expansion.md) | Hunspell affix expansion | M3 | cloud | M | 043 | Todo |
+| [045](tickets/045-source-adapters.md) | Source adapters + frequency join | M3 | cloud | M | 043, 044 | Todo |
+| [046](tickets/046-build-packs.md) | Build en/ru/uk packs in CI | M3 | cloud | M | 003, 041, 042, 045 | Todo |
+| [050](tickets/050-evalharness-core.md) | EvalHarness core | M4 | cloud | M | 020, 032, 046 | Todo |
+| [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | Todo |
+| [052](tickets/052-calibration.md) | Threshold calibration | M4 | cloud | M | 024, 050, 051 | Todo |
+| [053](tickets/053-perf-baseline.md) | Performance benchmarks + baseline | M4 | cloud | S | 050 | Todo |
+| [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053 | Todo |
+| [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Todo |
+| [061](tickets/061-settings-store.md) | Settings store | M5 | cloud | S | 031 | Todo |
+| [062](tickets/062-import-export-delete.md) | Import/export, delete all my data | M5 | cloud | S | 060 | Todo |
+| [070](tickets/070-focus-provider.md) | Focus context provider | M6 | win | M | 011, 016, 031 | Todo |
+| [071](tickets/071-text-verifier.md) | UIA text verifier | M6 | win | M | 016, 070 | Todo |
+| [072](tickets/072-selection-clipboard.md) | Selection reader + clipboard bridge | M6 | win | M | 029, 070 | Todo |
+| [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Todo |
+| [074](tickets/074-hotkeys-platform.md) | Hotkeys and swallowing | M6 | win | S | 012, 027, 028 | Todo |
+| [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Todo |
+| [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Todo |
+| [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075, 077 | Todo |
+| [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Todo |
+| [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 091 | Todo |
+| [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 061, 091 | Todo |
+| [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 093 | Todo |
+| [095](tickets/095-settings-profiles.md) | Settings: app profiles and exclusions | M7 | win | S | 031, 093 | Todo |
+| [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 093 | Todo |
+| [097](tickets/097-onboarding.md) | Onboarding wizard | M7 | win | M | 091, 094 | Todo |
+| [098](tickets/098-app-matrix.md) | Injection hardening + real-app matrix | M7 | win | M | 052, 090 | Todo |
+| [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
+| [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
+| [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
+| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 092, 095, 096, 098, 101, 102 | Todo |
+| [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
+
+61 tickets: 32 cloud, 29 win. 077 is conditional on the outcome of 017 (implemented, or closed with an ADR).
+
+## Traceability: ADR → tickets
+
+| ADR | Tickets |
+|---|---|
+| 0001 .NET + Avalonia, layering | 001, 002, 004, 091 |
+| 0002 Hook + SendInput + UIA | 011, 013, 016, 070, 071 |
+| 0003 Key-sequence buffer, runtime layout maps | 010, 021, 073 |
+| 0004 Decide only at boundaries | 012, 014, 026 |
+| 0005 Layered scoring, veto, dictionary targets | 022, 023, 024 |
+| 0006 Short words | 021, 023, 030 |
+| 0007 Candidates, tie-break, focus context | 023, 025, 070 |
+| 0008 Gate, verification, profiles | 012, 026, 031, 071, 095 |
+| 0009 Layout switching | 013, 017, 073, 077 |
+| 0010 Security exclusions | 031, 070, 098 |
+| 0011 Privacy, offline | 002, 031, 090, 104 |
+| 0012 Language packs | 040–046 |
+| 0013 User data, learning | 028, 060, 061, 062 |
+| 0014 Manual controls, undo | 027, 028, 074, 094, 097 |
+| 0015 Quality gate, performance | 050–054, 075, 091, 100 |
+| 0016 Threading, fail-open | 012, 026, 075, 090 |
+| 0017 Distribution | 100, 101, 102, 103 |
+| 0018 Licensing | 043, 046, 051, 096 |
+| 0019 Phase-2 seams | 004, 040, 074 |
+| 0020 Solution additions, test categories | 001, 002, 003, 010, 011, 020 |
+| 0021 Input model, arming, atomic injection | 004, 011, 012, 013, 026 |
+| 0022 Per-candidate filter | 022 |
+| 0023 Metrics, thresholds, corpora | 024, 050–054 |
+| 0024 Unknown password status | 031, 070 |
+| 0025 Undo window, manual conversion | 027, 028, 029 |
+| 0026 Same-script candidates | 023, 025 |
+| 0027 Persistence boundaries | 028, 060, 090, 104 |
+
+## Traceability: ARCHITECTURE section → tickets
+
+| § | Topic | Tickets |
+|---|---|---|
+| 1.2–1.4 | Scope, platform targets | all; 100 (Win10 22H2+/11, x64, per-user) |
+| 2 | Quality attributes | 052, 054 (safety, recall), 002, 090, 104 (privacy), 012, 075 (stability), 053, 075 (latency) |
+| 3 | Structure and dependency rules | 001, 002 |
+| 4.1 | Threads, watchdogs | 012 (gate watchdog), 075 (hook watchdog), 090 (threads, single instance) |
+| 4.2 | Engine states | 031, 091 |
+| 5.1 | Capture, buffering, markers, arming | 011, 012, 021 |
+| 5.2 | Layout maps | 010, 073 |
+| 5.3 | Decision trigger | 012, 014, 026 |
+| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031 |
+| 5.5 | Applying a correction | 013, 026, 071, 073, 077, 098 |
+| 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097 |
+| 6 | Focus context, exclusions, profiles | 031, 070, 095 |
+| 7 | Language packs, sources, builder | 040–046 |
+| 8 | User data | 060, 061, 062, 096 |
+| 9 | Privacy and diagnostics | 002, 031, 090, 104 |
+| 10 | Feedback and UI | 091–096 |
+| 11 | EvalHarness, budgets, test layers | 020, 032, 050–054, 075 |
+| 12 | Phase-2 seams | 004 (ports), 040 (section 0x10), 074 (conditional swallow) |
+| 13 | macOS readiness | 002, 004 |
+| 14 | Distribution | 100–103 |
+| 15 | Port interfaces | 004 |
+| 16 | Open items | 041 (FST), 017/077 (fallback), human tasks H5–H7 |
+
+## Human tasks (not agent work)
+
+| ID | Task | Needed before |
+|---|---|---|
+| H1 | Install the .NET 10 SDK on the dev machine (`winget install Microsoft.DotNet.SDK.10`) | 001 |
+| H2 | Push `master` to GitHub; keep Actions enabled | 003 |
+| H3 | Cloud environment for `[cloud]` sessions: a setup script that installs the .NET 10 SDK; network access to NuGet and to the data-source hosts pinned in `data/sources/` and the corpus scripts (hosts are listed by 043 and 051) | 002 (SDK); 046, 051 (data hosts) |
+| H4 | Keyboard layouts on the dev machine: English (US), Russian, Ukrainian; Ukrainian (Enhanced) and Russian (Typewriter) optional | 010, 015 |
+| H5 | Legal check of the Lebedev dictionary licence wording (ARCHITECTURE §16) | shipping the ru pack (104) |
+| H6 | Optional: ask the dict_uk authors about VESUM | never blocking |
+| H7 | SignPath Foundation application after the first release | 103 |
+| H8 | Make the CI quality-gate job required for merges (branch protection) | after 054 |
+| H9 | Apps for manual matrices (Word, Chrome, Firefox, Telegram, VS Code, KeePassXC, a Java app) installed where possible | 016, 098 |
+
+## Ticket template
+
+```markdown
+# NNN — Title [cloud|win]
+
+| Field | Value |
+|---|---|
+| Milestone | Mx — name |
+| Environment | `cloud` \| `windows-local` |
+| Size | S \| M |
+| Status | Todo |
+| Blocked by | … |
+| Blocks | … |
+
+## Goal
+## Scope (In / Out)
+## References
+## Projects and interfaces
+## Acceptance criteria
+## Test plan
+## Definition of Done (CLAUDE.md)
+```

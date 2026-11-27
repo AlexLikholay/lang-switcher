@@ -1,0 +1,48 @@
+# 075 — Hook resilience and latency [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M6 — Full Platform.Windows |
+| Environment | `windows-local` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 011, 012 |
+| Blocks | 090 |
+
+## Goal
+The hook survives everything Windows and the .NET runtime can do to it: silent removal, GC pauses, long sessions — without losing or delaying keys (ADR-0016).
+
+## Scope
+**In**
+- Hook watchdog: every 2 s compare `GetLastInputInfo` with the last hook event; reinstall and log a content-free event if input was missed.
+- Allocation-free callback path (verified); GC configuration evaluated (concurrent/background GC, latency mode) and recorded.
+- Callback timing histogram exposed to diagnostics.
+- Soak test: 30 min of synthetic typing at ~15 keys/s with corrections, via the test marker.
+- Forced removal test: a deliberately slow callback (test-only switch) makes Windows drop the hook; the watchdog restores it.
+
+**Out:** gate watchdog (012, done).
+
+## References
+ARCHITECTURE §4.1, §11.2; ADR-0016, ADR-0023.
+
+## Projects and interfaces
+`Platform.Windows` (hook host, watchdog), `Platform.Windows.Tests` / `E2E.Tests`.
+
+## Acceptance criteria
+- [ ] Soak: every injected key arrives in the test window, in order; no stuck modifiers; hook never lost for > 2 s.
+- [ ] Forced removal → hook reinstalled within 2 s; diagnostic counted.
+- [ ] Callback p99 < 0.5 ms and max reported over the soak; zero allocations per callback (allocation counter).
+- [ ] GC settings decision recorded in this ticket.
+
+## Test plan
+`RequiresDesktop` soak and fault-injection tests; allocation test; timing histogram.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (RISKS R1/R2, ticket status, ROADMAP board); commit message references `#075`
+- [ ] Report: numbers, test counts, deferred items, open questions

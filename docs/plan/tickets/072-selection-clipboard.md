@@ -1,0 +1,47 @@
+# 072 — Selection reader + clipboard bridge [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M6 — Full Platform.Windows |
+| Environment | `windows-local` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 029, 070 |
+| Blocks | 090 |
+
+## Goal
+Platform support for selection conversion: read the selection via UIA, or via the clipboard for the explicit "convert selection" hotkey, restoring the user's clipboard completely.
+
+## Scope
+**In**
+- `ISelectionReader` via UIA `TextPattern.GetSelection` (timeout).
+- `IClipboardBridge`: snapshot all clipboard formats; send Ctrl+C (correction marker); wait for the clipboard sequence number to change (timeout); read text; restore the original formats; handle delayed rendering and a locked clipboard (fail-safe no-op).
+- Wiring to Core's selection conversion (029).
+
+**Out:** hotkey assignment (074, 094).
+
+## References
+ARCHITECTURE §5.6; ADR-0014, ADR-0025.
+
+## Projects and interfaces
+`Platform.Windows` (`ISelectionReader`, `IClipboardBridge`), `Platform.Windows.Tests`.
+
+## Acceptance criteria
+- [ ] `RequiresDesktop`: selection read from Edit and RichEdit test windows.
+- [ ] Clipboard holding text + HTML + bitmap is restored byte-identically after a bridge operation.
+- [ ] Clipboard locked by another test process → no-op, no exception, diagnostic counted.
+- [ ] Clipboard content never reaches logs (review + test on the diagnostics sink).
+- [ ] Manual: convert a selection in Notepad, Chrome and Word; clipboard intact afterwards.
+
+## Test plan
+`RequiresDesktop` integration tests; manual checklist.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#072`
+- [ ] Report: what was done, test counts, manual results, deferred items, open questions

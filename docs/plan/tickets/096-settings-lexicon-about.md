@@ -1,0 +1,49 @@
+# 096 — Settings: lexicon, data, about/licences [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M7 — App, UI, onboarding |
+| Environment | `windows-local` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 046, 060, 062, 093 |
+| Blocks | 104 |
+
+## Goal
+Users can review and manage everything the app stores about them, and see all licences (ADR-0013, ADR-0018).
+
+## Scope
+**In**
+- User lexicon editor: manual and learned entries shown separately; add, remove; learned entries reviewable and deletable.
+- Exceptions list: view, delete.
+- Import/export (062) with a per-line error report.
+- **Delete all my data** with an explicit confirmation stating it cannot be undone.
+- About: version, Apache-2.0 notice, each pack's sources and licences (generated in 046), third-party notices.
+
+**Out:** —
+
+## References
+ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
+
+## Projects and interfaces
+`App` (lexicon, data and about pages), `App.Tests`.
+
+## Acceptance criteria
+- [ ] Adding a word to the en user lexicon vetoes converting it away from en (E2E).
+- [ ] Deleting a learned entry removes it from the store.
+- [ ] Export then import round-trips through the UI.
+- [ ] "Delete all my data" leaves no app-written files in the data directory and resets the UI to defaults.
+- [ ] About lists every pack's sources and licences; strings localised.
+
+## Test plan
+`App.Tests`; `RequiresDesktop` E2E for veto and delete-all.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#096`
+- [ ] Report: what was done, test counts, deferred items, open questions

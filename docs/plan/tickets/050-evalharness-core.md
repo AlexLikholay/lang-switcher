@@ -1,0 +1,49 @@
+# 050 — EvalHarness core [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M4 — EvalHarness, calibration, CI gates |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 020, 032, 046 |
+| Blocks | 051, 052, 053 |
+
+## Goal
+`tools/EvalHarness` replays clean and synthetically broken text through the real engine on the fake platform with real packs, and reports the ADR-0023 metrics.
+
+## Scope
+**In**
+- CLI: `eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <report>`.
+- Clean mode: text typed in its own layout; every engine action is an FP.
+- Broken mode: the true layout's key sequence rendered in each other installed layout; expected conversion back to the true language; wrong-language conversions counted separately.
+- Correctable-token classification (ADR-0023); per-direction recall over correctable tokens; raw recall; per-reason `NoAction` counters; decision-latency histogram.
+- Regression set: `data/eval/regression/*.tsv` plus the 032 golden suite run against real packs.
+- Output: JSON (machine) and Markdown (human) reports; deterministic results.
+
+**Out:** corpora (051); calibration (052); CI gating (054).
+
+## References
+ARCHITECTURE §11.1; ADR-0015, ADR-0023; CONTEXT: EvalHarness, correctable token, wrong-language rate, recall.
+
+## Projects and interfaces
+`tools/EvalHarness`, `tests/EvalHarness.Tests`; uses `Core`, `LanguagePacks`, `Platform.Fake`.
+
+## Acceptance criteria
+- [ ] On fixture corpora with hand-computed expectations, every metric matches exactly.
+- [ ] Two runs with the same inputs produce identical reports.
+- [ ] Throughput reported (words/second); 300k words per language finish within the CI time budget (value recorded).
+- [ ] The golden suite runs against real packs; differences from fixture-lexicon results are listed for review.
+
+## Test plan
+Unit tests of metric computation and correctable-token classification; fixture-corpus end-to-end tests; determinism test.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: the harness itself; first baseline report attached (no gate yet)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#050`
+- [ ] Report: what was done, test counts, first metrics, deferred items, open questions

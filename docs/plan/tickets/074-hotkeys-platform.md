@@ -1,0 +1,50 @@
+# 074 — Hotkeys and swallowing [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M6 — Full Platform.Windows |
+| Environment | `windows-local` |
+| Size | S |
+| Status | Todo |
+| Blocked by | 012, 027, 028 |
+| Blocks | 090, 094 |
+
+## Goal
+Platform support for all hotkeys of ADR-0014: assigned chords are swallowed, double Right Ctrl passes through, the undo Backspace is swallowed only while pending, and the UI can capture raw keys.
+
+## Scope
+**In**
+- Configurable swallowed chords (convert selection, pause, add last word) set through the keyboard-source port; unassigned chords pass through.
+- Double Right Ctrl and the alternatives (double Right Shift, Pause) detected from the event stream; Ctrl/Shift never swallowed.
+- Undo-pending Backspace swallow (012) wired to `UndoRequested`.
+- Raw key-capture mode (for the onboarding Right Ctrl check and the hotkey editor).
+- Conflict helper: tries `RegisterHotKey` for a chord to detect system/app conflicts.
+- Generic "swallow while condition" API (phase-2 seam: accept hotkey only while a suggestion is visible).
+
+**Out:** editor UI (094); onboarding UI (097).
+
+## References
+ARCHITECTURE §5.6, §12; ADR-0014, ADR-0019, ADR-0025.
+
+## Projects and interfaces
+`Platform.Windows` (keyboard source extensions), `Platform.Windows.Tests`.
+
+## Acceptance criteria
+- [ ] `RequiresDesktop`: an assigned chord is swallowed (not seen by the test window) and an event is emitted; unassigned → reaches the window.
+- [ ] Double Right Ctrl → event emitted and both Ctrl presses reach the window.
+- [ ] Backspace swallowed only while undo is pending, exactly once.
+- [ ] Conflict helper reports a chord already registered by a test process.
+- [ ] Raw capture reports whether a Right Ctrl key event was seen.
+
+## Test plan
+`RequiresDesktop` integration tests.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#074`
+- [ ] Report: what was done, test counts, deferred items, open questions

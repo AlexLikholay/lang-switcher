@@ -1,0 +1,47 @@
+# 032 — Golden-pair regression suite [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | S |
+| Status | Todo |
+| Blocked by | 025, 026, 027, 028, 030, 031 |
+| Blocks | 050 |
+
+## Goal
+One data-driven golden suite that runs every golden pair and forbidden case through the full engine on the fake platform, and later feeds the EvalHarness regression set.
+
+## Scope
+**In**
+- `tests/golden/golden-pairs.tsv`: id, as-typed text, current layout (KLID), setup (focus, profile, password status, history, settings), action (boundary / manual / undo), expected surface text, expected layout, expected reason.
+- Runner in `Core.Tests` with fixture lexicons (authored, Apache-2.0) and layout snapshots.
+- All golden pairs from 014–031 migrated, plus forbidden cases for every `NoAction` reason.
+- `tests/golden/README.md`: how to add a case.
+
+**Out:** real packs (they join via EvalHarness in 050).
+
+## References
+ARCHITECTURE §11.1, §11.3; ADR-0015, ADR-0023.
+
+## Projects and interfaces
+`Core.Tests`, `tests/golden/`.
+
+## Acceptance criteria
+- [ ] ≥ 60 cases; every `NoAction` reason and every conversion direction (en→ru, en→uk, ru→en, uk→en, ru↔uk) covered.
+- [ ] Includes at least: `ghbdtn→привет`, `руддщ→hello`, `ghbdsn→привіт`, `lzre.→дякую`, `k.,k.→люблю`; forbidden `ns`, `yf`, `b`, `hello`, `her`, `user_id`, `C:\temp`, password field, `Unknown` field, excluded app, session-start ambiguity.
+- [ ] A failing case reports its id and the actual vs expected outcome.
+- [ ] Runs on Linux in < 10 s.
+
+## Test plan
+The suite itself; a deliberately wrong expectation is shown to fail with a clear message (then reverted).
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050); golden suite green
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#032`
+- [ ] Report: what was done, case counts, deferred items, open questions

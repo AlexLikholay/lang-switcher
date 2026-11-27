@@ -1,0 +1,47 @@
+# 046 — Build en/ru/uk packs in CI [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M3 — Language packs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 003, 041, 042, 045 (human task H3: data-source hosts reachable) |
+| Blocks | 050, 054, 090, 096 |
+
+## Goal
+Reproducible en, ru and uk packs produced in CI from pinned sources, validated, and published as build artifacts.
+
+## Scope
+**In**
+- Pinned `data/sources/{en,ru,uk}.json` (the Lebedev entry flagged "pending legal check" — human task H5).
+- CI job: build the three packs (cache keyed by source checksums), validate, upload as artifacts.
+- Validation report (`docs/packs/README.md`, regenerated): size, form count, load time, mapped memory after load, licences.
+- Generated licence/attribution text per pack, for About (096).
+
+**Out:** shipping packs inside the installer (100).
+
+## References
+ARCHITECTURE §7; ADR-0012, ADR-0018.
+
+## Projects and interfaces
+`.github/workflows/`, `data/sources/`, `tools/LangPackBuilder`, `docs/packs/`.
+
+## Acceptance criteria
+- [ ] Three packs build in CI; two consecutive runs produce identical SHA-256 per pack.
+- [ ] Licence policy passes; About text generated for each pack.
+- [ ] A CI test loads each pack through the 040 providers and finds the 045 spot list.
+- [ ] Report committed with sizes, load times and memory; budget concerns raised in RISKS (R12).
+
+## Test plan
+CI build + load test; determinism check. Golden: spot list present in real packs.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (packs report, RISKS, ticket status, ROADMAP board); commit message references `#046`
+- [ ] Report: sizes, timings, run links, deferred items, open questions

@@ -1,0 +1,49 @@
+# 093 — Settings: shell, languages, feedback [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M7 — App, UI, onboarding |
+| Environment | `windows-local` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 061, 091 |
+| Blocks | 094, 095, 096 |
+
+## Goal
+The settings window shell and its general pages.
+
+## Scope
+**In**
+- Settings window (unloaded when closed) with navigation for the pages of 094–096.
+- Languages: enabled languages = installed layouts ∩ available packs; toggles.
+- Feedback: icon flash, sound.
+- Retroactive pair rule toggle (default off).
+- UI language; autostart; update check opt-in (default off).
+- Changes persisted through the settings store (061) and applied live.
+
+**Out:** hotkeys (094), profiles (095), lexicon/data/about (096).
+
+## References
+ARCHITECTURE §8, §10; ADR-0006, ADR-0013, ADR-0017.
+
+## Projects and interfaces
+`App` (settings views and view models), `App.Tests`.
+
+## Acceptance criteria
+- [ ] View-model tests: each control reads and writes its setting; invalid states impossible (e.g. disabling every language shows a warning and keeps the engine paused).
+- [ ] Only languages with both an installed layout and a pack can be enabled.
+- [ ] Changes apply without restart (E2E: disabling ru stops en→ru corrections).
+- [ ] Window released after close; strings localised.
+
+## Test plan
+`App.Tests`; one `RequiresDesktop` E2E for live application.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#093`
+- [ ] Report: what was done, test counts, deferred items, open questions

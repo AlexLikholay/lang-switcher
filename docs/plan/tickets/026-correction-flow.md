@@ -1,0 +1,54 @@
+# 026 — Correction flow [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 020, 024, 025 |
+| Blocks | 027, 028, 030, 031, 032, 090 |
+
+## Goal
+The engine side of ARCHITECTURE §5.5: verify → inject → switch → replay, with journal, arming and fail-open behaviour.
+
+## Scope
+**In**
+- On `Convert`: `ITextVerifier` (30 ms budget) → `Mismatch` aborts (`NoAction(VerifyMismatch)`); `Unavailable` continues only if the `unverified` set was used.
+- `ReplacementPlan` → `ITextInjector`; then `ILayoutService.SwitchToAsync` (≤ 50 ms); then `OpenGate` with the epoch; replay under the new layout.
+- Gate epoch check: watchdog fired before injection → `NoAction(GateTimeout)`.
+- `NoAction` path opens the gate immediately.
+- Correction journal: last 20 entries, in memory only.
+- Context history update; arming publication (`SetArming`) when state or token length changes.
+- Fail-open: any exception → open the gate, `NoAction(InternalError)`, engine keeps running.
+- Content-free reason counters via `IDiagnosticsSink`.
+
+**Out:** undo (027), manual conversion (028), states/profiles (031).
+
+## References
+ARCHITECTURE §4.1, §5, §5.5; ADR-0004, ADR-0008, ADR-0009, ADR-0016, ADR-0021; CONTEXT: correction, replacement plan, verification.
+
+## Projects and interfaces
+`Core` (correction orchestrator, journal), `Core.Tests` on `Platform.Fake`.
+
+## Acceptance criteria
+- [ ] Golden E2E on the fake platform: `ghbdtn␣` → surface `привет␣`, layout ru; `rfr` typed during the hold is rendered under ru (`как`).
+- [ ] Verifier `Mismatch` (surface autocorrected) → surface unchanged, `VerifyMismatch`.
+- [ ] Verifier `Unavailable`: decision on the `verified` set → abort; on the `unverified` set → proceeds.
+- [ ] Switch timeout → text corrected, held keys replayed after the timeout, diagnostic counted.
+- [ ] Watchdog before injection → `GateTimeout`, surface shows only the user's own keys.
+- [ ] Fault injection in scoring → gate opened, typing preserved, engine processes the next token.
+- [ ] Journal keeps exactly the last 20 corrections; no persistence API exists.
+
+## Test plan
+Replayed keystroke streams through the fake platform with scripted verifier/switch/watchdog outcomes; golden pairs above.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#026`
+- [ ] Report: what was done, test counts, deferred items, open questions

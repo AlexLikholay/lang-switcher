@@ -1,0 +1,47 @@
+# 052 — Threshold calibration [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M4 — EvalHarness, calibration, CI gates |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 024, 050, 051 |
+| Blocks | 054, 098 |
+
+## Goal
+Calibrate scoring weights and every threshold set on the calibration split under the FP targets of ADR-0023, and commit `data/thresholds/thresholds.json`.
+
+## Scope
+**In**
+- `eval calibrate`: search weights and `(T_act, T_margin)` per set (`normal.verified`, `normal.unverified`, `strict.verified`, `strict.unverified`, `pair`) maximising correctable recall subject to the set's FP target and the wrong-language target.
+- Deterministic output with provenance (pack SHA-256s, corpus hashes, harness version).
+- Evaluate on the gate split; report.
+- May compare SCOWL sizes (045 parameter) and `minVetoFreq` sensitivity; changes to builder defaults are separate commits.
+
+**Out:** CI enforcement (054).
+
+## References
+ARCHITECTURE §5.4, §11.1; ADR-0005, ADR-0015, ADR-0023.
+
+## Projects and interfaces
+`tools/EvalHarness` (calibrator), `data/thresholds/thresholds.json`, `tests/EvalHarness.Tests`.
+
+## Acceptance criteria
+- [ ] `thresholds.json` produced, validated by the 024 parser, committed.
+- [ ] On the gate split: `normal.verified` FP ≤ 1/10,000; `normal.unverified` and `strict.*` ≤ 1/30,000; `pair` ≤ 1/100,000; wrong-language ≤ 1/10,000; correctable recall ≥ 90 % per direction.
+- [ ] If any target is unreachable, the ticket stops and reports the numbers and options. Targets are never loosened (CLAUDE.md).
+- [ ] Re-running calibration on the same inputs yields identical thresholds.
+
+## Test plan
+Unit tests of the optimiser on synthetic score distributions with a known optimum; full calibration run; gate-split evaluation. Golden suite re-run with calibrated thresholds.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: run on the gate split; all targets met
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (RISKS R10/R13, ticket status, ROADMAP board); commit message references `#052`
+- [ ] Report: metrics per set and direction, test counts, deferred items, open questions

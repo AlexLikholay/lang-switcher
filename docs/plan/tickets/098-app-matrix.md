@@ -1,0 +1,49 @@
+# 098 — Injection hardening + real-app matrix [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M7 — App, UI, onboarding |
+| Environment | `windows-local` (manual checks in real applications) |
+| Size | M |
+| Status | Todo |
+| Blocked by | 052, 090 |
+| Blocks | 104 |
+
+## Goal
+Prove the composed product (real packs, calibrated thresholds, every platform port) in real applications, fix injection issues found, and turn every observed false positive into a regression case.
+
+## Scope
+**In**
+- The app as composed by 090 (no UI needed), with real packs and the calibrated `thresholds.json` from 052.
+- Matrix: Notepad, Word, Chrome, Edge, Firefox, Telegram, VS Code, Windows Terminal, Slack or Discord, KeePassXC (must be excluded), browser password fields (no action), an elevated window (`Unsupported`), an RDP client (excluded).
+- Per app: correction, Enter/Tab semantics preserved, Word AutoCorrect quirk, fast typing during a correction, undo after Space only, manual conversion, selection conversion.
+- A scripted 15-minute mixed-typing protocol per app (a fixed text script typed by hand).
+- Results in `docs/testing/app-matrix.md`; fixes for injection issues, or follow-up tickets for larger ones.
+- Every unwanted change becomes a case in `data/eval/regression/`.
+
+**Out:** UI polish (091–097).
+
+## References
+ARCHITECTURE §5.5, §6, §10; ADR-0008, ADR-0010, ADR-0024, ADR-0025.
+
+## Projects and interfaces
+`App`, `Platform.Windows`, `E2E.Tests`, `docs/testing/`, `data/eval/regression/`.
+
+## Acceptance criteria
+- [ ] Matrix complete for every installed app; each row pass/fail with notes.
+- [ ] Zero unwanted changes in the 15-minute protocol in every app; any found is fixed or blocks this ticket.
+- [ ] Password fields, KeePassXC and elevated/RDP windows: no buffering, no action (confirmed via the content-free diagnostics counters).
+- [ ] New regression cases added and green in EvalHarness.
+
+## Test plan
+Manual matrix protocol; E2E regression tests for every fixed injection issue; EvalHarness regression set. Golden forbidden cases (password, `Unknown`, excluded apps) re-checked end-to-end.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason (for each fix)
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: run (regression set grew); green
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (app matrix, RISKS, ticket status, ROADMAP board); commit message references `#098`
+- [ ] Report: matrix summary, fixes, new cases, deferred items, open questions

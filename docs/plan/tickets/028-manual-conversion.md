@@ -1,0 +1,53 @@
+# 028 — Manual conversion of the last word + learning [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 023, 026 |
+| Blocks | 029, 032, 060, 074 |
+
+## Goal
+Double Right Ctrl converts the last word with cycling, switches the layout and learns from repetition (ADR-0014, ADR-0025, ADR-0027).
+
+## Scope
+**In**
+- Detector: two Right Ctrl press/release cycles, no other key between, ≤ 300 ms apart (configurable); Ctrl is never swallowed.
+- Target: the current token, or the just-finished token only if its boundary was Space.
+- Candidates: every candidate layout, OOV allowed; veto, thresholds and eligibility bypassed; ordered by score, then the original; identical renderings deduplicated.
+- Cycling state; switches the layout to the target; returning to the original restores the layout active before the first press.
+- `PasswordField` → no-op; `PasswordStatus.Unknown` → allowed.
+- Learning: in-memory counters per (K with Shift/Caps ignored, target language); at 2 → learned user-lexicon entry via `IUserStore`.
+- "Add last word to dictionary" command (tray menu, optional hotkey — ARCHITECTURE §5.6): adds the last finished token's on-screen text to the user lexicon of its language (source `manual`); no-op in password or `Unknown` fields.
+
+**Out:** selection (029); hotkey assignment and alternatives (074/094).
+
+## References
+ARCHITECTURE §5.6; ADR-0013, ADR-0014, ADR-0025, ADR-0027; CONTEXT: manual conversion, implicit learning, user lexicon.
+
+## Projects and interfaces
+`Core` (manual conversion, learning), `Core.Tests` on `Platform.Fake`.
+
+## Acceptance criteria
+- [ ] `ghbdtn` + double Right Ctrl (no boundary) → `привет`, layout ru; again → original `ghbdtn`, previous layout (the identical uk rendering is skipped).
+- [ ] OOV: `vfif` → `маша` although not in the fixture lexicon.
+- [ ] After an Enter boundary, double Right Ctrl does nothing to the previous token.
+- [ ] Two manual conversions of `ghbdtn` / `Ghbdtn` to ru → learned entry; one conversion then an engine restart → no entry (counter not persisted).
+- [ ] In a password field → nothing happens and nothing is buffered.
+- [ ] Right Ctrl, then a letter, then Right Ctrl → not a hotkey; 400 ms apart → not a hotkey.
+- [ ] "Add last word" after typing `kek␣` in US → en user-lexicon entry `kek`; afterwards `kek` is vetoed from conversion; in a password field nothing is added.
+
+## Test plan
+Replayed streams with fake time on the fake platform; golden pairs above.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#028`
+- [ ] Report: what was done, test counts, deferred items, open questions

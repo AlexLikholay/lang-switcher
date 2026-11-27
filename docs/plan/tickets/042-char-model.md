@@ -1,0 +1,46 @@
+# 042 — Character n-gram model [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M3 — Language packs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 040 |
+| Blocks | 046 |
+
+## Goal
+The character model section (order 5, smoothed, quantized) and `ICharModel.LogProb`, used as a supporting signal in scoring.
+
+## Scope
+**In**
+- Training from a frequency-weighted word list with word-boundary symbols; smoothing method chosen and recorded here (e.g. interpolated Kneser–Ney or Witten–Bell).
+- Quantized storage in section `0x03`; reader over the memory-mapped section.
+- `LogProb(word)` length-normalised.
+
+**Out:** sources (045); scoring weights (024/052).
+
+## References
+ARCHITECTURE §5.4 step 6, §7.1; ADR-0005, ADR-0012; CONTEXT: character model.
+
+## Projects and interfaces
+`LanguagePacks` (char-model builder and reader), `LanguagePacks.Tests`.
+
+## Acceptance criteria
+- [ ] On a held-out set of real words vs the same words with shuffled letters, ROC AUC ≥ 0.9 per language (fixture corpora; value reported).
+- [ ] Round-trip: probabilities after quantization differ from the unquantized model by ≤ 0.1 nats on the test set.
+- [ ] Deterministic build (identical bytes).
+- [ ] Query p99 ≤ 20 µs.
+
+## Test plan
+Unit tests on tiny corpora with hand-computed probabilities; AUC sanity test; benchmarks. No golden pairs.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#042`
+- [ ] Report: smoothing choice, metrics, test counts, deferred items, open questions

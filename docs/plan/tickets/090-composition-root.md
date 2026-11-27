@@ -1,0 +1,56 @@
+# 090 — Composition root and lifecycle [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M7 — App, UI, onboarding |
+| Environment | `windows-local` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 015, 026, 031, 046, 060, 061, 070, 071, 072, 073, 074, 075, 077 |
+| Blocks | 091, 098, 100 |
+
+## Goal
+`App` becomes the single composition root of the real product: threads, wiring, data loading, fail-open startup and shutdown, diagnostics, autostart — replacing the tracer host.
+
+## Scope
+**In**
+- Single instance per user (named mutex).
+- Threads (ADR-0016): hook, engine, platform worker; UI thread placeholder (Avalonia arrives in 091).
+- Load packs (missing/invalid → `Degraded` for that language), `thresholds.json`, `app-profiles.json`, `settings.json`, user store; wire every port.
+- Fail-open initialisation: any failure → `Degraded` or pass-through; input is never blocked.
+- Clean shutdown (unhook, flush user-store writes).
+- Autostart toggle via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`.
+- Content-free diagnostics log in `%LOCALAPPDATA%\LangSwitcher\logs` with rotation.
+- Remove the tracer-only rules of 015 (allowlist, hard-coded lexicon).
+- **Privacy sentinel test** (E2E): type a unique sentinel word through the full app (auto-correction, undo, manual conversion), then scan every file under the data directory and the app's temp files: the sentinel must not appear, except in user-data records the test explicitly created (ADR-0027).
+- Cold-start measurement (process start → hook installed).
+
+**Out:** tray and windows (091+).
+
+## References
+ARCHITECTURE §3, §4, §8, §9, §11.2; ADR-0011, ADR-0016, ADR-0017, ADR-0023, ADR-0027.
+
+## Projects and interfaces
+`App`, `App.Tests`, `E2E.Tests`.
+
+## Acceptance criteria
+- [ ] A second instance exits immediately; the first keeps running.
+- [ ] Cold start < 1.5 s on the dev machine (value recorded).
+- [ ] Empty packs folder → app runs `Degraded`, typing unaffected (E2E).
+- [ ] Invalid `thresholds.json` → `Degraded`, typing unaffected.
+- [ ] Process killed → no hook remains (OS cleanup), restart works.
+- [ ] Privacy sentinel test green.
+- [ ] No tracer-only code remains (search documented in the report).
+
+## Test plan
+`App.Tests` (composition, failure injection), `E2E.Tests` `RequiresDesktop` (startup, privacy sentinel, degraded paths); measurements.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: run and green (no engine change expected)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (RISKS R18, ticket status, ROADMAP board); commit message references `#090`
+- [ ] Report: what was done, test counts, cold start, deferred items, open questions

@@ -1,0 +1,48 @@
+# 027 — Undo window [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | S |
+| Status | Todo |
+| Blocked by | 026 |
+| Blocks | 032, 060, 074 |
+
+## Goal
+Backspace right after an automatic correction undoes it, exactly as ADR-0025 defines, and teaches an exception.
+
+## Scope
+**In**
+- Open the undo window only after an automatic correction whose boundary was Space; publish "undo pending" via `SetArming`.
+- `UndoRequested` within 3 s → plan restoring as-typed text + Space; restore the previous layout; add an exception (K with Shift/Caps ignored, from → to, source `undo`) through `IUserStore`.
+- Close on any non-modifier key other than Backspace, any buffer reset trigger, or the 3 s timeout; modifier-only presses do not close it.
+- No undo window after Enter or Tab.
+
+**Out:** platform-side Backspace swallowing (012/074); persistence (060).
+
+## References
+ARCHITECTURE §5.6; ADR-0014, ADR-0025; CONTEXT: undo, undo window, exception.
+
+## Projects and interfaces
+`Core` (undo state machine), `Core.Tests` on `Platform.Fake`.
+
+## Acceptance criteria
+- [ ] `ghbdtn␣` corrected, then Backspace within 3 s → surface `ghbdtn␣`, previous layout restored, exception recorded.
+- [ ] Afterwards `ghbdtn␣` and `Ghbdtn␣` are not converted (exception honoured); en→uk is unaffected.
+- [ ] Backspace after 3 s of fake time → ordinary Backspace (no undo, no exception).
+- [ ] Shift pressed and released before Backspace → still undo; a letter key before Backspace → no undo.
+- [ ] Correction with an Enter or Tab boundary → no undo window ("undo pending" never published).
+
+## Test plan
+Replayed streams with fake time on the fake platform; golden pairs above.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#027`
+- [ ] Report: what was done, test counts, deferred items, open questions

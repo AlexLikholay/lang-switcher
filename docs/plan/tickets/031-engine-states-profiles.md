@@ -1,0 +1,51 @@
+# 031 — Engine states, app profiles, password policy [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 026 |
+| Blocks | 032, 061, 070, 090, 095 |
+
+## Goal
+The engine state machine and the per-app policy that decides whether the engine may act at all, including the `Unknown` password rule.
+
+## Scope
+**In**
+- States `Active`, `Paused`, `Excluded`, `PasswordField`, `Unsupported`, `Degraded`; transitions from focus snapshots, profiles, elevation, pack load failures and user pause; state-change events (for the tray).
+- `data/profiles/app-profiles.json`: schema, parser, validation; built-in entries: password managers and remote/VM clients `disabled` (ARCHITECTURE §6), Word quirk; recommendations from spike 016 applied.
+- Profile fields `mode`, `verification`, `passwordUnknown` (default `block`), quirks; resolution by process name (case-insensitive); user overrides merge on top.
+- `PasswordStatus.Unknown` → `NoAction(PasswordUnknown)` unless `passwordUnknown: allow`.
+- Arming published per state (only `Active` arms).
+- Content-free diagnostics counters (enums/numbers only).
+
+**Out:** platform detection of these facts (070); profile editor (095).
+
+## References
+ARCHITECTURE §4.2, §6, §9; ADR-0008, ADR-0010, ADR-0011, ADR-0024; CONTEXT: app profile, focus context, password status.
+
+## Projects and interfaces
+`Core` (state machine, profile model and resolver), `data/profiles/app-profiles.json`, `Core.Tests`.
+
+## Acceptance criteria
+- [ ] State-transition table fully tested (every state × every event).
+- [ ] `keepassxc.exe`, `1password.exe`, `mstsc.exe`, `vmconnect.exe` → `Excluded`; elevated foreground → `Unsupported`.
+- [ ] Missing pack for a language → `Degraded` for that language: no automatic correction to/from it, manual conversion still works.
+- [ ] `Unknown` password status → no conversion and reason `PasswordUnknown`; with a profile `passwordUnknown: allow` → converts.
+- [ ] Invalid profiles file → built-in defaults used and a diagnostic raised; no crash.
+- [ ] `IDiagnosticsSink` receives no strings derived from tokens (compile-time: API has none).
+
+## Test plan
+Unit tests (state machine, profile parsing/resolution) and fake-platform streams per state. Golden forbidden cases: password field, `Unknown` field, excluded app.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#031`
+- [ ] Report: what was done, test counts, deferred items, open questions

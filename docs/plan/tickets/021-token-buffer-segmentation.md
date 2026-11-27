@@ -1,0 +1,51 @@
+# 021 — Token buffer, reset triggers, segmentation [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 014, 020 |
+| Blocks | 022, 023 |
+
+## Goal
+The full token-buffer semantics of CONTEXT and the ambiguous-edge-key segmentation of ADR-0003/ADR-0022.
+
+## Scope
+**In**
+- Append/pop; every buffer reset trigger (mouse down, focus change, navigation keys, Delete, Escape, Ctrl/Alt/Win chords, user layout switch, foreign injected input); modifier-only presses are not triggers (ADR-0021).
+- Previous token retained (for the pair rule) with its boundary kind.
+- Focus not yet classified ⇒ nothing buffered and the current token is marked incomplete; password field ⇒ nothing buffered.
+- Dead-key flag ⇒ token not auto-convertible.
+- Segmentation: leading/trailing ambiguous keys as letter or punctuation per candidate layout; inner apostrophe/hyphen per `ILanguageInfo.InWordChars`.
+- Parity: the 012 hook-counter spec table passes against this buffer.
+
+**Out:** filter (022); decisions (023+).
+
+## References
+ARCHITECTURE §5.1, §5.4 step 1; ADR-0003, ADR-0006, ADR-0010, ADR-0021, ADR-0022; CONTEXT: token buffer, buffer reset trigger, ambiguous edge key.
+
+## Projects and interfaces
+`Core` (token buffer, segmenter), `Core.Tests`.
+
+## Acceptance criteria
+- [ ] One test per reset trigger in CONTEXT; a test that Shift, Ctrl or Alt pressed alone does not reset.
+- [ ] `ghbdtn?` in US yields the interpretations core `ghbdtn` + trailing `?` and, for ru, core `привет` + `,`.
+- [ ] `lzre.` in US yields a uk interpretation `дякую` (`.` as the letter ю).
+- [ ] An inner apostrophe stays inside the word for uk (`м'ята` typed in US through the uk apostrophe key per snapshot).
+- [ ] A token containing a dead key is flagged not auto-convertible.
+- [ ] The 012 spec table passes (hook counter and buffer agree).
+
+## Test plan
+Unit tests and replayed keystroke streams through the fake platform. Golden pairs: `ghbdtn? → привет,`, `lzre. → дякую` (segmentation level).
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (CONTEXT if needed, ticket status, ROADMAP board); commit message references `#021`
+- [ ] Report: what was done, test counts, deferred items, open questions

@@ -1,0 +1,49 @@
+# 045 — Source adapters + frequency join [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M3 — Language packs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 043, 044 |
+| Blocks | 046 |
+
+## Goal
+Turn the pinned sources of ARCHITECTURE §7.2 into merged word-form lists with quantized frequency classes for en, ru and uk.
+
+## Scope
+**In**
+- en: SCOWL word lists (size is a builder parameter; the default is documented and may be revisited by 052).
+- ru: OpenCorpora dictionary (XML forms) + Lebedev Hunspell (via 044), merged.
+- uk: Hunspell uk_UA (via 044).
+- Frequencies: OpenSubtitles frequency lists per language; join on normalised forms; quantize to u8 classes (log scale); forms missing from the frequency list get the lowest class (interplay with `minVetoFreq` documented).
+- Normalisation: lower-casing rules, `ё`/`е` (both forms present in the ru lexicon), apostrophe variants for uk.
+- Manifest data per language: script, alphabet, inWordChars, `minVetoFreq` default.
+
+**Out:** CI pack production (046).
+
+## References
+ARCHITECTURE §7.1, §7.2; ADR-0012, ADR-0018.
+
+## Projects and interfaces
+`tools/LangPackBuilder` (adapters), `data/sources/{en,ru,uk}.json`, `tests/LangPackBuilder.Tests`.
+
+## Acceptance criteria
+- [ ] Fixture tests per adapter (tiny sample files in each source format).
+- [ ] Per-language stats report: forms, frequency coverage of the top-50k frequency entries by the lexicon.
+- [ ] Spot list present with sensible classes: `привет`, `привіт`, `дякую`, `люблю`, `п'ять`/`пʼять`, `ещё`/`еще`, `hello`, `don't`.
+- [ ] Licence ledger complete for each language (policy from 043 passes).
+
+## Test plan
+Fixture unit tests; CI run on real sources with the stats report. No golden pairs (real-pack golden pairs run in 050).
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (RISKS R10, ticket status, ROADMAP board); commit message references `#045`
+- [ ] Report: stats, test counts, deferred items, open questions

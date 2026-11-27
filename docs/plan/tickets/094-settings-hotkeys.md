@@ -1,0 +1,46 @@
+# 094 — Settings: hotkeys [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M7 — App, UI, onboarding |
+| Environment | `windows-local` |
+| Size | S |
+| Status | Todo |
+| Blocked by | 074, 093 |
+| Blocks | 097 |
+
+## Goal
+Every hotkey is re-assignable with conflict detection (ADR-0014).
+
+## Scope
+**In**
+- Editor for: manual conversion (default double Right Ctrl; alternatives double Right Shift, Pause), convert selection, pause, add last word (unassigned by default).
+- Key capture via 074's raw capture mode; conflict detection via 074's helper and against our own assignments.
+- Reset to defaults.
+
+**Out:** onboarding (097).
+
+## References
+ARCHITECTURE §5.6, §10; ADR-0014.
+
+## Projects and interfaces
+`App` (hotkey page), `App.Tests`.
+
+## Acceptance criteria
+- [ ] Assigning a chord already used by another of our hotkeys is refused with a message.
+- [ ] A chord registered by another process is reported as a conflict.
+- [ ] A new assignment takes effect immediately (E2E) and persists across restart.
+- [ ] Strings localised.
+
+## Test plan
+`App.Tests`; `RequiresDesktop` E2E for capture and live assignment.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: n/a
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#094`
+- [ ] Report: what was done, test counts, deferred items, open questions

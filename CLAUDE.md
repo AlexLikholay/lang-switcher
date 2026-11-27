@@ -12,7 +12,7 @@ A false positive (changing text the user did not want changed, or converting to 
 ## Hard rules
 - Code, comments, docs, commit messages: English. UI strings: resource files (en/ru/uk).
 - Dependency rules from ARCHITECTURE §3 are mandatory: `Core` has no OS calls and no I/O; no Windows types (HWND, HKL, VK) in `Platform.Abstractions` or `Core`.
-- Never persist or log typed text. No network I/O in Core.
+- Never log typed text. Never persist it, except the user-data records allowed by ADR-0027 (user lexicon entries, exceptions). No network I/O in Core.
 - Changing a decision recorded in an ADR requires a new ADR (`docs/adr/NNNN-*.md`, status, context, decision, consequences) — propose it, do not just change code.
 - Never delete, skip or weaken a test, and never loosen thresholds or CI gates, to make something pass. If a test seems wrong, stop and explain.
 - If the docs are ambiguous or contradict each other, stop and ask instead of guessing.
@@ -31,6 +31,7 @@ A false positive (changing text the user did not want changed, or converting to 
 - Build: `dotnet build -warnaserror`
 - Test: `dotnet test`
 - Core/LanguagePacks/UserData tests run on any OS; `Platform.Windows` tests require Windows.
+- On non-Windows hosts the Windows-only test projects are not run (ADR-0020). Tests with the `RequiresDesktop` trait install global hooks and inject real input: run them on Windows in an unlocked session and do not touch the keyboard or mouse while they run. They are mandatory for `[win]` tickets.
 
 ## Context hygiene
 One ticket per session where possible. If a ticket is too big for one session, split it and update the plan before continuing.

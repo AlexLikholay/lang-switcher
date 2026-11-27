@@ -1,0 +1,48 @@
+# 104 — v1 release readiness [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M8 — Packaging, signing, release |
+| Environment | `windows-local` (manual checks in real applications) |
+| Size | S |
+| Status | Todo |
+| Blocked by | 054, 092, 095, 096, 098, 101, 102 |
+| Blocks | 103 |
+
+## Goal
+A final, evidence-based go/no-go for the first public release.
+
+## Scope
+**In** — checklist with evidence links:
+- All CI gates green on the release commit; EvalHarness report attached.
+- Real-app matrix (098) re-run on the release candidate.
+- Privacy audit: sentinel test (090) green on the installed build; manual review of the logs folder after a day of use; no network traffic with the update check off (verified with a network monitor).
+- Performance budgets re-measured on the reference machine (memory, cold start, hook and decision latency).
+- Licences: human task H5 (Lebedev) resolved, or the ru pack ships without that source; pack licences in About; third-party notices complete.
+- Docs: README status and usage, ARCHITECTURE current, all ADRs indexed, release notes.
+
+**Out:** signing (103, after the first release).
+
+## References
+ARCHITECTURE §2, §9, §11, §14; ADR-0011, ADR-0015, ADR-0017, ADR-0018, ADR-0023, ADR-0027.
+
+## Projects and interfaces
+`docs/release/v1-readiness.md`.
+
+## Acceptance criteria
+- [ ] Every checklist item has evidence (link, report, measurement) in `docs/release/v1-readiness.md`.
+- [ ] Any failed item blocks the release and has a ticket.
+- [ ] The user explicitly approves the go decision (recorded).
+
+## Test plan
+Re-run of automated suites and gates on the release candidate; manual protocols referenced above.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, checklist listed, task list created
+- [ ] Automated suites re-run first; failures investigated before anything else
+- [ ] Smallest fixes only (each via its own ticket if non-trivial)
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [ ] EvalHarness gates: run on the release candidate and green
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md
+- [ ] Docs updated (readiness report, README, ticket status, ROADMAP board); commit message references `#104`
+- [ ] Report: go/no-go with evidence, open questions

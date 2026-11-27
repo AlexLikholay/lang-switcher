@@ -1,0 +1,50 @@
+# 020 — Fake platform [cloud]
+
+| Field | Value |
+|---|---|
+| Milestone | M2 — Core on the fake platform + golden pairs |
+| Environment | `cloud` |
+| Size | M |
+| Status | Todo |
+| Blocked by | 004, 010, 014 |
+| Blocks | 021, 026, 050 |
+
+## Goal
+`LangSwitcher.Platform.Fake` lets the real engine run end-to-end on Linux: scripted input, simulated gate, a text surface that applies corrections, and deterministic time.
+
+## Scope
+**In**
+- `FakeKeyboardSource`: scripted `InputEvent`s; simulates arming, hold, replay and the 150 ms watchdog on a `FakeTimeProvider`.
+- `FakeLayoutService` (from snapshots; switch latency and failure configurable; user-initiated changes scriptable).
+- `FakeFocusContextProvider`, `FakeTextVerifier` (Ok / Mismatch / Unavailable / delay), `FakeTextInjector`, `FakeSelectionReader`, `FakeClipboardBridge`.
+- `FakeTextSurface`: text, caret, selection; applies `ReplacementPlan`s and typed keys; optional app-side "autocorrect" hook for mismatch tests.
+- `KeystrokeScript` builder: `Type("ghbdtn ", layout)` via the inverse layout map, `Press(KeyKind…)`, `Click()`, `Wait(ms)`, `SwitchLayout(…)`.
+- `Microsoft.Extensions.TimeProvider.Testing` (MIT) for fake time.
+
+**Out:** engine logic.
+
+## References
+ARCHITECTURE §11.3, §15; ADR-0020, ADR-0021; CONTEXT: fake platform.
+
+## Projects and interfaces
+`src/LangSwitcher.Platform.Fake`, `tests/LangSwitcher.Platform.Fake.Tests`.
+
+## Acceptance criteria
+- [ ] Property test: for every printable character of the en/ru/uk snapshots, `Type(c)` then `Render` returns `c`.
+- [ ] Applying the plan (6 backspaces, `привет`, Space) to a surface containing `ghbdtn` yields `привет `.
+- [ ] Gate simulation: keys typed during a hold are delivered after `OpenGate`, in order; with no `OpenGate`, the watchdog fires after 150 ms of fake time.
+- [ ] The 014 tracer slice runs through the fake platform: `ghbdtn␣` → surface `привет␣`.
+- [ ] Architecture rule "App does not reference Platform.Fake" still green.
+
+## Test plan
+Unit and property tests of each fake; the tracer slice as an end-to-end smoke test. Golden pair: `ghbdtn → привет`.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#020`
+- [ ] Report: what was done, test counts, deferred items, open questions
