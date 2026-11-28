@@ -16,9 +16,9 @@ Hold-and-replay at hook level (ADR-0008) with gate arming and an epoch (ADR-0021
 **In**
 - `SetArming(armed, undoPending)`; hook-side printable-key counter that mirrors the buffer reset rules (spec table written in this ticket, reused by 021).
 - Armed boundary with ≥ 3 printable keys: swallow its key-down (and matching key-up), close the gate, queue later physical keys (incl. auto-repeat).
-- `OpenGate(release)`: replay queued keys as scan codes (`KEYEVENTF_SCANCODE`) with the replay marker; bump the epoch.
+- `OpenGate(release)`: replay the closing key first if `release.ReplayClosingKey`, then the queued keys as scan codes (`KEYEVENTF_SCANCODE`) with the replay marker; bump the epoch; a stale epoch does nothing (contract of 004).
 - Gate watchdog: not reopened within 150 ms → replay held keys unchanged (boundary first), bump the epoch, emit a `GateForceOpened` event.
-- Undo pending: swallow the next Backspace and emit `UndoRequested`.
+- Undo pending: swallow the next Backspace and emit `UndoRequested`. Per the 004 contract the Backspace closes the gate like a boundary (`UndoRequested` carries its epoch), so keys typed during the undo are queued.
 
 **Out:** decisions (014/026), injection (013), hotkey swallowing (074).
 

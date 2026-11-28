@@ -8,10 +8,13 @@ The shared vocabulary of Lang Switcher. Code, docs, tests and issues use these t
 | **Key sequence** | An ordered list of keystrokes that make up one token. The unit of conversion. Stored in the **token buffer**. |
 | **Token buffer** | In-memory buffer holding the key sequence of the token currently being typed (plus the previous token, for the short-word rule). Cleared on any **buffer reset trigger**. Never persisted. |
 | **Buffer reset trigger** | An event after which the buffer no longer reliably reflects text before the caret: mouse button down, focus change, navigation keys (arrows, Home/End, PgUp/PgDn), Delete, Escape, Ctrl/Alt/Win shortcuts, user layout switch, foreign injected input. Modifier-only presses are not triggers (ADR-0021). |
+| **Foreign input** | Injected input that is not our own (other tools, text expanders). A buffer reset trigger; the platform reports only that it happened, never its content. |
 | **Word boundary** | Space, Enter or Tab. The only keys that trigger a **decision**. They produce the same meaning in every layout. |
 | **Ambiguous edge key** | A key at the start/end of a token that is punctuation in one layout and a letter in another (`, . ; ' [ ] \``  ↔ б ю ж э/є х ъ/ї ё/ʼ). Evaluated in both interpretations. |
+| **In-word character** | A non-letter character that a language pack's manifest allows inside a word (`uk`: `'`, `ʼ`; `en`: `'`; all: `-`). Together with the pack's alphabet it defines what counts as a letter for that language (ADR-0022). |
 | **Layout** | A Windows keyboard layout (HKL) installed on the system, abstracted as `LayoutId`. Each layout maps to one **language** (BCP-47, e.g. `en`, `ru`, `uk`). |
-| **Layout map** | Table `(scan code, modifier state) → character(s)` for one layout, built at runtime from the OS (`ToUnicodeEx`), never hard-coded. |
+| **Layout map** | Table `(scan code, modifier state) → character(s)` for one layout, built at runtime from the OS (`ToUnicodeEx`), never hard-coded. Only Shift, AltGr and Caps Lock take part in the lookup; with Ctrl, Alt or Win held a key renders nothing. |
+| **Dead key** | A key that produces no character by itself but changes the next one (e.g. an accent). Flagged as such in the layout map; tokens containing dead keys are not auto-converted in v1 (ADR-0003). |
 | **Layout-map snapshot** | A layout map captured from Windows by `tools/LayoutMapDump` into `data/layouts/<KLID>.json`. Used only by tests and tools on any OS; the product never reads snapshots (ADR-0020). |
 | **Script** | The writing system of a language pack (manifest `script`, e.g. Latin, Cyrillic). Candidates sharing a script go through the same-script tie-break (ADR-0026). |
 | **Render** | Turning a key sequence into a string through a layout map. `Render(K, L)`. |
@@ -28,12 +31,15 @@ The shared vocabulary of Lang Switcher. Code, docs, tests and issues use these t
 | **Decision** | Output of the decision policy for a token: `NoAction(reason)` or `Convert(target layout, replacement text)`. |
 | **Correction** | A decision of type Convert that was actually applied to the text. |
 | **Replacement plan** | Concrete instructions to the injector: number of backspaces, text to type, boundary key to re-emit, layout to switch to, expected text for verification. |
-| **Input gate** | Hook-level mechanism that swallows physical keystrokes while a correction is being applied and replays them afterwards (hold-and-replay). |
+| **Input gate** | Hook-level mechanism that swallows physical keystrokes while a correction is being applied and replays them afterwards (hold-and-replay). It closes on a **closing key**, queues the physical keys that follow (the engine sees them at once; the target only when the gate opens) and opens when the engine releases it or the gate watchdog force-opens it after 150 ms. |
+| **Closing key** | The key that closed the input gate: an armed boundary key, or the Backspace of an undo request. Replayed when the gate opens, unless the correction or undo already re-emitted or consumed it. |
+| **Gate epoch** | Identifier of one closing of the input gate, issued by the keyboard source with the closing key and handed back by the engine to open the gate and to inject under it. Once the watchdog has force-opened that closing the epoch is stale: releasing it does nothing and an injection under it is refused (`GateTimeout`, ADR-0021). |
 | **Gate arming** | The engine's signal to the hook that a boundary may be held: engine `Active`, focus classified, not a password field, and ≥ 3 printable keys since the last reset. An unarmed boundary passes through untouched (ADR-0021). |
 | **Verification** | Reading text before the caret via UI Automation before replacing, to confirm it matches the as-typed text. |
 | **Verified / unverified path** | Whether verification was possible for this focus. The unverified path uses the stricter threshold set of the app profile. |
 | **App profile** | Per-process policy: `normal`, `strict`, `disabled`, plus app-specific quirks (e.g. Word autocorrect). Built-in list, user-editable. |
 | **Focus context** | Identity and properties of the currently focused input: `FocusContextId` (window + UIA element where available), process, password status, elevation, capabilities (can read text, can read selection). |
+| **Focus snapshot** | The platform's report of the focus context at one moment (`FocusSnapshot`). Its default value is the most restrictive one: no identity, password status `Unknown`, no capabilities; it stands for a focus that is not classified yet. |
 | **Password status** | `Password`, `NotPassword` (positive evidence only) or `Unknown`. `Unknown` blocks automatic correction unless the app profile allows it (ADR-0024). |
 | **Context history** | Per focus context ring buffer of the **languages** (not the words) of the last 5–10 tokens. Expires after 10 min of inactivity. |
 | **Last manual layout (per script)** | For each script, the layout the user most recently switched to by themselves (v1: the Cyrillic layout, ru or uk). Global, in-memory, survives focus changes, not app restarts. Used by the same-script tie-break (ADR-0026). Formerly "last manual Cyrillic layout". |
@@ -50,6 +56,7 @@ The shared vocabulary of Lang Switcher. Code, docs, tests and issues use these t
 | **Lexicon** | The FST of all word forms of a language with quantized frequencies, inside a language pack. |
 | **Character model** | Character n-gram language model inside a language pack; used as supporting signal and for vetoes, not as a sole basis for conversion in v1. |
 | **Correction journal** | In-memory list of the last 20 corrections with undo (only when verified, ADR-0028) / "never like this" actions. Never persisted. |
+| **Content-free diagnostics** | What any component may report about itself: counts of events named by enum values, and durations, through `IDiagnosticsSink`. Never strings, never typed content (ADR-0011). |
 | **False positive (FP)** | Any change the user did not want: converting correct text, or converting to the wrong language (e.g. ru instead of uk). The primary quality metric. |
 | **Wrong-language rate** | Conversions to the wrong language per word of broken corpora; the FP measure on broken text (ADR-0023). |
 | **Correctable token** | A wrong-layout token the v1 policy can fix: rendered length ≥ 3, true rendering in the target lexicon, as-typed rendering not a valid source word, passes the token filter, no dead keys (ADR-0023). |

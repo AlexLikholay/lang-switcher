@@ -72,7 +72,7 @@ internal static class ApiRules
 
     /// <summary>
     /// Every BCL channel that could carry typed text out of Core: console, trace listeners, event sources, metrics and
-    /// activities. Core reports diagnostics only through its IDiagnosticsSink port (ticket 004; ADR-0011).
+    /// activities. Core reports diagnostics only through the IDiagnosticsSink port of Platform.Abstractions (ticket 004; ADR-0011).
     /// </summary>
     private static readonly string[] _outputTypes =
     [

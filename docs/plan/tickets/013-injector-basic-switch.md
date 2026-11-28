@@ -14,7 +14,7 @@ Apply a `ReplacementPlan` atomically with `SendInput`, and switch the foreground
 
 ## Scope
 **In**
-- `ITextInjector.ApplyAsync`: one `SendInput` call with N × Backspace, the target text via `KEYEVENTF_UNICODE` (surrogate pairs handled), then the boundary re-emitted as a real key (Space/Enter/Tab); every event carries the correction marker; result reports inserted vs requested events.
+- `ITextInjector.ApplyAsync`: one `SendInput` call with N × Backspace, the target text via `KEYEVENTF_UNICODE` (surrogate pairs handled), then the boundary re-emitted as a real key (Space/Enter/Tab); every event carries the correction marker; result reports inserted vs requested events. With a `heldGate` epoch the batch is sent only while that closing is still held, checked atomically against the gate watchdog; a stale epoch sends nothing and returns `GateTimeout` (contract of 004, ADR-0021).
 - `ILayoutService.SwitchToAsync`: `PostMessage(WM_INPUTLANGCHANGEREQUEST)` to the foreground window; poll `GetKeyboardLayout` of the foreground thread until confirmed or timeout (≤ 50 ms); returns `false` on timeout, never throws; reads the "different input method for each app window" setting and documents behaviour for both values.
 
 **Out:** fallback hotkey emulation (017/077); user-switch detection and list changes (073).
