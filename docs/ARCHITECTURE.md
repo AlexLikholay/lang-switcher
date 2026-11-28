@@ -311,7 +311,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 
 - Core performs **no network I/O**. The only networked component is an isolated update checker (off by default for downloading; may only check for new versions when the user allows).
 - Typed text is never written to logs, and never to disk except as the user-data records allowed by ADR-0027 (user lexicon entries, exceptions). The correction journal (20 entries) lives in memory only.
-- Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls).
+- Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls). Core and the platform adapters report them through `IDiagnosticsSink` (Platform.Abstractions), which accepts enums and durations only, never strings (ticket 004).
 - Debug mode with token contents is **out of v1** (ADR-0027).
 - Crashes: the process is excluded from Windows Error Reporting (no memory dumps); unhandled exceptions are logged content-free — type and stack trace, never the message (ADR-0029).
 
@@ -382,46 +382,95 @@ A future `Platform.MacOS` would implement the same ports with: CGEventTap (Input
 
 ---
 
-## 15. Port interfaces (sketch)
+## 15. Port interfaces
+
+Defined by ticket 004; the code is the reference (every public member is XML-documented). Summary:
 
 ```csharp
-// LangSwitcher.Platform.Abstractions
-public readonly record struct LayoutId(string Value);          // opaque, OS-neutral
-public readonly record struct FocusContextId(string Value);
-public readonly record struct Keystroke(ScanCode Code, KeyKind Kind, ModifierState Mods,
-                                        KeyDirection Direction, long TimestampMs); // ScanCode incl. extended flag; no VK (ADR-0021)
-public enum PasswordStatus { Password, NotPassword, Unknown }                     // ADR-0024
+// LangSwitcher.Platform.Abstractions — primitives
+public readonly record struct LayoutId(string Value);          // opaque, OS-neutral; default = no layout
+public readonly record struct FocusContextId(string Value);    // default = no focus
+public readonly record struct ScanCode(byte MakeCode, bool IsExtended); // Value: 0xE0xx when extended (Right Ctrl = E0 1D)
+public enum KeyKind { Other, Printable, Space, Enter, Tab, Backspace, Navigation, Delete, Escape,
+                      LeftShift, RightShift, LeftCtrl, RightCtrl, LeftAlt, RightAlt, LeftWin, RightWin, CapsLock,
+                      Function }                                   // ADR-0021 groups flattened; IsBoundary(), IsModifier()
+[Flags] public enum ModifierState { None, Shift, Ctrl, Alt, AltGr, Win, CapsLock }
+public readonly record struct Keystroke(ScanCode Code, KeyKind Kind, ModifierState Modifiers,
+                                        KeyDirection Direction, long TimestampMs); // no VK (ADR-0021)
+public enum BoundaryKind { None, Space, Enter, Tab }
+public sealed class LayoutMap { LayoutMapEntry? Lookup(ScanCode code, ModifierState modifiers); }
+                                                               // entry: Text + IsDeadKey; only Shift/AltGr/CapsLock take part
+public sealed class LayoutInfo(LayoutId Id, string Language, LayoutMap Map); // Language: BCP-47 of the pack (en, ru, uk)
+public enum PasswordStatus { Unknown = 0, NotPassword, Password }             // ADR-0024; Unknown is the default
+public readonly record struct FocusSnapshot(FocusContextId Id, string ProcessName, PasswordStatus PasswordStatus,
+                                            bool IsElevated, bool CanReadText, bool CanReadSelection);
+                                                               // default = not classified yet, most restrictive
+public readonly record struct GateEpoch(long Value);          // one closing of the input gate
+public readonly record struct GateArming(bool IsArmed, bool IsUndoPending);
+public readonly record struct GateRelease(GateEpoch Epoch, bool ReplayClosingKey, LayoutId? Layout);
+public sealed record ReplacementPlan(int Backspaces, string Text, BoundaryKind Boundary,
+                                     LayoutId? TargetLayout, string ExpectedText); // validated; ToString content-free
+public readonly record struct InjectionResult(InjectionStatus Status, int RequestedEvents, int InsertedEvents);
+                                                               // NotInserted | Applied | Partial | GateTimeout
+public enum VerifyResult { Unavailable = 0, Ok, Mismatch }
+public abstract record InputEvent;                             // closed family:
+//   KeystrokeEvent(Keystroke)                  passed through, or queued while the gate is closed
+//   BoundaryHeld(Keystroke, GateEpoch)         armed boundary held; the gate is closed at the epoch
+//   UndoRequested(Keystroke, GateEpoch)        Backspace held while undo was pending (ADR-0025)
+//   MouseDown, ForeignInput                    buffer reset triggers, content-free
+//   LayoutChanged(LayoutId, bool IsUserInitiated)
+//   GateForceOpened(GateEpoch)                 watchdog replayed everything; the epoch is stale
 
+// LangSwitcher.Platform.Abstractions — ports
 public interface IKeyboardSource {            // hook + gate
-    IAsyncEnumerable<InputEvent> Events { get; }  // keystrokes, boundaries, mouse-down, foreign input
+    IAsyncEnumerable<InputEvent> Events { get; }
     void SetArming(GateArming arming);            // armed / undo pending (ADR-0021)
-    void OpenGate(GateRelease release);           // replay held keys, optionally under a new layout
+    void OpenGate(GateRelease release);           // closing key (if asked), then queued keys as scan codes
 }
 public interface ILayoutService {
-    IReadOnlyList<LayoutInfo> Installed { get; }  // LayoutId, language (BCP-47), LayoutMap
+    IReadOnlyList<LayoutInfo> Installed { get; }  // immutable snapshot, replaced on change
     LayoutId Current { get; }
     Task<bool> SwitchToAsync(LayoutId target, TimeSpan confirmTimeout);
-    event EventHandler<LayoutChanged> Changed;    // IsUserInitiated
+    event EventHandler<LayoutChanged>? Changed;
 }
 public interface IFocusContextProvider {
     FocusSnapshot Current { get; }
-    event EventHandler<FocusSnapshot> Changed;
+    event EventHandler<FocusSnapshot>? Changed;
 }
 public interface ITextVerifier {
-    Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout); // Ok | Mismatch | Unavailable
+    Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout);
 }
 public interface ISelectionReader { Task<string?> GetSelectionAsync(TimeSpan timeout); }
-public interface ITextInjector  { Task<InjectionResult> ApplyAsync(ReplacementPlan plan); }
-public interface IClipboardBridge { /* explicit selection hotkey */ }
+public interface ITextInjector {                  // one atomic batch; a stale epoch => GateTimeout, nothing sent
+    Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate);
+}
+public interface IClipboardBridge { Task<string?> CopySelectionAsync(TimeSpan timeout); } // restores the clipboard
+public interface IDiagnosticsSink {               // content-free: enums and durations, no strings (ADR-0011)
+    void Count<TEvent>(TEvent diagnostic) where TEvent : struct, Enum;
+    void RecordDuration<TMetric>(TMetric metric, TimeSpan duration) where TMetric : struct, Enum;
+}
 // phase 2
 public interface ICaretLocator { Task<CaretRect?> GetAsync(TimeSpan timeout); }
 public interface IOverlayPresenter { void Show(string ghostText, CaretRect at); void Hide(); }
 
-// LangSwitcher.Core (data ports)
-public interface ILexiconProvider { ILexicon? For(string language); }
-public interface ILexicon { bool TryGetFrequency(ReadOnlySpan<char> word, out byte freqClass); }
-public interface ICharModel { double LogProb(ReadOnlySpan<char> word); }
-public interface IUserStore { /* lexicon, exceptions, learning counters */ }
+// LangSwitcher.Core (data ports); time comes from the BCL TimeProvider
+public interface ILexiconProvider {
+    ILanguageInfo? LanguageInfoFor(string language);
+    ILexicon? LexiconFor(string language);
+    ICharModel? CharModelFor(string language);
+}
+public interface ILanguageInfo { string Language; string Script; IReadOnlySet<char> Alphabet;
+                                 IReadOnlySet<char> InWordChars; byte MinVetoFreq; }
+public interface ILexicon { bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequencyClass); }
+public interface ICharModel { double LogProb(ReadOnlySpan<char> word); }   // natural log, not length-normalised
+public interface IUserStore {                     // synchronous in-memory reads; writes persisted in the background
+    bool ContainsWord(string language, ReadOnlySpan<char> word);
+    bool HasException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage); // Shift/Caps ignored
+    void AddWord(string language, string word, UserLexiconSource source);       // Manual | Learned
+    void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage,
+                      ExceptionSource source);                                   // Manual | Undo
+}
+public interface ISuggestionProvider { string? PredictNextWord(string language, IReadOnlyList<string> previousWords); } // phase 2
 ```
 
 ---
