@@ -29,6 +29,7 @@ Status: **Open** · 2026-11-27. Each risk names the ticket(s) that retire it and
 | R21 | **Current layout without a pack** (IME, Dvorak, other languages) → engine must stay silent. | M | L | 023, 031, 032 | Golden case: current layout with no pack → no action | Open |
 | R22 | **Noisy perf gate** on shared CI runners tempts loosening the gate. | M | M | 053, 054 | Variance of repeated clean runs below the 20 % threshold (053) | Open |
 | R23 | **Cloud sessions cannot reach the SDK or data hosts.** | M | M | H3, 043, 051 | Hosts listed (043, 051); first cloud ticket builds; first pack build succeeds (046) | Open |
+| R24 | **A pending dead key corrupts layout maps** (found in 010). Windows keeps a dead key that was pressed but not completed for the whole session, and `ToUnicodeEx` reads it even with flag `0x4`; a map built at that moment has it combined into its entries (`é` for `e`), which breaks the veto and could convert correct text. | H | L | 010 | Space must type a space in a layout before and after its map is built, else the layout gets an empty map (engine silent for it) and LayoutMapDump fails; `RequiresDesktop` test with a real pending dead key (010). Rebuilding such a map later: 073 | Retired (010) |
 
 ## Measurements log
 
@@ -36,4 +37,5 @@ Tickets append measured values here (date, ticket, metric, value, machine).
 
 | Date | Ticket | Metric | Value | Machine |
 |---|---|---|---|---|
-| — | — | — | — | — |
+| 2026-11-29 | 010 | Building `WindowsLayoutService.Installed` (4 installed layouts, 894 map entries) | first 46 ms (JIT, registry); then median 6.7 ms, max 8.0 ms over 30 builds | Dev machine, Windows 11 26H2 build 10.0.26300.9974, x64 |
+| 2026-11-29 | 010 | Entries per layout map | US 192, Russian 194, Ukrainian 196, Ukrainian (Enhanced) 196, Russian (Typewriter) 194 | Same |
