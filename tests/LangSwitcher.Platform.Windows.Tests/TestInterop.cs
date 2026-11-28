@@ -1,0 +1,141 @@
+using System.Runtime.InteropServices;
+
+[assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
+
+namespace LangSwitcher.Platform.Windows.Tests;
+
+/// <summary>The Win32 functions only the tests call: input injection and the test window (ticket 011).</summary>
+internal static unsafe partial class TestInterop
+{
+    /// <summary><c>INPUT_KEYBOARD</c>.</summary>
+    internal const uint InputKeyboard = 1;
+
+    /// <summary><c>KEYEVENTF_EXTENDEDKEY</c>: the scan code has the E0 prefix.</summary>
+    internal const uint KeyEventExtendedKey = 0x0001;
+
+    /// <summary><c>KEYEVENTF_KEYUP</c>.</summary>
+    internal const uint KeyEventKeyUp = 0x0002;
+
+    /// <summary><c>KEYEVENTF_SCANCODE</c>: the key is given by its scan code, as a keyboard sends it.</summary>
+    internal const uint KeyEventScanCode = 0x0008;
+
+    internal const uint WindowMessageDestroy = 0x0002;
+    internal const uint WindowMessageClose = 0x0010;
+    internal const uint WindowMessageKeyDown = 0x0100;
+    internal const uint WindowMessageKeyUp = 0x0101;
+    internal const uint WindowMessageChar = 0x0102;
+    internal const uint WindowMessageSysKeyDown = 0x0104;
+    internal const uint WindowMessageSysKeyUp = 0x0105;
+    internal const uint WindowMessageApp = 0x8000;
+
+    /// <summary><c>WS_OVERLAPPEDWINDOW | WS_VISIBLE</c>.</summary>
+    internal const uint VisibleOverlappedWindow = 0x10CF0000;
+
+    /// <summary><c>WS_EX_TOPMOST</c>.</summary>
+    internal const uint ExtendedStyleTopmost = 0x00000008;
+
+    /// <summary><c>VK_CAPITAL</c>.</summary>
+    internal const int VirtualKeyCapital = 0x14;
+
+    /// <summary><c>KEYBDINPUT</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct KeyboardInput
+    {
+        internal ushort VirtualKey;
+        internal ushort ScanCode;
+        internal uint Flags;
+        internal uint Time;
+        internal nuint ExtraInfo;
+    }
+
+    /// <summary><c>INPUT</c> for a keyboard event: 40 bytes on 64-bit Windows, sized by its largest member, <c>MOUSEINPUT</c>.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    internal struct Input
+    {
+        [FieldOffset(0)]
+        internal uint Type;
+
+        [FieldOffset(8)]
+        internal KeyboardInput Keyboard;
+    }
+
+    /// <summary><c>WNDCLASSEXW</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct WindowClass
+    {
+        internal uint Size;
+        internal uint Style;
+        internal delegate* unmanaged<nint, uint, nuint, nint, nint> WindowProcedure;
+        internal int ClassExtraBytes;
+        internal int WindowExtraBytes;
+        internal nint Instance;
+        internal nint Icon;
+        internal nint Cursor;
+        internal nint Background;
+        internal char* MenuName;
+        internal char* ClassName;
+        internal nint SmallIcon;
+    }
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial uint SendInput(uint count, Input* inputs, int size);
+
+    [LibraryImport("user32.dll", EntryPoint = "RegisterClassExW", SetLastError = true)]
+    internal static partial ushort RegisterClassEx(WindowClass* windowClass);
+
+    [LibraryImport("user32.dll", EntryPoint = "UnregisterClassW", StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnregisterClass(string className, nint instance);
+
+    [LibraryImport("user32.dll", EntryPoint = "CreateWindowExW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    internal static partial nint CreateWindowEx(
+        uint extendedStyle, string className, string windowName, uint style, int x, int y, int width, int height,
+        nint parent, nint menu, nint instance, nint parameter);
+
+    [LibraryImport("user32.dll", EntryPoint = "DefWindowProcW")]
+    internal static partial nint DefWindowProc(nint window, uint message, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    internal static partial void PostQuitMessage(int exitCode);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostMessage(nint window, uint message, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
+    internal static partial nint SendMessage(nint window, uint message, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool TranslateMessage(NativeMethods.Message* message);
+
+    [LibraryImport("user32.dll", EntryPoint = "DispatchMessageW")]
+    internal static partial nint DispatchMessage(NativeMethods.Message* message);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetForegroundWindow();
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetForegroundWindow(nint window);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool BringWindowToTop(nint window);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint SetFocus(nint window);
+
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetWindowThreadProcessId(nint window, nint processId);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool AttachThreadInput(uint attach, uint attachTo, [MarshalAs(UnmanagedType.Bool)] bool doAttach);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint ActivateKeyboardLayout(nint hkl, uint flags);
+
+    [LibraryImport("user32.dll")]
+    internal static partial short GetKeyState(int virtualKey);
+}

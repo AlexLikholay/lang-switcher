@@ -5,6 +5,8 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Windows-only tests are not test projects on non-Windows hosts (ADR-0020). -->
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
+    <!-- Ticket 011: the test window and SendInput use pointers; [LibraryImport] marshalling code uses them too (SYSLIB1062). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
