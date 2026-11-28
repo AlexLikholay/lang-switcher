@@ -3,10 +3,21 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- The marshalling code that [LibraryImport] generates uses pointers (SYSLIB1062). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\LangSwitcher.Platform.Abstractions\LangSwitcher.Platform.Abstractions.csproj" />
+  </ItemGroup>
+
+  <!--
+    Ticket 010: LayoutMapDump captures snapshots with the internal layout-map builder; the tests drive it directly.
+    The product's public surface stays the port implementations.
+  -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LayoutMapDump" />
+    <InternalsVisibleTo Include="LangSwitcher.Platform.Windows.Tests" />
   </ItemGroup>
 
 </Project>

@@ -194,9 +194,12 @@ sequenceDiagram
 
 ### 5.2 Layout maps (ADR-0003)
 
-- Built at startup and on layout-list change, for every installed HKL: for each scan code in the alphanumeric block × {none, Shift, AltGr, Shift+AltGr} × {Caps off/on} call `ToUnicodeEx` with flag `0x4` (do not change kernel keyboard state; avoids dead-key corruption).
+- Built at startup and on layout-list change, for every installed HKL: for each scan code in the alphanumeric block × {none, Shift, AltGr, Shift+AltGr} × {Caps off/on} call `ToUnicodeEx` with flag `0x4` (do not change kernel keyboard state; avoids dead-key corruption). The block is the 48 keys of the ISO alphanumeric block (ANSI's 47 and OEM_102); a key that types a control character has no entry (ticket 010).
 - Dead keys are recorded as such; tokens containing dead-key sequences are not auto-converted in v1.
-- HKL → language via LANGID → BCP-47 → matching pack. Variants (e.g. "Ukrainian (Enhanced)", "Russian – Typewriter") work automatically.
+- **Pending dead keys (ticket 010).** Windows keeps a dead key that was pressed but not completed for the whole session, and every translation reads it, flag `0x4` included (the flag only keeps a translation from changing it). A map is therefore built only if Space types exactly a space in that layout before and after its keys are translated; otherwise the layout gets an empty map, so it renders nothing and the engine stays silent for it, and LayoutMapDump fails.
+- HKL → language via LANGID → BCP-47 → matching pack. Variants (e.g. "Ukrainian (Enhanced)", "Russian – Typewriter") work automatically. The language is the HKL's input language (its low word): the primary subtag of its locale name (`ru-UA` → `ru`), `und` when Windows cannot name it.
+- **Layout id (ticket 010).** The `LayoutId` of an installed layout is its keyboard's KLID when the keyboard is installed under its own language (the KLID's low word), and Windows' input-profile notation `LANGID:KLID` otherwise (e.g. `2000:00000419`, Russian under Russian (Ukraine)). One keyboard under two languages is two layouts with two ids. `hkl:` and the HKL is used when the KLID of a variant is unknown. The KLID comes from the HKL's high word: the keyboard's language id for a base keyboard, the registry "Layout Id" for a variant (`Fnnn`), the HKL itself for an IME (`E0nn`).
+- **Snapshots for tests and tools:** `tools/LayoutMapDump` writes the maps of chosen keyboards to `data/layouts/<KLID>.json` (format and regeneration in `data/layouts/README.md`), loading a keyboard that is not installed only for the capture (ADR-0020).
 
 ### 5.3 Decision trigger (ADR-0004)
 

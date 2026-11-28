@@ -14,7 +14,7 @@ Complete `ILayoutService` (list changes, user-initiated switch detection, per-ap
 
 ## Scope
 **In**
-- Layout-list change detection → rebuild maps → publish.
+- Layout-list change detection → rebuild maps → publish. A layout whose map 010 left empty because a dead key was pending at build time (ARCHITECTURE §5.2) is rebuilt later too, not only on the next list change.
 - `LayoutChanged` with `IsUserInitiated` (feeds the last manual layout per script; our own `SwitchToAsync` reports `false`).
 - Honour "Let me use a different input method for each app window" as measured in spike 017.
 - Undo/manual paths: restore a previous layout via `SwitchToAsync`.

@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
+    <!-- Live layout maps are written and read back in the snapshot format of Platform.Fake (ticket 010). -->
+    <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
   </ItemGroup>
 
 </Project>

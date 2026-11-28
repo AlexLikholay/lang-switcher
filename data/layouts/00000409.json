@@ -1,0 +1,969 @@
+{
+  "format": 1,
+  "klid": "00000409",
+  "language": "en",
+  "name": "US",
+  "windowsBuild": "10.0.26300.9974",
+  "entries": [
+    {
+      "scanCode": "0x0002",
+      "modifiers": "None",
+      "text": "1"
+    },
+    {
+      "scanCode": "0x0002",
+      "modifiers": "Shift",
+      "text": "!"
+    },
+    {
+      "scanCode": "0x0002",
+      "modifiers": "CapsLock",
+      "text": "1"
+    },
+    {
+      "scanCode": "0x0002",
+      "modifiers": "Shift, CapsLock",
+      "text": "!"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "None",
+      "text": "2"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "Shift",
+      "text": "@"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "CapsLock",
+      "text": "2"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "Shift, CapsLock",
+      "text": "@"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "None",
+      "text": "3"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "Shift",
+      "text": "#"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "CapsLock",
+      "text": "3"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "Shift, CapsLock",
+      "text": "#"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "None",
+      "text": "4"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "Shift",
+      "text": "$"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "CapsLock",
+      "text": "4"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "Shift, CapsLock",
+      "text": "$"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "None",
+      "text": "5"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "Shift",
+      "text": "%"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "CapsLock",
+      "text": "5"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "Shift, CapsLock",
+      "text": "%"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "None",
+      "text": "6"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "Shift",
+      "text": "^"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "CapsLock",
+      "text": "6"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "Shift, CapsLock",
+      "text": "^"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "None",
+      "text": "7"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "Shift",
+      "text": "&"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "CapsLock",
+      "text": "7"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "Shift, CapsLock",
+      "text": "&"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "None",
+      "text": "8"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "Shift",
+      "text": "*"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "CapsLock",
+      "text": "8"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "Shift, CapsLock",
+      "text": "*"
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "None",
+      "text": "9"
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "Shift",
+      "text": "("
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "CapsLock",
+      "text": "9"
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "Shift, CapsLock",
+      "text": "("
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "None",
+      "text": "0"
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "Shift",
+      "text": ")"
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "CapsLock",
+      "text": "0"
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "Shift, CapsLock",
+      "text": ")"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "None",
+      "text": "-"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "Shift",
+      "text": "_"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "CapsLock",
+      "text": "-"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "Shift, CapsLock",
+      "text": "_"
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "None",
+      "text": "="
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "Shift",
+      "text": "+"
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "CapsLock",
+      "text": "="
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "Shift, CapsLock",
+      "text": "+"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "None",
+      "text": "q"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "Shift",
+      "text": "Q"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "CapsLock",
+      "text": "Q"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "Shift, CapsLock",
+      "text": "q"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "None",
+      "text": "w"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "Shift",
+      "text": "W"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "CapsLock",
+      "text": "W"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "Shift, CapsLock",
+      "text": "w"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "None",
+      "text": "e"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "Shift",
+      "text": "E"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "CapsLock",
+      "text": "E"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "Shift, CapsLock",
+      "text": "e"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "None",
+      "text": "r"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "Shift",
+      "text": "R"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "CapsLock",
+      "text": "R"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "Shift, CapsLock",
+      "text": "r"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "None",
+      "text": "t"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "Shift",
+      "text": "T"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "CapsLock",
+      "text": "T"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "Shift, CapsLock",
+      "text": "t"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "None",
+      "text": "y"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "Shift",
+      "text": "Y"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "CapsLock",
+      "text": "Y"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "Shift, CapsLock",
+      "text": "y"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "None",
+      "text": "u"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "Shift",
+      "text": "U"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "CapsLock",
+      "text": "U"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "Shift, CapsLock",
+      "text": "u"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "None",
+      "text": "i"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "Shift",
+      "text": "I"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "CapsLock",
+      "text": "I"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "Shift, CapsLock",
+      "text": "i"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "None",
+      "text": "o"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "Shift",
+      "text": "O"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "CapsLock",
+      "text": "O"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "Shift, CapsLock",
+      "text": "o"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "None",
+      "text": "p"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "Shift",
+      "text": "P"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "CapsLock",
+      "text": "P"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "Shift, CapsLock",
+      "text": "p"
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "None",
+      "text": "["
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "Shift",
+      "text": "{"
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "CapsLock",
+      "text": "["
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "Shift, CapsLock",
+      "text": "{"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "None",
+      "text": "]"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "Shift",
+      "text": "}"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "CapsLock",
+      "text": "]"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "Shift, CapsLock",
+      "text": "}"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "None",
+      "text": "a"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "Shift",
+      "text": "A"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "CapsLock",
+      "text": "A"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "Shift, CapsLock",
+      "text": "a"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "None",
+      "text": "s"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "Shift",
+      "text": "S"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "CapsLock",
+      "text": "S"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "Shift, CapsLock",
+      "text": "s"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "None",
+      "text": "d"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "Shift",
+      "text": "D"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "CapsLock",
+      "text": "D"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "Shift, CapsLock",
+      "text": "d"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "None",
+      "text": "f"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "Shift",
+      "text": "F"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "CapsLock",
+      "text": "F"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "Shift, CapsLock",
+      "text": "f"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "None",
+      "text": "g"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "Shift",
+      "text": "G"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "CapsLock",
+      "text": "G"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "Shift, CapsLock",
+      "text": "g"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "None",
+      "text": "h"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "Shift",
+      "text": "H"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "CapsLock",
+      "text": "H"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "Shift, CapsLock",
+      "text": "h"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "None",
+      "text": "j"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "Shift",
+      "text": "J"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "CapsLock",
+      "text": "J"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "Shift, CapsLock",
+      "text": "j"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "None",
+      "text": "k"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "Shift",
+      "text": "K"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "CapsLock",
+      "text": "K"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "Shift, CapsLock",
+      "text": "k"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "None",
+      "text": "l"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "Shift",
+      "text": "L"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "CapsLock",
+      "text": "L"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "Shift, CapsLock",
+      "text": "l"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "None",
+      "text": ";"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "Shift",
+      "text": ":"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "CapsLock",
+      "text": ";"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "Shift, CapsLock",
+      "text": ":"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "None",
+      "text": "'"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "Shift",
+      "text": "\""
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "CapsLock",
+      "text": "'"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "Shift, CapsLock",
+      "text": "\""
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "None",
+      "text": "`"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "Shift",
+      "text": "~"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "CapsLock",
+      "text": "`"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "Shift, CapsLock",
+      "text": "~"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "None",
+      "text": "\\"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "Shift",
+      "text": "|"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "CapsLock",
+      "text": "\\"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "Shift, CapsLock",
+      "text": "|"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "None",
+      "text": "z"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "Shift",
+      "text": "Z"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "CapsLock",
+      "text": "Z"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "Shift, CapsLock",
+      "text": "z"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "None",
+      "text": "x"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "Shift",
+      "text": "X"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "CapsLock",
+      "text": "X"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "Shift, CapsLock",
+      "text": "x"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "None",
+      "text": "c"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "Shift",
+      "text": "C"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "CapsLock",
+      "text": "C"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "Shift, CapsLock",
+      "text": "c"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "None",
+      "text": "v"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "Shift",
+      "text": "V"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "CapsLock",
+      "text": "V"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "Shift, CapsLock",
+      "text": "v"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "None",
+      "text": "b"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "Shift",
+      "text": "B"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "CapsLock",
+      "text": "B"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "Shift, CapsLock",
+      "text": "b"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "None",
+      "text": "n"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "Shift",
+      "text": "N"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "CapsLock",
+      "text": "N"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "Shift, CapsLock",
+      "text": "n"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "None",
+      "text": "m"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "Shift",
+      "text": "M"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "CapsLock",
+      "text": "M"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "Shift, CapsLock",
+      "text": "m"
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "None",
+      "text": ","
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "Shift",
+      "text": "<"
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "CapsLock",
+      "text": ","
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "Shift, CapsLock",
+      "text": "<"
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "None",
+      "text": "."
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "Shift",
+      "text": ">"
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "CapsLock",
+      "text": "."
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "Shift, CapsLock",
+      "text": ">"
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "None",
+      "text": "/"
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "Shift",
+      "text": "?"
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "CapsLock",
+      "text": "/"
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "Shift, CapsLock",
+      "text": "?"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "None",
+      "text": "\\"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "Shift",
+      "text": "|"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "CapsLock",
+      "text": "\\"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "Shift, CapsLock",
+      "text": "|"
+    }
+  ]
+}

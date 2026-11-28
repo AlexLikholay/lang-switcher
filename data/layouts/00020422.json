@@ -1,0 +1,989 @@
+{
+  "format": 1,
+  "klid": "00020422",
+  "language": "uk",
+  "name": "Ukrainian (Enhanced)",
+  "windowsBuild": "10.0.26300.9974",
+  "entries": [
+    {
+      "scanCode": "0x0002",
+      "modifiers": "None",
+      "text": "1"
+    },
+    {
+      "scanCode": "0x0002",
+      "modifiers": "Shift",
+      "text": "!"
+    },
+    {
+      "scanCode": "0x0002",
+      "modifiers": "CapsLock",
+      "text": "1"
+    },
+    {
+      "scanCode": "0x0002",
+      "modifiers": "Shift, CapsLock",
+      "text": "!"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "None",
+      "text": "2"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "Shift",
+      "text": "\""
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "CapsLock",
+      "text": "2"
+    },
+    {
+      "scanCode": "0x0003",
+      "modifiers": "Shift, CapsLock",
+      "text": "\""
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "None",
+      "text": "3"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "Shift",
+      "text": "№"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "CapsLock",
+      "text": "3"
+    },
+    {
+      "scanCode": "0x0004",
+      "modifiers": "Shift, CapsLock",
+      "text": "№"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "None",
+      "text": "4"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "Shift",
+      "text": ";"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "CapsLock",
+      "text": "4"
+    },
+    {
+      "scanCode": "0x0005",
+      "modifiers": "Shift, CapsLock",
+      "text": ";"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "None",
+      "text": "5"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "Shift",
+      "text": "%"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "CapsLock",
+      "text": "5"
+    },
+    {
+      "scanCode": "0x0006",
+      "modifiers": "Shift, CapsLock",
+      "text": "%"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "None",
+      "text": "6"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "Shift",
+      "text": ":"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "CapsLock",
+      "text": "6"
+    },
+    {
+      "scanCode": "0x0007",
+      "modifiers": "Shift, CapsLock",
+      "text": ":"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "None",
+      "text": "7"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "Shift",
+      "text": "?"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "CapsLock",
+      "text": "7"
+    },
+    {
+      "scanCode": "0x0008",
+      "modifiers": "Shift, CapsLock",
+      "text": "?"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "None",
+      "text": "8"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "Shift",
+      "text": "*"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "CapsLock",
+      "text": "8"
+    },
+    {
+      "scanCode": "0x0009",
+      "modifiers": "Shift, CapsLock",
+      "text": "*"
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "None",
+      "text": "9"
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "Shift",
+      "text": "("
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "CapsLock",
+      "text": "9"
+    },
+    {
+      "scanCode": "0x000A",
+      "modifiers": "Shift, CapsLock",
+      "text": "("
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "None",
+      "text": "0"
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "Shift",
+      "text": ")"
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "CapsLock",
+      "text": "0"
+    },
+    {
+      "scanCode": "0x000B",
+      "modifiers": "Shift, CapsLock",
+      "text": ")"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "None",
+      "text": "-"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "Shift",
+      "text": "_"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "CapsLock",
+      "text": "-"
+    },
+    {
+      "scanCode": "0x000C",
+      "modifiers": "Shift, CapsLock",
+      "text": "_"
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "None",
+      "text": "="
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "Shift",
+      "text": "+"
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "CapsLock",
+      "text": "="
+    },
+    {
+      "scanCode": "0x000D",
+      "modifiers": "Shift, CapsLock",
+      "text": "+"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "None",
+      "text": "й"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "Shift",
+      "text": "Й"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "CapsLock",
+      "text": "Й"
+    },
+    {
+      "scanCode": "0x0010",
+      "modifiers": "Shift, CapsLock",
+      "text": "й"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "None",
+      "text": "ц"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "Shift",
+      "text": "Ц"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "CapsLock",
+      "text": "Ц"
+    },
+    {
+      "scanCode": "0x0011",
+      "modifiers": "Shift, CapsLock",
+      "text": "ц"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "None",
+      "text": "у"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "Shift",
+      "text": "У"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "CapsLock",
+      "text": "У"
+    },
+    {
+      "scanCode": "0x0012",
+      "modifiers": "Shift, CapsLock",
+      "text": "у"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "None",
+      "text": "к"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "Shift",
+      "text": "К"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "CapsLock",
+      "text": "К"
+    },
+    {
+      "scanCode": "0x0013",
+      "modifiers": "Shift, CapsLock",
+      "text": "к"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "None",
+      "text": "е"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "Shift",
+      "text": "Е"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "CapsLock",
+      "text": "Е"
+    },
+    {
+      "scanCode": "0x0014",
+      "modifiers": "Shift, CapsLock",
+      "text": "е"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "None",
+      "text": "н"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "Shift",
+      "text": "Н"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "CapsLock",
+      "text": "Н"
+    },
+    {
+      "scanCode": "0x0015",
+      "modifiers": "Shift, CapsLock",
+      "text": "н"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "None",
+      "text": "г"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "Shift",
+      "text": "Г"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "AltGr",
+      "text": "ґ"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "Shift, AltGr",
+      "text": "Ґ"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "CapsLock",
+      "text": "Г"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "Shift, CapsLock",
+      "text": "г"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "AltGr, CapsLock",
+      "text": "ґ"
+    },
+    {
+      "scanCode": "0x0016",
+      "modifiers": "Shift, AltGr, CapsLock",
+      "text": "Ґ"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "None",
+      "text": "ш"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "Shift",
+      "text": "Ш"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "CapsLock",
+      "text": "Ш"
+    },
+    {
+      "scanCode": "0x0017",
+      "modifiers": "Shift, CapsLock",
+      "text": "ш"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "None",
+      "text": "щ"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "Shift",
+      "text": "Щ"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "CapsLock",
+      "text": "Щ"
+    },
+    {
+      "scanCode": "0x0018",
+      "modifiers": "Shift, CapsLock",
+      "text": "щ"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "None",
+      "text": "з"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "Shift",
+      "text": "З"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "CapsLock",
+      "text": "З"
+    },
+    {
+      "scanCode": "0x0019",
+      "modifiers": "Shift, CapsLock",
+      "text": "з"
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "None",
+      "text": "х"
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "Shift",
+      "text": "Х"
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "CapsLock",
+      "text": "Х"
+    },
+    {
+      "scanCode": "0x001A",
+      "modifiers": "Shift, CapsLock",
+      "text": "х"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "None",
+      "text": "ї"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "Shift",
+      "text": "Ї"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "CapsLock",
+      "text": "Ї"
+    },
+    {
+      "scanCode": "0x001B",
+      "modifiers": "Shift, CapsLock",
+      "text": "ї"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "None",
+      "text": "ф"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "Shift",
+      "text": "Ф"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "CapsLock",
+      "text": "Ф"
+    },
+    {
+      "scanCode": "0x001E",
+      "modifiers": "Shift, CapsLock",
+      "text": "ф"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "None",
+      "text": "і"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "Shift",
+      "text": "І"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "CapsLock",
+      "text": "І"
+    },
+    {
+      "scanCode": "0x001F",
+      "modifiers": "Shift, CapsLock",
+      "text": "і"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "None",
+      "text": "в"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "Shift",
+      "text": "В"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "CapsLock",
+      "text": "В"
+    },
+    {
+      "scanCode": "0x0020",
+      "modifiers": "Shift, CapsLock",
+      "text": "в"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "None",
+      "text": "а"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "Shift",
+      "text": "А"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "CapsLock",
+      "text": "А"
+    },
+    {
+      "scanCode": "0x0021",
+      "modifiers": "Shift, CapsLock",
+      "text": "а"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "None",
+      "text": "п"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "Shift",
+      "text": "П"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "CapsLock",
+      "text": "П"
+    },
+    {
+      "scanCode": "0x0022",
+      "modifiers": "Shift, CapsLock",
+      "text": "п"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "None",
+      "text": "р"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "Shift",
+      "text": "Р"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "CapsLock",
+      "text": "Р"
+    },
+    {
+      "scanCode": "0x0023",
+      "modifiers": "Shift, CapsLock",
+      "text": "р"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "None",
+      "text": "о"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "Shift",
+      "text": "О"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "CapsLock",
+      "text": "О"
+    },
+    {
+      "scanCode": "0x0024",
+      "modifiers": "Shift, CapsLock",
+      "text": "о"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "None",
+      "text": "л"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "Shift",
+      "text": "Л"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "CapsLock",
+      "text": "Л"
+    },
+    {
+      "scanCode": "0x0025",
+      "modifiers": "Shift, CapsLock",
+      "text": "л"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "None",
+      "text": "д"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "Shift",
+      "text": "Д"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "CapsLock",
+      "text": "Д"
+    },
+    {
+      "scanCode": "0x0026",
+      "modifiers": "Shift, CapsLock",
+      "text": "д"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "None",
+      "text": "ж"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "Shift",
+      "text": "Ж"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "CapsLock",
+      "text": "Ж"
+    },
+    {
+      "scanCode": "0x0027",
+      "modifiers": "Shift, CapsLock",
+      "text": "ж"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "None",
+      "text": "є"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "Shift",
+      "text": "Є"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "CapsLock",
+      "text": "Є"
+    },
+    {
+      "scanCode": "0x0028",
+      "modifiers": "Shift, CapsLock",
+      "text": "є"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "None",
+      "text": "'"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "Shift",
+      "text": "₴"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "CapsLock",
+      "text": "'"
+    },
+    {
+      "scanCode": "0x0029",
+      "modifiers": "Shift, CapsLock",
+      "text": "₴"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "None",
+      "text": "\\"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "Shift",
+      "text": "/"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "CapsLock",
+      "text": "\\"
+    },
+    {
+      "scanCode": "0x002B",
+      "modifiers": "Shift, CapsLock",
+      "text": "/"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "None",
+      "text": "я"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "Shift",
+      "text": "Я"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "CapsLock",
+      "text": "Я"
+    },
+    {
+      "scanCode": "0x002C",
+      "modifiers": "Shift, CapsLock",
+      "text": "я"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "None",
+      "text": "ч"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "Shift",
+      "text": "Ч"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "CapsLock",
+      "text": "Ч"
+    },
+    {
+      "scanCode": "0x002D",
+      "modifiers": "Shift, CapsLock",
+      "text": "ч"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "None",
+      "text": "с"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "Shift",
+      "text": "С"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "CapsLock",
+      "text": "С"
+    },
+    {
+      "scanCode": "0x002E",
+      "modifiers": "Shift, CapsLock",
+      "text": "с"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "None",
+      "text": "м"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "Shift",
+      "text": "М"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "CapsLock",
+      "text": "М"
+    },
+    {
+      "scanCode": "0x002F",
+      "modifiers": "Shift, CapsLock",
+      "text": "м"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "None",
+      "text": "и"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "Shift",
+      "text": "И"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "CapsLock",
+      "text": "И"
+    },
+    {
+      "scanCode": "0x0030",
+      "modifiers": "Shift, CapsLock",
+      "text": "и"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "None",
+      "text": "т"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "Shift",
+      "text": "Т"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "CapsLock",
+      "text": "Т"
+    },
+    {
+      "scanCode": "0x0031",
+      "modifiers": "Shift, CapsLock",
+      "text": "т"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "None",
+      "text": "ь"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "Shift",
+      "text": "Ь"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "CapsLock",
+      "text": "Ь"
+    },
+    {
+      "scanCode": "0x0032",
+      "modifiers": "Shift, CapsLock",
+      "text": "ь"
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "None",
+      "text": "б"
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "Shift",
+      "text": "Б"
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "CapsLock",
+      "text": "Б"
+    },
+    {
+      "scanCode": "0x0033",
+      "modifiers": "Shift, CapsLock",
+      "text": "б"
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "None",
+      "text": "ю"
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "Shift",
+      "text": "Ю"
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "CapsLock",
+      "text": "Ю"
+    },
+    {
+      "scanCode": "0x0034",
+      "modifiers": "Shift, CapsLock",
+      "text": "ю"
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "None",
+      "text": "."
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "Shift",
+      "text": ","
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "CapsLock",
+      "text": "."
+    },
+    {
+      "scanCode": "0x0035",
+      "modifiers": "Shift, CapsLock",
+      "text": ","
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "None",
+      "text": "ґ"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "Shift",
+      "text": "Ґ"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "CapsLock",
+      "text": "Ґ"
+    },
+    {
+      "scanCode": "0x0056",
+      "modifiers": "Shift, CapsLock",
+      "text": "ґ"
+    }
+  ]
+}

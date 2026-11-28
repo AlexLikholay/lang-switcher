@@ -8,4 +8,9 @@
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
   </ItemGroup>
 
+  <!-- The committed layout-map snapshots (ticket 010), read by CommittedSnapshotTests from layouts/ next to the tests. -->
+  <ItemGroup>
+    <None Include="..\..\data\layouts\*.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
