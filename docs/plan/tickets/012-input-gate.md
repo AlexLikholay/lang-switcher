@@ -19,6 +19,7 @@ Hold-and-replay at hook level (ADR-0008) with gate arming and an epoch (ADR-0021
 - `OpenGate(release)`: replay the closing key first if `release.ReplayClosingKey`, then the queued keys as scan codes (`KEYEVENTF_SCANCODE`) with the replay marker; bump the epoch; a stale epoch does nothing (contract of 004).
 - Gate watchdog: not reopened within 150 ms → replay held keys unchanged (boundary first), bump the epoch, emit a `GateForceOpened` event.
 - Undo pending: swallow the next Backspace and emit `UndoRequested`. Per the 004 contract the Backspace closes the gate like a boundary (`UndoRequested` carries its epoch), so keys typed during the undo are queued.
+- **From 011:** the classifier takes the modifiers from Windows' key state, which never sees a swallowed key. Keys queued while the gate is closed need modifiers from the state at closing plus the queued modifier keys (Shift, Ctrl, Alt, AltGr, Win, Caps Lock). AltGr's synthetic Left Ctrl (scan code `0x21D`) belongs to its Right Alt: hold and drop it with it, since replaying Right Alt makes Windows send a new one.
 
 **Out:** decisions (014/026), injection (013), hotkey swallowing (074).
 

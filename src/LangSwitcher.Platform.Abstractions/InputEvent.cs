@@ -49,7 +49,10 @@ public sealed record UndoRequested(Keystroke Keystroke, GateEpoch Epoch) : Input
 /// <summary>A mouse button went down (a buffer reset trigger). Movement is never reported.</summary>
 public sealed record MouseDown : InputEvent;
 
-/// <summary>Injected input that is not ours (a buffer reset trigger); its content is not reported.</summary>
+/// <summary>
+/// Injected input that is not ours, or a key the keyboard source failed to classify, which the target got and the
+/// engine did not (a buffer reset trigger); its content is not reported.
+/// </summary>
 public sealed record ForeignInput : InputEvent;
 
 /// <summary>The active layout of the foreground input changed; also raised by <see cref="ILayoutService.Changed"/>.</summary>

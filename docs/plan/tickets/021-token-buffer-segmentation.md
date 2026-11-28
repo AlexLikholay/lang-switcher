@@ -20,6 +20,7 @@ The full token-buffer semantics of CONTEXT and the ambiguous-edge-key segmentati
 - Dead-key flag ⇒ token not auto-convertible.
 - Segmentation: leading/trailing ambiguous keys as letter or punctuation per candidate layout; inner apostrophe/hyphen per `ILanguageInfo.InWordChars`.
 - Parity: the 012 hook-counter spec table passes against this buffer.
+- **From 011:** `KeyKind.Other` keys can type text that no layout map renders (numpad digits and operators with Num Lock on). Unless an `Other` key-down resets the buffer or marks the token unconvertible, the buffer drifts from the text; decide which, with a test.
 
 **Out:** filter (022); decisions (023+).
 
