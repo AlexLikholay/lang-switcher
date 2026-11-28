@@ -37,7 +37,7 @@ All projects are created; none has public API yet.
 - [x] A deliberately introduced compiler warning fails the build (demonstrated, then reverted).
 - [x] Project references match the §3 graph (no extra edges); listed in the report.
 - [x] `.gitignore` contains the project block; `git status` is clean after build + test.
-- [x] Linux behaviour (Windows-only test projects not run) is verified by the CI job of 003; noted in the report as pending until then.
+- [x] Linux behaviour (Windows-only test projects not run) is verified by the CI job of 003; noted in the report as pending until then. Verified by 003's [run 1](https://github.com/AlexLikholay/lang-switcher/actions/runs/46084498749): the Linux job runs 8 of the 11 test projects, the Windows job all 11.
 
 ## Test plan
 - Smoke test per test project.

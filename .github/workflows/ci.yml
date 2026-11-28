@@ -1,0 +1,69 @@
+# Ticket 003: every push and pull request is built and tested on Linux and Windows, with the commands of CLAUDE.md.
+name: CI
+
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+concurrency:
+  # A new push cancels the superseded run of its branch or pull request; every master commit keeps its own run.
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  build-and-test:
+    name: Build and test (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      # Each OS reports its own result: a failure on one must not cancel the other.
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    env:
+      # Packages are restored into the workspace, so the cache holds this solution's packages and nothing the runner image ships.
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build -warnaserror
+
+      # ADR-0020: on Linux the Windows-only test projects (net10.0-windows) are not test projects, so dotnet test does
+      # not run them; on Windows every test project runs.
+      # RequiresDesktop (ADR-0020): tests with this trait install global hooks and inject real input, so they need an
+      # interactive desktop. No test carries the trait yet. Ticket 011 probes whether windows-latest can run them and
+      # records the outcome here: they run, or this step excludes them with a trait filter (--filter) and says why.
+      - name: Test
+        id: test
+        run: dotnet test --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        # Also when tests fail; not when the test step did not run (for example, after a failed build).
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-results-${{ matrix.os }}
+          path: TestResults/
+          if-no-files-found: error
