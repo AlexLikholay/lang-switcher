@@ -15,17 +15,18 @@ internal interface IGateTimer
 }
 
 /// <summary>
-/// The gate watchdog's timer on Windows (ticket 012): a high-resolution waitable timer that the hook thread waits on
-/// together with its messages. Measured on the dev machine: 150 ms fire after 150.1–151.0 ms, where a USER timer
-/// (<c>SetTimer</c>) fires on the 15.6 ms system tick, after 149–168 ms.
+/// A one-shot high-resolution waitable timer: the gate watchdog's timer, which the hook thread waits on together with its
+/// messages (ticket 012), and the pace of the layout switch's confirmation polling (ticket 013). Measured on the dev
+/// machine: 150 ms fire after 150.1–151.0 ms, where a USER timer (<c>SetTimer</c>) fires on the 15.6 ms system tick,
+/// after 149–168 ms; <c>Thread.Sleep</c> and <c>Task.Delay</c> follow that tick too.
 /// </summary>
-internal sealed unsafe class WatchdogTimer : IGateTimer, IDisposable
+internal sealed unsafe class HighResolutionTimer : IGateTimer, IDisposable
 {
     private int _disposed;
 
     /// <summary>Creates the timer, high-resolution where Windows has it (Windows 10 1803 and later).</summary>
     /// <exception cref="Win32Exception">Windows could not create a timer.</exception>
-    internal WatchdogTimer()
+    internal HighResolutionTimer()
     {
         // An auto-reset timer: the wait that sees it fire also resets it.
         Handle = NativeMethods.CreateWaitableTimerEx(0, 0, NativeMethods.CreateWaitableTimerHighResolution, NativeMethods.TimerAllAccess);
@@ -36,7 +37,7 @@ internal sealed unsafe class WatchdogTimer : IGateTimer, IDisposable
 
         if (Handle == 0)
         {
-            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Windows did not create the gate watchdog's timer.");
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Windows did not create a high-resolution timer.");
         }
     }
 
@@ -59,7 +60,19 @@ internal sealed unsafe class WatchdogTimer : IGateTimer, IDisposable
         _ = NativeMethods.WaitForSingleObject(Handle, 0);
     }
 
-    /// <summary>Closes the timer. Call it once the hook thread has ended.</summary>
+    /// <summary>
+    /// Blocks the calling thread until <paramref name="dueTime"/> has passed, at about 1 ms resolution; returns at once if
+    /// Windows could not start the timer. The timer must not be waited on by another thread meanwhile.
+    /// </summary>
+    internal void Wait(TimeSpan dueTime)
+    {
+        if (Start(dueTime))
+        {
+            _ = NativeMethods.WaitForSingleObject(Handle, NativeMethods.Infinite);
+        }
+    }
+
+    /// <summary>Closes the timer, once no thread waits on it (for the gate watchdog: once the hook thread has ended).</summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 0)

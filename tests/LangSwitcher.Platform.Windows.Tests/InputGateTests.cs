@@ -675,6 +675,298 @@ public sealed class InputGateTests
         Assert.Equal(["0x0039 Down vk 20"], gate.ReplaySummaries());
     }
 
+    // --- Injecting a correction (ticket 013) ---
+
+    [Fact]
+    public void Inject_UnderTheFirstClosing_SendsTheBatchOnce_AndKeepsTheGateClosed()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+
+        InjectionResult result = gate.Inject(epoch, events: 26);
+
+        Assert.Equal((InjectionStatus.Applied, 26, 26), (result.Status, result.RequestedEvents, result.InsertedEvents));
+        Assert.Equal(26, Assert.Single(gate.Corrections.Batches).Length);
+        Assert.Empty(gate.Replayer.Batches);
+        Assert.True(gate.Timer.IsRunning);
+        Assert.Equal(HookAction.Swallow, gate.Send(D.Down));
+    }
+
+    [Fact]
+    public void Inject_ReplacesTheClosingKey_SoOpeningReplaysOnlyTheKeysTypedMeanwhile()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        _ = gate.Send([Space.Up, .. D.Tap]);
+        _ = gate.Inject(epoch);
+
+        // Asked to replay the closing key, as after no action: the correction already sent the boundary.
+        gate.Open(epoch, replayClosingKey: true);
+
+        Assert.Equal(["0x0020 Down", "0x0020 Up"], gate.ReplaySummaries());
+    }
+
+    [Fact]
+    public void Inject_ThenTheWatchdog_ForceOpensWithoutReplayingTheClosingKeyOrItsKeyUp()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        _ = gate.Send(D.Tap);
+        _ = gate.Inject(epoch);
+
+        gate.Time.Advance(_watchdog);
+        gate.Gate.OnTimer();
+        bool reported = gate.Events.Events[^1] is GateForceOpened { Epoch: var forced } && forced == epoch;
+        HookAction release = gate.Send(Space.Up);
+
+        Assert.True(reported);
+        Assert.Equal(["0x0020 Down", "0x0020 Up"], gate.ReplaySummaries());
+        Assert.Equal(HookAction.Swallow, release);
+    }
+
+    [Fact]
+    public void OnStopping_AfterAnInjection_ReplaysTheHeldKeysWithoutTheClosingKey()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        _ = gate.Send(D.Tap);
+        _ = gate.Inject(epoch);
+
+        gate.Gate.OnStopping();
+
+        Assert.Equal(["0x0020 Down", "0x0020 Up"], gate.ReplaySummaries());
+    }
+
+    [Fact]
+    public void Inject_UnderAnUndoRequest_ReplacesTheBackspace()
+    {
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: false, IsUndoPending: true));
+        _ = gate.Send(Backspace.Down);
+        GateEpoch undo = Assert.IsType<UndoRequested>(gate.Events.Events[0]).Epoch;
+        _ = gate.Send(Backspace.Up);
+
+        InjectionResult result = gate.Inject(undo);
+        gate.Time.Advance(_watchdog);
+        gate.Gate.OnTimer();
+
+        Assert.Equal(InjectionStatus.Applied, result.Status);
+        Assert.Empty(gate.Replayer.Keys);
+    }
+
+    [Fact]
+    public void Inject_UnderAStaleEpoch_SendsNothing_AndReportsGateTimeout()
+    {
+        var gate = new GateHarness();
+        GateEpoch forced = gate.HoldBoundary();
+        gate.Time.Advance(_watchdog);
+        gate.Gate.OnTimer();
+        GateEpoch opened = gate.HoldBoundary();
+        gate.Open(opened);
+
+        InjectionResult afterForcedOpening = gate.Inject(forced);
+        InjectionResult afterOpening = gate.Inject(opened);
+        InjectionResult neverIssued = gate.Inject(new GateEpoch(opened.Value + 1));
+
+        Assert.Equal(
+            (InjectionStatus.GateTimeout, 4, 0),
+            (afterForcedOpening.Status, afterForcedOpening.RequestedEvents, afterForcedOpening.InsertedEvents));
+        Assert.Equal((InjectionStatus.GateTimeout, InjectionStatus.GateTimeout), (afterOpening.Status, neverIssued.Status));
+        Assert.Empty(gate.Corrections.Batches);
+    }
+
+    [Fact]
+    public void Inject_UnderALaterClosing_SendsNothing_AndLeavesItHeld()
+    {
+        var gate = new GateHarness();
+        GateEpoch first = gate.HoldBoundary();
+        _ = gate.Send([.. D.Tap, .. E.Tap, .. F.Tap, Space.Down]);
+        GateEpoch second = Assert.IsType<BoundaryHeld>(gate.Events.Events[^1]).Epoch;
+
+        InjectionResult result = gate.Inject(second);
+        gate.Open(first);
+        gate.Open(second);
+
+        Assert.Equal((InjectionStatus.NotInserted, 4, 0), (result.Status, result.RequestedEvents, result.InsertedEvents));
+        Assert.Empty(gate.Corrections.Batches);
+        Assert.Equal(["0x0039 Down vk 20"], gate.Replayer.Batches[^1].Select(GateHarness.Summary));
+        Assert.Equal(1, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionRefusedLaterClosing));
+    }
+
+    [Fact]
+    public void Inject_WithoutAHeldGate_SendsAtOnce()
+    {
+        var gate = new GateHarness();
+
+        InjectionResult result = gate.Inject(heldGate: null);
+
+        Assert.Equal(InjectionStatus.Applied, result.Status);
+        Assert.Single(gate.Corrections.Batches);
+    }
+
+    [Fact]
+    public void Inject_AfterForeignInputWhileClosed_SendsNothing_UntilTheGateHoldsNothing()
+    {
+        var gate = new GateHarness();
+        GateEpoch first = gate.HoldBoundary();
+        _ = gate.Send(D.Down.InjectedWith(marker: 0x1234));
+        _ = gate.Send([.. A.Tap, .. B.Tap, .. C.Tap, Space.Down]);
+        GateEpoch second = Assert.IsType<BoundaryHeld>(gate.Events.Events[^1]).Epoch;
+
+        InjectionResult underFirst = gate.Inject(first);
+        gate.Open(first);
+        InjectionResult underSecond = gate.Inject(second);
+        gate.Open(second);
+        GateEpoch third = gate.HoldBoundary();
+        InjectionResult underThird = gate.Inject(third);
+
+        Assert.Equal(
+            (InjectionStatus.NotInserted, InjectionStatus.NotInserted, InjectionStatus.Applied),
+            (underFirst.Status, underSecond.Status, underThird.Status));
+        Assert.Single(gate.Corrections.Batches);
+        Assert.Equal(2, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionRefusedForeignInput));
+    }
+
+    [Fact]
+    public void Inject_AfterForeignInputWhileClosed_LeavesTheClosingKeyToTheOpening()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        _ = gate.Send(D.Down.InjectedWith(marker: 0x1234));
+
+        _ = gate.Inject(epoch);
+        gate.Open(epoch, replayClosingKey: true);
+
+        Assert.Equal(["0x0039 Down vk 20"], gate.ReplaySummaries());
+    }
+
+    [Fact]
+    public void Inject_AfterForeignInputWhileOpen_IsSent()
+    {
+        var gate = new GateHarness();
+        _ = gate.Send(D.Down.InjectedWith(marker: 0x1234));
+        GateEpoch epoch = gate.HoldBoundary();
+
+        Assert.Equal(InjectionStatus.Applied, gate.Inject(epoch).Status);
+    }
+
+    [Fact]
+    public void Inject_AfterAClassifierFaultWhileClosed_SendsNothing()
+    {
+        var classifier = new FaultyClassifier();
+        var gate = new GateHarness(classifier);
+        GateEpoch epoch = gate.HoldBoundary();
+
+        // The key passed on as foreign input, ahead of the held ones.
+        classifier.Fails = true;
+        _ = gate.Send(D.Down);
+        classifier.Fails = false;
+
+        Assert.Equal(InjectionStatus.NotInserted, gate.Inject(epoch).Status);
+        Assert.Empty(gate.Corrections.Batches);
+    }
+
+    [Fact]
+    public void Inject_WhenTheForegroundWindowChangedSinceTheClosing_SendsNothing()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        gate.Corrections.Foreground = 2;
+
+        InjectionResult result = gate.Inject(epoch);
+
+        Assert.Equal(InjectionStatus.NotInserted, result.Status);
+        Assert.Empty(gate.Corrections.Batches);
+        Assert.Equal(1, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionRefusedForegroundChanged));
+    }
+
+    [Fact]
+    public void Inject_WithoutAForegroundWindowAtTheClosing_SendsNothing()
+    {
+        var gate = new GateHarness();
+        gate.Corrections.Foreground = 0;
+        GateEpoch epoch = gate.HoldBoundary();
+
+        Assert.Equal(InjectionStatus.NotInserted, gate.Inject(epoch).Status);
+        Assert.Empty(gate.Corrections.Batches);
+    }
+
+    [Fact]
+    public void Inject_ComparesTheForegroundWindowAtItsOwnClosing()
+    {
+        var gate = new GateHarness();
+        GateEpoch first = gate.HoldBoundary();
+        gate.Corrections.Foreground = 2;
+        _ = gate.Send([.. D.Tap, .. E.Tap, .. F.Tap, Space.Down]);
+        GateEpoch second = Assert.IsType<BoundaryHeld>(gate.Events.Events[^1]).Epoch;
+
+        InjectionResult underFirst = gate.Inject(first);
+        gate.Open(first);
+        InjectionResult underSecond = gate.Inject(second);
+
+        Assert.Equal((InjectionStatus.NotInserted, InjectionStatus.Applied), (underFirst.Status, underSecond.Status));
+    }
+
+    [Fact]
+    public void Inject_WhileCtrlAltOrWinIsDown_SendsNothing_AlsoWithoutAHeldGate()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        gate.Corrections.ShortcutModifierDown = true;
+
+        InjectionResult underTheClosing = gate.Inject(epoch);
+        InjectionResult withoutAHeldGate = gate.Inject(heldGate: null);
+
+        Assert.Equal((InjectionStatus.NotInserted, InjectionStatus.NotInserted), (underTheClosing.Status, withoutAHeldGate.Status));
+        Assert.Empty(gate.Corrections.Batches);
+        Assert.Equal(2, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionRefusedShortcutModifier));
+    }
+
+    [Fact]
+    public void Inject_ThatWindowsInsertsOnlyPartly_IsPartial_AndTheClosingKeyIsNotReplayed()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        gate.Corrections.Inserts = 3;
+
+        InjectionResult result = gate.Inject(epoch, events: 26);
+        gate.Open(epoch, replayClosingKey: true);
+
+        Assert.Equal((InjectionStatus.Partial, 26, 3), (result.Status, result.RequestedEvents, result.InsertedEvents));
+        Assert.Empty(gate.Replayer.Keys);
+        Assert.Equal(1, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionIncomplete));
+    }
+
+    [Fact]
+    public void Inject_ThatWindowsBlocks_IsNotInserted_AndTheOpeningStillReplaysTheClosingKey()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        gate.Corrections.Inserts = 0;
+
+        InjectionResult result = gate.Inject(epoch);
+        gate.Open(epoch, replayClosingKey: true);
+
+        Assert.Equal((InjectionStatus.NotInserted, 4, 0), (result.Status, result.RequestedEvents, result.InsertedEvents));
+        Assert.Equal(["0x0039 Down vk 20"], gate.ReplaySummaries());
+        Assert.Equal(1, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionIncomplete));
+    }
+
+    [Fact]
+    public void KeysTypedDuringTheInjection_AreHeld_AndFollowIt()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        HookAction[] during = [];
+        gate.Corrections.During = () => during = gate.Send([.. E.Tap]);
+
+        _ = gate.Inject(epoch);
+        gate.Open(epoch, replayClosingKey: false);
+
+        Assert.Equal([HookAction.Swallow, HookAction.Swallow], during);
+        Assert.Equal(["0x0012 Down", "0x0012 Up"], gate.ReplaySummaries());
+    }
+
     // --- Counting ---
 
     [Fact]

@@ -21,7 +21,11 @@ public interface ILayoutService
     /// </summary>
     /// <param name="target">The layout to switch to.</param>
     /// <param name="confirmTimeout">How long to wait for the confirmation (ARCHITECTURE §11.2: at most 50 ms).</param>
-    /// <returns><see langword="true"/> if the switch was confirmed in time; <see langword="false"/> otherwise.</returns>
+    /// <returns>
+    /// <see langword="true"/> if the switch was confirmed in time (at once when the layout is active already);
+    /// <see langword="false"/> otherwise, also for a layout that is not installed.
+    /// </returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="confirmTimeout"/> is negative.</exception>
     Task<bool> SwitchToAsync(LayoutId target, TimeSpan confirmTimeout);
 
     /// <summary>The active layout changed. The same changes reach the engine through <see cref="IKeyboardSource.Events"/>.</summary>

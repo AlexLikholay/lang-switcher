@@ -6,7 +6,8 @@ namespace LangSwitcher.Platform.Abstractions;
 /// Whether the closing key (the held boundary, or the Backspace of an undo request) is replayed before the queued
 /// keys: <see langword="true"/> when nothing was done with it (no action, or a correction that failed before
 /// injecting); <see langword="false"/> when the correction re-emitted the boundary or the undo consumed the Backspace.
-/// The closing key's key-up goes with it: replayed, or dropped (ticket 012).
+/// The closing key's key-up goes with it: replayed, or dropped (ticket 012). Once a plan applied under the closing
+/// reached the target, the key is not replayed either way (<see cref="ITextInjector.ApplyAsync"/>, ticket 013).
 /// </param>
 /// <param name="Layout">
 /// The layout the queued keys are meant for: the layout the engine switched the target to (a correction's target, an

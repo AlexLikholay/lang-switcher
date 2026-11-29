@@ -20,6 +20,7 @@ Real hook + gate + engine + injector + layout switch: typing `ghbdtn␣` in Note
 - `tests/LangSwitcher.E2E.Tests` (`RequiresDesktop`): starts the host against a test window whose process is allowlisted through test configuration.
 
 - **From 012:** the gate reports how long each closing held its keys (`KeyboardHookMetric.GateClosed`, content-free): the boundary delay to log. A boundary typed while an earlier one is held is held in turn (its own `BoundaryHeld`), so `ghbdtn rfr␣` typed fast gives the engine two closings, in order.
+- **From 013:** wire `new WindowsTextInjector(source)` to the `WindowsKeyboardSource`: the correction is `ApplyAsync(plan, epoch)`, then `WindowsLayoutService.SwitchToAsync(target, 50 ms)`, then `OpenGate(epoch, ReplayClosingKey: false, target)`; a `NotInserted` result (the platform refused: foreign input during the hold, another foreground window, Ctrl/Alt/Win down, a later closing) opens with `ReplayClosingKey: true`. Inject under the second closing only after opening the first. Measured in a test window: `ApplyAsync` 2–4 ms for `привет␣`, the switch confirmed after 1–4 ms. A switch request moves every thread of the target's process (also the test process): E2E tests restore the layout by a request, not by `ActivateKeyboardLayout` alone. On the dev machine Russian is installed under Russian (Ukraine): its id is `2000:00000419`.
 
 **Out:** UI, UIA verification, profiles, packs, user data.
 

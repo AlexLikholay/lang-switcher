@@ -7,7 +7,7 @@ public sealed class TemporaryKeyboardLayoutTests
     [Fact]
     public void Load_AddsALayoutForTheScopeOnly()
     {
-        string klid = FirstBaseKeyboardNotInstalled("00000422", "00000415", "0000040C", "00000407");
+        string klid = InstalledLayouts.FirstBaseKeyboardNotInstalled("00000422", "00000415", "0000040C", "00000407");
         IReadOnlyList<Hkl> before = Hkl.Installed();
         Hkl hkl;
 
@@ -58,16 +58,5 @@ public sealed class TemporaryKeyboardLayoutTests
 
         Assert.Throws<ArgumentException>(() => TemporaryKeyboardLayout.Load(klid));
         Assert.Equal(before, Hkl.Installed());
-    }
-
-    /// <summary>The first of the base keyboards (KLID 0000xxxx) that is not installed under its own language.</summary>
-    private static string FirstBaseKeyboardNotInstalled(params string[] klids)
-    {
-        IReadOnlyList<Hkl> installed = Hkl.Installed();
-        return klids.First(klid =>
-        {
-            uint language = Convert.ToUInt32(klid[4..], 16);
-            return !installed.Contains(new Hkl((language << 16) | language));
-        });
     }
 }

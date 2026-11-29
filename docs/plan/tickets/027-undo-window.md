@@ -19,6 +19,8 @@ Backspace right after an automatic correction undoes it, exactly as ADR-0025 def
 - Close on any non-modifier key other than Backspace, any buffer reset trigger, or the 3 s timeout; modifier-only presses do not close it.
 - No undo window after Enter or Tab.
 
+- **From 013:** inject the undo plan under the `UndoRequested` epoch: once it reached the target it takes the place of the Backspace, so no opening replays that Backspace, the watchdog's included (`InputGateTests.Inject_UnderAnUndoRequest_ReplacesTheBackspace`).
+
 **Out:** platform-side Backspace swallowing (012/074); persistence (060).
 
 ## References

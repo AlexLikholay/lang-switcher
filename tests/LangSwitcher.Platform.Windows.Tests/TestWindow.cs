@@ -9,9 +9,23 @@ namespace LangSwitcher.Platform.Windows.Tests;
 /// <param name="Direction">Key-down (also auto-repeat) or key-up.</param>
 internal readonly record struct ReceivedKey(ScanCode Code, KeyDirection Direction);
 
+/// <summary>The Edit control a test window may hold (ticket 013): it then has the keyboard focus and gets the keys.</summary>
+internal enum TestEdit
+{
+    /// <summary>No Edit control: the window itself gets the keys and records them.</summary>
+    None,
+
+    /// <summary>A single-line Edit control.</summary>
+    SingleLine,
+
+    /// <summary>A multiline Edit control, in which Enter starts a new line.</summary>
+    MultiLine,
+}
+
 /// <summary>
 /// A top-level window in the foreground, on a thread of its own, that records the key messages and characters it
-/// receives (ticket 011). Injected input goes to the foreground window, so every test that sends keys sends them here.
+/// receives (ticket 011), or holds a focused Edit control whose text tests read back (ticket 013). Injected input goes to
+/// the foreground window, so every test that sends keys sends them here.
 /// </summary>
 internal sealed unsafe class TestWindow : IDisposable
 {
@@ -22,17 +36,57 @@ internal sealed unsafe class TestWindow : IDisposable
     [ThreadStatic]
     private static TestWindow? _current;
 
+    private readonly TestEdit _editKind;
     private readonly Thread _thread;
     private readonly TaskCompletionSource<nint> _created = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Lock _lock = new();
     private readonly List<ReceivedKey> _keys = [];
     private readonly StringBuilder _text = new();
+    private nint _edit;
+    private uint _threadId;
+    private bool _rejectsLayoutRequests;
+    private int _layoutRequests;
     private bool _disposed;
 
-    private TestWindow() => _thread = new Thread(Run) { IsBackground = true, Name = "Test window" };
+    private TestWindow(TestEdit edit)
+    {
+        _editKind = edit;
+        _thread = new Thread(Run) { IsBackground = true, Name = "Test window" };
+    }
 
     /// <summary>The window handle.</summary>
     internal nint Handle { get; private set; }
+
+    /// <summary>The text of the window's Edit control (<c>WM_GETTEXT</c>).</summary>
+    internal string EditText
+    {
+        get
+        {
+            int length = (int)TestInterop.SendMessage(_edit, TestInterop.WindowMessageGetTextLength, 0, 0);
+            char[] buffer = new char[length + 1];
+            fixed (char* text = buffer)
+            {
+                int copied = (int)TestInterop.SendMessage(_edit, TestInterop.WindowMessageGetText, (nuint)buffer.Length, (nint)text);
+                return new string(buffer, 0, copied);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the window refuses requests to switch its layout (<c>WM_INPUTLANGCHANGEREQUEST</c>), as an application
+    /// that does not pass them to <c>DefWindowProc</c> does.
+    /// </summary>
+    internal bool RejectsLayoutRequests
+    {
+        get => Volatile.Read(ref _rejectsLayoutRequests);
+        set => Volatile.Write(ref _rejectsLayoutRequests, value);
+    }
+
+    /// <summary>How many requests to switch its layout the window received.</summary>
+    internal int LayoutRequests => Volatile.Read(ref _layoutRequests);
+
+    /// <summary>The active layout of the window's thread.</summary>
+    internal Hkl ActiveLayout => Hkl.FromHandle(NativeMethods.GetKeyboardLayout(_threadId));
 
     /// <summary>
     /// The key messages received so far, in order, whatever key they are for; a key-down message with a repeat count
@@ -68,10 +122,11 @@ internal sealed unsafe class TestWindow : IDisposable
     internal bool CapsLockOn => TestInterop.SendMessage(Handle, CapsLockMessage, 0, 0) != 0;
 
     /// <summary>Opens the window and brings it to the foreground.</summary>
+    /// <param name="edit">The Edit control the window holds, which then has the focus.</param>
     /// <exception cref="InvalidOperationException">The window could not take the foreground (no interactive desktop).</exception>
-    internal static TestWindow Open()
+    internal static TestWindow Open(TestEdit edit = TestEdit.None)
     {
-        var window = new TestWindow();
+        var window = new TestWindow(edit);
         window._thread.Start();
         window.Handle = window._created.Task.GetAwaiter().GetResult();
         try
@@ -115,6 +170,13 @@ internal sealed unsafe class TestWindow : IDisposable
         List<ReceivedKey> Received() => [.. Keys.Where(key => codes.Contains(key.Code))];
         _ = SpinWait.SpinUntil(() => Received().Count >= sent.Count, timeout);
         return Received();
+    }
+
+    /// <summary>Waits until the Edit control's text is <paramref name="expected"/>; its text then, or at the timeout.</summary>
+    internal string WaitForEditText(string expected, TimeSpan timeout)
+    {
+        _ = SpinWait.SpinUntil(() => EditText == expected, timeout);
+        return EditText;
     }
 
     /// <summary>Activates a layout on the window's thread, as the user would in this window.</summary>
@@ -162,6 +224,7 @@ internal sealed unsafe class TestWindow : IDisposable
     private void Run()
     {
         _current = this;
+        _threadId = NativeMethods.GetCurrentThreadId();
         string className = "LangSwitcher.Tests." + Guid.NewGuid().ToString("N");
         nint instance = NativeMethods.GetModuleHandle(null);
         fixed (char* name = className)
@@ -187,6 +250,22 @@ internal sealed unsafe class TestWindow : IDisposable
         {
             _created.SetException(new InvalidOperationException($"CreateWindowEx failed ({Marshal.GetLastPInvokeError()})."));
             return;
+        }
+
+        if (_editKind != TestEdit.None)
+        {
+            uint style = TestInterop.VisibleBorderedChild
+                | (_editKind == TestEdit.MultiLine ? TestInterop.EditMultiLine : TestInterop.EditAutoHorizontalScroll);
+            int height = _editKind == TestEdit.MultiLine ? 96 : 24;
+            _edit = TestInterop.CreateWindowEx(0, "EDIT", string.Empty, style, 8, 8, 448, height, handle, 1, instance, 0);
+            if (_edit == 0)
+            {
+                _created.SetException(new InvalidOperationException($"CreateWindowEx failed for the Edit control ({Marshal.GetLastPInvokeError()})."));
+                return;
+            }
+
+            // The window was activated while it was created, before the Edit control existed.
+            _ = TestInterop.SetFocus(_edit);
         }
 
         _created.SetResult(handle);
@@ -219,6 +298,18 @@ internal sealed unsafe class TestWindow : IDisposable
                 }
 
                 return 0;
+            case TestInterop.WindowMessageSetFocus when _edit != 0:
+                // The window takes the foreground, and so the focus, as soon as it is created: the Edit control takes it on.
+                _ = TestInterop.SetFocus(_edit);
+                return 0;
+            case TestInterop.WindowMessageInputLanguageChangeRequest:
+                _ = Interlocked.Increment(ref _layoutRequests);
+                if (RejectsLayoutRequests)
+                {
+                    return 0;
+                }
+
+                break;
             case ActivateLayoutMessage:
                 return TestInterop.ActivateKeyboardLayout(lParam, 0);
             case CapsLockMessage:
@@ -247,7 +338,7 @@ internal sealed unsafe class TestWindow : IDisposable
         {
             _ = TestInterop.BringWindowToTop(window);
             _ = TestInterop.SetForegroundWindow(window);
-            _ = TestInterop.SetFocus(window);
+            _ = TestInterop.SetFocus(_edit != 0 ? _edit : window);
         }
         finally
         {

@@ -21,6 +21,7 @@ Complete `ILayoutService` (list changes, user-initiated switch detection, per-ap
 - `WH_MOUSE_LL` on the hook thread: button-down only → `MouseDown` input event; minimal callback.
 
 - **From 012:** a mouse button down and the user's layout switch reset the hook's printable-key count as well (CONTEXT; spec table `tests/Shared/PrintableKeyCountSpec.cs`): reset the `InputGate`'s counter for them on the hook thread, where `WH_MOUSE_LL` runs too.
+- **From 013:** a mouse button down while the gate holds keys may move the caret before the correction lands: refuse corrections then as after foreign input (`InputGate` marks input that passed ahead of held keys until the gate holds nothing). `WindowsLayoutService.InputMethodPerAppWindow` reads the per-app setting; how both values behave is measured (ARCHITECTURE §5.5 step 4): with it on, a foreground change can bring another layout. `Current` already names a layout installed after the snapshot by the §5.2 rule; `SwitchToAsync` switches only to layouts in `Installed`.
 
 **Out:** hotkey-emulation fallback (077, conditional).
 

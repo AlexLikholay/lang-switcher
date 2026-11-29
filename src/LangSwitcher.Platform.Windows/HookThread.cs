@@ -48,14 +48,19 @@ internal sealed unsafe class HookThread : IDisposable
     private static HookThread? _current;
 
     private readonly IHookThreadHandler _handler;
-    private readonly WatchdogTimer? _timer;
+    private readonly HighResolutionTimer? _timer;
     private readonly ConcurrentQueue<Action> _work = new();
+
+    /// <summary>Taken to post work, and once by the thread when it stops taking work; never inside a callback.</summary>
+    private readonly Lock _posting = new();
+
     private readonly Thread _thread;
     private readonly TaskCompletionSource _installed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private uint _threadId;
+    private bool _stopped;
     private int _disposed;
 
-    private HookThread(IHookThreadHandler handler, WatchdogTimer? timer)
+    private HookThread(IHookThreadHandler handler, HighResolutionTimer? timer)
     {
         _handler = handler;
         _timer = timer;
@@ -71,7 +76,7 @@ internal sealed unsafe class HookThread : IDisposable
     /// <param name="handler">What handles the key events, the timer and the posted work's faults.</param>
     /// <param name="timer">The timer the thread waits on and reports to <see cref="IHookThreadHandler.OnTimer"/>, if any.</param>
     /// <exception cref="Win32Exception">Windows did not install the hook.</exception>
-    internal static HookThread Start(IHookThreadHandler handler, WatchdogTimer? timer = null)
+    internal static HookThread Start(IHookThreadHandler handler, HighResolutionTimer? timer = null)
     {
         var hook = new HookThread(handler, timer);
         hook._thread.Start();
@@ -81,19 +86,31 @@ internal sealed unsafe class HookThread : IDisposable
 
     /// <summary>
     /// Runs <paramref name="work"/> on the hook thread, after the work posted before it and outside any hook callback.
-    /// Returns at once; work posted after <see cref="Dispose"/> never runs.
+    /// Returns at once. Work taken before the thread stops runs, before the handler stops
+    /// (<see cref="IHookThreadHandler.OnStopping"/>); once the thread stops (<see cref="Dispose"/>), work is refused and
+    /// never runs, so whoever waits for it can tell (ticket 013).
     /// </summary>
-    internal void Post(Action work)
+    /// <returns>Whether the work was taken.</returns>
+    internal bool Post(Action work)
     {
-        _work.Enqueue(work);
+        lock (_posting)
+        {
+            if (_stopped)
+            {
+                return false;
+            }
+
+            _work.Enqueue(work);
+        }
 
         // A wake-up that cannot be posted (a full queue) leaves the work for the thread's next wake-up.
         _ = NativeMethods.PostThreadMessage(_threadId, WorkMessage, 0, 0);
+        return true;
     }
 
     /// <summary>
-    /// Lets the handler release what it holds (<see cref="IHookThreadHandler.OnStopping"/>), removes the hook and ends
-    /// the thread; no handler call is running or follows when it returns.
+    /// Runs the work posted before, lets the handler release what it holds (<see cref="IHookThreadHandler.OnStopping"/>),
+    /// removes the hook and ends the thread; no handler call is running or follows when it returns.
     /// </summary>
     public void Dispose()
     {
@@ -146,6 +163,14 @@ internal sealed unsafe class HookThread : IDisposable
         }
         finally
         {
+            // The quit can come before work posted earlier is run: that work runs now, and no work is taken from now on.
+            lock (_posting)
+            {
+                _stopped = true;
+            }
+
+            RunPostedWork();
+
             // While the hook is still installed: what the handler replays now passes through it as own input.
             RunSafely(_handler.OnStopping);
             _ = NativeMethods.UnhookWindowsHookEx(hook);
@@ -183,10 +208,16 @@ internal sealed unsafe class HookThread : IDisposable
                 }
             }
 
-            while (_work.TryDequeue(out Action? work))
-            {
-                RunSafely(work);
-            }
+            RunPostedWork();
+        }
+    }
+
+    /// <summary>Runs the posted work, in the order it was posted, including work posted while it runs.</summary>
+    private void RunPostedWork()
+    {
+        while (_work.TryDequeue(out Action? work))
+        {
+            RunSafely(work);
         }
     }
 

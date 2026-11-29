@@ -74,8 +74,26 @@ internal static partial class NativeMethods
     /// <summary><c>KEYEVENTF_KEYUP</c>.</summary>
     internal const uint KeyEventKeyUp = 0x0002;
 
+    /// <summary>
+    /// <c>KEYEVENTF_UNICODE</c>: the event types the UTF-16 unit in <c>wScan</c>, whatever the layout: Windows sends it as
+    /// virtual key <c>VK_PACKET</c>, which <c>TranslateMessage</c> turns into that character. <c>wVk</c> must be 0.
+    /// </summary>
+    internal const uint KeyEventUnicode = 0x0004;
+
     /// <summary><c>KEYEVENTF_SCANCODE</c>: the key is given by its scan code, which the active layout maps to a virtual key.</summary>
     internal const uint KeyEventScanCode = 0x0008;
+
+    /// <summary>
+    /// <c>WM_INPUTLANGCHANGEREQUEST</c>: asks a window to switch to the input locale in <c>lParam</c>; the window accepts
+    /// by passing it to <c>DefWindowProc</c>, which activates the layout, and refuses by not passing it on.
+    /// </summary>
+    internal const uint InputLanguageChangeRequestMessage = 0x0050;
+
+    /// <summary>
+    /// <c>SPI_GETTHREADLOCALINPUTSETTINGS</c>: whether input settings are local (<see langword="true"/>, "Let me use a
+    /// different input method for each app window") or global to the session (Windows' default).
+    /// </summary>
+    internal const uint GetThreadLocalInputSettings = 0x104E;
 
     /// <summary><c>KEYBDINPUT</c>.</summary>
     [StructLayout(LayoutKind.Sequential)]
@@ -206,4 +224,28 @@ internal static partial class NativeMethods
     [LibraryImport("kernel32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool CloseHandle(nint hObject);
+
+    /// <summary><c>GetForegroundWindow</c>: the window that gets the user's input, and injected input; 0 when there is none.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetForegroundWindow();
+
+    /// <summary><c>GetWindowThreadProcessId</c>: the thread that created the window; 0 for a window that does not exist.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial uint GetWindowThreadProcessId(nint hWnd, nint lpdwProcessId);
+
+    /// <summary><c>GetKeyboardLayout</c>: the active input locale of a thread; 0 for a thread that does not exist.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetKeyboardLayout(uint idThread);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostMessage(nint hWnd, uint msg, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll", EntryPoint = "SystemParametersInfoW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool SystemParametersInfo(uint uiAction, uint uiParam, void* pvParam, uint fWinIni);
+
+    /// <summary><c>GetAsyncKeyState</c>: the high bit is set while Windows has the key down; a key the hook swallowed is not.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial short GetAsyncKeyState(int vKey);
 }

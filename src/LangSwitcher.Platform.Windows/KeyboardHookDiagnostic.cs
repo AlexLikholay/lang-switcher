@@ -20,6 +20,33 @@ internal enum KeyboardHookDiagnostic
 
     /// <summary>The watchdog's timer could not be started, so the boundary passed unheld (ticket 012).</summary>
     WatchdogUnavailable,
+
+    /// <summary>Windows inserted only part of a correction, or none of it (ticket 013).</summary>
+    InjectionIncomplete,
+
+    /// <summary>
+    /// A correction was refused, nothing sent: its closing was held behind an earlier one, whose keys had not reached the
+    /// target yet (ticket 013).
+    /// </summary>
+    InjectionRefusedLaterClosing,
+
+    /// <summary>
+    /// A correction was refused, nothing sent: foreign input reached the target ahead of keys the gate held (decision of
+    /// 2026-11-29, ticket 013).
+    /// </summary>
+    InjectionRefusedForeignInput,
+
+    /// <summary>
+    /// A correction was refused, nothing sent: the foreground window was not the one that had it when the closing key came
+    /// (decision of 2026-11-29, ticket 013).
+    /// </summary>
+    InjectionRefusedForegroundChanged,
+
+    /// <summary>
+    /// A correction was refused, nothing sent: Windows had Ctrl, Alt or Win down, so its keys would have been shortcuts
+    /// (decision of 2026-11-29, ticket 013).
+    /// </summary>
+    InjectionRefusedShortcutModifier,
 }
 
 /// <summary>Content-free durations of the keyboard hook and its input gate, recorded through <c>IDiagnosticsSink</c> (ADR-0011).</summary>

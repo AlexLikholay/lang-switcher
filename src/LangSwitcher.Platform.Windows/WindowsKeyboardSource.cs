@@ -6,12 +6,13 @@ namespace LangSwitcher.Platform.Windows;
 /// <see cref="IKeyboardSource"/> on Windows: a low-level keyboard hook on a thread of its own (ticket 011) with the
 /// input gate (ticket 012). Each key event is classified (keystroke, own input, foreign input) and queued for the engine
 /// without a lock. An armed boundary, or the Backspace of an undo request, is held with the keys typed after it until
-/// the engine opens the gate or the watchdog does after 150 ms; no key is lost.
+/// the engine opens the gate or the watchdog does after 150 ms; no key is lost. Its <see cref="WindowsTextInjector"/>
+/// sends corrections on the same thread, under the gate (ticket 013).
 /// </summary>
 public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 {
     private readonly InputEventQueue _events = new();
-    private readonly WatchdogTimer _timer;
+    private readonly HighResolutionTimer _timer;
     private readonly InputGate _gate;
     private readonly HookThread _hook;
 
@@ -28,10 +29,11 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(classifier);
-        _timer = new WatchdogTimer();
+        _timer = new HighResolutionTimer();
         try
         {
-            _gate = new InputGate(classifier, KeyboardStateReader.Read, _events, new SendInputReplayer(), _timer, TimeProvider.System, diagnostics);
+            _gate = new InputGate(
+                classifier, KeyboardStateReader.Read, _events, new SendInputReplayer(), new SendInputCorrectionSender(), _timer, TimeProvider.System, diagnostics);
             _hook = HookThread.Start(_gate, _timer);
         }
         catch
@@ -55,16 +57,55 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     public void SetArming(GateArming arming) => _gate.SetArming(arming);
 
     /// <inheritdoc/>
-    /// <remarks>The hook thread opens the gate, after the releases asked for before.</remarks>
-    public void OpenGate(GateRelease release) => _hook.Post(() => _gate.Open(release));
+    /// <remarks>
+    /// The hook thread opens the gate, after the releases asked for before. Once the source is disposed nothing happens:
+    /// every closing was force-opened then.
+    /// </remarks>
+    public void OpenGate(GateRelease release) => _ = _hook.Post(() => _gate.Open(release));
 
     /// <summary>
-    /// Replays what the gate holds, removes the hook and ends <see cref="Events"/> once the queued events are read.
+    /// Sends a correction's events on the hook thread (ticket 013): after the work posted before it, such as the openings
+    /// the engine asked for, and atomically with the gate watchdog (<see cref="InputGate.Inject"/>). The task always
+    /// completes, never on the hook thread; once the source is disposed nothing is sent.
+    /// </summary>
+    /// <param name="events">The events (<see cref="CorrectionEvents"/>).</param>
+    /// <param name="heldGate">The closing the correction is sent under, or <see langword="null"/> when no gate is held.</param>
+    internal Task<InjectionResult> InjectAsync(NativeMethods.Input[] events, GateEpoch? heldGate)
+    {
+        var injected = new TaskCompletionSource<InjectionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
+        if (!_hook.Post(() => Inject(injected, events, heldGate)))
+        {
+            // Disposed: the hook thread force-opened every closing when it stopped, so every epoch is stale.
+            InjectionStatus status = heldGate is null ? InjectionStatus.NotInserted : InjectionStatus.GateTimeout;
+            injected.SetResult(new InjectionResult(status, events.Length, 0));
+        }
+
+        return injected.Task;
+    }
+
+    /// <summary>
+    /// Runs the openings and corrections asked for before, replays what the gate holds, removes the hook and ends
+    /// <see cref="Events"/> once the queued events are read.
     /// </summary>
     public void Dispose()
     {
         _hook.Dispose();
         _timer.Dispose();
         _events.Complete();
+    }
+
+    /// <summary>The posted work of <see cref="InjectAsync"/>, on the hook thread.</summary>
+    private void Inject(TaskCompletionSource<InjectionResult> injected, NativeMethods.Input[] events, GateEpoch? heldGate)
+    {
+        var result = new InjectionResult(InjectionStatus.NotInserted, events.Length, 0);
+        try
+        {
+            result = _gate.Inject(heldGate, events);
+        }
+        finally
+        {
+            // A fault goes on to the hook thread, which has the gate replay what it holds (fail-open, ADR-0016).
+            injected.SetResult(result);
+        }
     }
 }

@@ -5,7 +5,7 @@
 | Milestone | M1 — Tracer bullet & technical spikes |
 | Environment | `windows-local` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 004 |
 | Blocks | 015, 017, 073 |
 
@@ -29,21 +29,47 @@ ARCHITECTURE §5.5; ADR-0002, ADR-0009, ADR-0021.
 `Platform.Windows` (`ITextInjector`, `ILayoutService.SwitchToAsync`), `Platform.Windows.Tests`.
 
 ## Acceptance criteria
-- [ ] `RequiresDesktop`: a test Edit containing `ghbdtn` + plan (6 backspaces, `привет`, Space) ends as `привет ` (read back via `WM_GETTEXT`).
-- [ ] Text containing `ʼ` (U+02BC), `ї`, `ґ` and a non-BMP character is injected exactly.
-- [ ] Enter boundary in a multiline Edit produces a newline (real key semantics).
-- [ ] A second LL hook in the test sees every injected event with the correction marker.
-- [ ] Switching the test window to the Russian layout is confirmed within 50 ms; an unreachable target returns `false` within the timeout.
+- [x] `RequiresDesktop`: a test Edit containing `ghbdtn` + plan (6 backspaces, `привет`, Space) ends as `привет ` (read back via `WM_GETTEXT`). `WindowsTextInjectorTests.ApplyAsync_TurnsGhbdtnIntoPrivetAndASpace_InAnEdit`: `ghbdtn` typed as test input on US into an Edit control, the armed gate holds the Space, the plan is applied under its closing (26 of 26 events) and the gate opened without the closing key; the Edit reads `привет `.
+- [x] Text containing `ʼ` (U+02BC), `ї`, `ґ` and a non-BMP character is injected exactly. `ApplyAsync_TypesTheApostropheYiGheAndACharacterOutsideTheBmp_Exactly`: `пʼять ґудзиків їжака 🦔` (U+1F994, a surrogate pair) reads back exactly. Unit: `CorrectionEventsTests.Of_SendsEachUtf16UnitOfACharacterOutsideTheBmp_AsAKeyOfItsOwn`.
+- [x] Enter boundary in a multiline Edit produces a newline (real key semantics). `ApplyAsync_WithAnEnterBoundary_StartsANewLineInAMultilineEdit`: `привет\r\n` and the key typed after it on the new line. Unit: `Of_ReEmitsTheBoundaryAsARealKey` (Space, Enter, Tab by virtual key and scan code).
+- [x] A second LL hook in the test sees every injected event with the correction marker. `ApplyAsync_EveryEventCarriesTheCorrectionMarker_AndTheSourceDoesNotReportThem`: a second hook, installed before the source and so called after it, sees the 26 events in order (6 × Backspace, `привет` as `VK_PACKET`, Space), each flagged injected with the correction marker; the source reports only the keys typed afterwards.
+- [x] Switching the test window to the Russian layout is confirmed within 50 ms; an unreachable target returns `false` within the timeout. `WindowsLayoutServiceTests.SwitchToAsync_SwitchesTheForegroundWindowToRussian_ConfirmedWithin50Ms` (confirmed after 1.3–4.2 ms, `Current` then the Russian layout) and `SwitchToAsync_OfAWindowThatRefusesTheRequest_ReturnsFalseWhenTheTimeoutEnds` (`false` after 50.2–51.4 ms with a 50 ms timeout); also `SwitchToAsync_ToTheActiveLayout_ReturnsTrueWithoutARequest`, `SwitchToAsync_ToALayoutThatIsNotInstalled_ReturnsFalseAtOnce`, `SwitchToAsync_WithANegativeTimeout_Throws`, `Current_IsTheLayoutOfTheForegroundWindowsThread`, `Current_OfALayoutLoadedAfterTheServiceWasBuilt_IsItsLayoutId`.
 
 ## Test plan
 `RequiresDesktop` integration tests with a test window; unit tests for plan → `INPUT[]` translation (Windows-only project). No golden pairs.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#013`
-- [ ] Report: what was done, test counts, switch latency, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (44 new tests against skeletons: the 27 translation and gate tests and the 8 injector desktop tests with `NotImplementedException`, the 7 layout tests with 010's `NotSupportedException`, the 2 hook-thread tests on the old behaviour: posted work dropped when the quit overtook it, work taken after `Dispose`. The injector tests first failed for a wrong reason, the Edit control had not taken the focus; the test window was fixed before the implementation.)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`: 556 tests in 11 projects, none skipped (`Platform.Windows.Tests` 351, 33 of them `RequiresDesktop`); the desktop tests passed 6 more runs in Debug and Release
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §4.1, §5.5, §15, CONTEXT, the port docs of Platform.Abstractions, RISKS R4, R8, R9, R26 and measurements, tickets 015, 017, 020, 026, 027, 028, 073, 074, ticket status, ROADMAP board); commit message references `#013`
+- [x] Report: what was done, test counts, switch latency, deferred items, open questions
+
+## Implementation notes (2026-11-29)
+- **Decisions (user, 2026-11-29)**, asked before the tests were written:
+  - *Foreign input during a hold refuses the corrections until the gate holds nothing* (`NotInserted`; the engine then replays the boundary). It reached the target ahead of the held keys, so the text before the caret is not the plan's; a key held before it can also land next to a later closing's word, so the refusal lasts until the gate is empty, not only for the closings held at that moment. A key whose callback failed passes the same way and counts as foreign input.
+  - *Also refused:* when the foreground window is not the one the closing key was typed in (a click into another application during the hold), and while Windows has Ctrl, Alt or Win down (a boundary typed with AltGr held: the Backspaces would be Ctrl+Alt+Backspace). The modifier check applies without a held gate too (manual conversion, 028/074): the same Backspaces would delete words.
+  - The per-app setting was turned off for a few seconds to measure it (session only, restored).
+- **Decided here** (refinements of the contract of 004, written into the port docs; no ADR changes): a plan sent under a closing takes the place of its closing key once any of its events reached the target, so no opening replays the key or its key-up, whatever `ReplayClosingKey` says, the watchdog's included (the boundary is never typed twice; the undo Backspace is consumed); with nothing inserted the key stays the gate's to replay. A closing held behind another gives `NotInserted` and stays held; a stale one (force-opened, opened, never issued) `GateTimeout`; after `Dispose`, `GateTimeout` under a closing (every closing was force-opened) and `NotInserted` without one. `SwitchToAsync` confirms at once for the active layout (no request), returns `false` at once for a layout not in `Installed`, and throws only for a negative timeout (added to the port's docs). `Current` names a layout installed after the snapshot by the §5.2 rule (the variant KLIDs are now read at construction even when no variant is installed), and is the default without a foreground window.
+- **Measured before writing code** (a spike on the dev machine, Windows 11 26H2 build 10.0.26300.9974; numbers in the RISKS log):
+  - `KEYEVENTF_UNICODE` into an Edit control: `ʼ`, `ї`, `ґ`, `Ї` and U+1F600 arrive exactly with one press and release per UTF-16 unit, as with paired surrogates; Enter by virtual key types `\r\n` in a multiline Edit; Tab is typed by a multiline Edit and ignored by a single-line one.
+  - `WM_INPUTLANGCHANGEREQUEST` to a test window: confirmed on `GetKeyboardLayout` of the foreground thread after 1–3 ms (30 switches); posting it to the focused child Edit switches too; a window that does not pass it to `DefWindowProc` keeps its layout.
+  - The per-app setting (`SPI_GETTHREADLOCALINPUTSETTINGS`, on on the dev machine): either value switches every thread of the target's process at once, so confirmation works the same. On: another process keeps its layout, also once it becomes active; a new thread starts with the default input method. Off: another process keeps its layout in the background (≥ 50 ms) and takes the new one when it becomes active; a new thread starts with it.
+- **Design** (Platform.Windows):
+  - `WindowsTextInjector` (public, `ITextInjector`) is built on a `WindowsKeyboardSource`: it translates the plan on the caller's thread (`CorrectionEvents`, pure: Backspace VK `08`/scan `0E`, the text per UTF-16 unit, the boundary as Space `20`/`39`, Enter `0D`/`1C` or Tab `09`/`0F` by virtual key and scan code as ADR-0030 replays keys that type no text, every event with the correction marker) and posts the injection to the hook thread (`WindowsKeyboardSource.InjectAsync`); its task completes off the hook thread.
+  - `InputGate.Inject` makes the checks and the one `SendInput` call (through `ICorrectionSender`, `SendInputCorrectionSender`: the foreground window, `GetAsyncKeyState` of Ctrl/Alt/Win, `SendInput`), atomically with the watchdog. A closing records the foreground window when its key comes (one `GetForegroundWindow` call per closing, in the callback); input that passed ahead of held keys is remembered until the gate holds nothing; a replaced closing key is opened without the key. Diagnostics (content-free): `InjectionIncomplete`, `InjectionRefusedLaterClosing`, `InjectionRefusedForeignInput`, `InjectionRefusedForegroundChanged`, `InjectionRefusedShortcutModifier`.
+  - `HookThread.Post` returns whether it took the work: work taken before the thread stops runs before the handler's `OnStopping` (the quit could overtake it before, and the work was dropped), later work is refused, so an injection never waits forever.
+  - `WindowsLayoutService`: HKL ↔ id maps of the snapshot; `SwitchToAsync` posts the request to the foreground window and polls the foreground thread's layout about every millisecond on a `HighResolutionTimer` (012's `WatchdogTimer`, renamed, with `Wait`; a sleep would follow the 15.6 ms tick), on a thread-pool thread, the timeout counted from the call; `InputMethodPerAppWindow` reads the setting, and the remarks of `SwitchToAsync` record both values.
+- **Tests:** `Platform.Windows.Tests` gains 44 (351 in the project): `CorrectionEventsTests` 8, `InputGateTests` 19 (injection), `HookThreadTests` 2, `WindowsTextInjectorTests` 8, `WindowsLayoutServiceTests` 7 (2 unit); 15 of them `RequiresDesktop`. Test infrastructure: `TestWindow` can hold a focused Edit control (single-line or multiline) read back with `WM_GETTEXT`, refuse layout requests and count them, and report its thread's layout; `FakeCorrectionSender` in `GateHarness`; `InstalledLayouts` (moved from `TemporaryKeyboardLayoutTests`). The switching tests restore the layout with a request, which every thread of the test process follows, and check that the session's layout list is as before.
+- **Known limitations (documented, not tracked as risks):** focus moving inside the foreground window during the hold without a click (an application moving it itself) is not detected by the injector; between the foreground check and `SendInput` there are microseconds in which the foreground can still change; a `Partial` insertion (never observed) leaves the text unknown; console, UWP and elevated windows were not measured (017).
+- **Open for later tickets** (also noted in those tickets):
+  - 015: compose `WindowsTextInjector` with the source; inject, switch, then open without the closing key; open with it after `NotInserted`; restore layouts in E2E tests by a request.
+  - 017: real applications, console windows, both values of the setting through `SwitchToAsync`.
+  - 020: the fake injector and layout service follow the same rules.
+  - 026: inject only for the first closing; `NotInserted` → open with the closing key; the closing key is never replayed after a correction.
+  - 027: inject the undo under the `UndoRequested` epoch.
+  - 028, 074: corrections are refused while Ctrl, Alt or Win is down: inject manual conversions once the hotkey is released.
+  - 073: a mouse button down during a hold refuses corrections like foreign input; the setting reader and its measured behaviour.
