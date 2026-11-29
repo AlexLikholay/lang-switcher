@@ -26,6 +26,43 @@ internal static partial class NativeMethods
     /// <summary><c>LOCALE_NAME_MAX_LENGTH</c>, including the terminating null.</summary>
     internal const int LocaleNameMaxLength = 85;
 
+    /// <summary><c>WH_KEYBOARD_LL</c>: the low-level keyboard hook.</summary>
+    internal const int LowLevelKeyboardHook = 13;
+
+    /// <summary><c>WM_QUIT</c>: ends a message loop.</summary>
+    internal const uint QuitMessage = 0x0012;
+
+    /// <summary><c>WM_USER</c>: the first private message.</summary>
+    internal const uint FirstUserMessage = 0x0400;
+
+    /// <summary><c>PM_NOREMOVE</c>.</summary>
+    internal const uint PeekNoRemove = 0;
+
+    /// <summary><c>KBDLLHOOKSTRUCT</c>: what Windows reports to a low-level keyboard hook.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LowLevelKeyboardInput
+    {
+        internal uint VirtualKey;
+        internal uint ScanCode;
+        internal uint Flags;
+        internal uint Time;
+        internal nuint ExtraInfo;
+    }
+
+    /// <summary><c>MSG</c>: a message of a thread's message queue.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Message
+    {
+        internal nint Window;
+        internal uint Id;
+        internal nuint WParam;
+        internal nint LParam;
+        internal uint Time;
+        internal int X;
+        internal int Y;
+        internal uint Private;
+    }
+
     [LibraryImport("user32.dll")]
     internal static partial int GetKeyboardLayoutList(int nBuff, Span<nint> lpList);
 
@@ -45,4 +82,39 @@ internal static partial class NativeMethods
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int LCIDToLocaleName(uint locale, Span<char> lpName, int cchName, uint dwFlags);
+
+    /// <summary><c>GetMessageW</c>: &gt; 0 for a message, 0 for <c>WM_QUIT</c>, -1 for an error.</summary>
+    [LibraryImport("user32.dll", EntryPoint = "GetMessageW")]
+    internal static partial int GetMessage(out Message lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [LibraryImport("user32.dll", EntryPoint = "PeekMessageW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PeekMessage(out Message lpMsg, nint hWnd, uint wMsgFilterMin, uint wMsgFilterMax, uint wRemoveMsg);
+
+    [LibraryImport("user32.dll", EntryPoint = "PostThreadMessageW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool PostThreadMessage(uint idThread, uint msg, nuint wParam, nint lParam);
+
+    [LibraryImport("user32.dll", EntryPoint = "SetWindowsHookExW", SetLastError = true)]
+    internal static unsafe partial nint SetWindowsHookEx(int idHook, delegate* unmanaged<int, nint, nint, nint> lpfn, nint hmod, uint dwThreadId);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnhookWindowsHookEx(nint hhk);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint CallNextHookEx(nint hhk, int nCode, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    internal static partial short GetKeyState(int nVirtKey);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetKeyboardState(Span<byte> lpKeyState);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "GetModuleHandleW", StringMarshalling = StringMarshalling.Utf16)]
+    internal static partial nint GetModuleHandle(string? lpModuleName);
+
+    [LibraryImport("kernel32.dll")]
+    internal static partial uint GetCurrentThreadId();
 }

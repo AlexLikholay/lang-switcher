@@ -95,7 +95,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [003](tickets/003-ci-pipeline.md) | CI on Linux and Windows | M0 | cloud | S | 001 | Done |
 | [004](tickets/004-abstractions-contract.md) | OS-neutral primitives and ports | M0 | cloud | M | 001, 002 | Done |
 | [010](tickets/010-layout-maps.md) | Runtime layout maps + snapshots | M1 | win | M | 004 | Done |
-| [011](tickets/011-keyboard-hook.md) | Low-level keyboard hook | M1 | win | M | 003, 004 | Todo |
+| [011](tickets/011-keyboard-hook.md) | Low-level keyboard hook | M1 | win | M | 003, 004 | Done |
 | [012](tickets/012-input-gate.md) | Input gate: arming, hold, replay, watchdog | M1 | win | M | 011 | Todo |
 | [013](tickets/013-injector-basic-switch.md) | SendInput injector + basic layout switch | M1 | win | M | 004 | Todo |
 | [014](tickets/014-tracer-core-slice.md) | Tracer Core slice | M1 | cloud | M | 004, 010 | Todo |

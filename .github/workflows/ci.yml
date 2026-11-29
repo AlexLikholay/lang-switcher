@@ -53,10 +53,11 @@ jobs:
       # ADR-0020: on Linux the Windows-only test projects (net10.0-windows) are not test projects, so dotnet test does
       # not run them; on Windows every test project runs.
       # RequiresDesktop (ADR-0020, trait Category=RequiresDesktop): tests with this trait install global hooks, inject
-      # real input or change the session's keyboard state. The only one so far (ticket 010) leaves a dead key pending
-      # for a few milliseconds and needs no hook, so it runs here like every other test. Ticket 011 probes whether
-      # windows-latest can run the hook tests and records the outcome here: they run, or this step excludes them with a
-      # trait filter (--filter) and says why.
+      # real input or change the session's keyboard state. They run here, unfiltered: ticket 011 probed windows-latest
+      # (run 46203522498, 2026-11-29) and its runner has an interactive desktop - the low-level keyboard hook installs,
+      # a test window takes the foreground, SendInput reaches it, and all of them passed (216 of 216 in
+      # Platform.Windows.Tests, none skipped). If a runner image loses that, the hook tests fail at once (no foreground
+      # window, no hook); they are fixed or excluded with a filter and a reason here, never left failing or loosened.
       - name: Test
         id: test
         run: dotnet test --no-build --logger trx --results-directory TestResults

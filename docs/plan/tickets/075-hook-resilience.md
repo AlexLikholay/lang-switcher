@@ -19,6 +19,7 @@ The hook survives everything Windows and the .NET runtime can do to it: silent r
 - Callback timing histogram exposed to diagnostics.
 - Soak test: 30 min of synthetic typing at ~15 keys/s with corrections, via the test marker.
 - Forced removal test: a deliberately slow callback (test-only switch) makes Windows drop the hook; the watchdog restores it.
+- **From 011:** the first callback in a process pays JIT (2–3 ms measured); remove it with a warm-up or by the publish mode of ticket 100 (ReadyToRun, Native AOT). Keystrokes already allocate nothing in the callback (`InputEventQueue` queues values). Modifiers need no resync after a reinstall: they are read from Windows' key state.
 
 **Out:** gate watchdog (012, done).
 
