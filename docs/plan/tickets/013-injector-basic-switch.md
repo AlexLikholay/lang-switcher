@@ -18,6 +18,8 @@ Apply a `ReplacementPlan` atomically with `SendInput`, and switch the foreground
 - `ILayoutService.SwitchToAsync`: `PostMessage(WM_INPUTLANGCHANGEREQUEST)` to the foreground window; poll `GetKeyboardLayout` of the foreground thread until confirmed or timeout (≤ 50 ms); returns `false` on timeout, never throws; reads the "different input method for each app window" setting and documents behaviour for both values.
 - `ILayoutService.Current` (010 left it `NotSupportedException`): the layout of the foreground thread, as the `LayoutId` of its `Installed` entry (ARCHITECTURE §5.2); the default value when it cannot be determined.
 
+- **From 012:** the input gate lives on the hook thread (`InputGate`, the `HookThread`'s handler). Inject there too, as posted work (`HookThread.Post`), so that the injection is atomic with the watchdog and comes after the replays the engine asked for earlier; inject only under the *first* closing's epoch (a later closing's keys have not reached the target yet). After injecting the boundary, mark the closing key consumed, so that a forced opening does not replay it a second time. Foreign input passes while the gate is closed, ahead of the held keys: decide whether it must refuse the injection. `NativeMethods` already has `SendInput` and the `INPUT` structures (`SendInputReplayer`).
+
 **Out:** fallback hotkey emulation (017/077); user-switch detection and list changes (073).
 
 ## References

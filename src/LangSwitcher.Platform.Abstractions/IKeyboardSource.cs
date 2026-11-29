@@ -18,8 +18,10 @@ public interface IKeyboardSource
     void SetArming(GateArming arming);
 
     /// <summary>
-    /// Opens the gate closed at <see cref="GateRelease.Epoch"/>: replays the closing key if asked, then the queued keys
-    /// as scan codes, marked as our replay. Does nothing for a stale epoch. Returns at once; never blocks on the hook.
+    /// Opens the gate closed at <see cref="GateRelease.Epoch"/>: replays the closing key if asked, then the queued keys in
+    /// order, marked as our replay; keys that type text go back as scan codes, so that the target interprets them under
+    /// its active layout, every other key as the platform reported it (ADR-0030). A closing that came while an earlier
+    /// one was held opens once that one is open. Does nothing for a stale epoch. Returns at once; never blocks on the hook.
     /// </summary>
     /// <param name="release">Which closing to open and how.</param>
     void OpenGate(GateRelease release);

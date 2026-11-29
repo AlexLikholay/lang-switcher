@@ -20,7 +20,8 @@ public sealed record KeystrokeEvent(Keystroke Keystroke) : InputEvent;
 
 /// <summary>
 /// An armed boundary key-down that the gate holds: the gate is closed at <paramref name="Epoch"/> until the engine
-/// opens it (<see cref="IKeyboardSource.OpenGate"/>) or the watchdog force-opens it.
+/// opens it (<see cref="IKeyboardSource.OpenGate"/>) or the watchdog force-opens it. A boundary typed while the gate is
+/// already closed is held in turn: its closing takes over once the earlier ones are open (ticket 012).
 /// </summary>
 /// <param name="Keystroke">The boundary key-down (Space, Enter or Tab).</param>
 /// <param name="Epoch">The closing the boundary started.</param>
@@ -34,7 +35,8 @@ public sealed record BoundaryHeld(Keystroke Keystroke, GateEpoch Epoch) : InputE
 
 /// <summary>
 /// While undo was pending, the gate held the next Backspace key-down: the gate is closed at <paramref name="Epoch"/>
-/// until the engine opens it or the watchdog force-opens it (ADR-0025).
+/// until the engine opens it or the watchdog force-opens it (ADR-0025). Held in turn, like a boundary, when the gate is
+/// already closed (ticket 012).
 /// </summary>
 /// <param name="Keystroke">The Backspace key-down.</param>
 /// <param name="Epoch">The closing the Backspace started.</param>
@@ -70,8 +72,9 @@ public sealed record LayoutChanged(LayoutId Layout, bool IsUserInitiated) : Inpu
 }
 
 /// <summary>
-/// The gate watchdog force-opened the closing at <paramref name="Epoch"/> after 150 ms, replaying every held key
-/// unchanged, closing key first (ARCHITECTURE §4.1). The epoch is stale from now on.
+/// The gate watchdog force-opened the closing at <paramref name="Epoch"/> after 150 ms, replaying every key it held
+/// unchanged, closing key first (ARCHITECTURE §4.1). The epoch is stale from now on. Also reported for each closing the
+/// keyboard source opens when it is disposed (ticket 012).
 /// </summary>
 /// <param name="Epoch">The closing that was force-opened.</param>
 public sealed record GateForceOpened(GateEpoch Epoch) : InputEvent;

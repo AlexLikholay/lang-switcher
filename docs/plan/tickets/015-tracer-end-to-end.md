@@ -19,6 +19,8 @@ Real hook + gate + engine + injector + layout switch: typing `ghbdtn␣` in Note
 - Content-free latency logging: hook callback, decision, injection, switch confirmation.
 - `tests/LangSwitcher.E2E.Tests` (`RequiresDesktop`): starts the host against a test window whose process is allowlisted through test configuration.
 
+- **From 012:** the gate reports how long each closing held its keys (`KeyboardHookMetric.GateClosed`, content-free): the boundary delay to log. A boundary typed while an earlier one is held is held in turn (its own `BoundaryHeld`), so `ghbdtn rfr␣` typed fast gives the engine two closings, in order.
+
 **Out:** UI, UIA verification, profiles, packs, user data.
 
 ## References

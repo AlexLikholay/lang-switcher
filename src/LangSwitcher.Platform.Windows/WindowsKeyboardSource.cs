@@ -3,22 +3,21 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Platform.Windows;
 
 /// <summary>
-/// <see cref="IKeyboardSource"/> on Windows: a low-level keyboard hook on a thread of its own (ticket 011). Each key
-/// event is classified (keystroke, own input, foreign input) with the modifier keys Windows has down, queued for the
-/// engine without a lock, and passed on; no key is held or lost. The input gate arrives with ticket 012.
+/// <see cref="IKeyboardSource"/> on Windows: a low-level keyboard hook on a thread of its own (ticket 011) with the
+/// input gate (ticket 012). Each key event is classified (keystroke, own input, foreign input) and queued for the engine
+/// without a lock. An armed boundary, or the Backspace of an undo request, is held with the keys typed after it until
+/// the engine opens the gate or the watchdog does after 150 ms; no key is lost.
 /// </summary>
 public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 {
-    private static readonly ForeignInput _foreignInput = new();
-
-    private readonly IDiagnosticsSink _diagnostics;
-    private readonly IKeyEventClassifier _classifier;
     private readonly InputEventQueue _events = new();
+    private readonly WatchdogTimer _timer;
+    private readonly InputGate _gate;
     private readonly HookThread _hook;
 
-    /// <summary>Installs the hook; keys are reported from now on.</summary>
-    /// <param name="diagnostics">Where hook faults are counted (content-free).</param>
-    /// <exception cref="System.ComponentModel.Win32Exception">Windows did not install the hook.</exception>
+    /// <summary>Installs the hook; keys are reported from now on, and nothing is held until <see cref="SetArming"/>.</summary>
+    /// <param name="diagnostics">Where hook faults, forced openings and hold durations are reported (content-free).</param>
+    /// <exception cref="System.ComponentModel.Win32Exception">Windows did not install the hook, or create the watchdog's timer.</exception>
     public WindowsKeyboardSource(IDiagnosticsSink diagnostics)
         : this(diagnostics, new KeyEventClassifier(acceptsTestInput: false))
     {
@@ -29,58 +28,43 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(classifier);
-        _diagnostics = diagnostics;
-        _classifier = classifier;
-        _hook = HookThread.Start(OnKeyEvent);
+        _timer = new WatchdogTimer();
+        try
+        {
+            _gate = new InputGate(classifier, KeyboardStateReader.Read, _events, new SendInputReplayer(), _timer, TimeProvider.System, diagnostics);
+            _hook = HookThread.Start(_gate, _timer);
+        }
+        catch
+        {
+            _timer.Dispose();
+            throw;
+        }
     }
 
     /// <inheritdoc/>
-    /// <remarks>Keystrokes and foreign input, in the order Windows reported them; own input is left out.</remarks>
+    /// <remarks>
+    /// Keystrokes (queued ones too, at once), held boundaries and undo requests, foreign input and forced openings, in
+    /// the order the hook saw them; own input (corrections, replays) is left out.
+    /// </remarks>
     public IAsyncEnumerable<InputEvent> Events => _events;
 
     /// <summary>How long the hook callbacks took.</summary>
     internal CallbackTimingHistogram CallbackTimings => _hook.Timings;
 
     /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: ticket 012 implements the input gate.</exception>
-    public void SetArming(GateArming arming) => throw new NotSupportedException("The input gate arrives with ticket 012.");
+    public void SetArming(GateArming arming) => _gate.SetArming(arming);
 
     /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: ticket 012 implements the input gate.</exception>
-    public void OpenGate(GateRelease release) => throw new NotSupportedException("The input gate arrives with ticket 012.");
+    /// <remarks>The hook thread opens the gate, after the releases asked for before.</remarks>
+    public void OpenGate(GateRelease release) => _hook.Post(() => _gate.Open(release));
 
-    /// <summary>Removes the hook and ends <see cref="Events"/> once the queued events are read.</summary>
+    /// <summary>
+    /// Replays what the gate holds, removes the hook and ends <see cref="Events"/> once the queued events are read.
+    /// </summary>
     public void Dispose()
     {
         _hook.Dispose();
+        _timer.Dispose();
         _events.Complete();
-    }
-
-    /// <summary>On the hook thread: classify, queue, return.</summary>
-    private void OnKeyEvent(in LowLevelKeyEvent keyEvent)
-    {
-        try
-        {
-            KeyEventClassification classification = _classifier.Classify(keyEvent, KeyboardStateReader.Read());
-            switch (classification.Source)
-            {
-                case KeyEventSource.Physical:
-                    _events.Enqueue(classification.Keystroke);
-                    break;
-                case KeyEventSource.Foreign:
-                    _events.Enqueue(_foreignInput);
-                    break;
-                case KeyEventSource.Own:
-                case KeyEventSource.AltGrControl:
-                    break;
-            }
-        }
-        catch (Exception)
-        {
-            // Fail-open (ADR-0016): the key passes on, but the engine never saw it, so its token buffer no longer
-            // matches the text; foreign input resets it (decision of 2026-11-29, ticket 011).
-            _events.Enqueue(_foreignInput);
-            _diagnostics.Count(KeyboardHookDiagnostic.CallbackFault);
-        }
     }
 }

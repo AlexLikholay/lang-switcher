@@ -23,6 +23,8 @@ The engine side of ARCHITECTURE §5.5: verify → inject → switch → replay, 
 - Fail-open: any exception → open the gate, `NoAction(InternalError)`, engine keeps running.
 - Content-free reason counters via `IDiagnosticsSink`.
 
+- **From 012:** a `BoundaryHeld` (or `UndoRequested`) can arrive while an earlier closing is still held: the gate keeps it and the keys after it behind the earlier closing, opens closings in order, and a release for a later closing waits for the earlier ones (decision of 2026-11-29). `ReplayClosingKey: false` drops the closing key's key-up too. Keys typed during a hold are reported at once, with modifiers from the gate's modelled key state. Undo pending applies to the next non-modifier key-down only, so a publication must follow every correction that opens an undo window.
+
 **Out:** undo (027), manual conversion (028), states/profiles (031).
 
 ## References

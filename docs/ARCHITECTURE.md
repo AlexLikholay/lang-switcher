@@ -1,6 +1,6 @@
 # Lang Switcher — Architecture
 
-Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
+Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27) and ADR-0030 (2026-11-29); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
 
 ---
 
@@ -87,6 +87,8 @@ tests/
   LangSwitcher.Platform.Windows.Tests  integration tests (Windows)
   LangSwitcher.App.Tests               composition, resources (Windows)
   LangSwitcher.E2E.Tests               real hook + real engine against a test window (Windows)
+  Shared/                              test sources linked into several test projects: the printable-key
+                                       count spec table of the hook and the token buffer (ticket 012)
 data/
   sources/                             download scripts with pinned versions + SHA-256 (no raw data)
   profiles/app-profiles.json           built-in app profiles
@@ -146,7 +148,7 @@ Single process, single instance (named mutex). Threads:
 
 Hook watchdog: every 2 s compare `GetLastInputInfo` with the timestamp of the last hook event. If OS saw input that the hook did not, reinstall the hook and log a content-free diagnostic event. (Windows silently removes LL hooks that exceed `LowLevelHooksTimeout`.)
 
-Gate watchdog: if the input gate stays closed longer than 150 ms, the hook thread force-opens it and replays held keys unchanged. A stuck engine can never eat keys.
+Gate watchdog: if the input gate stays closed longer than 150 ms, the hook thread force-opens it and replays held keys unchanged. A stuck engine can never eat keys. The hook thread waits for its messages, work posted to it (opening the gate) and the watchdog's high-resolution waitable timer at once (`MsgWaitForMultipleObjectsEx`): the watchdog fires 150 ms after the closing within about 3 ms, where a USER timer fires on the 15.6 ms tick; replays run on the hook thread outside callbacks, and Windows calls the hook for the replayed keys inside `SendInput` (measured in ticket 012).
 
 ### 4.2 Engine states
 
@@ -192,6 +194,7 @@ sequenceDiagram
 - A *keystroke* carries the scan code with its extended flag, an OS-neutral key kind, modifiers, direction and timestamp — never a virtual key. Modifier-only presses are not reset triggers (ADR-0021).
 - **Classification (ticket 011).** The kind comes from the virtual key, which says what a key does now: numpad keys follow Num Lock (navigation and Delete with it off, `Other` for the digits and operators, which are in no layout map). A key of the alphanumeric block without another kind is `Printable`. The modifiers are the keys Windows has down before the event: the callback reads the hook thread's keyboard state (`GetKeyState`, which brings it up to date, then `GetKeyboardState`; measured), so it reflects keys released where the hook could not see them, other programs' input and the "Shift turns Caps Lock off" setting. AltGr's synthetic Left Ctrl (scan code `0x21D`; flagged injected when Right Alt was injected) is folded into `AltGr`. Right Shift is reported without the extended flag Windows gives it. *Test input* counts as physical only for a keyboard source created for tests. A callback that fails passes the key on and reports *foreign input*, because the engine never saw the key (decision of 2026-11-29).
 - **Gate arming (ADR-0021):** the hook holds a boundary only when the engine is armed (`Active`, focus classified, not a password field) and at least 3 printable keys were typed since the last reset; otherwise the boundary passes through untouched.
+- **The input gate (ticket 012).** The hook's *printable-key count* follows a spec table shared with the token buffer (`tests/Shared/PrintableKeyCountSpec.cs`): printable keys add one, Backspace takes one back (not below 0), a word boundary ends the token, and every other non-modifier key resets it, function keys and the keys no layout map covers included (decision of 2026-11-29), as does foreign input; mouse-downs and the user's layout switches will (ticket 073). A *shortcut* (Ctrl, Alt or Win held) resets and is never held, not even Ctrl+Enter or Alt+Tab. *Undo pending* applies to the next non-modifier key-down only: a Backspace that is no shortcut closes the gate as an undo request, any other key or foreign input ends it (decision of 2026-11-29). A closing key (held boundary, undo Backspace) is reported at once with its epoch and swallowed together with every physical key after it, auto-repeat included; the engine sees the held keys at once. A closing key typed while the gate is closed is a closing in turn, with its own epoch: the replay of the earlier closing stops before it, its watchdog starts when it comes first, and a release the engine sends for it early waits for the earlier closings (decision of 2026-11-29). Its key-up goes with the closing key: replayed with it, or dropped when the closing key is not replayed (`ReplayClosingKey: false`), unless the key was pressed again first. Own and foreign input pass while the gate is closed. Keys held are classified with a modelled key state (Windows' state at the first closing plus the held modifier keys and Caps Lock presses), since Windows' state lacks every swallowed key; Windows' "Shift turns Caps Lock off" setting is not modelled. AltGr's physical Left Ctrl is held and dropped with its Right Alt; an injected one belongs to an injected Right Alt and passes. The watchdog's timer cannot start → the boundary passes unheld; any fault → the key passes on as foreign input, or what is held is replayed (fail-open).
 
 ### 5.2 Layout maps (ADR-0003)
 
@@ -232,7 +235,7 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
 2. **Verify** (if capability available): UIA `TextPattern` — text before caret must end with `s_c`. Mismatch → abort, `NoAction(VerifyMismatch)`. Timeout/unavailable → continue only if the unverified threshold set was used in 5.4.
 3. **Inject** with `SendInput`: `len(s_c)` × Backspace, target text via `KEYEVENTF_UNICODE`, then re-emit the original boundary key as a real VK (so Enter/Tab keep their semantics) — all in **one** `SendInput` call. If the gate watchdog force-opened the gate before this step, abort with `NoAction(GateTimeout)` (ADR-0021).
 4. **Switch layout** of the foreground window: `PostMessage(WM_INPUTLANGCHANGEREQUEST)`; fallback (kept or dropped by spike ticket 017, §16): emulate the user's configured system switch hotkey for windows that ignore the message. Respect the system "per-app window input method" setting. Wait (≤ 50 ms, polling `GetKeyboardLayout` of the foreground thread) for confirmation.
-5. **Replay** queued keys as scan codes (`KEYEVENTF_SCANCODE`) so they are interpreted under the new layout. Open the gate.
+5. **Replay** queued keys: keys that type text (printable keys that are no shortcut) as scan codes (`KEYEVENTF_SCANCODE`) so they are interpreted under the new layout, every other key with the virtual key and scan code the hook reported, so it keeps its meaning (ADR-0030). Open the gate.
 6. Record in journal, open the **undo window** (Space boundary only, ADR-0025), update context history (language label only; recording rules in ADR-0026).
 
 ### 5.6 Undo and manual conversion (ADR-0014)
@@ -429,7 +432,7 @@ public abstract record InputEvent;                             // closed family:
 public interface IKeyboardSource {            // hook + gate
     IAsyncEnumerable<InputEvent> Events { get; }
     void SetArming(GateArming arming);            // armed / undo pending (ADR-0021)
-    void OpenGate(GateRelease release);           // closing key (if asked), then queued keys as scan codes
+    void OpenGate(GateRelease release);           // closing key (if asked), then queued keys; text by scan code (ADR-0030)
 }
 public interface ILayoutService {
     IReadOnlyList<LayoutInfo> Installed { get; }  // immutable snapshot, replaced on change
@@ -520,3 +523,4 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 | [0027](adr/0027-persistence-of-typed-content.md) | Persistence boundaries for typed content |
 | [0028](adr/0028-journal-undo.md) | Undo from the correction journal only when verified |
 | [0029](adr/0029-crash-reporting.md) | Opt out of Windows Error Reporting; content-free crash log |
+| [0030](adr/0030-replay-held-keys-by-scan-code-only-when-they-type-text.md) | Replay held keys by scan code only when they type text |

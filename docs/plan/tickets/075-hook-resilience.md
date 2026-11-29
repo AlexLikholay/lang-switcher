@@ -21,6 +21,8 @@ The hook survives everything Windows and the .NET runtime can do to it: silent r
 - Forced removal test: a deliberately slow callback (test-only switch) makes Windows drop the hook; the watchdog restores it.
 - **From 011:** the first callback in a process pays JIT (2–3 ms measured); remove it with a warm-up or by the publish mode of ticket 100 (ReadyToRun, Native AOT). Keystrokes already allocate nothing in the callback (`InputEventQueue` queues values). Modifiers need no resync after a reinstall: they are read from Windows' key state.
 
+- **From 012:** the hook thread waits with `MsgWaitForMultipleObjectsEx` (messages, posted work, the gate watchdog's timer) instead of `GetMessage`. Held boundaries and undo requests are queued as values like keystrokes; a replay allocates its batch, outside any callback. The gate reports the duration of every closing (`KeyboardHookMetric.GateClosed`) and counts forced openings, incomplete replays, faults and an unavailable watchdog (`KeyboardHookDiagnostic`).
+
 **Out:** gate watchdog (012, done).
 
 ## References
