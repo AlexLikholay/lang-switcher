@@ -148,7 +148,7 @@ Single process, single instance (named mutex). Threads:
 
 Hook watchdog: every 2 s compare `GetLastInputInfo` with the timestamp of the last hook event. If OS saw input that the hook did not, reinstall the hook and log a content-free diagnostic event. (Windows silently removes LL hooks that exceed `LowLevelHooksTimeout`.)
 
-Gate watchdog: if the input gate stays closed longer than 150 ms, the hook thread force-opens it and replays held keys unchanged. A stuck engine can never eat keys. The hook thread waits for its messages, work posted to it (opening the gate) and the watchdog's high-resolution waitable timer at once (`MsgWaitForMultipleObjectsEx`): the watchdog fires 150 ms after the closing within about 3 ms, where a USER timer fires on the 15.6 ms tick; replays run on the hook thread outside callbacks, and Windows calls the hook for the replayed keys inside `SendInput` (measured in ticket 012).
+Gate watchdog: if the input gate stays closed longer than 150 ms, the hook thread force-opens it and replays held keys unchanged. A stuck engine can never eat keys. The hook thread waits for its messages, work posted to it (opening the gate) and the watchdog's high-resolution waitable timer at once (`MsgWaitForMultipleObjectsEx`): the watchdog fires 150 ms after the closing within about 3 ms, where a USER timer fires on the 15.6 ms tick; replays run on the hook thread outside callbacks, and Windows calls the hook for the replayed keys inside `SendInput` (measured in ticket 012). Corrections are sent there too, as posted work after the openings asked for before, so that the watchdog cannot fire between the gate's check of the closing and the `SendInput` call (ticket 013).
 
 ### 4.2 Engine states
 
@@ -234,7 +234,9 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
 1. Gate is already closed (boundary held). Further physical keys are queued.
 2. **Verify** (if capability available): UIA `TextPattern` — text before caret must end with `s_c`. Mismatch → abort, `NoAction(VerifyMismatch)`. Timeout/unavailable → continue only if the unverified threshold set was used in 5.4.
 3. **Inject** with `SendInput`: `len(s_c)` × Backspace, target text via `KEYEVENTF_UNICODE`, then re-emit the original boundary key as a real VK (so Enter/Tab keep their semantics) — all in **one** `SendInput` call. If the gate watchdog force-opened the gate before this step, abort with `NoAction(GateTimeout)` (ADR-0021).
+   - **Ticket 013.** The batch is sent on the hook thread (§4.1), only while its closing is the first one the gate holds, and to the foreground window: Backspace and the boundary by virtual key and scan code (as ADR-0030 replays every key that types no text), the text one press and release per UTF-16 unit (a character outside the BMP is its two surrogates in turn; measured: an Edit control gets it exactly), every event with the correction marker. Once any event reached the target the batch takes the place of the closing key, so no opening replays it, the watchdog's included. Nothing is sent, `NotInserted` (decisions of 2026-11-29): after input the engine did not see (foreign input, a key whose callback failed) passed ahead of held keys, until the gate holds nothing again; when the foreground window is not the one the closing key was typed in; while Windows has Ctrl, Alt or Win down (AltGr included), with or without a held gate, as the keys would become shortcuts; for a closing held behind another. Measured: 26 events in 2–4 ms from the call to its result.
 4. **Switch layout** of the foreground window: `PostMessage(WM_INPUTLANGCHANGEREQUEST)`; fallback (kept or dropped by spike ticket 017, §16): emulate the user's configured system switch hotkey for windows that ignore the message. Respect the system "per-app window input method" setting. Wait (≤ 50 ms, polling `GetKeyboardLayout` of the foreground thread) for confirmation.
+   - **Ticket 013.** The poll runs about every millisecond on a high-resolution timer (a sleep would follow the 15.6 ms tick); measured in a test window: confirmed after 1–4 ms; a window that refuses the request (does not pass it to `DefWindowProc`) gives `false` when the timeout ends. Either value of the setting switches every thread of the target's process at once, so confirmation works the same; with the setting on, other applications keep their own layouts, also once they become active; off (Windows' default), another application takes the new layout when it becomes active. `Current` is the layout of the foreground window's thread.
 5. **Replay** queued keys: keys that type text (printable keys that are no shortcut) as scan codes (`KEYEVENTF_SCANCODE`) so they are interpreted under the new layout, every other key with the virtual key and scan code the hook reported, so it keeps its meaning (ADR-0030). Open the gate.
 6. Record in journal, open the **undo window** (Space boundary only, ADR-0025), update context history (language label only; recording rules in ADR-0026).
 
@@ -448,9 +450,9 @@ public interface ITextVerifier {
     Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout);
 }
 public interface ISelectionReader { Task<string?> GetSelectionAsync(TimeSpan timeout); }
-public interface ITextInjector {                  // one atomic batch; a stale epoch => GateTimeout, nothing sent
-    Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate);
-}
+public interface ITextInjector {                  // one atomic batch; a stale epoch => GateTimeout, nothing sent;
+    Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate); // unsafe => NotInserted (013);
+}                                                 // once sent, the plan takes the place of the closing key
 public interface IClipboardBridge { Task<string?> CopySelectionAsync(TimeSpan timeout); } // restores the clipboard
 public interface IDiagnosticsSink {               // content-free: enums and durations, no strings (ADR-0011)
     void Count<TEvent>(TEvent diagnostic) where TEvent : struct, Enum;

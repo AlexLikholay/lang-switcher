@@ -8,14 +8,15 @@ namespace LangSwitcher.Platform.Windows;
 /// together with every physical key after it, reporting them to the engine at once. A closing opens when the engine
 /// releases it or after 150 ms (the watchdog); its held keys are then replayed in order, marked as our replay. A closing
 /// key typed while the gate is closed is a closing of its own: the replay stops before it, and its 150 ms start when it
-/// comes first (decision of 2026-11-29).
+/// comes first (decision of 2026-11-29). A correction is sent under the first closing, in place of its closing key
+/// (<see cref="Inject"/>, ticket 013).
 /// </summary>
 /// <remarks>
 /// <see cref="SetArming"/> may be called from any thread; every other member runs on the hook thread, one at a time.
-/// Replays run outside hook callbacks, so Windows calls the hook for the replayed keys inside <c>SendInput</c>; a key
-/// typed meanwhile is held as well and replayed after them. While the gate holds keys, Windows' key state lacks every
-/// key it swallowed, so the keys are classified with a modelled state: Windows' state at the first closing plus the
-/// held modifier keys (from ticket 011).
+/// Replays and corrections are sent outside hook callbacks, so Windows calls the hook for their keys inside
+/// <c>SendInput</c>; a key typed meanwhile is held as well and replayed after them. While the gate holds keys, Windows'
+/// key state lacks every key it swallowed, so the keys are classified with a modelled state: Windows' state at the first
+/// closing plus the held modifier keys (from ticket 011).
 /// </remarks>
 internal sealed class InputGate : IHookThreadHandler
 {
@@ -35,6 +36,7 @@ internal sealed class InputGate : IHookThreadHandler
     private readonly Func<KeyStates> _readKeyStates;
     private readonly IInputEventWriter _events;
     private readonly IKeyReplayer _replayer;
+    private readonly ICorrectionSender _corrections;
     private readonly IGateTimer _timer;
     private readonly TimeProvider _time;
     private readonly IDiagnosticsSink _diagnostics;
@@ -64,19 +66,27 @@ internal sealed class InputGate : IHookThreadHandler
 
     private bool _capsLockKeyDown;
 
+    /// <summary>
+    /// Input the engine did not see (foreign input, a key whose callback failed) reached the target while the gate held
+    /// keys, ahead of them: until the gate holds nothing, no correction is sent under a closing (decision of 2026-11-29).
+    /// </summary>
+    private bool _passedAheadOfHeldKeys;
+
     /// <summary>Creates the gate; it holds nothing until armed (<see cref="SetArming"/>).</summary>
     /// <param name="classifier">Classifies the key events.</param>
     /// <param name="readKeyStates">Reads Windows' key state; called only while the gate holds nothing.</param>
     /// <param name="events">Where the events for the engine go.</param>
     /// <param name="replayer">Replays held keys.</param>
+    /// <param name="corrections">Where corrections go (<see cref="Inject"/>).</param>
     /// <param name="timer">The watchdog's timer, which fires <see cref="OnTimer"/>.</param>
     /// <param name="time">The clock of the watchdog and of the hold durations.</param>
-    /// <param name="diagnostics">Where faults, forced openings and hold durations are reported (content-free).</param>
+    /// <param name="diagnostics">Where faults, forced openings, refused corrections and hold durations are reported (content-free).</param>
     internal InputGate(
         IKeyEventClassifier classifier,
         Func<KeyStates> readKeyStates,
         IInputEventWriter events,
         IKeyReplayer replayer,
+        ICorrectionSender corrections,
         IGateTimer timer,
         TimeProvider time,
         IDiagnosticsSink diagnostics)
@@ -85,6 +95,7 @@ internal sealed class InputGate : IHookThreadHandler
         _readKeyStates = readKeyStates;
         _events = events;
         _replayer = replayer;
+        _corrections = corrections;
         _timer = timer;
         _time = time;
         _diagnostics = diagnostics;
@@ -137,6 +148,61 @@ internal sealed class InputGate : IHookThreadHandler
         }
     }
 
+    /// <summary>
+    /// Sends a correction's events as one batch (ticket 013), atomically with the watchdog, which runs on this thread too.
+    /// Under <paramref name="heldGate"/> the batch is sent only while that closing is the first one held, so that the
+    /// target has every key typed before it and none after it; it then takes the place of the closing key: once any of
+    /// its events reached the target, no opening replays the closing key or its key-up, the watchdog's included.
+    /// </summary>
+    /// <remarks>
+    /// Nothing is sent for a stale epoch (<see cref="InjectionStatus.GateTimeout"/>), nor (<see cref="InjectionStatus.NotInserted"/>,
+    /// counted) for a closing held behind another, after input that passed ahead of the held keys, when the foreground
+    /// window is not the one that had it when the closing key came, or while Windows has Ctrl, Alt or Win down, with or
+    /// without a held gate (decisions of 2026-11-29).
+    /// </remarks>
+    /// <param name="heldGate">The closing the correction is sent under, or <see langword="null"/> when no gate is held.</param>
+    /// <param name="events">The events (<see cref="CorrectionEvents"/>).</param>
+    internal InjectionResult Inject(GateEpoch? heldGate, NativeMethods.Input[] events)
+    {
+        int closing = -1;
+        if (heldGate is GateEpoch epoch)
+        {
+            closing = IndexOfClosing(epoch.Value);
+            if (closing < 0)
+            {
+                // Force-opened by the watchdog, opened, or never issued: what it held has reached the target already.
+                return new InjectionResult(InjectionStatus.GateTimeout, events.Length, 0);
+            }
+
+            if (RefusalUnder(closing) is KeyboardHookDiagnostic refusal)
+            {
+                return Refuse(refusal, events.Length);
+            }
+        }
+
+        if (_corrections.IsShortcutModifierDown())
+        {
+            return Refuse(KeyboardHookDiagnostic.InjectionRefusedShortcutModifier, events.Length);
+        }
+
+        // Windows calls the hook for these events inside the call: they pass as own input; keys typed meanwhile are held.
+        int inserted = Math.Clamp(_corrections.Send(events), 0, events.Length);
+        if (closing >= 0 && inserted > 0)
+        {
+            _held[closing] = _held[closing] with { KeyReplaced = true };
+        }
+
+        if (inserted < events.Length)
+        {
+            _diagnostics.Count(KeyboardHookDiagnostic.InjectionIncomplete);
+        }
+
+        InjectionStatus status = inserted == 0 ? InjectionStatus.NotInserted
+            : inserted == events.Length ? InjectionStatus.Applied
+            : InjectionStatus.Partial;
+        return new InjectionResult(status, events.Length, inserted);
+    }
+
     /// <inheritdoc/>
     public HookAction OnKeyEvent(in LowLevelKeyEvent keyEvent)
     {
@@ -160,6 +226,7 @@ internal sealed class InputGate : IHookThreadHandler
             // token buffer no longer matches the text; foreign input resets it (decision of 2026-11-29, ticket 011).
             _counter.Reset();
             _undoPending = false;
+            _passedAheadOfHeldKeys |= IsHolding;
             _events.Enqueue(_foreignInput);
             _diagnostics.Count(KeyboardHookDiagnostic.CallbackFault);
             return HookAction.Pass;
@@ -279,7 +346,7 @@ internal sealed class InputGate : IHookThreadHandler
             return HookAction.Pass;
         }
 
-        _held.Add(new Held(ReplayKeyOf(keyEvent, keystroke), closingKeyUpOf, IsClosing: false, ClosedAt: 0, Release.None));
+        _held.Add(new Held(ReplayKeyOf(keyEvent, keystroke), closingKeyUpOf, IsClosing: false, ClosedAt: 0, Release.None, Foreground: 0));
         if (heldClosingKeyUp is int held)
         {
             _closingKeyUps[held] = _closingKeyUps[held] with { Arrived = true };
@@ -292,6 +359,8 @@ internal sealed class InputGate : IHookThreadHandler
     /// <summary>Holds a closing key: the first closing (the gate closes) or one in turn after those held.</summary>
     private HookAction Close(in LowLevelKeyEvent keyEvent, Keystroke keystroke, KeyStates heldBefore, bool holding, bool isUndo)
     {
+        // The window the closing key was typed in: a correction under the closing goes there or nowhere (ticket 013).
+        nint foreground = _corrections.ForegroundWindow();
         long epoch = _lastEpoch + 1;
         if (!holding && !_timer.Start(_watchdogTimeout))
         {
@@ -331,16 +400,43 @@ internal sealed class InputGate : IHookThreadHandler
             (_modelled, _capsLockKeyDown, _headSince) = (heldBefore, false, now);
         }
 
-        _held.Add(new Held(ReplayKeyOf(keyEvent, keystroke), epoch, IsClosing: true, ClosedAt: now, Release.None));
+        _held.Add(new Held(ReplayKeyOf(keyEvent, keystroke), epoch, IsClosing: true, ClosedAt: now, Release.None, foreground));
         _closingKeyUps.Add(new ClosingKeyUp(keystroke.Code, epoch, Release.None, Arrived: false));
         return HookAction.Swallow;
     }
 
+    /// <summary>Why no correction may be sent under the closing at <paramref name="index"/>; <see langword="null"/> if it may.</summary>
+    private KeyboardHookDiagnostic? RefusalUnder(int index)
+    {
+        if (index != _first)
+        {
+            // The keys of the closings before it have not reached the target: the text there is not the plan's.
+            return KeyboardHookDiagnostic.InjectionRefusedLaterClosing;
+        }
+
+        if (_passedAheadOfHeldKeys)
+        {
+            return KeyboardHookDiagnostic.InjectionRefusedForeignInput;
+        }
+
+        nint foreground = _held[index].Foreground;
+        return foreground == 0 || _corrections.ForegroundWindow() != foreground
+            ? KeyboardHookDiagnostic.InjectionRefusedForegroundChanged
+            : null;
+    }
+
+    private InjectionResult Refuse(KeyboardHookDiagnostic reason, int events)
+    {
+        _diagnostics.Count(reason);
+        return new InjectionResult(InjectionStatus.NotInserted, events, 0);
+    }
+
     private HookAction OnForeignInput()
     {
-        // A buffer reset trigger, which also closes the undo window (ADR-0025).
+        // A buffer reset trigger, which also closes the undo window (ADR-0025). It passes ahead of held keys (ticket 012).
         _counter.Reset();
         _undoPending = false;
+        _passedAheadOfHeldKeys |= IsHolding;
         _events.Enqueue(_foreignInput);
         return HookAction.Pass;
     }
@@ -412,15 +508,21 @@ internal sealed class InputGate : IHookThreadHandler
             Replay(orphans);
         }
 
-        (_first, _capsLockKeyDown) = (0, false);
-        _held.Clear();
+        HoldNothing();
         _timer.Stop();
     }
 
+    /// <summary>The gate holds nothing any more: it is open.</summary>
+    private void HoldNothing()
+    {
+        (_first, _capsLockKeyDown, _passedAheadOfHeldKeys) = (0, false, false);
+        _held.Clear();
+    }
+
     /// <summary>
-    /// Opens the first closing: replays its closing key if asked, then the keys held after it, then the keys typed while
-    /// those were replayed, up to the next closing. That one is opened at once if the engine already released it;
-    /// otherwise its watchdog starts and the gate stays closed. With nothing left, the gate opens.
+    /// Opens the first closing: replays its closing key if asked and no correction replaced it, then the keys held after
+    /// it, then the keys typed while those were replayed, up to the next closing. That one is opened at once if the engine
+    /// already released it; otherwise its watchdog starts and the gate stays closed. With nothing left, the gate opens.
     /// </summary>
     private void OpenFirst(Release how)
     {
@@ -429,6 +531,12 @@ internal sealed class InputGate : IHookThreadHandler
         while (true)
         {
             Held closing = _held[_first++];
+            if (closing.KeyReplaced)
+            {
+                // The correction sent the boundary's press and release, or undid what the Backspace would do (ticket 013).
+                how = Release.WithoutClosingKey;
+            }
+
             SettleClosingKeyUp(closing.Epoch, how);
             if (how == Release.WithClosingKey)
             {
@@ -451,8 +559,7 @@ internal sealed class InputGate : IHookThreadHandler
             _diagnostics.RecordDuration(KeyboardHookMetric.GateClosed, _time.GetElapsedTime(closing.ClosedAt));
             if (_first == _held.Count)
             {
-                (_first, _capsLockKeyDown) = (0, false);
-                _held.Clear();
+                HoldNothing();
                 return;
             }
 
@@ -586,7 +693,10 @@ internal sealed class InputGate : IHookThreadHandler
     /// <param name="IsClosing">Whether this is a closing.</param>
     /// <param name="ClosedAt">When a closing's key came (<see cref="TimeProvider.GetTimestamp"/>).</param>
     /// <param name="Release">How the engine released a closing that is not yet first; <see cref="Release.None"/> otherwise.</param>
-    private readonly record struct Held(ReplayKey Key, long Epoch, bool IsClosing, long ClosedAt, Release Release);
+    /// <param name="Foreground">The foreground window when a closing's key came (0 when there was none); 0 for a held key.</param>
+    /// <param name="KeyReplaced">A correction sent under the closing took the place of its key: it is never replayed (ticket 013).</param>
+    private readonly record struct Held(
+        ReplayKey Key, long Epoch, bool IsClosing, long ClosedAt, Release Release, nint Foreground, bool KeyReplaced = false);
 
     /// <summary>A closing key whose release has not been settled.</summary>
     /// <param name="Code">The key.</param>

@@ -111,6 +111,44 @@ internal sealed class FakeReplayer : IKeyReplayer
     }
 }
 
+/// <summary>
+/// Records the corrections the gate sends (ticket 013), stands in for the foreground window and Windows' modifier keys,
+/// and can stand in for Windows calling the hook during a correction.
+/// </summary>
+internal sealed class FakeCorrectionSender : ICorrectionSender
+{
+    private readonly List<NativeMethods.Input[]> _batches = [];
+
+    internal IReadOnlyList<NativeMethods.Input[]> Batches => _batches;
+
+    /// <summary>The foreground window; window 1 unless the test changes it.</summary>
+    internal nint Foreground { get; set; } = 1;
+
+    /// <summary>Whether Windows has Ctrl, Alt or Win down.</summary>
+    internal bool ShortcutModifierDown { get; set; }
+
+    /// <summary>Runs once inside the next correction, as Windows calls the hook for keys typed while it is sent.</summary>
+    internal Action? During { get; set; }
+
+    /// <summary>How many events the next correction inserts; all of them if not set.</summary>
+    internal int? Inserts { get; set; }
+
+    public nint ForegroundWindow() => Foreground;
+
+    public bool IsShortcutModifierDown() => ShortcutModifierDown;
+
+    public int Send(ReadOnlySpan<NativeMethods.Input> events)
+    {
+        _batches.Add(events.ToArray());
+        Action? during = During;
+        During = null;
+        during?.Invoke();
+        int inserted = Inserts ?? events.Length;
+        Inserts = null;
+        return inserted;
+    }
+}
+
 /// <summary>Records the events the gate reports to the engine.</summary>
 internal sealed class RecordingEventWriter : IInputEventWriter
 {
@@ -141,21 +179,25 @@ internal sealed class FaultyClassifier : IKeyEventClassifier
 }
 
 /// <summary>
-/// An input gate with fakes around it (ticket 012): the real classifier, Windows' key state as the test sets it, and
-/// recorded events, replays, timer and diagnostics. Time starts at 0 and moves only when the test advances it.
+/// An input gate with fakes around it (tickets 012, 013): the real classifier, Windows' key state as the test sets it,
+/// and recorded events, replays, corrections, timer and diagnostics. Time starts at 0 and moves only when the test
+/// advances it.
 /// </summary>
 internal sealed class GateHarness
 {
     private uint _time;
 
     internal GateHarness(IKeyEventClassifier? classifier = null) =>
-        Gate = new InputGate(classifier ?? new KeyEventClassifier(acceptsTestInput: false), ReadKeyStates, Events, Replayer, Timer, Time, Diagnostics);
+        Gate = new InputGate(
+            classifier ?? new KeyEventClassifier(acceptsTestInput: false), ReadKeyStates, Events, Replayer, Corrections, Timer, Time, Diagnostics);
 
     internal InputGate Gate { get; }
 
     internal RecordingEventWriter Events { get; } = new();
 
     internal FakeReplayer Replayer { get; } = new();
+
+    internal FakeCorrectionSender Corrections { get; } = new();
 
     internal FakeGateTimer Timer { get; } = new();
 
@@ -176,6 +218,9 @@ internal sealed class GateHarness
     internal void Arm(bool undoPending = false) => Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: undoPending));
 
     internal void Open(GateEpoch epoch, bool replayClosingKey = true) => Gate.Open(new GateRelease(epoch, replayClosingKey, Layout: null));
+
+    /// <summary>Sends a correction of <paramref name="events"/> events (their content does not matter to the gate).</summary>
+    internal InjectionResult Inject(GateEpoch? heldGate, int events = 4) => Gate.Inject(heldGate, new NativeMethods.Input[events]);
 
     /// <summary>Arms the gate, types a, b and c and presses Space, which the gate holds: the closing's epoch.</summary>
     internal GateEpoch HoldBoundary()

@@ -20,7 +20,11 @@ internal static unsafe partial class TestInterop
     internal const uint KeyEventScanCode = 0x0008;
 
     internal const uint WindowMessageDestroy = 0x0002;
+    internal const uint WindowMessageSetFocus = 0x0007;
+    internal const uint WindowMessageGetText = 0x000D;
+    internal const uint WindowMessageGetTextLength = 0x000E;
     internal const uint WindowMessageClose = 0x0010;
+    internal const uint WindowMessageInputLanguageChangeRequest = 0x0050;
     internal const uint WindowMessageKeyDown = 0x0100;
     internal const uint WindowMessageKeyUp = 0x0101;
     internal const uint WindowMessageChar = 0x0102;
@@ -33,6 +37,15 @@ internal static unsafe partial class TestInterop
 
     /// <summary><c>WS_EX_TOPMOST</c>.</summary>
     internal const uint ExtendedStyleTopmost = 0x00000008;
+
+    /// <summary><c>WS_CHILD | WS_VISIBLE | WS_BORDER</c>: a control inside the test window (ticket 013).</summary>
+    internal const uint VisibleBorderedChild = 0x50800000;
+
+    /// <summary><c>ES_AUTOHSCROLL</c>: a single-line Edit control takes text beyond its width.</summary>
+    internal const uint EditAutoHorizontalScroll = 0x0080;
+
+    /// <summary><c>ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN</c>: an Edit control that takes Enter as a new line.</summary>
+    internal const uint EditMultiLine = 0x0004 | 0x0040 | 0x1000;
 
     /// <summary><c>VK_CAPITAL</c>.</summary>
     internal const int VirtualKeyCapital = 0x14;

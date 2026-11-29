@@ -3,7 +3,10 @@ namespace LangSwitcher.Platform.Abstractions;
 /// <summary>How much of a replacement plan reached the target.</summary>
 public enum InjectionStatus
 {
-    /// <summary>Nothing was inserted (e.g. the OS blocked the input). Also the default value.</summary>
+    /// <summary>
+    /// Nothing was inserted: the OS blocked the input, or the platform refused a plan it could not apply safely (ticket
+    /// 013). Also the default value.
+    /// </summary>
     NotInserted = 0,
 
     /// <summary>Every input event of the plan was inserted.</summary>

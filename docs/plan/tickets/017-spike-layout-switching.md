@@ -20,6 +20,8 @@ Measure how reliably `WM_INPUTLANGCHANGEREQUEST` switches the layout in real app
 - Fallback feasibility: read the user's switch hotkey (registry), emulate it, confirm, repeat; note side effects (flyouts, stray modifier state).
 - Output `docs/spikes/017-layout-switching.md` with a **decision**: keep the fallback → 077 implements it; drop it → write the ADR in this ticket and mark 077 "Not needed".
 
+- **From 013:** `WindowsLayoutService.SwitchToAsync` posts the request to the foreground window (top-level; posting it to a focused child Edit control also switches, measured) and polls the foreground thread about every millisecond on a high-resolution timer; `WindowsLayoutService.InputMethodPerAppWindow` reads the setting. Measured in test windows on the dev machine, both values: every thread of the switched process follows at once; with the setting on another process keeps its layout even once active, off it takes the new layout when it becomes active (RISKS measurements log). A window that does not pass the request to `DefWindowProc` gives `false` at the timeout. Not measured: console windows (`GetKeyboardLayout` of a console's thread), UWP/WinUI, elevated windows (UIPI drops the posted request).
+
 **Out:** product code.
 
 ## References

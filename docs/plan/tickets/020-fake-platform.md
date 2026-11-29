@@ -21,6 +21,8 @@
 - `KeystrokeScript` builder: `Type("ghbdtn ", layout)` via the inverse layout map, `Press(KeyKind…)`, `Click()`, `Wait(ms)`, `SwitchLayout(…)`.
 - `Microsoft.Extensions.TimeProvider.Testing` (MIT) for fake time.
 
+- **From 013:** the Windows injector's rules, for `FakeTextInjector` to follow (ARCHITECTURE §5.5 step 3): a plan is sent only under the first closing held; a stale epoch gives `GateTimeout`; `NotInserted` (configurable) stands for a refused plan; once sent, a plan takes the place of its closing key, which no opening replays. `ILayoutService.SwitchToAsync` returns `true` at once for the active layout, `false` for one not installed, and throws for a negative timeout.
+
 **Out:** engine logic.
 
 ## References

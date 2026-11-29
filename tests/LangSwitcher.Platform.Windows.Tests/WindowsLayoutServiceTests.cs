@@ -1,12 +1,21 @@
+using System.Diagnostics;
 using LangSwitcher.Platform.Abstractions;
 
 namespace LangSwitcher.Platform.Windows.Tests;
 
-/// <summary><see cref="ILayoutService.Installed"/> on Windows (ticket 010).</summary>
+/// <summary>
+/// <see cref="ILayoutService"/> on Windows: the installed layouts (ticket 010), the current layout and switching (ticket
+/// 013). The switching tests post requests to a test window in the foreground: they need an unlocked session (ADR-0020).
+/// </summary>
 [Collection(KeyboardLayoutCollection.Name)]
-public sealed class WindowsLayoutServiceTests
+public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
 {
     private static readonly ScanCode _q = new(0x10, IsExtended: false);
+    private static readonly TimeSpan _budget = TimeSpan.FromMilliseconds(50);
+
+    /// <summary>US and Russian, each under its own language.</summary>
+    private static readonly LayoutId _us = new("00000409");
+    private static readonly LayoutId _russian = new("00000419");
 
     [Fact]
     public void Installed_HasOneEntryPerInstalledLayout()
@@ -41,9 +50,147 @@ public sealed class WindowsLayoutServiceTests
         Assert.Throws<NotSupportedException>(() => installed[0] = installed[0]);
     }
 
+    [Fact]
+    public async Task SwitchToAsync_ToALayoutThatIsNotInstalled_ReturnsFalseAtOnce()
+    {
+        var service = new WindowsLayoutService();
+
+        long start = Stopwatch.GetTimestamp();
+        bool unknown = await service.SwitchToAsync(new LayoutId("hkl:0000FFFF"), _budget);
+        bool none = await service.SwitchToAsync(default, _budget);
+        TimeSpan took = Stopwatch.GetElapsedTime(start);
+
+        Assert.Equal((false, false), (unknown, none));
+        Assert.True(took < _budget, $"Returned after {took.TotalMilliseconds:F1} ms.");
+    }
+
+    [Fact]
+    public void SwitchToAsync_WithANegativeTimeout_Throws()
+    {
+        var service = new WindowsLayoutService();
+
+        // Thrown by the call itself, not by the task it would return.
+        Assert.Throws<ArgumentOutOfRangeException>(() => { _ = service.SwitchToAsync(service.Installed[0].Id, TimeSpan.FromMilliseconds(-1)); });
+    }
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task SwitchToAsync_SwitchesTheForegroundWindowToRussian_ConfirmedWithin50Ms() => WithUsAndRussianAsync(async test =>
+    {
+        long start = Stopwatch.GetTimestamp();
+        bool confirmed = await test.Service.SwitchToAsync(_russian, _budget);
+        TimeSpan took = Stopwatch.GetElapsedTime(start);
+        output.WriteLine(
+            $"Confirmed: {confirmed}, after {took.TotalMilliseconds:F2} ms; a different input method for each app window: "
+            + $"{WindowsLayoutService.InputMethodPerAppWindow}.");
+
+        Assert.True(confirmed);
+        Assert.True(took < _budget, $"Confirmed after {took.TotalMilliseconds:F1} ms.");
+        Assert.Equal(test.Russian, test.Window.ActiveLayout);
+        Assert.Equal(_russian, test.Service.Current);
+        Assert.Equal(1, test.Window.LayoutRequests);
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task SwitchToAsync_OfAWindowThatRefusesTheRequest_ReturnsFalseWhenTheTimeoutEnds() => WithUsAndRussianAsync(async test =>
+    {
+        test.Window.RejectsLayoutRequests = true;
+
+        long start = Stopwatch.GetTimestamp();
+        bool confirmed = await test.Service.SwitchToAsync(_russian, _budget);
+        TimeSpan took = Stopwatch.GetElapsedTime(start);
+        output.WriteLine($"Returned {confirmed} after {took.TotalMilliseconds:F2} ms.");
+
+        Assert.False(confirmed);
+        Assert.InRange(took.TotalMilliseconds, _budget.TotalMilliseconds, _budget.TotalMilliseconds + 25);
+        Assert.Equal(1, test.Window.LayoutRequests);
+        Assert.Equal(test.Us, test.Window.ActiveLayout);
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task SwitchToAsync_ToTheActiveLayout_ReturnsTrueWithoutARequest() => WithUsAndRussianAsync(async test =>
+    {
+        bool confirmed = await test.Service.SwitchToAsync(_us, _budget);
+
+        Assert.True(confirmed);
+        Assert.Equal(0, test.Window.LayoutRequests);
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task Current_IsTheLayoutOfTheForegroundWindowsThread() => WithUsAndRussianAsync(test =>
+    {
+        LayoutId onUs = test.Service.Current;
+        _ = test.Window.ActivateLayout(test.Russian.Handle);
+        LayoutId onRussian = test.Service.Current;
+
+        Assert.Equal((_us, _russian), (onUs, onRussian));
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public void Current_OfALayoutLoadedAfterTheServiceWasBuilt_IsItsLayoutId()
+    {
+        IReadOnlyList<Hkl> before = Hkl.Installed();
+        string klid = InstalledLayouts.FirstBaseKeyboardNotInstalled("00000415", "0000040C", "00000407", "00000410");
+        var service = new WindowsLayoutService();
+        LayoutId current;
+        using (TestWindow window = TestWindow.Open())
+        {
+            using TemporaryKeyboardLayout layout = TemporaryKeyboardLayout.Load(klid);
+            nint previous = window.ActivateLayout(layout.Hkl.Handle);
+            current = service.Current;
+            _ = window.ActivateLayout(previous);
+        }
+
+        Assert.DoesNotContain(service.Installed, installed => installed.Id == new LayoutId(klid));
+        Assert.Equal(new LayoutId(klid), current);
+        Assert.Equal(before, Hkl.Installed());
+    }
+
     private static (string Language, string? Q) LanguageAndQ(IReadOnlyList<LayoutInfo> installed, string id)
     {
         LayoutInfo layout = Assert.Single(installed, layout => layout.Id == new LayoutId(id));
         return (layout.Language, layout.Map.Lookup(_q, ModifierState.None)?.Text);
     }
+
+    /// <summary>
+    /// Runs a test with US and Russian loaded where they are missing, a test window in the foreground on US, and a
+    /// service that lists both. Afterwards it switches the test process back to US with a request, which every thread
+    /// of the process follows (measured in ticket 013), so that a loaded layout is active nowhere and can be unloaded,
+    /// and checks that the session's layout list is as it was.
+    /// </summary>
+    private static async Task WithUsAndRussianAsync(Func<SwitchTest, Task> test)
+    {
+        IReadOnlyList<Hkl> before = Hkl.Installed();
+        using (TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409"))
+        using (TemporaryKeyboardLayout russian = TemporaryKeyboardLayout.Load("00000419"))
+        using (TestWindow window = TestWindow.Open())
+        {
+            nint previous = window.ActivateLayout(us.Hkl.Handle);
+            var service = new WindowsLayoutService();
+            try
+            {
+                await test(new SwitchTest(service, window, us.Hkl, russian.Hkl));
+            }
+            finally
+            {
+                window.RejectsLayoutRequests = false;
+                _ = await service.SwitchToAsync(_us, TimeSpan.FromSeconds(1));
+                _ = window.ActivateLayout(previous);
+            }
+        }
+
+        Assert.Equal(before, Hkl.Installed());
+    }
+
+    /// <summary>What a switching test works with.</summary>
+    /// <param name="Service">A layout service that lists US and Russian.</param>
+    /// <param name="Window">The test window in the foreground, on US when the test starts.</param>
+    /// <param name="Us">The US layout.</param>
+    /// <param name="Russian">The Russian layout.</param>
+    private sealed record SwitchTest(WindowsLayoutService Service, TestWindow Window, Hkl Us, Hkl Russian);
 }

@@ -73,8 +73,9 @@ public sealed record LayoutChanged(LayoutId Layout, bool IsUserInitiated) : Inpu
 
 /// <summary>
 /// The gate watchdog force-opened the closing at <paramref name="Epoch"/> after 150 ms, replaying every key it held
-/// unchanged, closing key first (ARCHITECTURE §4.1). The epoch is stale from now on. Also reported for each closing the
-/// keyboard source opens when it is disposed (ticket 012).
+/// unchanged, closing key first unless a plan applied under the closing took its place (ARCHITECTURE §4.1, ticket 013).
+/// The epoch is stale from now on. Also reported for each closing the keyboard source opens when it is disposed (ticket
+/// 012).
 /// </summary>
 /// <param name="Epoch">The closing that was force-opened.</param>
 public sealed record GateForceOpened(GateEpoch Epoch) : InputEvent;

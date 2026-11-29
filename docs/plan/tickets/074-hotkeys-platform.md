@@ -22,6 +22,7 @@ Platform support for all hotkeys of ADR-0014: assigned chords are swallowed, dou
 - Generic "swallow while condition" API (phase-2 seam: accept hotkey only while a suggestion is visible).
 
 - **From 012:** the hook thread's handler can swallow a key (`HookAction.Swallow`). The undo-pending Backspace is already held exactly once by the gate and reported as `UndoRequested` (012, `WindowsInputGateTests.UndoPending_SwallowsExactlyOneBackspace`); undo pending ends with any other non-modifier key, Ctrl+Backspace included.
+- **From 013:** the injector refuses (`NotInserted`) while Windows has Ctrl, Alt or Win down, with or without a held gate, since its Backspaces would become shortcuts: a manual conversion is injected once the hotkey's keys are up (double Right Ctrl ends with a release); a chord such as Ctrl+Shift+K must be released first.
 
 **Out:** editor UI (094); onboarding UI (097).
 
