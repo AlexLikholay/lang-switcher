@@ -23,6 +23,7 @@ The full token-buffer semantics of CONTEXT and the ambiguous-edge-key segmentati
 - **From 011:** `KeyKind.Other` keys can type text that no layout map renders (numpad digits and operators with Num Lock on). Unless an `Other` key-down resets the buffer or marks the token unconvertible, the buffer drifts from the text; decide which, with a test.
 
 - **From 012:** the spec table is `tests/Shared/PrintableKeyCountSpec.cs` (31 rows of input events and the count after them); link it into Core.Tests as `Platform.Windows.Tests` does and give every row's count with the token buffer. Function keys and the keys no layout map covers reset the count (decision of 2026-11-29, CONTEXT), which settles the `Other` question above: they reset the buffer; marking a token unconvertible on top remains possible. A shortcut (Ctrl, Alt or Win held) resets even for Space, Enter, Tab and Backspace.
+- **From 014:** `TokenBuffer.Apply(InputEvent)` already gives every row's count: the spec table is linked into Core.Tests (`TokenBufferTests.Count_FollowsTheSpecTable`), so this ticket keeps it green while it adds the previous token, focus, the dead-key flag and segmentation. Its shortcut test is Core's own (`Ctrl`, `Alt` or `Win` in the modifiers); Platform.Windows has its own `KeystrokeExtensions.IsShortcut`. `Rendering.Render` gives `null` for a token with a key the layout does not render or with a dead key: an unknown as-typed text is no action, such a candidate is skipped.
 
 **Out:** filter (022); decisions (023+).
 

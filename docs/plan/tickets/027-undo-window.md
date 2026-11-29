@@ -20,6 +20,7 @@ Backspace right after an automatic correction undoes it, exactly as ADR-0025 def
 - No undo window after Enter or Tab.
 
 - **From 013:** inject the undo plan under the `UndoRequested` epoch: once it reached the target it takes the place of the Backspace, so no opening replays that Backspace, the watchdog's included (`InputGateTests.Inject_UnderAnUndoRequest_ReplacesTheBackspace`).
+- **From 014:** until this ticket the engine never publishes undo pending, and an `UndoRequested` is released with its Backspace while the buffer takes a key back (`EngineTests.AnUndoRequestTheEngineDidNotAskFor_IsReleasedWithItsBackspace`); the undo replaces that.
 
 **Out:** platform-side Backspace swallowing (012/074); persistence (060).
 

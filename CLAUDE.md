@@ -1,10 +1,16 @@
 # Lang Switcher — agent instructions
 
-## Read before any work
-1. `docs/ARCHITECTURE.md` — the accepted design. Do not deviate silently.
-2. `CONTEXT.md` — domain glossary. Use these terms in code, tests, commits. New concept → add it to `CONTEXT.md` first.
-3. The ADRs in `docs/adr/` referenced by your task.
-4. If `docs/plan/` exists: the roadmap and the ticket you are working on.
+## Session start
+Every session, before any change, unasked, in this order:
+1. **Sync.** `git fetch origin`, fast-forward the local `master` to `origin/master`, merge `origin/master` into the working branch if it lacks it. Done when `master` equals `origin/master` and `git merge-base --is-ancestor origin/master HEAD` succeeds.
+2. **Read.** Done when each of these was read for this ticket:
+   - `docs/ARCHITECTURE.md` — the accepted design. Do not deviate silently.
+   - `CONTEXT.md` — domain glossary. Use these terms in code, tests, commits. New concept → add it to `CONTEXT.md` first.
+   - `docs/plan/ROADMAP.md` and the ticket, with the "From NNN" notes other tickets left in it.
+   - Every ticket in its *Blocked by*, with its implementation notes and "Open for later tickets". Each must be `Done`; if one is not, stop and report it.
+   - The ADRs the ticket references, and the code and tests it touches.
+3. **Baseline.** `dotnet build -warnaserror` and `dotnet test` on the synced branch. Done when both are green; a red baseline is reported before anything changes.
+4. **Report** in one message: what the sync changed, the blockers' status, the baseline test counts. Then follow the workflow below.
 
 ## Governing principle
 A false positive (changing text the user did not want changed, or converting to the wrong language) is far worse than a missed correction. When unsure, the engine does nothing. Every trade-off resolves toward safety.
