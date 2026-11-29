@@ -150,6 +150,8 @@ Hook watchdog: every 2 s compare `GetLastInputInfo` with the timestamp of the la
 
 Gate watchdog: if the input gate stays closed longer than 150 ms, the hook thread force-opens it and replays held keys unchanged. A stuck engine can never eat keys. The hook thread waits for its messages, work posted to it (opening the gate) and the watchdog's high-resolution waitable timer at once (`MsgWaitForMultipleObjectsEx`): the watchdog fires 150 ms after the closing within about 3 ms, where a USER timer fires on the 15.6 ms tick; replays run on the hook thread outside callbacks, and Windows calls the hook for the replayed keys inside `SendInput` (measured in ticket 012). Corrections are sent there too, as posted work after the openings asked for before, so that the watchdog cannot fire between the gate's check of the closing and the `SendInput` call (ticket 013).
 
+**The engine loop (ticket 014).** The host gives the engine its thread: `Engine.Run` runs on the calling thread until the keyboard source's events end or the host cancels it, under a single-threaded synchronization context of Core's, so the continuation of every port call the engine awaits is posted back to that thread (Core starts no thread, §3). The keyboard source's events are pumped into the channel on the same thread. The engine handles one engine input at a time, a correction's awaits included, so a closing is opened before the next input is handled. A fault ends the run and `Run` rethrows it; the gate watchdog replays what is held (fail-open per input: ticket 026).
+
 ### 4.2 Engine states
 
 `Active` · `Paused` (user) · `Excluded` (app profile / RDP / VM / password manager) · `PasswordField` · `Unsupported` (elevated window) · `Degraded` (pack failed to load; manual conversion only if possible). Shown in tray icon.
@@ -207,7 +209,7 @@ sequenceDiagram
 
 ### 5.3 Decision trigger (ADR-0004)
 
-Decisions happen **only** on Space, Enter or Tab. The boundary key is *held* by the gate until the decision completes, which also prevents the target app's own on-space logic (e.g. Word AutoCorrect) from firing before us.
+Decisions happen **only** on Space, Enter or Tab. The boundary key is *held* by the gate until the decision completes, which also prevents the target app's own on-space logic (e.g. Word AutoCorrect) from firing before us. A boundary the gate did not hold (unarmed, or fewer than 3 printable keys) ends the token without a decision (ticket 014).
 
 ### 5.4 Decision algorithm (ADR-0005, 0006, 0007)
 
@@ -239,6 +241,8 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
    - **Ticket 013.** The poll runs about every millisecond on a high-resolution timer (a sleep would follow the 15.6 ms tick); measured in a test window: confirmed after 1–4 ms; a window that refuses the request (does not pass it to `DefWindowProc`) gives `false` when the timeout ends. Either value of the setting switches every thread of the target's process at once, so confirmation works the same; with the setting on, other applications keep their own layouts, also once they become active; off (Windows' default), another application takes the new layout when it becomes active. `Current` is the layout of the foreground window's thread.
 5. **Replay** queued keys: keys that type text (printable keys that are no shortcut) as scan codes (`KEYEVENTF_SCANCODE`) so they are interpreted under the new layout, every other key with the virtual key and scan code the hook reported, so it keeps its meaning (ADR-0030). Open the gate.
 6. Record in journal, open the **undo window** (Space boundary only, ADR-0025), update context history (language label only; recording rules in ADR-0026).
+
+**Ticket 014** applies a correction with steps 3–5 only: the plan is injected under the closing's epoch; when it is `Applied`, the layout is switched (50 ms) and the gate opened without the closing key, for the target if the switch was confirmed; no action and every other result open it with the closing key. Verification (step 2) and step 6 come with tickets 026 and 027.
 
 ### 5.6 Undo and manual conversion (ADR-0014)
 

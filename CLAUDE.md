@@ -1,10 +1,16 @@
 # Lang Switcher — agent instructions
 
-## Read before any work
-1. `docs/ARCHITECTURE.md` — the accepted design. Do not deviate silently.
-2. `CONTEXT.md` — domain glossary. Use these terms in code, tests, commits. New concept → add it to `CONTEXT.md` first.
-3. The ADRs in `docs/adr/` referenced by your task.
-4. If `docs/plan/` exists: the roadmap and the ticket you are working on.
+## Session start
+Every session, before any change, unasked, in this order:
+1. **Sync.** `git fetch origin`, fast-forward the local `master` to `origin/master`, merge `origin/master` into the working branch if it lacks it. Done when `master` equals `origin/master` and `git merge-base --is-ancestor origin/master HEAD` succeeds.
+2. **Read.** Done when each of these was read for this ticket:
+   - `docs/ARCHITECTURE.md` — the accepted design. Do not deviate silently.
+   - `CONTEXT.md` — domain glossary. Use these terms in code, tests, commits. New concept → add it to `CONTEXT.md` first.
+   - `docs/plan/ROADMAP.md` and the ticket, with the "From NNN" notes other tickets left in it.
+   - Every ticket in its *Blocked by*, with its implementation notes and "Open for later tickets". Each must be `Done`; if one is not, stop and report it.
+   - The ADRs the ticket references, and the code and tests it touches.
+3. **Baseline.** `dotnet build -warnaserror` and `dotnet test` on the synced branch. Done when both are green; a red baseline is reported before anything changes.
+4. **Report** in one message: what the sync changed, the blockers' status, the baseline test counts. Then follow the workflow below.
 
 ## Governing principle
 A false positive (changing text the user did not want changed, or converting to the wrong language) is far worse than a missed correction. When unsure, the engine does nothing. Every trade-off resolves toward safety.
@@ -25,7 +31,8 @@ A false positive (changing text the user did not want changed, or converting to 
 5. If the ticket touches engine behaviour: run EvalHarness (once it exists) and confirm the FP / recall / perf gates.
 6. Self-review the diff against the ticket, ARCHITECTURE and this file. Remove dead code and TODOs that are not tracked.
 7. Update docs touched by the change (ARCHITECTURE, CONTEXT, ticket status). Commit with a message referencing the ticket.
-8. Report: what was done, test results (counts), anything deferred, open questions.
+8. Push the working branch and wait for CI. When both CI jobs are green, record the run in the ticket (commit, push) and open a pull request to `master` without being asked: title `<Summary> (#NNN)`, body with the ticket's outcome, test counts and the CI run. Red CI: diagnose and report; no pull request.
+9. Report: what was done, test results (counts), the pull request, anything deferred, open questions.
 
 ## Commands
 - Build: `dotnet build -warnaserror`

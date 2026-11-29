@@ -8,4 +8,9 @@
     <ProjectReference Include="..\LangSwitcher.Platform.Abstractions\LangSwitcher.Platform.Abstractions.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 014: the engine's stages (token buffer, rendering, decision policy) are internal; the tests drive them directly. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LangSwitcher.Core.Tests" />
+  </ItemGroup>
+
 </Project>

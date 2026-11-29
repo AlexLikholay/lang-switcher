@@ -16,7 +16,7 @@ Open-source (Apache-2.0) Windows background app that detects words typed in the 
 - [Domain glossary](CONTEXT.md)
 - [Delivery roadmap](docs/plan/ROADMAP.md)
 
-Status: implementation in progress (milestone M1: M0 guardrails done; runtime layout maps and their snapshots, the low-level keyboard hook and its input gate in place).
+Status: implementation in progress (milestone M1: M0 guardrails done; runtime layout maps and their snapshots, the low-level keyboard hook, its input gate, the injector and the layout switch, and the engine's tracer slice in place).
 
 ## Building
 

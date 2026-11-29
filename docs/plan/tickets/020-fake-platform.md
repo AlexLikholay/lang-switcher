@@ -22,6 +22,7 @@
 - `Microsoft.Extensions.TimeProvider.Testing` (MIT) for fake time.
 
 - **From 013:** the Windows injector's rules, for `FakeTextInjector` to follow (ARCHITECTURE §5.5 step 3): a plan is sent only under the first closing held; a stale epoch gives `GateTimeout`; `NotInserted` (configurable) stands for a refused plan; once sent, a plan takes the place of its closing key, which no opening replays. `ILayoutService.SwitchToAsync` returns `true` at once for the active layout, `false` for one not installed, and throws for a negative timeout.
+- **From 014:** the tracer slice is `new Engine(keyboard, layouts, injector, lexicons)` run with `Run(token)` on a thread of the test's (`Core.Tests/TestSupport/EngineThread`); it stops when the keyboard source's events end. Core.Tests drives it with stub ports (`TestSupport/`: `ScriptedKeyboardSource`, `StubLayoutService`, `StubTextInjector`, `TestLexicons`, and `Typing`, text → keystrokes through the inverse map), which the fakes can replace. The engine reads `Current` at each held boundary, so `FakeLayoutService` changes it on a confirmed switch. A slice test in Platform.Fake.Tests needs a Core reference; in Core.Tests it needs none.
 
 **Out:** engine logic.
 
