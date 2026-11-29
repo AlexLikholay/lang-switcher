@@ -22,7 +22,7 @@ public sealed class TracerHostTests(ITestOutputHelper output)
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>The boundary delay the tracer aims at without UIA verification (ticket 015).</summary>
+    /// <summary>The boundary delay the tracer aims at without UIA verification (ticket 015): reported, not asserted.</summary>
     private static readonly TimeSpan _boundaryDelayTarget = TimeSpan.FromMilliseconds(50);
 
     [Fact]
@@ -123,8 +123,14 @@ public sealed class TracerHostTests(ITestOutputHelper output)
         AssertNoKeyIsDown(0x20, 0x47, 0x48, 0x42, 0x44, 0x54, 0x4E, 0x52, 0x46); // Space, G, H, B, D, T, N, R, F
     }
 
+    /// <summary>
+    /// Measures the tracer's latency over corrections and boundaries without action and reports it (ticket 015). The
+    /// rounds must all come out right; the durations are printed, with the boundary delay against its target, but not
+    /// asserted (decision of 2026-11-29): on a shared CI runner, with other test processes alongside, they measure the
+    /// runner's load (RISKS R22); the perf gates are tickets 053 and 054.
+    /// </summary>
     [Fact]
-    public async Task Latency_OfCorrectionsAndNoActions_IsWithinTheTarget()
+    public async Task Latency_OfCorrectionsAndNoActions_IsMeasured()
     {
         const int Rounds = 15;
         await using TracerSession session = TracerSession.Start();
@@ -151,11 +157,13 @@ public sealed class TracerHostTests(ITestOutputHelper output)
         output.WriteLine(Describe("Boundary delay, no action", [.. boundaryDelays.Where((_, index) => index % 2 == 1)]));
         output.WriteLine(Describe("Boundary delay after the first round", [.. boundaryDelays.Skip(2)]));
         output.WriteLine(Describe("Decision after the first round", [.. session.Log.DurationsOf(EngineMetric.Decision).Skip(2)]));
+        TimeSpan p95 = LatencyLog.Percentile(boundaryDelays, 0.95);
+        output.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Boundary delay p95 {p95.TotalMilliseconds:F3} ms; the target is under {_boundaryDelayTarget.TotalMilliseconds} ms: {(p95 < _boundaryDelayTarget ? "met" : "missed")}."));
 
         Assert.Equal(2 * Rounds, boundaryDelays.Count);
         Assert.Equal(Rounds, session.Log.DurationsOf(EngineMetric.Injection).Count);
-        TimeSpan p95 = LatencyLog.Percentile(boundaryDelays, 0.95);
-        Assert.True(p95 < _boundaryDelayTarget, $"Boundary delay p95 {p95.TotalMilliseconds:F2} ms; the target is under {_boundaryDelayTarget.TotalMilliseconds} ms.");
     }
 
     private static string Describe(string what, TimeSpan[] durations) => string.Create(

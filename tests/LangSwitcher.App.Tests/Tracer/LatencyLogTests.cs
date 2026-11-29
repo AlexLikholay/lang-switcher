@@ -92,7 +92,7 @@ public sealed class LatencyLogTests
 
         log.Count(TestEvent.Refused);
 
-        Assert.Equal(
+        AssertLines(
             """
             Latency (content-free):
               hook callback        n=0  p50 0.000 ms  p95 0.000 ms  p99 0.000 ms  max 0.000 ms
@@ -100,7 +100,7 @@ public sealed class LatencyLogTests
             Counts:
               TestEvent.Refused    1
             """,
-            log.Summary(new CallbackTimingHistogram()).ReplaceLineEndings("\n"));
+            log.Summary(new CallbackTimingHistogram()));
     }
 
     [Fact]
@@ -108,14 +108,18 @@ public sealed class LatencyLogTests
     {
         var log = new LatencyLog();
 
-        Assert.Equal(
+        AssertLines(
             """
             Latency (content-free):
               hook callback  n=0  p50 0.000 ms  p95 0.000 ms  p99 0.000 ms  max 0.000 ms
             Counts: none
             """,
-            log.Summary(new CallbackTimingHistogram()).ReplaceLineEndings("\n"));
+            log.Summary(new CallbackTimingHistogram()));
     }
+
+    /// <summary>Compares line by line: the expected text's line ends are those of the checkout (CRLF on a Windows runner).</summary>
+    private static void AssertLines(string expected, string actual) =>
+        Assert.Equal(expected.ReplaceLineEndings("\n"), actual.ReplaceLineEndings("\n"));
 
     private static TimeSpan Ms(int milliseconds) => TimeSpan.FromMilliseconds(milliseconds);
 }
