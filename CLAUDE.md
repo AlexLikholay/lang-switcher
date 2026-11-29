@@ -31,7 +31,8 @@ A false positive (changing text the user did not want changed, or converting to 
 5. If the ticket touches engine behaviour: run EvalHarness (once it exists) and confirm the FP / recall / perf gates.
 6. Self-review the diff against the ticket, ARCHITECTURE and this file. Remove dead code and TODOs that are not tracked.
 7. Update docs touched by the change (ARCHITECTURE, CONTEXT, ticket status). Commit with a message referencing the ticket.
-8. Report: what was done, test results (counts), anything deferred, open questions.
+8. Push the working branch and wait for CI. When both CI jobs are green, record the run in the ticket (commit, push) and open a pull request to `master` without being asked: title `<Summary> (#NNN)`, body with the ticket's outcome, test counts and the CI run. Red CI: diagnose and report; no pull request.
+9. Report: what was done, test results (counts), the pull request, anything deferred, open questions.
 
 ## Commands
 - Build: `dotnet build -warnaserror`
