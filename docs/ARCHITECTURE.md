@@ -1,6 +1,6 @@
 # Lang Switcher — Architecture
 
-Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27) and ADR-0030 (2026-11-29); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
+Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
 
 ---
 
@@ -88,7 +88,10 @@ tests/
   LangSwitcher.App.Tests               composition, resources (Windows)
   LangSwitcher.E2E.Tests               real hook + real engine against a test window (Windows)
   Shared/                              test sources linked into several test projects: the printable-key
-                                       count spec table of the hook and the token buffer (ticket 012)
+                                       count spec table of the hook and the token buffer (ticket 012); in
+                                       Desktop/ the test window, test input and the desktop session lock,
+                                       which keeps the projects that type into the session from running at
+                                       the same time (Platform.Windows.Tests, E2E.Tests; ticket 015)
 data/
   sources/                             download scripts with pinned versions + SHA-256 (no raw data)
   profiles/app-profiles.json           built-in app profiles
@@ -151,6 +154,8 @@ Hook watchdog: every 2 s compare `GetLastInputInfo` with the timestamp of the la
 Gate watchdog: if the input gate stays closed longer than 150 ms, the hook thread force-opens it and replays held keys unchanged. A stuck engine can never eat keys. The hook thread waits for its messages, work posted to it (opening the gate) and the watchdog's high-resolution waitable timer at once (`MsgWaitForMultipleObjectsEx`): the watchdog fires 150 ms after the closing within about 3 ms, where a USER timer fires on the 15.6 ms tick; replays run on the hook thread outside callbacks, and Windows calls the hook for the replayed keys inside `SendInput` (measured in ticket 012). Corrections are sent there too, as posted work after the openings asked for before, so that the watchdog cannot fire between the gate's check of the closing and the `SendInput` call (ticket 013).
 
 **The engine loop (ticket 014).** The host gives the engine its thread: `Engine.Run` runs on the calling thread until the keyboard source's events end or the host cancels it, under a single-threaded synchronization context of Core's, so the continuation of every port call the engine awaits is posted back to that thread (Core starts no thread, §3). The keyboard source's events are pumped into the channel on the same thread. The engine handles one engine input at a time, a correction's awaits included, so a closing is opened before the next input is handled. A fault ends the run and `Run` rethrows it; the gate watchdog replays what is held (fail-open per input: ticket 026).
+
+**The tracer host (ticket 015, tracer-only; ticket 090 replaces it).** Until the composition root exists, `App` is a console application that composes the M1 implementations: the hook and gate, the engine on a thread of the host's, the injector and the layout service. The engine publishes no arming yet, so the host arms the gate while the engine runs and the foreground window belongs to a process on its allowlist (`notepad.exe`, where the focused document is taken to be no password field), following the foreground through a WinEvent watcher (`EVENT_SYSTEM_FOREGROUND`, a thread of its own) and checking the allowlist again before each correction, since the WinEvent comes a moment late. When the engine stops, the host disarms the gate for good: the watchdog opens what was held, later keys pass at once. It decides with a hard-coded lexicon of at most 20 words and prints a content-free latency log (hook callbacks, decisions, injections, switches, boundary delays) when it stops.
 
 ### 4.2 Engine states
 
@@ -237,12 +242,13 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
 2. **Verify** (if capability available): UIA `TextPattern` — text before caret must end with `s_c`. Mismatch → abort, `NoAction(VerifyMismatch)`. Timeout/unavailable → continue only if the unverified threshold set was used in 5.4.
 3. **Inject** with `SendInput`: `len(s_c)` × Backspace, target text via `KEYEVENTF_UNICODE`, then re-emit the original boundary key as a real VK (so Enter/Tab keep their semantics) — all in **one** `SendInput` call. If the gate watchdog force-opened the gate before this step, abort with `NoAction(GateTimeout)` (ADR-0021).
    - **Ticket 013.** The batch is sent on the hook thread (§4.1), only while its closing is the first one the gate holds, and to the foreground window: Backspace and the boundary by virtual key and scan code (as ADR-0030 replays every key that types no text), the text one press and release per UTF-16 unit (a character outside the BMP is its two surrogates in turn; measured: an Edit control gets it exactly), every event with the correction marker. Once any event reached the target the batch takes the place of the closing key, so no opening replays it, the watchdog's included. Nothing is sent, `NotInserted` (decisions of 2026-11-29): after input the engine did not see (foreign input, a key whose callback failed) passed ahead of held keys, until the gate holds nothing again; when the foreground window is not the one the closing key was typed in; while Windows has Ctrl, Alt or Win down (AltGr included), with or without a held gate, as the keys would become shortcuts; for a closing held behind another. Measured: 26 events in 2–4 ms from the call to its result.
-4. **Switch layout** of the foreground window: `PostMessage(WM_INPUTLANGCHANGEREQUEST)`; fallback (kept or dropped by spike ticket 017, §16): emulate the user's configured system switch hotkey for windows that ignore the message. Respect the system "per-app window input method" setting. Wait (≤ 50 ms, polling `GetKeyboardLayout` of the foreground thread) for confirmation.
-   - **Ticket 013.** The poll runs about every millisecond on a high-resolution timer (a sleep would follow the 15.6 ms tick); measured in a test window: confirmed after 1–4 ms; a window that refuses the request (does not pass it to `DefWindowProc`) gives `false` when the timeout ends. Either value of the setting switches every thread of the target's process at once, so confirmation works the same; with the setting on, other applications keep their own layouts, also once they become active; off (Windows' default), another application takes the new layout when it becomes active. `Current` is the layout of the foreground window's thread.
+4. **Switch layout** of the window with the keyboard focus in the foreground (ADR-0031): `PostMessage(WM_INPUTLANGCHANGEREQUEST)`; fallback (kept or dropped by spike ticket 017, §16): emulate the user's configured system switch hotkey for windows that ignore the message. Respect the system "per-app window input method" setting. Wait (≤ 50 ms, polling `GetKeyboardLayout` of that window's thread) for confirmation.
+   - **Ticket 013.** The poll runs about every millisecond on a high-resolution timer (a sleep would follow the 15.6 ms tick); measured in a test window: confirmed after 1–4 ms; a window that refuses the request (does not pass it to `DefWindowProc`) gives `false` when the timeout ends. Either value of the setting switches every thread of the target's process at once when the request reaches a window, so confirmation works the same; with the setting on, other applications keep their own layouts, also once they become active; off (Windows' default), another application takes the new layout when it becomes active.
+   - **ADR-0031 (ticket 015).** The layout the user types in, `Current`, is that of the thread with the keyboard focus: the thread of the focus window of the foreground window's thread (`GetGUIThreadInfo`), or the foreground window's thread when nothing has the focus. Notepad on Windows 11 types in a control (`RichEditD2DPT`) on a thread of its own; the user's switch hotkey changes only that thread's layout, while the top-level window's thread keeps another (measured). The request goes to the focus window, where Windows sends the user's own switch; measured in Notepad: confirmed after 3.5 ms at the median.
 5. **Replay** queued keys: keys that type text (printable keys that are no shortcut) as scan codes (`KEYEVENTF_SCANCODE`) so they are interpreted under the new layout, every other key with the virtual key and scan code the hook reported, so it keeps its meaning (ADR-0030). Open the gate.
 6. Record in journal, open the **undo window** (Space boundary only, ADR-0025), update context history (language label only; recording rules in ADR-0026).
 
-**Ticket 014** applies a correction with steps 3–5 only: the plan is injected under the closing's epoch; when it is `Applied`, the layout is switched (50 ms) and the gate opened without the closing key, for the target if the switch was confirmed; no action and every other result open it with the closing key. Verification (step 2) and step 6 come with tickets 026 and 027.
+**Ticket 014** applies a correction with steps 3–5 only: the plan is injected under the closing's epoch; when it is `Applied`, the layout is switched (50 ms) and the gate opened without the closing key, for the target if the switch was confirmed; no action and every other result open it with the closing key. Verification (step 2) and step 6 come with tickets 026 and 027. **Ticket 015** runs that path end to end through the tracer host (§4.1): in a test window and in Notepad, `ghbdtn␣` becomes `привет␣` with the layout switched to Russian; the boundary is held 2–3 ms at the median, 6–8 ms at p95 (measured).
 
 ### 5.6 Undo and manual conversion (ADR-0014)
 
@@ -324,7 +330,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 
 - Core performs **no network I/O**. The only networked component is an isolated update checker (off by default for downloading; may only check for new versions when the user allows).
 - Typed text is never written to logs, and never to disk except as the user-data records allowed by ADR-0027 (user lexicon entries, exceptions). The correction journal (20 entries) lives in memory only.
-- Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls). Core and the platform adapters report them through `IDiagnosticsSink` (Platform.Abstractions), which accepts enums and durations only, never strings (ticket 004).
+- Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls). Core and the platform adapters report them through `IDiagnosticsSink` (Platform.Abstractions), which accepts enums and durations only, never strings (ticket 004). The engine times its decisions and the injections and switches it awaits (`EngineMetric`), on the `TimeProvider` it is given (ticket 015).
 - Debug mode with token contents is **out of v1** (ADR-0027).
 - Crashes: the process is excluded from Windows Error Reporting (no memory dumps); unhandled exceptions are logged content-free — type and stack trace, never the message (ADR-0029).
 
@@ -365,7 +371,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 
 ### 11.3 Test layers
 
-Unit (Core, Linux) → replayed keystroke streams through a fake platform (Core, Linux) → Windows integration tests against a test window (Platform.Windows, E2E; Windows) → EvalHarness gate. Replayed streams are synthesized from text through layout-map snapshots, never recorded from real typing. Test categories per ADR-0020.
+Unit (Core, Linux) → replayed keystroke streams through a fake platform (Core, Linux) → Windows integration tests against a test window (Platform.Windows, E2E; Windows) → EvalHarness gate. Replayed streams are synthesized from text through layout-map snapshots, never recorded from real typing. Test categories per ADR-0020. The E2E tests run the host in the test process, against a test window whose process is on the host's allowlist, typing as test input (ticket 015).
 
 ---
 
@@ -530,3 +536,4 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 | [0028](adr/0028-journal-undo.md) | Undo from the correction journal only when verified |
 | [0029](adr/0029-crash-reporting.md) | Opt out of Windows Error Reporting; content-free crash log |
 | [0030](adr/0030-replay-held-keys-by-scan-code-only-when-they-type-text.md) | Replay held keys by scan code only when they type text |
+| [0031](adr/0031-layout-of-the-thread-with-the-keyboard-focus.md) | The layout of the thread with the keyboard focus |

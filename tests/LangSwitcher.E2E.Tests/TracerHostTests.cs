@@ -1,0 +1,168 @@
+using System.Globalization;
+using LangSwitcher.App.Tracer;
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Windows;
+using Xunit.Sdk;
+using Xunit.v3;
+
+// The tests type into the session: they run one at a time (and, through the desktop session lock, never while the
+// Windows tests type).
+[assembly: Parallelization(Mode = ParallelMode.None)]
+
+namespace LangSwitcher.E2E.Tests;
+
+/// <summary>
+/// The tracer bullet end to end (ticket 015): the tracer host composes the real hook and gate, the engine, the injector
+/// and the layout switch; keys typed as test input into a test window's Edit control on US are corrected there. The
+/// tests install global hooks and type into the session: run them in an unlocked session and keep hands off the
+/// keyboard and mouse (ADR-0020).
+/// </summary>
+[Trait("Category", TestCategory.RequiresDesktop)]
+public sealed class TracerHostTests(ITestOutputHelper output)
+{
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The boundary delay the tracer aims at without UIA verification (ticket 015).</summary>
+    private static readonly TimeSpan _boundaryDelayTarget = TimeSpan.FromMilliseconds(50);
+
+    [Fact]
+    public async Task GhbdtnAndSpace_BecomesPrivetAndASpace_AndTheLayoutSwitchesToRussian()
+    {
+        await using TracerSession session = TracerSession.Start();
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+        Assert.Single(session.WaitForDurations(EngineMetric.LayoutSwitch, 1));
+    }
+
+    [Fact]
+    public async Task GhbdtnAndSpace_InAControlOnAThreadOfItsOwn_IsCorrected_AndThatThreadsLayoutSwitches()
+    {
+        // As in Notepad on Windows 11 (ADR-0031): the text control runs on a thread of its own, which the user switched to
+        // US, while the window's own thread stayed on Russian.
+        await using TracerSession session = TracerSession.Start(edit: TestEdit.SingleLineOnItsOwnThread);
+        _ = session.Window.ActivateLayout(session.RussianHkl.Handle);
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
+        output.WriteLine($"The window's thread: {session.Window.ActiveLayout}; the Edit control's thread: {session.Window.EditLayout}.");
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+        Assert.Equal(session.RussianHkl, session.Window.EditLayout);
+    }
+
+    [Fact]
+    public async Task HelloAndSpace_IsLeftAlone_AndTheLayoutStaysUs()
+    {
+        await using TracerSession session = TracerSession.Start();
+
+        session.Type("hello ");
+
+        Assert.Equal("hello ", session.Window.WaitForEditText("hello ", _timeout));
+
+        // The Space was held and decided on (no action), then replayed: not passed unheld.
+        Assert.Single(session.WaitForDurations(KeyboardHookMetric.GateClosed, 1));
+        Assert.Single(session.Log.DurationsOf(EngineMetric.Decision));
+        Assert.Empty(session.Log.DurationsOf(EngineMetric.Injection));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task GhbdtnRfrTypedFast_BecomesPrivetKak_AndTheLayoutEndsInRussian()
+    {
+        await using TracerSession session = TracerSession.Start();
+
+        // One batch: rfr and the second Space come while the first Space is held, so rfr is replayed under Russian.
+        session.Type("ghbdtn rfr ");
+
+        Assert.Equal("привет как ", session.Window.WaitForEditText("привет как ", _timeout));
+        Assert.Equal(2, session.WaitForDurations(KeyboardHookMetric.GateClosed, 2).Count);
+        Assert.Equal(2, session.Log.DurationsOf(EngineMetric.Decision).Count);
+        Assert.Single(session.Log.DurationsOf(EngineMetric.Injection));
+        Assert.Equal(session.Russian.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task InAProcessThatIsNotOnTheAllowlist_NothingIsHeldOrChanged()
+    {
+        await using TracerSession session = TracerSession.Start(TracerAllowlist.Notepad);
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
+        Assert.False(session.Host.IsArmed);
+        Assert.Empty(session.Log.DurationsOf(KeyboardHookMetric.GateClosed));
+        Assert.Empty(session.Log.DurationsOf(EngineMetric.Decision));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task WhenAFaultEndsTheEngine_TheWatchdogLetsTheTypingThrough_AndNoKeyStaysDown()
+    {
+        await using TracerSession session = TracerSession.Start(lexicons: new ThrowingLexicons());
+
+        // The first decision throws and ends the engine's run, so nobody opens a closing but the watchdog. The second
+        // Space is a closing of its own only if the hook saw it before the host disarmed the gate; otherwise it is held
+        // as a key of the first closing. Either way every key reaches the window.
+        session.Type("ghbdtn rfr ");
+
+        Assert.Equal("ghbdtn rfr ", session.Window.WaitForEditText("ghbdtn rfr ", _timeout));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Host.EngineRun);
+        int forcedOpenings = session.Log.CountOf(KeyboardHookDiagnostic.GateForceOpened);
+        Assert.InRange(forcedOpenings, 1, 2);
+        Assert.Equal(forcedOpenings, session.WaitForDurations(KeyboardHookMetric.GateClosed, forcedOpenings).Count);
+
+        // Without its engine the host disarms the gate: the next word passes at once, held by nobody (fail-open, ADR-0016).
+        Assert.False(session.Host.IsArmed);
+        session.Type("ghbdtn ");
+        Assert.Equal("ghbdtn rfr ghbdtn ", session.Window.WaitForEditText("ghbdtn rfr ghbdtn ", _timeout));
+        Assert.Equal(forcedOpenings, session.Log.DurationsOf(KeyboardHookMetric.GateClosed).Count);
+        AssertNoKeyIsDown(0x20, 0x47, 0x48, 0x42, 0x44, 0x54, 0x4E, 0x52, 0x46); // Space, G, H, B, D, T, N, R, F
+    }
+
+    [Fact]
+    public async Task Latency_OfCorrectionsAndNoActions_IsWithinTheTarget()
+    {
+        const int Rounds = 15;
+        await using TracerSession session = TracerSession.Start();
+        string expected = string.Empty;
+
+        for (int round = 0; round < Rounds; round++)
+        {
+            session.Type("ghbdtn ");
+            expected += "привет ";
+            Assert.Equal(expected, session.Window.WaitForEditText(expected, _timeout));
+            Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+            await session.SwitchBackToUsAsync();
+
+            session.Type("hello ");
+            expected += "hello ";
+            Assert.Equal(expected, session.Window.WaitForEditText(expected, _timeout));
+        }
+
+        IReadOnlyList<TimeSpan> boundaryDelays = session.WaitForDurations(KeyboardHookMetric.GateClosed, 2 * Rounds);
+        output.WriteLine(session.Log.Summary(session.Keyboard.CallbackTimings));
+
+        // Each round holds a correction's boundary, then a boundary without action; the first round pays the JIT.
+        output.WriteLine(Describe("Boundary delay, corrections", [.. boundaryDelays.Where((_, index) => index % 2 == 0)]));
+        output.WriteLine(Describe("Boundary delay, no action", [.. boundaryDelays.Where((_, index) => index % 2 == 1)]));
+        output.WriteLine(Describe("Boundary delay after the first round", [.. boundaryDelays.Skip(2)]));
+        output.WriteLine(Describe("Decision after the first round", [.. session.Log.DurationsOf(EngineMetric.Decision).Skip(2)]));
+
+        Assert.Equal(2 * Rounds, boundaryDelays.Count);
+        Assert.Equal(Rounds, session.Log.DurationsOf(EngineMetric.Injection).Count);
+        TimeSpan p95 = LatencyLog.Percentile(boundaryDelays, 0.95);
+        Assert.True(p95 < _boundaryDelayTarget, $"Boundary delay p95 {p95.TotalMilliseconds:F2} ms; the target is under {_boundaryDelayTarget.TotalMilliseconds} ms.");
+    }
+
+    private static string Describe(string what, TimeSpan[] durations) => string.Create(
+        CultureInfo.InvariantCulture,
+        $"{what}: n={durations.Length}, p50 {LatencyLog.Percentile(durations, 0.5).TotalMilliseconds:F3} ms, "
+        + $"p95 {LatencyLog.Percentile(durations, 0.95).TotalMilliseconds:F3} ms, max {durations.Max().TotalMilliseconds:F3} ms");
+
+    private static void AssertNoKeyIsDown(params int[] virtualKeys) =>
+        Assert.All(virtualKeys, vk => Assert.False((TestInterop.GetAsyncKeyState(vk) & 0x8000) != 0, $"Virtual key 0x{vk:X2} is still down."));
+}

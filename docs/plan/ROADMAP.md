@@ -99,7 +99,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [012](tickets/012-input-gate.md) | Input gate: arming, hold, replay, watchdog | M1 | win | M | 011 | Done |
 | [013](tickets/013-injector-basic-switch.md) | SendInput injector + basic layout switch | M1 | win | M | 004 | Done |
 | [014](tickets/014-tracer-core-slice.md) | Tracer Core slice | M1 | cloud | M | 004, 010 | Done |
-| [015](tickets/015-tracer-end-to-end.md) | Tracer bullet end-to-end in Notepad | M1 | win | M | 010, 011, 012, 013, 014 | Todo |
+| [015](tickets/015-tracer-end-to-end.md) | Tracer bullet end-to-end in Notepad | M1 | win | M | 010, 011, 012, 013, 014 | Done |
 | [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Todo |
 | [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Todo |
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Todo |
@@ -188,6 +188,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0026 Same-script candidates | 023, 025 |
 | 0027 Persistence boundaries | 028, 060, 090, 104 |
 | 0030 Replay by scan code only for text | 012 |
+| 0031 Layout of the thread with the keyboard focus | 015, 017, 070, 073 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -196,13 +197,13 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 1.2–1.4 | Scope, platform targets | all; 100 (Win10 22H2+/11, x64, per-user) |
 | 2 | Quality attributes | 052, 054 (safety, recall), 002, 090, 104 (privacy), 012, 075 (stability), 053, 075 (latency) |
 | 3 | Structure and dependency rules | 001, 002 |
-| 4.1 | Threads, watchdogs | 012 (gate watchdog), 075 (hook watchdog), 090 (threads, single instance) |
+| 4.1 | Threads, watchdogs | 012 (gate watchdog), 015 (tracer host), 075 (hook watchdog), 090 (threads, single instance) |
 | 4.2 | Engine states | 031, 091 |
 | 5.1 | Capture, buffering, markers, arming | 011, 012, 021 |
 | 5.2 | Layout maps | 010, 073 |
 | 5.3 | Decision trigger | 012, 014, 026 |
 | 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031 |
-| 5.5 | Applying a correction | 013, 026, 071, 073, 077, 098 |
+| 5.5 | Applying a correction | 013, 015, 026, 071, 073, 077, 098 |
 | 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097 |
 | 6 | Focus context, exclusions, profiles | 031, 070, 095 |
 | 7 | Language packs, sources, builder | 040–046 |

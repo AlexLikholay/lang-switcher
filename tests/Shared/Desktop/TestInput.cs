@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
 
-namespace LangSwitcher.Platform.Windows.Tests;
+namespace LangSwitcher.Tests.Shared;
 
 /// <summary>One key event to inject: a scan code (as a keyboard sends it) and a direction.</summary>
 /// <param name="Code">The key.</param>

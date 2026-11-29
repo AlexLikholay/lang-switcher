@@ -1,0 +1,24 @@
+using System.Collections.Concurrent;
+using LangSwitcher.Platform.Abstractions;
+
+namespace LangSwitcher.Core.Tests.TestSupport;
+
+/// <summary>Counts the diagnostics and records the durations the engine reports, from any thread (ticket 015).</summary>
+internal sealed class RecordingDiagnostics : IDiagnosticsSink
+{
+    private readonly ConcurrentDictionary<Enum, int> _counts = new();
+    private readonly ConcurrentQueue<(Enum Metric, TimeSpan Duration)> _durations = new();
+
+    public void Count<TEvent>(TEvent diagnostic)
+        where TEvent : struct, Enum => _counts.AddOrUpdate(diagnostic, 1, (_, count) => count + 1);
+
+    public void RecordDuration<TMetric>(TMetric metric, TimeSpan duration)
+        where TMetric : struct, Enum => _durations.Enqueue((metric, duration));
+
+    /// <summary>Every duration recorded, of any metric.</summary>
+    internal int DurationCount => _durations.Count;
+
+    /// <summary>The durations recorded for <paramref name="metric"/>, in order.</summary>
+    internal TimeSpan[] DurationsOf<TMetric>(TMetric metric)
+        where TMetric : struct, Enum => [.. _durations.Where(entry => entry.Metric.Equals(metric)).Select(entry => entry.Duration)];
+}

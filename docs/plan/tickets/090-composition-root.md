@@ -25,6 +25,7 @@
 - Crash handling per ADR-0029: exclude the process from Windows Error Reporting at startup; no .NET runtime dumps; unhandled exceptions logged content-free (type, stack trace, versions, engine state — never the message).
 - **Privacy sentinel test** (E2E): type a unique sentinel word through the full app (auto-correction, undo, manual conversion), then scan every file under the data directory and the app's temp files: the sentinel must not appear, except in user-data records the test explicitly created (ADR-0027).
 - Cold-start measurement (process start → hook installed).
+- **From 015:** the tracer-only code to remove is marked "Tracer-only (ticket 015": `App/Program.cs` (the console host), `App/Tracer/` (`TracerHost`, `TracerLexicon`, `TracerAllowlist`, `AllowlistedInjector`, `LatencyLog`), `ForegroundProcessWatcher` in Platform.Windows (070's provider replaces it) and their tests (`App.Tests/Tracer`, `ForegroundProcessWatcherTests`); the E2E tests (`TracerHostTests`, `TracerSession`, `ThrowingLexicons`) move onto the composed app, which they run in the test process with a source that takes test input. App is a console application until 091. The host's rules to keep: the engine on a thread of the host's, and pass-through (the gate disarmed) once the engine stops.
 
 **Out:** tray and windows (091+).
 

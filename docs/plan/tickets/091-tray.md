@@ -20,6 +20,8 @@ The Avalonia tray shell: current language and engine state at a glance, correcti
 - Resource files en/ru/uk; UI language from settings.
 - Windows are unloaded when closed (memory target).
 
+- **From 015:** `App` is a console application (`OutputType Exe`) for the tracer host; the tray makes it a Windows application (`WinExe`) again.
+
 **Out:** journal and settings windows (092–096); onboarding (097).
 
 ## References

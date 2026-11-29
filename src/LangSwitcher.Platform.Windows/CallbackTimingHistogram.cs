@@ -2,10 +2,10 @@ namespace LangSwitcher.Platform.Windows;
 
 /// <summary>
 /// How long the hook callbacks took (ticket 011): content-free counts of durations in 1 µs buckets up to 1 ms, one more
-/// bucket beyond, and the longest. Recorded by the hook thread without locks; read from any thread (tests now, the
-/// diagnostics of ticket 075 later).
+/// bucket beyond, and the longest. Recorded by the hook thread without locks; read from any thread (the tests, the
+/// tracer host's latency log of ticket 015, the diagnostics of ticket 075 later).
 /// </summary>
-internal sealed class CallbackTimingHistogram
+public sealed class CallbackTimingHistogram
 {
     private const int MicrosecondBuckets = 1_000;
 
@@ -16,10 +16,10 @@ internal sealed class CallbackTimingHistogram
     private long _maxTicks;
 
     /// <summary>How many callbacks were recorded.</summary>
-    internal long Count => Volatile.Read(ref _count);
+    public long Count => Volatile.Read(ref _count);
 
     /// <summary>The longest callback.</summary>
-    internal TimeSpan Max => TimeSpan.FromTicks(Volatile.Read(ref _maxTicks));
+    public TimeSpan Max => TimeSpan.FromTicks(Volatile.Read(ref _maxTicks));
 
     /// <summary>Records one callback. Called by one thread, the hook thread.</summary>
     internal void Record(TimeSpan duration)
@@ -41,7 +41,8 @@ internal sealed class CallbackTimingHistogram
     /// </summary>
     /// <param name="share">The share of callbacks, greater than 0 and at most 1 (0.99 for p99).</param>
     /// <returns>The bound; zero when nothing was recorded.</returns>
-    internal TimeSpan Percentile(double share)
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="share"/> is not greater than 0 and at most 1.</exception>
+    public TimeSpan Percentile(double share)
     {
         if (!(share > 0 && share <= 1))
         {

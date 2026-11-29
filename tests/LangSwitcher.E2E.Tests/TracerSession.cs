@@ -1,0 +1,158 @@
+using LangSwitcher.App.Tracer;
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
+
+namespace LangSwitcher.E2E.Tests;
+
+/// <summary>
+/// One run of the tracer host against a test window (ticket 015): US and exactly one Russian layout installed (Russian
+/// is loaded for the session where none is), a test window with an Edit control in the foreground on US, and the host
+/// started on a keyboard source that takes test input as physical, with the test process on its allowlist unless the
+/// test gives another one. Disposing it stops the host, switches the test process back to US with a request (which
+/// every thread of the process follows, ticket 013), and unloads what the session loaded.
+/// </summary>
+internal sealed class TracerSession : IAsyncDisposable
+{
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+    private static readonly ScanCode _space = new(0x39, IsExtended: false);
+
+    private readonly TemporaryKeyboardLayout _us;
+    private readonly TemporaryKeyboardLayout? _russianLoaded;
+    private readonly nint _previousLayout;
+
+    private TracerSession(
+        TemporaryKeyboardLayout us, TemporaryKeyboardLayout? russianLoaded, TracerAllowlist? allowlist, ILexiconProvider lexicons, TestEdit edit)
+    {
+        _us = us;
+        _russianLoaded = russianLoaded;
+        Layouts = new WindowsLayoutService();
+        Us = Assert.Single(Layouts.Installed, layout => layout.Id == new LayoutId("00000409"));
+
+        // The tracer converts only when exactly one other layout renders a word (ticket 014's rule).
+        Russian = Assert.Single(Layouts.Installed, layout => layout.Language == "ru");
+        RussianHkl = Hkl.Installed().Single(hkl => LanguageTags.PackLanguageOf(hkl.LanguageId) == "ru");
+
+        Window = TestWindow.Open(edit);
+        try
+        {
+            _previousLayout = Window.ActivateLayout(us.Hkl.Handle);
+            Keyboard = new WindowsKeyboardSource(Log, new KeyEventClassifier(acceptsTestInput: true));
+
+            // The host owns the keyboard source from here on, and disposes it if it cannot start.
+            Host = TracerHost.Start(Keyboard, lexicons, allowlist ?? TestProcess, Log);
+        }
+        catch
+        {
+            Window.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>An allowlist with the test process, which owns the test window.</summary>
+    internal static TracerAllowlist TestProcess { get; } = new(Path.GetFileName(Environment.ProcessPath!));
+
+    internal TestWindow Window { get; }
+
+    /// <summary>The host's latency log, which the keyboard source and the engine report to.</summary>
+    internal LatencyLog Log { get; } = new();
+
+    internal WindowsKeyboardSource Keyboard { get; }
+
+    internal TracerHost Host { get; }
+
+    /// <summary>The test's own view of the layouts: the active one, and switching back to US.</summary>
+    internal WindowsLayoutService Layouts { get; }
+
+    internal LayoutInfo Us { get; }
+
+    internal LayoutInfo Russian { get; }
+
+    /// <summary>The US layout's handle, to activate it on a thread of the test window.</summary>
+    internal Hkl UsHkl => _us.Hkl;
+
+    /// <summary>The Russian layout's handle, to activate it on a thread of the test window.</summary>
+    internal Hkl RussianHkl { get; }
+
+    /// <summary>Starts a session; with the test process on the allowlist, it returns once the host has armed the gate.</summary>
+    /// <param name="allowlist">The host's allowlist; the test process by default.</param>
+    /// <param name="lexicons">The engine's lexicons; the tracer lexicon by default.</param>
+    /// <param name="edit">The test window's Edit control: on the window's thread by default.</param>
+    internal static TracerSession Start(TracerAllowlist? allowlist = null, ILexiconProvider? lexicons = null, TestEdit edit = TestEdit.SingleLine)
+    {
+        TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
+        TemporaryKeyboardLayout? russian;
+        try
+        {
+            // A second Russian layout would be a second candidate: load one only where none is installed (the CI runner).
+            russian = new WindowsLayoutService().Installed.Any(layout => layout.Language == "ru") ? null : TemporaryKeyboardLayout.Load("00000419");
+        }
+        catch
+        {
+            us.Dispose();
+            throw;
+        }
+
+        TracerSession session;
+        try
+        {
+            session = new TracerSession(us, russian, allowlist, lexicons ?? TracerLexicon.Instance, edit);
+        }
+        catch
+        {
+            russian?.Dispose();
+            us.Dispose();
+            throw;
+        }
+
+        if (allowlist is null && !SpinWait.SpinUntil(() => session.Host.IsArmed, _timeout))
+        {
+            session.DisposeAsync().AsTask().GetAwaiter().GetResult();
+            Assert.Fail("The host did not arm the gate for the test window.");
+        }
+
+        return session;
+    }
+
+    /// <summary>Types text on US keys into the test window in one batch, as fast as input can come: each key pressed and released.</summary>
+    /// <param name="text">Letters of the US layout and spaces.</param>
+    internal void Type(string text) => TestInput.Send(Window, [.. text.SelectMany(character => TestKey.Tap(KeyOnUs(character)))]);
+
+    /// <summary>Waits until the foreground window's layout is <paramref name="expected"/>; the layout then, or at the timeout.</summary>
+    internal LayoutId WaitForCurrentLayout(LayoutId expected)
+    {
+        _ = SpinWait.SpinUntil(() => Layouts.Current == expected, _timeout);
+        return Layouts.Current;
+    }
+
+    /// <summary>Waits until <paramref name="count"/> durations of a metric were recorded; the durations then, or at the timeout.</summary>
+    internal IReadOnlyList<TimeSpan> WaitForDurations<TMetric>(TMetric metric, int count)
+        where TMetric : struct, Enum
+    {
+        _ = SpinWait.SpinUntil(() => Log.DurationsOf(metric).Count >= count, _timeout);
+        return Log.DurationsOf(metric);
+    }
+
+    /// <summary>Switches the test process back to US with a request, as the user's own switch would.</summary>
+    internal async Task SwitchBackToUsAsync() => Assert.True(await Layouts.SwitchToAsync(Us.Id, _timeout), "The switch back to US was not confirmed.");
+
+    public async ValueTask DisposeAsync()
+    {
+        try
+        {
+            Host.Dispose();
+            _ = await Layouts.SwitchToAsync(Us.Id, TimeSpan.FromSeconds(1));
+            _ = Window.ActivateLayout(_previousLayout);
+            Window.Dispose();
+        }
+        finally
+        {
+            _russianLoaded?.Dispose();
+            _us.Dispose();
+        }
+    }
+
+    private ScanCode KeyOnUs(char character) => character == ' '
+        ? _space
+        : Us.Map.Entries.Single(entry => entry.Modifiers == ModifierState.None && entry.Text == character.ToString()).Code;
+}

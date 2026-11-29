@@ -22,6 +22,7 @@ Complete `ILayoutService` (list changes, user-initiated switch detection, per-ap
 
 - **From 012:** a mouse button down and the user's layout switch reset the hook's printable-key count as well (CONTEXT; spec table `tests/Shared/PrintableKeyCountSpec.cs`): reset the `InputGate`'s counter for them on the hook thread, where `WH_MOUSE_LL` runs too.
 - **From 013:** a mouse button down while the gate holds keys may move the caret before the correction lands: refuse corrections then as after foreign input (`InputGate` marks input that passed ahead of held keys until the gate holds nothing). `WindowsLayoutService.InputMethodPerAppWindow` reads the per-app setting; how both values behave is measured (ARCHITECTURE §5.5 step 4): with it on, a foreground change can bring another layout. `Current` already names a layout installed after the snapshot by the §5.2 rule; `SwitchToAsync` switches only to layouts in `Installed`.
+- **From 015:** `Current` and `SwitchToAsync` act on the thread with the keyboard focus (ADR-0031): in Notepad on Windows 11 the user's Alt+Shift changed only the text control's thread, not the top-level window's, so detect user-initiated switches on the focus thread. The tracer has no mouse reset: a click mid-word leaves the token as typed, and the next boundary could correct over the wrong characters (the manual check typed whole words).
 
 **Out:** hotkey-emulation fallback (077, conditional).
 

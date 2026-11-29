@@ -19,6 +19,9 @@ internal sealed class StubLayoutService(IReadOnlyList<LayoutInfo> installed, Lay
     /// <summary>Complete each switch on a thread-pool thread instead of synchronously.</summary>
     internal bool CompletesOnOtherThreads { get; init; }
 
+    /// <summary>Runs inside every <see cref="SwitchToAsync"/> call, before it completes (ticket 015: lets time pass).</summary>
+    internal Action? WhileSwitching { get; init; }
+
     /// <summary>Every <see cref="SwitchToAsync"/> call, with its thread.</summary>
     internal ConcurrentQueue<(LayoutId Target, TimeSpan ConfirmTimeout, int ThreadId)> Switches { get; } = new();
 
@@ -55,6 +58,7 @@ internal sealed class StubLayoutService(IReadOnlyList<LayoutInfo> installed, Lay
     public async Task<bool> SwitchToAsync(LayoutId target, TimeSpan confirmTimeout)
     {
         Switches.Enqueue((target, confirmTimeout, Environment.CurrentManagedThreadId));
+        WhileSwitching?.Invoke();
         if (ConfirmsSwitches)
         {
             _current = target;

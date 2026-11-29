@@ -18,9 +18,13 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <summary>The threads <see cref="LexiconFor"/> was called on.</summary>
     internal ConcurrentQueue<int> LookupThreads { get; } = new();
 
+    /// <summary>Runs inside every <see cref="LexiconFor"/> call (ticket 015: lets time pass during a decision).</summary>
+    internal Action? WhileLookingUp { get; init; }
+
     public ILexicon? LexiconFor(string language)
     {
         LookupThreads.Enqueue(Environment.CurrentManagedThreadId);
+        WhileLookingUp?.Invoke();
         return _lexicons.GetValueOrDefault(language);
     }
 

@@ -9,6 +9,7 @@ public sealed class SmokeTests
     {
         string[] names =
         [
+            "LangSwitcher.App",
             "LangSwitcher.Platform.Windows",
             "LangSwitcher.Core",
         ];

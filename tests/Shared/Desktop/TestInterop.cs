@@ -1,10 +1,14 @@
 using System.Runtime.InteropServices;
+using LangSwitcher.Platform.Windows;
 
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
-namespace LangSwitcher.Platform.Windows.Tests;
+namespace LangSwitcher.Tests.Shared;
 
-/// <summary>The Win32 functions only the tests call: input injection and the test window (ticket 011).</summary>
+/// <summary>
+/// The Win32 functions only the tests call: input injection and the test window (ticket 011). Linked into every test
+/// project that types into the session (ticket 015).
+/// </summary>
 internal static unsafe partial class TestInterop
 {
     /// <summary><c>INPUT_KEYBOARD</c>.</summary>

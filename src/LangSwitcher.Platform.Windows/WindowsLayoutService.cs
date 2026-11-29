@@ -5,12 +5,13 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Platform.Windows;
 
 /// <summary>
-/// <see cref="ILayoutService"/> on Windows: the installed layouts with their maps (ticket 010), the layout of the
-/// foreground window and switching it (ticket 013); change notifications arrive with ticket 073.
+/// <see cref="ILayoutService"/> on Windows: the installed layouts with their maps (ticket 010), the layout the user types
+/// in and switching it (ticket 013): that of the thread with the keyboard focus in the foreground (ADR-0031); change
+/// notifications arrive with ticket 073.
 /// </summary>
-public sealed class WindowsLayoutService : ILayoutService
+public sealed unsafe class WindowsLayoutService : ILayoutService
 {
-    /// <summary>How often a switch is checked for confirmation: the foreground thread usually switches within 1–3 ms.</summary>
+    /// <summary>How often a switch is checked for confirmation: the switched thread usually follows within 1–3 ms.</summary>
     private static readonly TimeSpan _confirmationPoll = TimeSpan.FromMilliseconds(1);
 
     private readonly IReadOnlyDictionary<ushort, string> _variantKlids;
@@ -58,22 +59,26 @@ public sealed class WindowsLayoutService : ILayoutService
 
     /// <inheritdoc/>
     /// <remarks>
-    /// The layout of the thread of the foreground window: the id of its <see cref="Installed"/> entry, or for a layout
-    /// installed since, the id the same rule gives it (ARCHITECTURE §5.2); the default value without a foreground window.
+    /// The layout of the thread with the keyboard focus in the foreground (ADR-0031): the thread of the focus window of
+    /// the foreground window's thread, which may be another thread of the same process (Notepad's text control on Windows
+    /// 11 is one), or the foreground window's thread when no window has the focus. It is the id of its
+    /// <see cref="Installed"/> entry, or for a layout installed since, the id the same rule gives it (ARCHITECTURE §5.2);
+    /// the default value without a foreground window.
     /// </remarks>
-    public LayoutId Current => ForegroundLayout() is not Hkl hkl ? default
+    public LayoutId Current => LayoutOf(FocusTarget().Thread) is not Hkl hkl ? default
         : _idsByHkl.TryGetValue(hkl, out LayoutId id) ? id
         : IdOf(hkl);
 
     /// <inheritdoc/>
     /// <remarks>
     /// <para>
-    /// Posts <c>WM_INPUTLANGCHANGEREQUEST</c> to the foreground window, which accepts it by passing it to
-    /// <c>DefWindowProc</c>, then polls the layout of the foreground window's thread about every millisecond until it is
-    /// <paramref name="target"/> or the timeout ends; the switch is confirmed at once if the layout is active already.
-    /// It returns <see langword="false"/> for a layout that is not installed, without a foreground window, for a window
-    /// that refuses the request, does not read its messages or runs at a higher integrity level (UIPI drops the request),
-    /// and when the timeout ends. Measured in a test window: confirmed after 1–3 ms.
+    /// Posts <c>WM_INPUTLANGCHANGEREQUEST</c> to the window with the keyboard focus in the foreground, where Windows sends
+    /// the user's own switch, or to the foreground window when no window has the focus (ADR-0031); the window accepts it
+    /// by passing it to <c>DefWindowProc</c>. It then polls the layout of that window's thread about every millisecond
+    /// until it is <paramref name="target"/> or the timeout ends; the switch is confirmed at once if the layout is active
+    /// already. It returns <see langword="false"/> for a layout that is not installed, without a foreground window, for a
+    /// window that refuses the request, does not read its messages or runs at a higher integrity level (UIPI drops the
+    /// request), and when the timeout ends. Measured in a test window: confirmed after 1–3 ms.
     /// </para>
     /// <para>
     /// "Let me use a different input method for each app window" (<see cref="InputMethodPerAppWindow"/>), measured on
@@ -101,29 +106,47 @@ public sealed class WindowsLayoutService : ILayoutService
         remove => throw new NotSupportedException("Layout change notifications arrive with ticket 073.");
     }
 
-    /// <summary>The active layout of the thread of the foreground window; <see langword="null"/> without one.</summary>
-    private static Hkl? ForegroundLayout()
+    /// <summary>
+    /// The window with the keyboard focus in the foreground and its thread, whose layout the user types in (ADR-0031):
+    /// the focus window of the foreground window's thread, which may belong to another thread sharing its input, or the
+    /// foreground window and its thread when no window has the focus; (0, 0) without a foreground window.
+    /// </summary>
+    private static (nint Window, uint Thread) FocusTarget()
     {
-        nint window = NativeMethods.GetForegroundWindow();
-        uint thread = window == 0 ? 0 : NativeMethods.GetWindowThreadProcessId(window, 0);
+        nint foreground = NativeMethods.GetForegroundWindow();
+        uint foregroundThread = foreground == 0 ? 0 : NativeMethods.GetWindowThreadProcessId(foreground, 0);
+        if (foregroundThread == 0)
+        {
+            return (0, 0);
+        }
 
+        var input = new NativeMethods.GuiThreadInfo { Size = (uint)sizeof(NativeMethods.GuiThreadInfo) };
+        uint focusThread = NativeMethods.GetGUIThreadInfo(foregroundThread, &input) && input.Focus != 0
+            ? NativeMethods.GetWindowThreadProcessId(input.Focus, 0)
+            : 0;
+        return focusThread != 0 ? (input.Focus, focusThread) : (foreground, foregroundThread);
+    }
+
+    /// <summary>The active layout of a thread; <see langword="null"/> for no thread.</summary>
+    private static Hkl? LayoutOf(uint thread)
+    {
         // Thread 0 would be the calling thread.
         nint hkl = thread == 0 ? 0 : NativeMethods.GetKeyboardLayout(thread);
         return hkl == 0 ? null : Hkl.FromHandle(hkl);
     }
 
-    /// <summary>Asks the foreground window to switch and polls for the confirmation, on a thread-pool thread.</summary>
+    /// <summary>Asks the window with the focus to switch and polls its thread for the confirmation, on a thread-pool thread.</summary>
     private static bool SwitchTo(Hkl target, long start, TimeSpan confirmTimeout)
     {
         try
         {
-            nint window = NativeMethods.GetForegroundWindow();
+            (nint window, uint thread) = FocusTarget();
             if (window == 0)
             {
                 return false;
             }
 
-            if (ForegroundLayout() == target)
+            if (LayoutOf(thread) == target)
             {
                 return true;
             }
@@ -134,7 +157,7 @@ public sealed class WindowsLayoutService : ILayoutService
             }
 
             using var poll = new HighResolutionTimer();
-            while (ForegroundLayout() != target)
+            while (LayoutOf(thread) != target)
             {
                 TimeSpan left = confirmTimeout - Stopwatch.GetElapsedTime(start);
                 if (left <= TimeSpan.Zero)

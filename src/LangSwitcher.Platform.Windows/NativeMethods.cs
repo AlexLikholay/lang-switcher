@@ -95,6 +95,18 @@ internal static partial class NativeMethods
     /// </summary>
     internal const uint GetThreadLocalInputSettings = 0x104E;
 
+    /// <summary><c>EVENT_SYSTEM_FOREGROUND</c>: the WinEvent of another window becoming the foreground window (ticket 015).</summary>
+    internal const uint ForegroundWinEvent = 0x0003;
+
+    /// <summary>
+    /// <c>WINEVENT_OUTOFCONTEXT</c>: the WinEvent callback runs in this process, on the thread that set the hook, while it
+    /// retrieves messages.
+    /// </summary>
+    internal const uint WinEventOutOfContext = 0x0000;
+
+    /// <summary><c>PROCESS_QUERY_LIMITED_INFORMATION</c>: enough to read a process's image name.</summary>
+    internal const uint ProcessQueryLimitedInformation = 0x1000;
+
     /// <summary><c>KEYBDINPUT</c>.</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct KeyboardInput
@@ -126,6 +138,24 @@ internal static partial class NativeMethods
         internal uint Flags;
         internal uint Time;
         internal nuint ExtraInfo;
+    }
+
+    /// <summary><c>GUITHREADINFO</c>: the active, focus and caret windows of a thread's input state (ADR-0031).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct GuiThreadInfo
+    {
+        internal uint Size;
+        internal uint Flags;
+        internal nint Active;
+        internal nint Focus;
+        internal nint Capture;
+        internal nint MenuOwner;
+        internal nint MoveSize;
+        internal nint Caret;
+        internal int CaretLeft;
+        internal int CaretTop;
+        internal int CaretRight;
+        internal int CaretBottom;
     }
 
     /// <summary><c>MSG</c>: a message of a thread's message queue.</summary>
@@ -237,6 +267,14 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     internal static partial nint GetKeyboardLayout(uint idThread);
 
+    /// <summary>
+    /// <c>GetGUIThreadInfo</c>: the windows of a thread's input state; its focus window may belong to another thread
+    /// that shares the input state (ADR-0031). <c>cbSize</c> must be set.
+    /// </summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool GetGUIThreadInfo(uint idThread, GuiThreadInfo* pgui);
+
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool PostMessage(nint hWnd, uint msg, nuint wParam, nint lParam);
@@ -248,4 +286,31 @@ internal static partial class NativeMethods
     /// <summary><c>GetAsyncKeyState</c>: the high bit is set while Windows has the key down; a key the hook swallowed is not.</summary>
     [LibraryImport("user32.dll")]
     internal static partial short GetAsyncKeyState(int vKey);
+
+    /// <summary><c>SetWinEventHook</c>: the hook, or 0 when Windows did not set it.</summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static unsafe partial nint SetWinEventHook(
+        uint eventMin,
+        uint eventMax,
+        nint hmodWinEventProc,
+        delegate* unmanaged<nint, uint, nint, int, int, uint, uint, void> pfnWinEventProc,
+        uint idProcess,
+        uint idThread,
+        uint dwFlags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnhookWinEvent(nint hWinEventHook);
+
+    /// <summary><c>OpenProcess</c>: a handle to close with <see cref="CloseHandle"/>, or 0 when access is denied.</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    internal static partial nint OpenProcess(uint dwDesiredAccess, [MarshalAs(UnmanagedType.Bool)] bool bInheritHandle, uint dwProcessId);
+
+    /// <summary>
+    /// <c>QueryFullProcessImageNameW</c>, Win32 path format: <paramref name="lpdwSize"/> is the buffer's size in characters
+    /// on the way in, the path's length on the way out.
+    /// </summary>
+    [LibraryImport("kernel32.dll", EntryPoint = "QueryFullProcessImageNameW", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool QueryFullProcessImageName(nint hProcess, uint dwFlags, char* lpExeName, uint* lpdwSize);
 }

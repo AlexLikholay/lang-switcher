@@ -18,6 +18,8 @@ Repeatable performance measurements for the engine-side budgets and a committed 
 - `data/perf/baseline.json` (runner class, median of N runs per metric).
 - Comparator: current vs baseline, median of N runs, fails on > 20 % regression; absolute budget check (decision p99 < 5 ms).
 
+- **From 015:** the engine already times its decisions through `IDiagnosticsSink` (`EngineMetric.Decision`, from taking a held boundary to the decision; also `Injection` and `LayoutSwitch`). In the real pipeline with the tracer's 14-word lexicon: p95 0.10–0.14 ms once warm; the first decision of a process took 5.8–8.7 ms (JIT), above the 5 ms budget once.
+
 **Out:** Windows-only budgets (hook, UIA, cold start: 075, 090); CI wiring (054).
 
 ## References
