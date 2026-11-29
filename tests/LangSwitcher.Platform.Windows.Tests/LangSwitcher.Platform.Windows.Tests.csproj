@@ -15,4 +15,9 @@
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 012: the printable-key count spec table, shared with the token buffer's tests (ticket 021). -->
+  <ItemGroup>
+    <Compile Include="..\Shared\PrintableKeyCountSpec.cs" Link="Shared\PrintableKeyCountSpec.cs" />
+  </ItemGroup>
+
 </Project>

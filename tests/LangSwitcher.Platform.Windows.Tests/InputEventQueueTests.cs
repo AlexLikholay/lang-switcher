@@ -25,6 +25,24 @@ public sealed class InputEventQueueTests
     }
 
     [Fact]
+    public async Task HeldKeys_ComeOutAsTheirEventsWithTheirEpochs()
+    {
+        var queue = new InputEventQueue();
+        var space = new Keystroke(new ScanCode(0x39, IsExtended: false), KeyKind.Space, ModifierState.None, KeyDirection.Down, 30);
+        var backspace = new Keystroke(new ScanCode(0x0E, IsExtended: false), KeyKind.Backspace, ModifierState.Shift, KeyDirection.Down, 40);
+        queue.EnqueueBoundaryHeld(space, new GateEpoch(7));
+        queue.Enqueue(_a);
+        queue.EnqueueUndoRequested(backspace, new GateEpoch(8));
+        queue.Complete();
+
+        List<InputEvent> events = await ReadAllAsync(queue);
+
+        Assert.Equal(
+            [new BoundaryHeld(space, new GateEpoch(7)), new KeystrokeEvent(_a), new UndoRequested(backspace, new GateEpoch(8))],
+            events);
+    }
+
+    [Fact]
     public async Task Events_WaitForTheNextEvent()
     {
         var queue = new InputEventQueue();

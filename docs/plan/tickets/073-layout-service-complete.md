@@ -20,6 +20,8 @@ Complete `ILayoutService` (list changes, user-initiated switch detection, per-ap
 - Undo/manual paths: restore a previous layout via `SwitchToAsync`.
 - `WH_MOUSE_LL` on the hook thread: button-down only → `MouseDown` input event; minimal callback.
 
+- **From 012:** a mouse button down and the user's layout switch reset the hook's printable-key count as well (CONTEXT; spec table `tests/Shared/PrintableKeyCountSpec.cs`): reset the `InputGate`'s counter for them on the hook thread, where `WH_MOUSE_LL` runs too.
+
 **Out:** hotkey-emulation fallback (077, conditional).
 
 ## References

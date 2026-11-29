@@ -138,4 +138,8 @@ internal static unsafe partial class TestInterop
 
     [LibraryImport("user32.dll")]
     internal static partial short GetKeyState(int virtualKey);
+
+    /// <summary><c>GetAsyncKeyState</c>: the high bit is set while Windows has the key down (ticket 012: no stuck keys).</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial short GetAsyncKeyState(int virtualKey);
 }

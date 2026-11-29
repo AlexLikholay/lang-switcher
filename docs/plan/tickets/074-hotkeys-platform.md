@@ -21,6 +21,8 @@ Platform support for all hotkeys of ADR-0014: assigned chords are swallowed, dou
 - Conflict helper: tries `RegisterHotKey` for a chord to detect system/app conflicts.
 - Generic "swallow while condition" API (phase-2 seam: accept hotkey only while a suggestion is visible).
 
+- **From 012:** the hook thread's handler can swallow a key (`HookAction.Swallow`). The undo-pending Backspace is already held exactly once by the gate and reported as `UndoRequested` (012, `WindowsInputGateTests.UndoPending_SwallowsExactlyOneBackspace`); undo pending ends with any other non-modifier key, Ctrl+Backspace included.
+
 **Out:** editor UI (094); onboarding UI (097).
 
 ## References

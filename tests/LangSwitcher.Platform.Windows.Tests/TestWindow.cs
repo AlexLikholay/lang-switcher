@@ -34,7 +34,10 @@ internal sealed unsafe class TestWindow : IDisposable
     /// <summary>The window handle.</summary>
     internal nint Handle { get; private set; }
 
-    /// <summary>The key messages received so far, in order, whatever key they are for.</summary>
+    /// <summary>
+    /// The key messages received so far, in order, whatever key they are for; a key-down message with a repeat count
+    /// counts as that many key-downs.
+    /// </summary>
     internal IReadOnlyList<ReceivedKey> Keys
     {
         get
@@ -153,6 +156,9 @@ internal sealed unsafe class TestWindow : IDisposable
 
     private static KeyDirection DirectionOf(nint lParam) => ((lParam >> 31) & 1) != 0 ? KeyDirection.Up : KeyDirection.Down;
 
+    /// <summary>How many key presses a key or character message stands for: its repeat count, at least one.</summary>
+    private static int RepeatCountOf(nint lParam) => Math.Max((int)(lParam & 0xFFFF), 1);
+
     private void Run()
     {
         _current = this;
@@ -201,14 +207,15 @@ internal sealed unsafe class TestWindow : IDisposable
                 or TestInterop.WindowMessageSysKeyDown or TestInterop.WindowMessageSysKeyUp:
                 lock (_lock)
                 {
-                    _keys.Add(new ReceivedKey(ScanCodeOf(lParam), DirectionOf(lParam)));
+                    // Windows merges repeated key-downs the window has not read yet into one message (ticket 012).
+                    _keys.AddRange(Enumerable.Repeat(new ReceivedKey(ScanCodeOf(lParam), DirectionOf(lParam)), RepeatCountOf(lParam)));
                 }
 
                 break;
             case TestInterop.WindowMessageChar:
                 lock (_lock)
                 {
-                    _ = _text.Append((char)wParam);
+                    _ = _text.Append((char)wParam, RepeatCountOf(lParam));
                 }
 
                 return 0;

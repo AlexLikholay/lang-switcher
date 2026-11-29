@@ -38,6 +38,67 @@ internal static partial class NativeMethods
     /// <summary><c>PM_NOREMOVE</c>.</summary>
     internal const uint PeekNoRemove = 0;
 
+    /// <summary><c>PM_REMOVE</c>.</summary>
+    internal const uint PeekRemove = 1;
+
+    /// <summary><c>WM_APP</c>: the first message an application may define for its own threads.</summary>
+    internal const uint FirstApplicationMessage = 0x8000;
+
+    /// <summary><c>QS_ALLINPUT</c>: wake for any message, sent messages (and so low-level hook calls) included.</summary>
+    internal const uint QueueAllInput = 0x04FF;
+
+    /// <summary><c>MWMO_INPUTAVAILABLE</c>: also return for messages already in the queue.</summary>
+    internal const uint WaitInputAvailable = 0x0004;
+
+    /// <summary><c>INFINITE</c>.</summary>
+    internal const uint Infinite = 0xFFFFFFFF;
+
+    /// <summary><c>WAIT_OBJECT_0</c>: the first handle of a wait was signaled.</summary>
+    internal const uint WaitObject0 = 0;
+
+    /// <summary><c>WAIT_FAILED</c>.</summary>
+    internal const uint WaitFailed = 0xFFFFFFFF;
+
+    /// <summary><c>CREATE_WAITABLE_TIMER_HIGH_RESOLUTION</c> (Windows 10 1803 and later): about 1 ms instead of the 15.6 ms tick.</summary>
+    internal const uint CreateWaitableTimerHighResolution = 0x00000002;
+
+    /// <summary><c>TIMER_ALL_ACCESS</c>.</summary>
+    internal const uint TimerAllAccess = 0x001F0003;
+
+    /// <summary><c>INPUT_KEYBOARD</c>.</summary>
+    internal const uint InputKeyboard = 1;
+
+    /// <summary><c>KEYEVENTF_EXTENDEDKEY</c>: the key sends the E0 prefix.</summary>
+    internal const uint KeyEventExtendedKey = 0x0001;
+
+    /// <summary><c>KEYEVENTF_KEYUP</c>.</summary>
+    internal const uint KeyEventKeyUp = 0x0002;
+
+    /// <summary><c>KEYEVENTF_SCANCODE</c>: the key is given by its scan code, which the active layout maps to a virtual key.</summary>
+    internal const uint KeyEventScanCode = 0x0008;
+
+    /// <summary><c>KEYBDINPUT</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct KeyboardInput
+    {
+        internal ushort VirtualKey;
+        internal ushort ScanCode;
+        internal uint Flags;
+        internal uint Time;
+        internal nuint ExtraInfo;
+    }
+
+    /// <summary><c>INPUT</c> for a keyboard event: 40 bytes on 64-bit Windows, sized by its largest member, <c>MOUSEINPUT</c>.</summary>
+    [StructLayout(LayoutKind.Explicit, Size = 40)]
+    internal struct Input
+    {
+        [FieldOffset(0)]
+        internal uint Type;
+
+        [FieldOffset(8)]
+        internal KeyboardInput Keyboard;
+    }
+
     /// <summary><c>KBDLLHOOKSTRUCT</c>: what Windows reports to a low-level keyboard hook.</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct LowLevelKeyboardInput
@@ -117,4 +178,32 @@ internal static partial class NativeMethods
 
     [LibraryImport("kernel32.dll")]
     internal static partial uint GetCurrentThreadId();
+
+    /// <summary><c>SendInput</c>: the number of events inserted into the input stream, as one uninterrupted batch.</summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static unsafe partial uint SendInput(uint cInputs, Input* pInputs, int cbSize);
+
+    /// <summary><c>MsgWaitForMultipleObjectsEx</c>: <c>WAIT_OBJECT_0 + i</c> for a handle, <c>WAIT_OBJECT_0 + nCount</c> for input.</summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static unsafe partial uint MsgWaitForMultipleObjectsEx(uint nCount, nint* pHandles, uint dwMilliseconds, uint dwWakeMask, uint dwFlags);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateWaitableTimerExW", SetLastError = true)]
+    internal static partial nint CreateWaitableTimerEx(nint lpTimerAttributes, nint lpTimerName, uint dwFlags, uint dwDesiredAccess);
+
+    /// <summary><c>SetWaitableTimer</c>; a negative due time is relative, in 100 ns units.</summary>
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool SetWaitableTimer(
+        nint hTimer, long* lpDueTime, int lPeriod, nint pfnCompletionRoutine, nint lpArgToCompletionRoutine, [MarshalAs(UnmanagedType.Bool)] bool fResume);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CancelWaitableTimer(nint hTimer);
+
+    [LibraryImport("kernel32.dll")]
+    internal static partial uint WaitForSingleObject(nint hHandle, uint dwMilliseconds);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool CloseHandle(nint hObject);
 }

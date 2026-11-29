@@ -1,51 +1,100 @@
+using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace LangSwitcher.Platform.Windows;
 
-/// <summary>Handles one low-level key event on the hook thread. It may throw: the hook thread swallows it and passes the key on.</summary>
-internal delegate void LowLevelKeyEventHandler(in LowLevelKeyEvent keyEvent);
+/// <summary>What the hook does with a key event (ticket 012).</summary>
+internal enum HookAction
+{
+    /// <summary>Pass the event on to the other hooks and the target (<c>CallNextHookEx</c>).</summary>
+    Pass,
+
+    /// <summary>Swallow the event: no other hook and no window sees it, and Windows' key state does not change.</summary>
+    Swallow,
+}
+
+/// <summary>What the hook thread runs (tickets 011, 012). Every member is called on the hook thread, one at a time.</summary>
+internal interface IHookThreadHandler
+{
+    /// <summary>Handles one key event inside the hook callback. If it throws, the event is passed on.</summary>
+    HookAction OnKeyEvent(in LowLevelKeyEvent keyEvent);
+
+    /// <summary>The thread's watchdog timer fired. Called outside any hook callback.</summary>
+    void OnTimer();
+
+    /// <summary>Work posted to the thread, or <see cref="OnTimer"/>, threw. The thread keeps running.</summary>
+    void OnFault();
+
+    /// <summary>The thread is about to remove the hook and end; the hook still sees input.</summary>
+    void OnStopping();
+}
 
 /// <summary>
-/// The hook thread (ARCHITECTURE §4.1, ADR-0016): a thread of its own that installs <c>WH_KEYBOARD_LL</c> and runs the
-/// message loop through which Windows calls the hook. The callback hands each event to the handler, times it, and
-/// always passes the key on with <c>CallNextHookEx</c>; nothing is held or swallowed yet (the input gate, ticket 012).
+/// The hook thread (ARCHITECTURE §4.1, ADR-0016): a thread of its own that installs <c>WH_KEYBOARD_LL</c> and waits for
+/// the messages through which Windows calls the hook, for work posted to it and for its watchdog timer. The callback
+/// hands each event to the handler, times it, and passes the key on with <c>CallNextHookEx</c> unless the handler
+/// swallows it. Posted work and the timer run outside any callback, so that they may call <c>SendInput</c>: the hook
+/// then sees those events inside the call, on this thread (measured in ticket 012).
 /// </summary>
 internal sealed unsafe class HookThread : IDisposable
 {
+    /// <summary>Wakes the thread for posted work.</summary>
+    private const uint WorkMessage = NativeMethods.FirstApplicationMessage;
+
     /// <summary>The hook thread whose thread this is: Windows calls a low-level hook on the thread that installed it.</summary>
     [ThreadStatic]
     private static HookThread? _current;
 
-    private readonly LowLevelKeyEventHandler _onKeyEvent;
+    private readonly IHookThreadHandler _handler;
+    private readonly WatchdogTimer? _timer;
+    private readonly ConcurrentQueue<Action> _work = new();
     private readonly Thread _thread;
     private readonly TaskCompletionSource _installed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private uint _threadId;
     private int _disposed;
 
-    private HookThread(LowLevelKeyEventHandler onKeyEvent)
+    private HookThread(IHookThreadHandler handler, WatchdogTimer? timer)
     {
-        _onKeyEvent = onKeyEvent;
+        _handler = handler;
+        _timer = timer;
 
         // Windows holds every key until the callback returns, so the thread must get the processor at once.
         _thread = new Thread(Run) { IsBackground = true, Name = "Keyboard hook", Priority = ThreadPriority.Highest };
     }
 
-    /// <summary>How long the callbacks took, from the event to the hand-over to <c>CallNextHookEx</c>.</summary>
+    /// <summary>How long the callbacks took, from the event to the hand-over to <c>CallNextHookEx</c> or the swallow.</summary>
     internal CallbackTimingHistogram Timings { get; } = new();
 
     /// <summary>Starts the thread and returns once the hook is installed.</summary>
+    /// <param name="handler">What handles the key events, the timer and the posted work's faults.</param>
+    /// <param name="timer">The timer the thread waits on and reports to <see cref="IHookThreadHandler.OnTimer"/>, if any.</param>
     /// <exception cref="Win32Exception">Windows did not install the hook.</exception>
-    internal static HookThread Start(LowLevelKeyEventHandler onKeyEvent)
+    internal static HookThread Start(IHookThreadHandler handler, WatchdogTimer? timer = null)
     {
-        var hook = new HookThread(onKeyEvent);
+        var hook = new HookThread(handler, timer);
         hook._thread.Start();
         hook._installed.Task.GetAwaiter().GetResult();
         return hook;
     }
 
-    /// <summary>Removes the hook and ends the thread; no handler call is running or follows when it returns.</summary>
+    /// <summary>
+    /// Runs <paramref name="work"/> on the hook thread, after the work posted before it and outside any hook callback.
+    /// Returns at once; work posted after <see cref="Dispose"/> never runs.
+    /// </summary>
+    internal void Post(Action work)
+    {
+        _work.Enqueue(work);
+
+        // A wake-up that cannot be posted (a full queue) leaves the work for the thread's next wake-up.
+        _ = NativeMethods.PostThreadMessage(_threadId, WorkMessage, 0, 0);
+    }
+
+    /// <summary>
+    /// Lets the handler release what it holds (<see cref="IHookThreadHandler.OnStopping"/>), removes the hook and ends
+    /// the thread; no handler call is running or follows when it returns.
+    /// </summary>
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) != 0)
@@ -63,9 +112,9 @@ internal sealed unsafe class HookThread : IDisposable
         try
         {
             // A negative code asks the hook to pass the event on untouched.
-            if (code >= 0)
+            if (code >= 0 && _current?.OnKeyEvent((NativeMethods.LowLevelKeyboardInput*)lParam) == HookAction.Swallow)
             {
-                _current?.OnKeyEvent((NativeMethods.LowLevelKeyboardInput*)lParam);
+                return 1;
             }
         }
         catch
@@ -93,25 +142,81 @@ internal sealed unsafe class HookThread : IDisposable
         _installed.SetResult();
         try
         {
-            // Windows calls the hook from inside GetMessage. The loop ends with WM_QUIT (0), or -1 on an error.
-            while (NativeMethods.GetMessage(out _, 0, 0, 0) > 0)
-            {
-            }
+            RunLoop();
         }
         finally
         {
+            // While the hook is still installed: what the handler replays now passes through it as own input.
+            RunSafely(_handler.OnStopping);
             _ = NativeMethods.UnhookWindowsHookEx(hook);
             _current = null;
         }
     }
 
-    private void OnKeyEvent(NativeMethods.LowLevelKeyboardInput* input)
+    /// <summary>
+    /// Waits for messages (Windows calls the hook from inside the wait and <c>PeekMessage</c>), posted work and the
+    /// timer, until <c>WM_QUIT</c>.
+    /// </summary>
+    private void RunLoop()
+    {
+        nint timer = _timer?.Handle ?? 0;
+        uint handles = timer != 0 ? 1u : 0u;
+        while (true)
+        {
+            uint woken = NativeMethods.MsgWaitForMultipleObjectsEx(
+                handles, &timer, NativeMethods.Infinite, NativeMethods.QueueAllInput, NativeMethods.WaitInputAvailable);
+            if (handles == 1 && woken == NativeMethods.WaitObject0)
+            {
+                RunSafely(_handler.OnTimer);
+            }
+            else if (woken == NativeMethods.WaitFailed && NativeMethods.GetMessage(out _, 0, 0, 0) <= 0)
+            {
+                // A wait that fails cannot spin: GetMessage blocks (and calls the hook) until the next message.
+                return;
+            }
+
+            while (NativeMethods.PeekMessage(out NativeMethods.Message message, 0, 0, 0, NativeMethods.PeekRemove))
+            {
+                if (message.Id == NativeMethods.QuitMessage)
+                {
+                    return;
+                }
+            }
+
+            while (_work.TryDequeue(out Action? work))
+            {
+                RunSafely(work);
+            }
+        }
+    }
+
+    /// <summary>Runs work outside a callback; a fault is reported to the handler and never ends the thread.</summary>
+    private void RunSafely(Action work)
+    {
+        try
+        {
+            work();
+        }
+        catch
+        {
+            try
+            {
+                _handler.OnFault();
+            }
+            catch
+            {
+                // The thread must survive: it owns the hook.
+            }
+        }
+    }
+
+    private HookAction OnKeyEvent(NativeMethods.LowLevelKeyboardInput* input)
     {
         long start = Stopwatch.GetTimestamp();
         try
         {
             var keyEvent = new LowLevelKeyEvent(input->VirtualKey, input->ScanCode, (LowLevelKeyFlags)input->Flags, input->Time, input->ExtraInfo);
-            _onKeyEvent(in keyEvent);
+            return _handler.OnKeyEvent(in keyEvent);
         }
         finally
         {
