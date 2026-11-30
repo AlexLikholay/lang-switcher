@@ -21,6 +21,12 @@
 - Time-boxed UIA (`ConnectionTimeout`/`TransactionTimeout` per spike 016) and abandonment of stuck calls; timeout → `Unknown`/capability unavailable.
 - Implementation notes from `docs/spikes/016-uia-verification.md`.
 - **From 015:** the tracer host learns the foreground process from `ForegroundProcessWatcher` (Platform.Windows, tracer-only: a WinEvent hook for `EVENT_SYSTEM_FOREGROUND` on a thread of its own, the image file name through `QueryFullProcessImageName`); this provider replaces it, and 090 removes it. The keyboard focus can be on another thread than the foreground window's (Notepad on Windows 11: its `RichEditD2DPT` control; ADR-0031): `GetGUIThreadInfo` of the foreground window's thread gives the focus window.
+- **From 016** ([report](../../spikes/016-uia-verification.md#for-070-focus-provider)):
+  - **UIA client:** one `CUIAutomation8`, both timeouts at 50 ms. UIA refuses less, and the values are process-wide (ADR-0032). The hung-provider criterion's 50 ms is the provider's own deadline: UIA's timeout returns after 51–116 ms.
+  - **Password status** per ADR-0033: `IsPassword` false counts only on a resolved element (keyboard focus; an edit or document control, or a text pattern; not read-only). After Firefox's accessibility starts it answers with its read-only page document for a focused password field; a Swing window answers with its frame.
+  - **When to query:** on the focus change, because the first query to a process takes 14–72 ms. Ask again when a Chromium or Electron window answers with a pane without the keyboard focus: the field came after 61–135 ms. Keep the element and its text pattern in the snapshot for 071.
+  - **Interop:** AOT-compatible; the report lists the vtable slots and ids.
+  - **Consoles:** the foreground process is the program in the console, while the UIA element's process is `conhost.exe`.
 
 **Out:** text verification (071); selection (072).
 

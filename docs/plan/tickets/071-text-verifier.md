@@ -16,6 +16,12 @@
 **In**
 - `TextPattern2.GetCaretRange` (fallback per spike 016), read `len(expected) + 1` characters before the caret, compare.
 - Runs on the platform worker; 30 ms budget; `Unavailable` on timeout or missing pattern; never throws to the engine.
+- **From 016** ([report](../../spikes/016-uia-verification.md#for-071-text-verifier)):
+  - **Budget: go.** A full read took 2.6–5.6 ms at p95 (Word 19), and 0.4–1.5 ms with the snapshot's element.
+  - **Caret range:** `GetCaretRange` where `TextPattern2` exists (Notepad, Word, Firefox, Telegram, KeePassXC, Win32 Edit and RichEdit). Elsewhere the first range of `GetSelection` (Chromium and Electron, Windows Terminal, conhost).
+  - **Deadline:** the 30 ms is the verifier's own deadline, since UIA's timeouts start at 50 ms (ADR-0032). A verification requested while the worker is busy is `Unavailable` at once.
+  - **Results:** `S_OK` with no range (Firefox's page document) is `Unavailable`. VS Code's editor always mismatches.
+  - **The last key** can be missing from the read for up to 79 ms (Discord). Open question: re-read within the deadline?
 
 **Out:** focus (070); selection (072).
 

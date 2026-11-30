@@ -1,6 +1,6 @@
 # Lang Switcher — Architecture
 
-Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
+Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29), ADR-0032 and ADR-0033 (2026-11-30); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
 
 ---
 
@@ -146,7 +146,7 @@ Single process, single instance (named mutex). Threads:
 |---|---|---|
 | **Hook thread** | `WH_KEYBOARD_LL`, `WH_MOUSE_LL` (button-down only), message loop, *input gate* | Callback does only: classify, gate, enqueue. Budget < 0.5 ms. Catches all exceptions; on any error returns `CallNextHookEx` (key passes through). |
 | **Engine thread** | All engine state (token buffer, context histories, undo window, journal) | Single-threaded actor consuming a `Channel<EngineInput>`. No locks in Core. |
-| **Platform worker** | UI Automation client (MTA), `SetWinEventHook` (focus, foreground), layout-change notifications | Every UIA call has a timeout (default 30 ms). Timeout ⇒ "capability unavailable", never blocks the engine. |
+| **Platform worker** | UI Automation client (MTA), `SetWinEventHook` (focus, foreground), layout-change notifications | Every UIA call is time-boxed: UIA's connection and transaction timeouts are 50 ms, the smallest it accepts, for the whole process; a caller's shorter budget (verification's 30 ms) is its own deadline, and a worker still inside a call answers at once (ADR-0032, measured in spike 016). Timeout ⇒ "capability unavailable", never blocks the engine. |
 | **UI thread** | Avalonia tray + windows | Settings window is unloaded when closed (memory target). |
 
 Hook watchdog: every 2 s compare `GetLastInputInfo` with the timestamp of the last hook event. If OS saw input that the hook did not, reinstall the hook and log a content-free diagnostic event. (Windows silently removes LL hooks that exceed `LowLevelHooksTimeout`.)
@@ -269,6 +269,7 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
 `IFocusContextProvider` publishes `FocusSnapshot { Id, ProcessName, PasswordStatus, IsElevated, CanReadText, CanReadSelection }` on focus/foreground change.
 
 - **Password:** UIA `IsPassword` or `ES_PASSWORD`. While true, the engine is in `PasswordField` state: no buffering, no manual conversion.
+- **Not a password field** only on positive evidence: `IsPassword` false on a *resolved element* — the focused element when it is an editable text input (keyboard focus; an edit or document control, or the text pattern; not read-only) — or a standard edit control without `ES_PASSWORD` (ADR-0033). Spike 016 found the focused element to be a container in places: a Swing frame, a Chromium window's pane before its field, Firefox's read-only page document after its accessibility starts while a password field has the focus.
 - **Password status unknown** (no positive evidence either way, ADR-0024): no automatic correction unless the app profile sets `passwordUnknown: allow`; manual conversion still works.
 - **Elevated target:** foreground process integrity level above ours ⇒ `Unsupported` (UIPI would drop our input anyway). Shown in tray.
 - **Default-excluded processes:** password managers (KeePass, KeePassXC, 1Password, Bitwarden, …), remote/VM clients (mstsc, VMware, VirtualBox, vmconnect, Parsec, AnyDesk, …).
@@ -363,7 +364,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 |---|---|
 | Hook callback | < 0.5 ms |
 | Decision at boundary | < 5 ms p99 |
-| UIA verification | ≤ 30 ms, else treated as unavailable |
+| UIA verification | ≤ 30 ms, else treated as unavailable (the verifier's own deadline, ADR-0032) |
 | Layout switch confirmation wait | ≤ 50 ms |
 | Memory (3 packs, UI open) | < 150 MB |
 | Memory (tray only) | < 80 MB |
@@ -537,3 +538,5 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 | [0029](adr/0029-crash-reporting.md) | Opt out of Windows Error Reporting; content-free crash log |
 | [0030](adr/0030-replay-held-keys-by-scan-code-only-when-they-type-text.md) | Replay held keys by scan code only when they type text |
 | [0031](adr/0031-layout-of-the-thread-with-the-keyboard-focus.md) | The layout of the thread with the keyboard focus |
+| [0032](adr/0032-uia-timeouts-and-caller-deadlines.md) | UIA timeouts of 50 ms; shorter budgets are the caller's deadlines |
+| [0033](adr/0033-resolved-element.md) | The resolved element: positive evidence of a field that is no password field |

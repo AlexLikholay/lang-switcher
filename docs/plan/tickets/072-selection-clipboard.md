@@ -17,6 +17,10 @@ Platform support for selection conversion: read the selection via UIA, or via th
 - `ISelectionReader` via UIA `TextPattern.GetSelection` (timeout).
 - `IClipboardBridge`: snapshot all clipboard formats; send Ctrl+C (correction marker); wait for the clipboard sequence number to change (timeout); read text; restore the original formats; handle delayed rendering and a locked clipboard (fail-safe no-op).
 - Wiring to Core's selection conversion (029).
+- **From 016** ([report](../../spikes/016-uia-verification.md#for-072-selection-reader)):
+  - **Read:** `TextPattern.GetSelection` gives the selection in every application with a text pattern, p95 ≤ 4.6 ms.
+  - **Read twice:** in 3 of 31 runs some reads differed from the selection (Edge contenteditable, Discord, Slack), so convert only when two reads agree.
+  - **Consoles** expose the buffer's selection, not the input line's: selection conversion there goes through the clipboard only.
 
 **Out:** hotkey assignment (074, 094).
 

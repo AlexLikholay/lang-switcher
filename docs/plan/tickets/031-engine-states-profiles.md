@@ -20,6 +20,12 @@ The engine state machine and the per-app policy that decides whether the engine 
 - `PasswordStatus.Unknown` → `NoAction(PasswordUnknown)` unless `passwordUnknown: allow`.
 - Arming published per state (only `Active` arms).
 - Content-free diagnostics counters (enums/numbers only).
+- **From 016** ([report](../../spikes/016-uia-verification.md#for-031-profile-defaults)):
+  - **Default profile:** unknown applications, browsers, Notepad, Word, Telegram, Slack and Discord keep `normal`, `verification: preferred`, `passwordUnknown: block`.
+  - **Terminals** (Windows Terminal, conhost, OpenConsole) get `verification: required`: UIA cannot see a no-echo password prompt, but what is typed there never reaches the buffer, so a verified correction aborts on the mismatch.
+  - **Java** stays blocked by `Unknown`: a Swing window answers with its frame.
+  - **VS Code**'s editor always mismatches. Open question: accept that, or a quirk that treats its verification as unavailable.
+  - **Console process names:** a conhost window's foreground process is the program in it (`cmd.exe`), while its UIA element's process is `conhost.exe`. Profiles match whichever 070 names.
 
 **Out:** platform detection of these facts (070); profile editor (095).
 

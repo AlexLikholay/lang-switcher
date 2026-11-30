@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Throwaway spike of ticket 016 (UIA verification and password detection). Not in LangSwitcher.slnx, referenced by
+    nothing, never shipped: its findings live in docs/spikes/016-uia-verification.md, and tickets 070 and 071 write the
+    product code from that report. Run it as README.md says.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>UiaSpike</RootNamespace>
+  </PropertyGroup>
+
+</Project>

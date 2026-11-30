@@ -100,7 +100,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [013](tickets/013-injector-basic-switch.md) | SendInput injector + basic layout switch | M1 | win | M | 004 | Done |
 | [014](tickets/014-tracer-core-slice.md) | Tracer Core slice | M1 | cloud | M | 004, 010 | Done |
 | [015](tickets/015-tracer-end-to-end.md) | Tracer bullet end-to-end in Notepad | M1 | win | M | 010, 011, 012, 013, 014 | Done |
-| [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Todo |
+| [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Done |
 | [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Todo |
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Todo |
 | [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Todo |
@@ -189,6 +189,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0027 Persistence boundaries | 028, 060, 090, 104 |
 | 0030 Replay by scan code only for text | 012 |
 | 0031 Layout of the thread with the keyboard focus | 015, 017, 070, 073 |
+| 0032 UIA timeouts of 50 ms, caller deadlines | 016, 070, 071 |
+| 0033 Resolved element (positive evidence of no password field) | 016, 031, 070 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
