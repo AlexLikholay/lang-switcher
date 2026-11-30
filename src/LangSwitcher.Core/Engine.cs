@@ -11,7 +11,8 @@ namespace LangSwitcher.Core;
 /// </summary>
 /// <remarks>
 /// Ticket 014's slice: the token buffer, the tracer decision policy and the application of a correction (inject under
-/// the closing, switch the layout, open the gate). Verification, the journal, the undo window, gate arming and fail-open
+/// the closing, switch the layout, open the gate); ticket 015 times the decision, the injection and the switch
+/// (<see cref="EngineMetric"/>). Verification, the journal, the undo window, gate arming and fail-open
 /// handling of faults come in M2 (tickets 026, 027, 031): until then the engine publishes no arming, so the gate holds
 /// only what its host arms it for.
 /// </remarks>
@@ -24,26 +25,46 @@ public sealed class Engine
     private readonly ILayoutService _layouts;
     private readonly ITextInjector _injector;
     private readonly DecisionPolicy _policy;
+    private readonly IDiagnosticsSink _diagnostics;
+    private readonly TimeProvider _time;
     private readonly TokenBuffer _buffer = new();
     private readonly Channel<EngineInput> _inputs = Channel.CreateUnbounded<EngineInput>(new UnboundedChannelOptions { SingleReader = true });
     private int _started;
 
-    /// <summary>Creates the engine on its ports.</summary>
+    /// <summary>Creates the engine on its ports; it reports no diagnostics.</summary>
     /// <param name="keyboard">The keyboard hook and its input gate.</param>
     /// <param name="layouts">The installed layouts and the active one.</param>
     /// <param name="injector">Applies corrections.</param>
     /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
     /// <exception cref="ArgumentNullException">A port is null.</exception>
     public Engine(IKeyboardSource keyboard, ILayoutService layouts, ITextInjector injector, ILexiconProvider lexicons)
+        : this(keyboard, layouts, injector, lexicons, NoDiagnostics.Instance, TimeProvider.System)
+    {
+    }
+
+    /// <summary>Creates the engine on its ports, reporting its latency (<see cref="EngineMetric"/>, ticket 015).</summary>
+    /// <param name="keyboard">The keyboard hook and its input gate.</param>
+    /// <param name="layouts">The installed layouts and the active one.</param>
+    /// <param name="injector">Applies corrections.</param>
+    /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
+    /// <param name="diagnostics">Where the engine's content-free durations go.</param>
+    /// <param name="time">The clock the durations are measured on.</param>
+    /// <exception cref="ArgumentNullException">A port, the sink or the clock is null.</exception>
+    public Engine(
+        IKeyboardSource keyboard, ILayoutService layouts, ITextInjector injector, ILexiconProvider lexicons, IDiagnosticsSink diagnostics, TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(keyboard);
         ArgumentNullException.ThrowIfNull(layouts);
         ArgumentNullException.ThrowIfNull(injector);
         ArgumentNullException.ThrowIfNull(lexicons);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        ArgumentNullException.ThrowIfNull(time);
         _keyboard = keyboard;
         _layouts = layouts;
         _injector = injector;
         _policy = new DecisionPolicy(lexicons);
+        _diagnostics = diagnostics;
+        _time = time;
     }
 
     /// <summary>
@@ -148,25 +169,39 @@ public sealed class Engine
     /// Decides on the token the held boundary ended. A correction is injected under the boundary's closing, the layout
     /// switched, and the gate opened without the closing key (the plan re-emitted it), for the new layout if the switch was
     /// confirmed. No action, or a plan the platform did not apply, opens the gate with the closing key: it is still the
-    /// gate's to replay, except where the plan took its place (ticket 013).
+    /// gate's to replay, except where the plan took its place (ticket 013). The decision, the injection and the switch
+    /// are timed, each over its own span (<see cref="EngineMetric"/>, ticket 015).
     /// </summary>
     private async Task DecideAsync(BoundaryHeld boundary)
     {
+        long decisionStart = _time.GetTimestamp();
         Keystroke[] token = _buffer.Keys.ToArray();
         _buffer.Apply(boundary);
         Decision decision = _policy.Decide(token, _layouts.Current, _layouts.Installed, boundary.Keystroke.Kind.ToBoundaryKind());
+        _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
         if (decision is Decision.Convert { Plan: var plan })
         {
+            long injectionStart = _time.GetTimestamp();
             InjectionResult injection = await _injector.ApplyAsync(plan, boundary.Epoch);
+            _diagnostics.RecordDuration(EngineMetric.Injection, _time.GetElapsedTime(injectionStart));
             if (injection.IsApplied)
             {
-                bool switched = plan.TargetLayout is LayoutId target && await _layouts.SwitchToAsync(target, _layoutSwitchTimeout);
+                bool switched = plan.TargetLayout is LayoutId target && await SwitchAsync(target);
                 _keyboard.OpenGate(new GateRelease(boundary.Epoch, ReplayClosingKey: false, switched ? plan.TargetLayout : null));
                 return;
             }
         }
 
         _keyboard.OpenGate(new GateRelease(boundary.Epoch, ReplayClosingKey: true, Layout: null));
+    }
+
+    /// <summary>Switches the layout after a correction and times the switch; whether it was confirmed.</summary>
+    private async Task<bool> SwitchAsync(LayoutId target)
+    {
+        long start = _time.GetTimestamp();
+        bool confirmed = await _layouts.SwitchToAsync(target, _layoutSwitchTimeout);
+        _diagnostics.RecordDuration(EngineMetric.LayoutSwitch, _time.GetElapsedTime(start));
+        return confirmed;
     }
 }

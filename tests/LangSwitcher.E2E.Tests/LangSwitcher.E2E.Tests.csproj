@@ -5,11 +5,24 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Windows-only tests are not test projects on non-Windows hosts (ADR-0020). -->
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
+    <!-- Ticket 015: the shared test window and SendInput use pointers; [LibraryImport] marshalling code uses them too (SYSLIB1062). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Ticket 015: the tracer host composes the real hook, gate, engine, injector and layout switch. -->
+    <ProjectReference Include="..\..\src\LangSwitcher.App\LangSwitcher.App.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Core\LangSwitcher.Core.csproj" />
+  </ItemGroup>
+
+  <!--
+    Ticket 015: the test window, test input and the desktop session lock, shared with the Windows tests. The lock keeps the
+    two projects that type into the session from running at the same time.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Desktop\*.cs" LinkBase="Shared\Desktop" />
+    <Using Include="LangSwitcher.Tests.Shared" />
   </ItemGroup>
 
 </Project>

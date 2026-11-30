@@ -23,6 +23,8 @@ The hook survives everything Windows and the .NET runtime can do to it: silent r
 
 - **From 012:** the hook thread waits with `MsgWaitForMultipleObjectsEx` (messages, posted work, the gate watchdog's timer) instead of `GetMessage`. Held boundaries and undo requests are queued as values like keystrokes; a replay allocates its batch, outside any callback. The gate reports the duration of every closing (`KeyboardHookMetric.GateClosed`) and counts forced openings, incomplete replays, faults and an unavailable watchdog (`KeyboardHookDiagnostic`).
 
+- **From 015:** `CallbackTimingHistogram` and `WindowsKeyboardSource.CallbackTimings` are public (read side only; the tracer host logs them). In a fresh process the first callbacks of each path pay the JIT: the tracer's manual run in Notepad measured p99 0.74 ms over 407 callbacks (max 3.3 ms), the E2E latency test p99 0.17–0.24 ms over 825 (max 3.6–4.9 ms); a warm-up or the publish mode (100) removes it.
+
 **Out:** gate watchdog (012, done).
 
 ## References

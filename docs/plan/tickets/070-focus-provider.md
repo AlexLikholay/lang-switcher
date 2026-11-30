@@ -20,6 +20,7 @@
 - Process name; `IsElevated` (foreground process integrity above ours).
 - Time-boxed UIA (`ConnectionTimeout`/`TransactionTimeout` per spike 016) and abandonment of stuck calls; timeout → `Unknown`/capability unavailable.
 - Implementation notes from `docs/spikes/016-uia-verification.md`.
+- **From 015:** the tracer host learns the foreground process from `ForegroundProcessWatcher` (Platform.Windows, tracer-only: a WinEvent hook for `EVENT_SYSTEM_FOREGROUND` on a thread of its own, the image file name through `QueryFullProcessImageName`); this provider replaces it, and 090 removes it. The keyboard focus can be on another thread than the foreground window's (Notepad on Windows 11: its `RichEditD2DPT` control; ADR-0031): `GetGUIThreadInfo` of the foreground window's thread gives the focus window.
 
 **Out:** text verification (071); selection (072).
 

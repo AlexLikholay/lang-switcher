@@ -13,11 +13,13 @@
 
   <!--
     Ticket 010: LayoutMapDump captures snapshots with the internal layout-map builder; the tests drive it directly.
-    The product's public surface stays the port implementations.
+    The product's public surface stays the port implementations. Ticket 015: the E2E tests create the keyboard source
+    that accepts test input, and share the test window with the Windows tests.
   -->
   <ItemGroup>
     <InternalsVisibleTo Include="LayoutMapDump" />
     <InternalsVisibleTo Include="LangSwitcher.Platform.Windows.Tests" />
+    <InternalsVisibleTo Include="LangSwitcher.E2E.Tests" />
   </ItemGroup>
 
 </Project>

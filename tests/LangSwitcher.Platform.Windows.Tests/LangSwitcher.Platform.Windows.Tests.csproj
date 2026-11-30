@@ -20,4 +20,13 @@
     <Compile Include="..\Shared\PrintableKeyCountSpec.cs" Link="Shared\PrintableKeyCountSpec.cs" />
   </ItemGroup>
 
+  <!--
+    Ticket 015: the test window, test input and the desktop session lock, shared with the E2E tests. The lock keeps the
+    two projects that type into the session from running at the same time.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Desktop\*.cs" LinkBase="Shared\Desktop" />
+    <Using Include="LangSwitcher.Tests.Shared" />
+  </ItemGroup>
+
 </Project>

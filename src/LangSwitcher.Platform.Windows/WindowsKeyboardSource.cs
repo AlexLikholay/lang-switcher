@@ -50,8 +50,8 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     /// </remarks>
     public IAsyncEnumerable<InputEvent> Events => _events;
 
-    /// <summary>How long the hook callbacks took.</summary>
-    internal CallbackTimingHistogram CallbackTimings => _hook.Timings;
+    /// <summary>How long the hook callbacks took (content-free; the tracer host logs it, ticket 015).</summary>
+    public CallbackTimingHistogram CallbackTimings => _hook.Timings;
 
     /// <inheritdoc/>
     public void SetArming(GateArming arming) => _gate.SetArming(arming);

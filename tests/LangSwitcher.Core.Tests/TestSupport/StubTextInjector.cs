@@ -12,6 +12,9 @@ internal sealed class StubTextInjector : ITextInjector
     /// <summary>Complete each plan on a thread-pool thread instead of synchronously.</summary>
     internal bool CompletesOnOtherThreads { get; init; }
 
+    /// <summary>Runs inside every <see cref="ApplyAsync"/> call, before it completes (ticket 015: lets time pass).</summary>
+    internal Action? WhileApplying { get; init; }
+
     /// <summary>Every <see cref="ApplyAsync"/> call, with its thread.</summary>
     internal ConcurrentQueue<(ReplacementPlan Plan, GateEpoch? HeldGate, int ThreadId)> Applied { get; } = new();
 
@@ -24,6 +27,7 @@ internal sealed class StubTextInjector : ITextInjector
     public async Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate)
     {
         Applied.Enqueue((plan, heldGate, Environment.CurrentManagedThreadId));
+        WhileApplying?.Invoke();
         if (CompletesOnOtherThreads)
         {
             await Task.Delay(1).ConfigureAwait(false);

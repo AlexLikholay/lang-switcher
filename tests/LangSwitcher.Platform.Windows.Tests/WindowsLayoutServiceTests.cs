@@ -132,6 +132,43 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
 
     [Fact]
     [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task Current_IsTheLayoutOfTheThreadWithTheKeyboardFocus() => WithUsAndRussianAsync(TestEdit.SingleLineOnItsOwnThread, test =>
+    {
+        // As in Notepad on Windows 11 (ADR-0031): the keys go to a control on a thread of its own, whose layout the user
+        // switched; the window's own thread stays on US unless Windows switches the whole process.
+        _ = test.Window.ActivateEditLayout(test.Russian.Handle);
+        output.WriteLine(
+            $"The window's thread: {test.Window.ActiveLayout}; the Edit control's thread: {test.Window.EditLayout}; a different input "
+            + $"method for each app window: {WindowsLayoutService.InputMethodPerAppWindow}.");
+
+        Assert.Equal(test.Russian, test.Window.EditLayout);
+        Assert.Equal(_russian, test.Service.Current);
+        return Task.CompletedTask;
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task SwitchToAsync_AsksTheWindowWithTheKeyboardFocus_AndConfirmsOnItsThread() => WithUsAndRussianAsync(TestEdit.SingleLineOnItsOwnThread, async test =>
+    {
+        // The request goes where Windows sends the user's own switch: to the window with the focus (ADR-0031). The
+        // top-level window refuses every request, so only a request to the Edit control can switch.
+        _ = test.Window.ActivateEditLayout(test.Us.Handle);
+        test.Window.RejectsLayoutRequests = true;
+
+        long start = Stopwatch.GetTimestamp();
+        bool confirmed = await test.Service.SwitchToAsync(_russian, _budget);
+        TimeSpan took = Stopwatch.GetElapsedTime(start);
+        output.WriteLine($"Confirmed: {confirmed}, after {took.TotalMilliseconds:F2} ms; the window's thread: {test.Window.ActiveLayout}.");
+
+        Assert.True(confirmed);
+        Assert.True(took < _budget, $"Confirmed after {took.TotalMilliseconds:F1} ms.");
+        Assert.Equal(0, test.Window.LayoutRequests);
+        Assert.Equal(test.Russian, test.Window.EditLayout);
+        Assert.Equal(_russian, test.Service.Current);
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
     public void Current_OfALayoutLoadedAfterTheServiceWasBuilt_IsItsLayoutId()
     {
         IReadOnlyList<Hkl> before = Hkl.Installed();
@@ -163,12 +200,15 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     /// of the process follows (measured in ticket 013), so that a loaded layout is active nowhere and can be unloaded,
     /// and checks that the session's layout list is as it was.
     /// </summary>
-    private static async Task WithUsAndRussianAsync(Func<SwitchTest, Task> test)
+    private static Task WithUsAndRussianAsync(Func<SwitchTest, Task> test) => WithUsAndRussianAsync(TestEdit.None, test);
+
+    /// <summary>The same, with a test window that holds an Edit control (ticket 015).</summary>
+    private static async Task WithUsAndRussianAsync(TestEdit edit, Func<SwitchTest, Task> test)
     {
         IReadOnlyList<Hkl> before = Hkl.Installed();
         using (TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409"))
         using (TemporaryKeyboardLayout russian = TemporaryKeyboardLayout.Load("00000419"))
-        using (TestWindow window = TestWindow.Open())
+        using (TestWindow window = TestWindow.Open(edit))
         {
             nint previous = window.ActivateLayout(us.Hkl.Handle);
             var service = new WindowsLayoutService();

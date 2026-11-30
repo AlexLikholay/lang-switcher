@@ -1,8 +1,10 @@
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 using System.Text;
 using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
 
-namespace LangSwitcher.Platform.Windows.Tests;
+namespace LangSwitcher.Tests.Shared;
 
 /// <summary>A key as a window received it: the scan code and direction of a key message.</summary>
 /// <param name="Code">The scan code of the message, extended flag included.</param>
@@ -20,12 +22,19 @@ internal enum TestEdit
 
     /// <summary>A multiline Edit control, in which Enter starts a new line.</summary>
     MultiLine,
+
+    /// <summary>
+    /// A single-line Edit control created by a thread of its own, as the text control of Notepad on Windows 11 is (ticket
+    /// 015, ADR-0031): the keyboard focus, and the keyboard layout the keys are typed in, are that thread's.
+    /// </summary>
+    SingleLineOnItsOwnThread,
 }
 
 /// <summary>
 /// A top-level window in the foreground, on a thread of its own, that records the key messages and characters it
-/// receives (ticket 011), or holds a focused Edit control whose text tests read back (ticket 013). Injected input goes to
-/// the foreground window, so every test that sends keys sends them here.
+/// receives (ticket 011), or holds a focused Edit control whose text tests read back (ticket 013), possibly created by
+/// another thread (ticket 015). Injected input goes to the foreground window, so every test that sends keys sends them
+/// here.
 /// </summary>
 internal sealed unsafe class TestWindow : IDisposable
 {
@@ -33,17 +42,24 @@ internal sealed unsafe class TestWindow : IDisposable
     private const uint CapsLockMessage = TestInterop.WindowMessageApp + 2;
     private const uint TakeForegroundMessage = TestInterop.WindowMessageApp + 3;
 
+    /// <summary>Wakes the Edit control's own thread for the work queued for it.</summary>
+    private const uint EditWorkMessage = TestInterop.WindowMessageApp + 4;
+
     [ThreadStatic]
     private static TestWindow? _current;
 
     private readonly TestEdit _editKind;
     private readonly Thread _thread;
     private readonly TaskCompletionSource<nint> _created = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TaskCompletionSource<nint> _editCreated = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly ConcurrentQueue<Action> _editWork = new();
     private readonly Lock _lock = new();
     private readonly List<ReceivedKey> _keys = [];
     private readonly StringBuilder _text = new();
+    private Thread? _editThread;
     private nint _edit;
     private uint _threadId;
+    private uint _editThreadId;
     private bool _rejectsLayoutRequests;
     private int _layoutRequests;
     private bool _disposed;
@@ -56,6 +72,9 @@ internal sealed unsafe class TestWindow : IDisposable
 
     /// <summary>The window handle.</summary>
     internal nint Handle { get; private set; }
+
+    /// <summary>The active layout of the thread of the window's Edit control: the window's own thread unless the control has one.</summary>
+    internal Hkl EditLayout => Hkl.FromHandle(NativeMethods.GetKeyboardLayout(_editThread is null ? _threadId : _editThreadId));
 
     /// <summary>The text of the window's Edit control (<c>WM_GETTEXT</c>).</summary>
     internal string EditText
@@ -131,6 +150,11 @@ internal sealed unsafe class TestWindow : IDisposable
         window.Handle = window._created.Task.GetAwaiter().GetResult();
         try
         {
+            if (edit == TestEdit.SingleLineOnItsOwnThread)
+            {
+                window.StartEditThread();
+            }
+
             window.EnsureForeground();
         }
         catch
@@ -183,7 +207,25 @@ internal sealed unsafe class TestWindow : IDisposable
     /// <returns>The layout that was active before.</returns>
     internal nint ActivateLayout(nint hkl) => TestInterop.SendMessage(Handle, ActivateLayoutMessage, 0, hkl);
 
-    /// <summary>Closes the window and ends its thread.</summary>
+    /// <summary>
+    /// Activates a layout on the thread of the window's Edit control, as the user's switch hotkey does while they type in
+    /// it (ticket 015): on the window's own thread unless the control has one.
+    /// </summary>
+    /// <returns>The layout that was active there before.</returns>
+    internal nint ActivateEditLayout(nint hkl)
+    {
+        if (_editThread is null)
+        {
+            return ActivateLayout(hkl);
+        }
+
+        var activated = new TaskCompletionSource<nint>(TaskCreationOptions.RunContinuationsAsynchronously);
+        _editWork.Enqueue(() => activated.SetResult(TestInterop.ActivateKeyboardLayout(hkl, 0)));
+        _ = NativeMethods.PostThreadMessage(_editThreadId, EditWorkMessage, 0, 0);
+        return activated.Task.GetAwaiter().GetResult();
+    }
+
+    /// <summary>Closes the window and ends its thread, and the Edit control's thread if it has one.</summary>
     public void Dispose()
     {
         if (_disposed)
@@ -197,7 +239,13 @@ internal sealed unsafe class TestWindow : IDisposable
             _ = TestInterop.PostMessage(Handle, TestInterop.WindowMessageClose, 0, 0);
         }
 
+        // Destroying the window destroys the Edit control too, through the messages its thread reads until it quits.
         _thread.Join();
+        if (_editThread is not null)
+        {
+            _ = NativeMethods.PostThreadMessage(_editThreadId, NativeMethods.QuitMessage, 0, 0);
+            _editThread.Join();
+        }
     }
 
     [UnmanagedCallersOnly]
@@ -252,7 +300,7 @@ internal sealed unsafe class TestWindow : IDisposable
             return;
         }
 
-        if (_editKind != TestEdit.None)
+        if (_editKind is TestEdit.SingleLine or TestEdit.MultiLine)
         {
             uint style = TestInterop.VisibleBorderedChild
                 | (_editKind == TestEdit.MultiLine ? TestInterop.EditMultiLine : TestInterop.EditAutoHorizontalScroll);
@@ -276,6 +324,50 @@ internal sealed unsafe class TestWindow : IDisposable
         }
 
         _ = TestInterop.UnregisterClass(className, instance);
+    }
+
+    /// <summary>
+    /// Creates the Edit control on a thread of its own, while the window's thread reads its messages: creating a child
+    /// window sends messages to its parent. Windows attaches the input of the two threads, so the control can take the
+    /// focus of the window, and its thread then gets the keys.
+    /// </summary>
+    private void StartEditThread()
+    {
+        _editThread = new Thread(RunEdit) { IsBackground = true, Name = "Test window's Edit control" };
+        _editThread.Start();
+        Volatile.Write(ref _edit, _editCreated.Task.GetAwaiter().GetResult());
+    }
+
+    private void RunEdit()
+    {
+        _editThreadId = NativeMethods.GetCurrentThreadId();
+        nint edit = TestInterop.CreateWindowEx(
+            0, "EDIT", string.Empty, TestInterop.VisibleBorderedChild | TestInterop.EditAutoHorizontalScroll, 8, 8, 448, 24, Handle, 1,
+            NativeMethods.GetModuleHandle(null), 0);
+        if (edit == 0)
+        {
+            _editCreated.SetException(new InvalidOperationException($"CreateWindowEx failed for the Edit control's thread ({Marshal.GetLastPInvokeError()})."));
+            return;
+        }
+
+        // The window took the focus when it was activated, before the control existed; the threads share their input now.
+        _ = TestInterop.SetFocus(edit);
+        _editCreated.SetResult(edit);
+        while (NativeMethods.GetMessage(out NativeMethods.Message message, 0, 0, 0) > 0)
+        {
+            if (message.Window == 0 && message.Id == EditWorkMessage)
+            {
+                while (_editWork.TryDequeue(out Action? work))
+                {
+                    work();
+                }
+
+                continue;
+            }
+
+            _ = TestInterop.TranslateMessage(&message);
+            _ = TestInterop.DispatchMessage(&message);
+        }
     }
 
     private nint OnMessage(nint window, uint message, nuint wParam, nint lParam)
