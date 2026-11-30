@@ -22,6 +22,8 @@ The hard rules before scoring: short words, veto, candidate set, exceptions and 
 - Identical renderings merged into one text candidate carrying a set of layouts (ADR-0026).
 - **From 014:** `DecisionPolicy.Decide` holds the tracer rule: exact lookups, no `minVetoFreq`, no user lexicon, exactly one eligible layout (identical ru/uk renderings count twice, so they are no action). This ticket replaces it with the steps above and gives `Decision.NoAction` its reasons. Already no action: a current layout that is not installed or whose language has no pack, keys it does not render.
 
+- **From 015:** some programs load US-International (`F0010409`) into the session as a second English layout; it renders `руддщ`'s keys as `hello` like US, so the tracer rule saw two candidates and took no action (seen by the user in Notepad). The deduplication of identical renderings (ADR-0026) must merge them into one text candidate.
+
 **Out:** scoring (024); tie-break (025).
 
 ## References

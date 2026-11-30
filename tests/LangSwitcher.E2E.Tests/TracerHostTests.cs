@@ -54,6 +54,60 @@ public sealed class TracerHostTests(ITestOutputHelper output)
         Assert.Equal(session.RussianHkl, session.Window.EditLayout);
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(3000, false)]
+    [InlineData(3000, true)]
+    public async Task AWordTypedSlowly_IsCorrectedToItsOwnLetters(int pauseBeforeSpaceMs, bool editOnItsOwnThread)
+    {
+        // Reported by the user in Notepad: доброе typed on US key by key, a pause, then Space came out as ееееее.
+        await using TracerSession session = TracerSession.Start(edit: editOnItsOwnThread ? TestEdit.SingleLineOnItsOwnThread : TestEdit.SingleLine);
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
+
+        await session.TypeSlowlyAsync("lj,hjt", TimeSpan.FromMilliseconds(150));
+        await Task.Delay(pauseBeforeSpaceMs, TestContext.Current.CancellationToken);
+        session.Type(" ");
+
+        Assert.Equal("доброе ", session.Window.WaitForEditText("доброе ", _timeout));
+    }
+
+    [Fact]
+    public async Task RuddshchAndSpace_OnRussian_BecomesHello_AndTheLayoutSwitchesToUs()
+    {
+        await using TracerSession session = TracerSession.Start();
+
+        // A second English layout (US-International, which some programs load into the session) renders hello too: two
+        // candidates, so the tracer rule takes no action (identical renderings are one candidate from ticket 023 on).
+        Assert.True(
+            session.Layouts.Installed.Count(layout => layout.Language == "en") == 1,
+            "The session has more than one English layout; unload US-International (F0010409) or sign out and in.");
+        _ = session.Window.ActivateEditLayout(session.RussianHkl.Handle);
+
+        session.Type("hello ");
+
+        Assert.Equal("hello ", session.Window.WaitForEditText("hello ", _timeout));
+        Assert.Equal(session.Us.Id, session.WaitForCurrentLayout(session.Us.Id));
+    }
+
+    [Fact]
+    public async Task AWordTypedSlowly_AfterAWordTypedOnRussian_IsCorrectedToItsOwnLetters()
+    {
+        // The user's report: it happened after an attempt at руддщ → hello.
+        await using TracerSession session = TracerSession.Start();
+        _ = session.Window.ActivateEditLayout(session.RussianHkl.Handle);
+        await session.TypeSlowlyAsync("hello ", TimeSpan.FromMilliseconds(150));
+        string first = session.Window.WaitForEditText("hello ", TimeSpan.FromSeconds(2));
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
+        output.WriteLine($"After the Russian word: {first.Length} characters.");
+
+        await session.TypeSlowlyAsync("lj,hjt", TimeSpan.FromMilliseconds(150));
+        await Task.Delay(3000, TestContext.Current.CancellationToken);
+        session.Type(" ");
+
+        _ = SpinWait.SpinUntil(() => session.Window.EditText.EndsWith("доброе ", StringComparison.Ordinal), _timeout);
+        Assert.EndsWith("доброе ", session.Window.EditText, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task HelloAndSpace_IsLeftAlone_AndTheLayoutStaysUs()
     {

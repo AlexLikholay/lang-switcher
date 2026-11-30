@@ -118,6 +118,21 @@ internal sealed class TracerSession : IAsyncDisposable
     /// <param name="text">Letters of the US layout and spaces.</param>
     internal void Type(string text) => TestInput.Send(Window, [.. text.SelectMany(character => TestKey.Tap(KeyOnUs(character)))]);
 
+    /// <summary>
+    /// Types text on US keys as a person does: each key pressed and released on its own, with a pause after it, so that
+    /// the engine waits for every event (ticket 015: the user saw a word typed slowly corrected wrongly).
+    /// </summary>
+    /// <param name="text">Letters of the US layout and spaces.</param>
+    /// <param name="pause">The pause after each key.</param>
+    internal async Task TypeSlowlyAsync(string text, TimeSpan pause)
+    {
+        foreach (char character in text)
+        {
+            TestInput.Send(Window, TestKey.Tap(KeyOnUs(character)));
+            await Task.Delay(pause);
+        }
+    }
+
     /// <summary>Waits until the foreground window's layout is <paramref name="expected"/>; the layout then, or at the timeout.</summary>
     internal LayoutId WaitForCurrentLayout(LayoutId expected)
     {
