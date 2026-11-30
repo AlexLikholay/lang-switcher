@@ -13,6 +13,9 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     private static readonly ScanCode _q = new(0x10, IsExtended: false);
     private static readonly TimeSpan _budget = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>How soon after its timeout a switch that is not confirmed returns: the last poll and the thread's wake-up.</summary>
+    private static readonly TimeSpan _lateAfterTheTimeout = TimeSpan.FromMilliseconds(25);
+
     /// <summary>US and Russian, each under its own language.</summary>
     private static readonly LayoutId _us = new("00000409");
     private static readonly LayoutId _russian = new("00000419");
@@ -91,6 +94,13 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         Assert.Equal(1, test.Window.LayoutRequests);
     });
 
+    /// <summary>
+    /// A window that refuses the request keeps its layout, and the switch returns <see langword="false"/> when the timeout
+    /// ends, never before. How soon after the timeout it returns is asserted on a machine of its own and reported on the
+    /// CI runner (decision of 2026-11-30, RISKS R22): there the test shares two vCPUs with the other test projects, and the
+    /// poll's thread, woken on time by its timer, waits about one scheduler quantum (~31 ms) for each busy thread of equal
+    /// priority.
+    /// </summary>
     [Fact]
     [Trait("Category", TestCategory.RequiresDesktop)]
     public Task SwitchToAsync_OfAWindowThatRefusesTheRequest_ReturnsFalseWhenTheTimeoutEnds() => WithUsAndRussianAsync(async test =>
@@ -103,9 +113,19 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         output.WriteLine($"Returned {confirmed} after {took.TotalMilliseconds:F2} ms.");
 
         Assert.False(confirmed);
-        Assert.InRange(took.TotalMilliseconds, _budget.TotalMilliseconds, _budget.TotalMilliseconds + 25);
+        Assert.True(took >= _budget, $"Returned after {took.TotalMilliseconds:F1} ms, before the timeout ended.");
         Assert.Equal(1, test.Window.LayoutRequests);
         Assert.Equal(test.Us, test.Window.ActiveLayout);
+        TimeSpan latest = _budget + _lateAfterTheTimeout;
+        if (OnTheCiRunner)
+        {
+            output.WriteLine(
+                $"At most {latest.TotalMilliseconds} ms: {(took <= latest ? "met" : "missed")}; reported, not asserted, on the CI runner (RISKS R22).");
+        }
+        else
+        {
+            Assert.InRange(took.TotalMilliseconds, _budget.TotalMilliseconds, latest.TotalMilliseconds);
+        }
     });
 
     [Fact]
@@ -187,6 +207,9 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         Assert.Equal(new LayoutId(klid), current);
         Assert.Equal(before, Hkl.Installed());
     }
+
+    /// <summary>Whether the tests run on the CI runner of <c>ci.yml</c>: GitHub Actions sets <c>GITHUB_ACTIONS</c> there.</summary>
+    private static bool OnTheCiRunner => Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true";
 
     private static (string Language, string? Q) LanguageAndQ(IReadOnlyList<LayoutInfo> installed, string id)
     {
