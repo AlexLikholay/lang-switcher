@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Spike 016 fields</title>
+  <style>
+    body { font: 16px system-ui, sans-serif; margin: 24px; max-width: 640px; }
+    label { display: block; margin: 18px 0 4px; font-weight: 600; }
+    input, textarea, [contenteditable] { width: 100%; font: inherit; padding: 6px; border: 1px solid #888; box-sizing: border-box; }
+    [contenteditable] { min-height: 3em; }
+  </style>
+</head>
+<body>
+  <h1>Spike 016: UIA test fields</h1>
+  <p>Throwaway page of ticket 016. Put the caret in a field and press the spike's hotkey. The page has no form and sends nothing.</p>
+
+  <label for="probe-text">Text input</label>
+  <input id="probe-text" type="text" autocomplete="off" spellcheck="false">
+
+  <label for="probe-area">Textarea</label>
+  <textarea id="probe-area" rows="3" spellcheck="false"></textarea>
+
+  <label for="probe-editable">contenteditable</label>
+  <div id="probe-editable" contenteditable="true" spellcheck="false"></div>
+
+  <label for="probe-password">Password input</label>
+  <input id="probe-password" type="password" autocomplete="off">
+</body>
+</html>

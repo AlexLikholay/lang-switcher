@@ -20,6 +20,12 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - A scripted 15-minute mixed-typing protocol per app (a fixed text script typed by hand).
 - Results in `docs/testing/app-matrix.md`; fixes for injection issues, or follow-up tickets for larger ones.
 - Every unwanted change becomes a case in `data/eval/regression/`.
+- **From 016** (what the spike could not check):
+  - typing in an activated Word;
+  - a no-echo password prompt in a terminal (ssh, sudo), expected `VerifyMismatch`;
+  - VS Code with `editor.accessibilitySupport: on`;
+  - Chrome's first query after a cold start;
+  - Firefox started with the focus already in a password field, expected `Unknown` (ADR-0033).
 
 **Out:** UI polish (091–097).
 
