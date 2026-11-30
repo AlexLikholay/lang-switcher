@@ -60,6 +60,9 @@ jobs:
       # window, no hook); they are fixed or excluded with a filter and a reason here, never left failing or loosened.
       # Since ticket 015 E2E.Tests type into the session too; dotnet test runs the projects in parallel, so the desktop
       # session lock (tests/Shared/Desktop) lets only one of the two run its tests at a time.
+      # Timings on this runner (2 vCPUs shared with the other test projects) are reported in the test output, not asserted,
+      # where the user decided so (RISKS R22): the E2E latency test (ticket 015), and how soon after its timeout a switch to
+      # a window that refuses it returns (WindowsLayoutServiceTests, ticket 013; asserted on the dev machine).
       - name: Test
         id: test
         run: dotnet test --no-build --logger trx --results-directory TestResults
