@@ -76,6 +76,10 @@ This spike's verification is its measurement protocol: scripted, repeatable runs
   - [ADR-0032](../../adr/0032-uia-timeouts-and-caller-deadlines.md): 50 ms UIA timeouts, with budgets as the caller's deadlines. It amends ARCHITECTURE §4.1, which gave every UIA call a 30 ms timeout that UIA refuses; §11.2 names the 30 ms as the verifier's deadline.
   - [ADR-0033](../../adr/0033-resolved-element.md): the resolved element of ADR-0024. It amends ARCHITECTURE §6.
   - CONTEXT: *resolved element*.
+- **CI:** [run 46507848856](https://github.com/AlexLikholay/lang-switcher/actions/runs/46507848856) (push) on `745150e`.
+  - **First attempt:** failed one test on `windows-latest`, `WindowsLayoutServiceTests.SwitchToAsync_OfAWindowThatRefusesTheRequest_ReturnsFalseWhenTheTimeoutEnds` from ticket 013. A refusing window gave `false` after 79.7 ms, outside the test's 50–75 ms range. This ticket changes no code in the solution: the delay is runner timing (RISKS R22).
+  - **Re-run of the failed job (attempt 2):** passed, 695 tests in 11 projects on `windows-latest` (116 s) and 280 on `ubuntu-latest` (84 s), none skipped.
+  - **The test was left as it is:** whether its upper bound fits the shared runner is the user's decision.
 - **Open for later tickets** (also noted in those tickets):
   - **031:** the profile defaults (terminals `verification: required`), plus the open question on VS Code.
   - **070:** the client, deadlines, password status, re-querying Chromium panes, first-query costs, interop, and console process names.
