@@ -6,7 +6,8 @@ namespace LangSwitcher.Platform.Fake.Tests;
 /// <summary>
 /// The fake keyboard source's input gate (ticket 020, ARCHITECTURE §5.1): arming and the printable-key count, holding a
 /// closing key with the keys after it, closings in turn, replay in order, the 150 ms watchdog on fake time, and the end
-/// of the events. The test reads the events as the engine would and acts between them.
+/// of the events; foreign input and focus snapshots in the script (ticket 021). The test reads the events as the engine
+/// would and acts between them.
 /// </summary>
 public sealed class FakeKeyboardSourceTests
 {
@@ -230,6 +231,53 @@ public sealed class FakeKeyboardSourceTests
     }
 
     [Fact]
+    public async Task ForeignInput_IsReported_AndStartsTheCountAgain()
+    {
+        // Another program's input after "ab": "c " then has one printable key, so its Space passes.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("ab", Snapshots.Us).ForeignInput().Type("c ", Snapshots.Us));
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.IsType<ForeignInput>(events[4]);
+        Assert.Single(events, inputEvent => inputEvent is ForeignInput);
+        Assert.DoesNotContain(events, inputEvent => inputEvent is BoundaryHeld);
+        Assert.Equal("abc ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public async Task ForeignInput_EndsUndoPending()
+    {
+        // As on Windows (ticket 012): foreign input closes the undo window, so the Backspace after it passes.
+        FakePlatform platform = Platform(new KeystrokeScript().Type("ab", Snapshots.Us).ForeignInput().Press(KeyKind.Backspace));
+        await using var events = new EventReader(platform.Keyboard);
+        await events.NextAsync(4);
+        platform.Keyboard.SetArming(new GateArming(IsArmed: false, IsUndoPending: true));
+
+        List<InputEvent> rest = await events.ToEndAsync();
+
+        Assert.DoesNotContain(rest, inputEvent => inputEvent is UndoRequested);
+        Assert.Equal("a", platform.Surface.Text);
+    }
+
+    [Fact]
+    public async Task AFocusStep_PublishesItsSnapshot_InOrder_AndTheCountGoesOn()
+    {
+        var editor = new FocusSnapshot(new FocusContextId("editor"), "editor.exe", PasswordStatus.NotPassword, false, true, true);
+        FakePlatform platform = Armed(new KeystrokeScript().Type("ab", Snapshots.Us).Focus(editor).Type("c ", Snapshots.Us));
+        string? textWhenPublished = null;
+        platform.Focus.Changed += (_, _) => textWhenPublished = platform.Surface.Text;
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.Equal(editor, platform.Focus.Current);
+        Assert.Equal("ab", textWhenPublished);
+
+        // The hook does not see the focus: the count goes on, and the Space after abc is held.
+        Assert.Single(events, inputEvent => inputEvent is BoundaryHeld);
+        Assert.Equal("abc ", platform.Surface.Text);
+    }
+
+    [Fact]
     public async Task HeldKeys_AreReplayedUnderTheLayoutActiveWhenTheGateOpens()
     {
         FakePlatform platform = Armed(new KeystrokeScript().Type("abc ", Snapshots.Us).Type("de", Snapshots.Us));
@@ -303,11 +351,13 @@ public sealed class FakeKeyboardSourceTests
         var time = new Microsoft.Extensions.Time.Testing.FakeTimeProvider();
         var surface = new FakeTextSurface();
         var layouts = new FakeLayoutService([Snapshots.Us], Snapshots.Us.Id, time);
+        var focus = new FakeFocusContextProvider();
 
-        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(null!, surface, layouts, time));
-        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), null!, layouts, time));
-        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), surface, null!, time));
-        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), surface, layouts, null!));
+        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(null!, surface, layouts, focus, time));
+        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), null!, layouts, focus, time));
+        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), surface, null!, focus, time));
+        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), surface, layouts, null!, time));
+        Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), surface, layouts, focus, null!));
     }
 
     /// <summary>A platform with US and Russian installed, US active, an empty surface, and the gate armed.</summary>

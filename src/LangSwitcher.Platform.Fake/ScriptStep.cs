@@ -24,3 +24,10 @@ internal sealed record PauseStep(int Milliseconds) : ScriptStep;
 /// <summary>The user switches the layout by themselves (e.g. with Alt+Shift).</summary>
 /// <param name="Layout">The layout switched to; not the default value.</param>
 internal sealed record LayoutSwitchStep(LayoutId Layout) : ScriptStep;
+
+/// <summary>Another program injects input (foreign input); what it types is not modelled.</summary>
+internal sealed record ForeignInputStep : ScriptStep;
+
+/// <summary>The platform publishes a focus snapshot: the focus moved, or its classification finished.</summary>
+/// <param name="Snapshot">The snapshot; the default one for a focus that is not classified.</param>
+internal sealed record FocusStep(FocusSnapshot Snapshot) : ScriptStep;

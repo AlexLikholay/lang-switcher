@@ -24,16 +24,28 @@ internal static class Typing
         [.. Keys(layout, text).SelectMany(down => new InputEvent[] { new KeystrokeEvent(down), new KeystrokeEvent(Released(down)) })];
 
     /// <summary>A key-down of a key that is not printable.</summary>
-    /// <param name="kind">Space, Enter, Tab or Backspace.</param>
+    /// <param name="kind">Any kind but <see cref="KeyKind.Printable"/>.</param>
     /// <param name="modifiers">The modifiers held.</param>
     internal static Keystroke Press(KeyKind kind, ModifierState modifiers = ModifierState.None) =>
         new(CodeOf(kind), kind, modifiers, KeyDirection.Down, Interlocked.Increment(ref _timestamp));
 
     /// <summary>A key that is not printable, pressed and released.</summary>
-    /// <param name="kind">Space, Enter, Tab or Backspace.</param>
-    internal static InputEvent[] Tap(KeyKind kind)
+    /// <param name="kind">Any kind but <see cref="KeyKind.Printable"/>.</param>
+    /// <param name="modifiers">The modifiers held.</param>
+    internal static InputEvent[] Tap(KeyKind kind, ModifierState modifiers = ModifierState.None)
     {
-        Keystroke down = Press(kind);
+        Keystroke down = Press(kind, modifiers);
+        return [new KeystrokeEvent(down), new KeystrokeEvent(Released(down))];
+    }
+
+    /// <summary>The key that types a character, pressed and released with more modifiers held (e.g. Ctrl: a shortcut).</summary>
+    /// <param name="layout">The layout the character is typed in.</param>
+    /// <param name="character">The character.</param>
+    /// <param name="modifiers">The modifiers held besides those the character needs.</param>
+    internal static InputEvent[] Chord(LayoutInfo layout, char character, ModifierState modifiers)
+    {
+        LayoutMapEntry key = KeyFor(layout, character);
+        Keystroke down = Stroke(key with { Modifiers = key.Modifiers | modifiers }, KeyKind.Printable, KeyDirection.Down);
         return [new KeystrokeEvent(down), new KeystrokeEvent(Released(down))];
     }
 
@@ -74,6 +86,20 @@ internal static class Typing
         KeyKind.Enter => 0x001C,
         KeyKind.Tab => 0x000F,
         KeyKind.Backspace => 0x000E,
+        KeyKind.Navigation => 0xE04B, // Left arrow
+        KeyKind.Delete => 0xE053,
+        KeyKind.Escape => 0x0001,
+        KeyKind.Function => 0x003B, // F1
+        KeyKind.Other => 0xE052, // Insert
+        KeyKind.LeftShift => 0x002A,
+        KeyKind.RightShift => 0x0036,
+        KeyKind.LeftCtrl => 0x001D,
+        KeyKind.RightCtrl => 0xE01D,
+        KeyKind.LeftAlt => 0x0038,
+        KeyKind.RightAlt => 0xE038,
+        KeyKind.LeftWin => 0xE05B,
+        KeyKind.RightWin => 0xE05C,
+        KeyKind.CapsLock => 0x003A,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Type printable keys with Keys or Stream."),
     });
 }

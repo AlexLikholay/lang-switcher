@@ -6,7 +6,8 @@ namespace LangSwitcher.Core.Tests;
 /// <summary>
 /// Replayed keystroke streams through the engine loop of ticket 014 with stub ports: each held boundary is decided on
 /// the token before it; a correction is injected under the closing, the layout switched, and the gate opened without
-/// the closing key; no action opens the gate with it. The golden pairs use the lexicon {ru: привет, en: hello}.
+/// the closing key; no action opens the gate with it. The golden pairs use the lexicon {ru: привет, en: hello}. The
+/// focus is a classified text field that is no password field unless a test says otherwise (ticket 021).
 /// </summary>
 public sealed class EngineTests
 {
@@ -151,6 +152,46 @@ public sealed class EngineTests
     }
 
     [Fact]
+    public void ATokenTypedBeforeTheFocusIsClassified_IsLeftAlone()
+    {
+        // Nothing is buffered until the focus is classified (ADR-0010): the same stream on a classified field converts.
+        var rig = new Rig([.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1)], Layouts.Us)
+        {
+            Focus = new StubFocusContextProvider(default),
+        };
+
+        rig.Run();
+
+        Assert.Empty(rig.Injector.Applied);
+        Assert.Equal([new GateRelease(new GateEpoch(1), ReplayClosingKey: true, Layout: null)], rig.Keyboard.Releases);
+    }
+
+    [Fact]
+    public void InAPasswordField_NothingIsConverted()
+    {
+        var rig = new Rig([.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1)], Layouts.Us)
+        {
+            Focus = new StubFocusContextProvider(FocusSnapshots.PasswordField),
+        };
+
+        rig.Run();
+
+        Assert.Empty(rig.Injector.Applied);
+        Assert.Equal([new GateRelease(new GateEpoch(1), ReplayClosingKey: true, Layout: null)], rig.Keyboard.Releases);
+    }
+
+    [Fact]
+    public void TheEngine_FollowsTheFocus_OnlyWhileItRuns()
+    {
+        var rig = new Rig([.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1)], Layouts.Us);
+
+        rig.Run();
+
+        Assert.Equal(1, rig.Focus.Subscriptions);
+        Assert.Equal(0, rig.Focus.Followers);
+    }
+
+    [Fact]
     public void EngineWorkAndAwaitedContinuations_RunOnTheEngineThread()
     {
         // Events arrive from thread-pool threads and every port call completes on one: the engine must come back to its
@@ -183,6 +224,8 @@ public sealed class EngineTests
         Assert.All(rig.LayoutService.Switches, call => Assert.Equal(engineThread, call.ThreadId));
         Assert.All(rig.LayoutService.ReadThreads, thread => Assert.Equal(engineThread, thread));
         Assert.All(rig.Lexicons.LookupThreads, thread => Assert.Equal(engineThread, thread));
+        Assert.NotEmpty(rig.Focus.ReadThreads);
+        Assert.All(rig.Focus.ReadThreads, thread => Assert.Equal(engineThread, thread));
 
         // The test proves something only if the events and the completions really came from other threads.
         Assert.DoesNotContain(engineThread, rig.Keyboard.DeliveryThreads);
@@ -224,6 +267,18 @@ public sealed class EngineTests
     }
 
     [Fact]
+    public void TheConstructors_RefuseAMissingFocusContextProvider()
+    {
+        var keyboard = new ScriptedKeyboardSource([]);
+        var layouts = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id);
+        var injector = new StubTextInjector();
+
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus: null!, injector, Golden));
+        Assert.Throws<ArgumentNullException>(
+            () => new Engine(keyboard, layouts, focus: null!, injector, Golden, new RecordingDiagnostics(), TimeProvider.System));
+    }
+
+    [Fact]
     public void Run_RunsOnce()
     {
         Engine engine = EngineOn(new ScriptedKeyboardSource([]));
@@ -234,11 +289,17 @@ public sealed class EngineTests
 
     /// <summary>An engine on a keyboard source, with the golden setup for the other ports.</summary>
     private static Engine EngineOn(ScriptedKeyboardSource keyboard) =>
-        new(keyboard, new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id), new StubTextInjector(), Golden);
+        new(
+            keyboard,
+            new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id),
+            new StubFocusContextProvider(FocusSnapshots.TextField),
+            new StubTextInjector(),
+            Golden);
 
     /// <summary>
     /// The stub ports of a replayed stream. The defaults are the golden setup: US and Russian installed, the current layout
-    /// given, the lexicon {ru: привет, en: hello}, every plan applied and every switch confirmed.
+    /// given, a classified text field that is no password field, the lexicon {ru: привет, en: hello}, every plan applied
+    /// and every switch confirmed.
     /// </summary>
     /// <param name="script">The input events of the keyboard source.</param>
     /// <param name="current">The layout active at first.</param>
@@ -259,12 +320,14 @@ public sealed class EngineTests
             init => _layoutService = value;
         }
 
+        internal StubFocusContextProvider Focus { get; init; } = new(FocusSnapshots.TextField);
+
         internal StubTextInjector Injector { get; init; } = new();
 
         internal TestLexicons Lexicons { get; init; } = Golden;
 
         /// <summary>Runs the engine on a thread of its own until the script ends.</summary>
         /// <returns>The managed id of the engine thread.</returns>
-        internal int Run() => EngineThread.RunUntilStopped(new Engine(Keyboard, LayoutService, Injector, Lexicons));
+        internal int Run() => EngineThread.RunUntilStopped(new Engine(Keyboard, LayoutService, Focus, Injector, Lexicons));
     }
 }

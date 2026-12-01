@@ -5,7 +5,8 @@ namespace LangSwitcher.Platform.Fake;
 
 /// <summary>
 /// The fake platform (CONTEXT, ADR-0020, ticket 020), wired: one fake clock, one text surface, and every platform port
-/// on them. The keyboard source plays the script; nothing is armed, delayed or refused until a test says so.
+/// on them. The keyboard source plays the script, and publishes its focus snapshots through <see cref="Focus"/>; nothing
+/// is armed, delayed or refused, and the focus is not classified, until a test says so.
 /// </summary>
 public sealed class FakePlatform
 {
@@ -22,12 +23,12 @@ public sealed class FakePlatform
         Time = new FakeTimeProvider();
         Surface = new FakeTextSurface();
         Layouts = new FakeLayoutService(installed, current, Time);
-        Keyboard = new FakeKeyboardSource(script, Surface, Layouts, Time);
+        Focus = new FakeFocusContextProvider();
+        Keyboard = new FakeKeyboardSource(script, Surface, Layouts, Focus, Time);
         Injector = new FakeTextInjector(Keyboard);
         Verifier = new FakeTextVerifier(Surface, Time);
         Selection = new FakeSelectionReader(Surface, Time);
         Clipboard = new FakeClipboardBridge(Surface, Time);
-        Focus = new FakeFocusContextProvider();
     }
 
     /// <summary>The fake clock of every part.</summary>
@@ -54,6 +55,6 @@ public sealed class FakePlatform
     /// <summary>The clipboard bridge to the surface's selection.</summary>
     public FakeClipboardBridge Clipboard { get; }
 
-    /// <summary>The focus context.</summary>
+    /// <summary>The focus context: not classified until a test or the script publishes a snapshot.</summary>
     public FakeFocusContextProvider Focus { get; }
 }

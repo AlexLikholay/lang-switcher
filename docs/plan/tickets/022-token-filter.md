@@ -15,6 +15,8 @@ Implement the token filter exactly as ADR-0022 defines it: shape rules on the as
 ## Scope
 **In** — shape rules (camelCase/PascalCase, ALL CAPS of length 2–4, mixed scripts not explainable by one layout); character rules (digits, `@`, `://`, `\`, `/`, `_`, inner `.`) that block candidate `Li` only if the producing key is also a non-letter in `Li`; `NoAction(Filtered)` when no candidate survives.
 
+- **From 021:** `Segmentation.Interpret(keys, layout)` (Core) gives a token's interpretation in one layout: how many keys at its start and its end type only punctuation or symbols there, and the core between them, as key ranges (`Before`, `Core`, `After`); `null` when a key types nothing or is a dead key there. Run the filter on the core of each candidate's interpretation: the as-typed core is those keys rendered in the current layout, and each of its characters comes from one key, so the per-candidate rule can ask what that key types in the candidate. Digits are never split off (decision of 2026-12-01): `ghbdtn1` keeps its digit in the core, so the digit rule blocks it; `ghbdtn/` has the core `ghbdtn` both on US and in Russian (`/` types `.` there), as this ticket's golden list wants. Inner keys always stay in the core, inner `.`, `_`, `@`, `/` and `\` included. `DecisionPolicy.Decide` takes the `Token` the held boundary ended; a token that is not auto-convertible (incomplete, or with a dead key in the current layout) is no action before any rule.
+
 **Out:** veto and eligibility (023).
 
 ## References

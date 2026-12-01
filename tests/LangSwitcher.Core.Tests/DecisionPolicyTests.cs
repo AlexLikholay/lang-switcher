@@ -5,8 +5,9 @@ namespace LangSwitcher.Core.Tests;
 
 /// <summary>
 /// The tracer decision policy of ticket 014: convert iff the as-typed text is not in the current language's lexicon
-/// and exactly one other layout's rendering is in its lexicon; else no action. Golden pairs with the lexicon
-/// {ru: привет, en: hello}; each forbidden case fails one condition only.
+/// and exactly one other layout's rendering is in its lexicon; else no action. A token that is not auto-convertible is
+/// no action (ticket 021). Golden pairs with the lexicon {ru: привет, en: hello}; each forbidden case fails one
+/// condition only.
 /// </summary>
 public sealed class DecisionPolicyTests
 {
@@ -78,8 +79,7 @@ public sealed class DecisionPolicyTests
     {
         var policy = new DecisionPolicy(_golden);
 
-        Decision decision = policy.Decide(
-            Typing.Keys(Layouts.Us, "ghbdtn"), new LayoutId("hkl:E0200804"), [Layouts.Us, Layouts.Russian], BoundaryKind.Space);
+        Decision decision = policy.Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn")), new LayoutId("hkl:E0200804"), [Layouts.Us, Layouts.Russian]);
 
         Assert.IsType<Decision.NoAction>(decision);
     }
@@ -93,9 +93,19 @@ public sealed class DecisionPolicyTests
         var lexicons = new TestLexicons(("ru", ["привет"]), ("uk", ["ґанок"]));
         var policy = new DecisionPolicy(lexicons);
 
-        Decision decision = policy.Decide(keys, Layouts.Russian.Id, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], BoundaryKind.Space);
+        Decision decision = policy.Decide(Ended(keys), Layouts.Russian.Id, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
 
         Assert.IsType<Decision.NoAction>(decision);
+    }
+
+    [Fact]
+    public void AnIncompleteToken_IsNoAction()
+    {
+        // The same keys, complete, convert (GhbdtnTypedOnUs_ConvertsToRussianPrivet); here the buffer missed some of the
+        // token's keys, so its rendering need not be the text before the caret (ticket 021).
+        var token = new Token(Typing.Keys(Layouts.Us, "ghbdtn"), BoundaryKind.Space, isIncomplete: true);
+
+        Assert.IsType<Decision.NoAction>(new DecisionPolicy(_golden).Decide(token, Layouts.Us.Id, [Layouts.Us, Layouts.Russian]));
     }
 
     [Theory]
@@ -106,13 +116,15 @@ public sealed class DecisionPolicyTests
     {
         var policy = new DecisionPolicy(_golden);
 
-        Decision decision = policy.Decide(
-            Typing.Keys(Layouts.Us, "ghbdtn"), Layouts.Us.Id, [Layouts.Us, Layouts.Russian], boundaryKey.ToBoundaryKind());
+        Decision decision = policy.Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn"), boundaryKey.ToBoundaryKind()), Layouts.Us.Id, [Layouts.Us, Layouts.Russian]);
 
         Assert.Equal(boundary, Assert.IsType<Decision.Convert>(decision).Plan.Boundary);
     }
 
     /// <summary>Decides on a text typed in the current layout, ended by Space.</summary>
     private static Decision Decide(TestLexicons lexicons, string typed, LayoutInfo current, LayoutInfo[] installed) =>
-        new DecisionPolicy(lexicons).Decide(Typing.Keys(current, typed), current.Id, installed, BoundaryKind.Space);
+        new DecisionPolicy(lexicons).Decide(Ended(Typing.Keys(current, typed)), current.Id, installed);
+
+    /// <summary>A complete token that a boundary ended.</summary>
+    private static Token Ended(Keystroke[] keys, BoundaryKind boundary = BoundaryKind.Space) => new(keys, boundary, isIncomplete: false);
 }

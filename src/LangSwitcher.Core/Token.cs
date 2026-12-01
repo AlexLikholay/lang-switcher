@@ -1,0 +1,57 @@
+using LangSwitcher.Platform.Abstractions;
+
+namespace LangSwitcher.Core;
+
+/// <summary>
+/// A token of the token buffer (CONTEXT, ticket 021): its key sequence, the word boundary that ended it, and whether it
+/// is an incomplete token, one the buffer did not see whole, so that its rendering need not be the text before the
+/// caret. A view of the buffer's memory: valid until the buffer follows its next event or focus snapshot.
+/// </summary>
+internal readonly ref struct Token
+{
+    /// <summary>Describes a token.</summary>
+    /// <param name="keys">Its key sequence: its printable key-downs, oldest first.</param>
+    /// <param name="boundary">The word boundary that ended it; <see cref="BoundaryKind.None"/> while it is typed.</param>
+    /// <param name="isIncomplete">Whether the buffer missed some of it.</param>
+    internal Token(ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete)
+    {
+        Keys = keys;
+        Boundary = boundary;
+        IsIncomplete = isIncomplete;
+    }
+
+    /// <summary>The key sequence: the token's printable key-downs that the buffer kept, oldest first.</summary>
+    internal ReadOnlySpan<Keystroke> Keys { get; }
+
+    /// <summary>The word boundary that ended the token; <see cref="BoundaryKind.None"/> while it is typed, and when there is no token.</summary>
+    internal BoundaryKind Boundary { get; }
+
+    /// <summary>Whether the token is incomplete (CONTEXT): never converted automatically.</summary>
+    internal bool IsIncomplete { get; }
+
+    /// <summary>
+    /// Whether the token may be converted automatically, typed in a layout: it is complete, and none of its keys is a dead
+    /// key there, since a dead key changes the next key and what the token typed is then unknown (ADR-0003: tokens with dead
+    /// keys are not auto-converted in v1). A key the layout does not render is the decision policy's to judge.
+    /// </summary>
+    /// <param name="typedIn">The map of the layout the token was typed in.</param>
+    /// <returns><see langword="true"/> when it may.</returns>
+    internal bool IsAutoConvertibleIn(LayoutMap typedIn)
+    {
+        ArgumentNullException.ThrowIfNull(typedIn);
+        if (IsIncomplete)
+        {
+            return false;
+        }
+
+        foreach (Keystroke key in Keys)
+        {
+            if (typedIn.Lookup(key.Code, key.Modifiers) is { IsDeadKey: true })
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

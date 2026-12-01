@@ -8,7 +8,7 @@ namespace LangSwitcher.Core.Tests;
 /// The tracer slice of ticket 014 on the fake platform (ticket 020): a keystroke script typed through the fake keyboard
 /// source and its input gate, the real engine deciding with the golden lexicon {ru: привет, en: hello}, and the result
 /// read from the text surface. The engine publishes no arming before ticket 026, so the test arms the gate, as the
-/// tracer host does.
+/// tracer host does; the focus is a classified text field that is no password field (ticket 021).
 /// </summary>
 public sealed class EngineOnTheFakePlatformTests
 {
@@ -72,15 +72,16 @@ public sealed class EngineOnTheFakePlatformTests
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
     }
 
-    /// <summary>US and Russian installed, the current layout given, the gate armed.</summary>
+    /// <summary>US and Russian installed, the current layout given, a text field focused, the gate armed.</summary>
     private static FakePlatform Armed(KeystrokeScript script, LayoutInfo current)
     {
         var platform = new FakePlatform([Layouts.Us, Layouts.Russian], current.Id, script);
+        platform.Focus.Publish(FocusSnapshots.TextField);
         platform.Keyboard.SetArming(new GateArming(IsArmed: true, IsUndoPending: false));
         return platform;
     }
 
     /// <summary>Runs the engine on the platform, on a thread of its own, until the script has played.</summary>
     private static void Run(FakePlatform platform) =>
-        EngineThread.RunUntilStopped(new Engine(platform.Keyboard, platform.Layouts, platform.Injector, Golden));
+        EngineThread.RunUntilStopped(new Engine(platform.Keyboard, platform.Layouts, platform.Focus, platform.Injector, Golden));
 }
