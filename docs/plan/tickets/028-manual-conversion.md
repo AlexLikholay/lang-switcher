@@ -23,6 +23,7 @@ Double Right Ctrl converts the last word with cycling, switches the layout and l
 - "Add last word to dictionary" command (tray menu, optional hotkey — ARCHITECTURE §5.6): adds the last finished token's on-screen text to the user lexicon of its language (source `manual`); no-op in password or `Unknown` fields.
 
 - **From 013:** a manual conversion is injected without a held gate (`heldGate: null`), after the openings asked for before; the injector refuses it (`NotInserted`) while Ctrl, Alt or Win is down, so convert on the second Right Ctrl release, not its press.
+- **From 020:** `KeystrokeScript.Press(KeyKind.RightCtrl)` presses and releases Right Ctrl alone; `FakeTextInjector` applies a plan without a held gate at once, and a switch can take `FakeLayoutService.SwitchLatency`.
 
 **Out:** selection (029); hotkey assignment and alternatives (074/094).
 

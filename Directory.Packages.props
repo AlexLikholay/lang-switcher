@@ -22,4 +22,9 @@
     <PackageVersion Include="Mono.Cecil" Version="0.11.6" />
     <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
   </ItemGroup>
+
+  <!-- The fake platform (ticket 020) runs on fake time: FakeTimeProvider (MIT), on the 10.x line of .NET 10. -->
+  <ItemGroup Label="Fake platform">
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="10.11.1" />
+  </ItemGroup>
 </Project>

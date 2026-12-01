@@ -4,9 +4,10 @@ namespace LangSwitcher.Tests.Shared;
 
 /// <summary>
 /// The spec table of the printable-key count (CONTEXT; ADR-0021, ticket 012): streams of input events and the count
-/// after them. The hook's counter (Platform.Windows.Tests, ticket 012) and the token buffer (Core.Tests, ticket 014)
-/// both give every row's count, so that the hook holds a boundary only when the engine's token has 3 or more printable
-/// keys as far as the events show. Shared as source: link this file into the test project that needs it.
+/// after them. The hook's counter (Platform.Windows.Tests, ticket 012), the token buffer (Core.Tests, ticket 014) and
+/// the fake platform's gate (Platform.Fake.Tests, ticket 020) all give every row's count, so that the hook holds a
+/// boundary only when the engine's token has 3 or more printable keys as far as the events show. Shared as source:
+/// link this file into the test project that needs it.
 /// </summary>
 internal static class PrintableKeyCountSpec
 {

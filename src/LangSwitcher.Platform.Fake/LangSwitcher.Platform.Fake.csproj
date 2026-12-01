@@ -8,4 +8,14 @@
     <ProjectReference Include="..\LangSwitcher.Platform.Abstractions\LangSwitcher.Platform.Abstractions.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 020: deterministic time for the fake platform. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
+  <!-- Ticket 020: the tests check the gate's printable-key counter against the shared spec table. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LangSwitcher.Platform.Fake.Tests" />
+  </ItemGroup>
+
 </Project>
