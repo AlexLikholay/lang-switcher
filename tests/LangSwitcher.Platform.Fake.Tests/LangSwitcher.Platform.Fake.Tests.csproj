@@ -13,4 +13,9 @@
     <None Include="..\..\data\layouts\*.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Ticket 020: the printable-key count spec table (ticket 012); the fake gate's counter gives every row's count too. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\PrintableKeyCountSpec.cs" Link="Shared\PrintableKeyCountSpec.cs" />
+  </ItemGroup>
+
 </Project>

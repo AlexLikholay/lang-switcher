@@ -19,6 +19,7 @@ Manual conversion of a UIA-reported (or clipboard-obtained) selection, per ADR-0
 - Each press converts the whole selection to the next target language; words already in the target's script stay; non-letters are preserved; the last step returns to the original.
 - A documented maximum selection length; longer selections are ignored (fail-safe).
 - Plan types over the selection; layout switches as in 028.
+- **From 020:** `FakeTextSurface.Select(start, length)` sets the selection that `FakeSelectionReader` and `FakeClipboardBridge` read (each with `Delay` and an availability switch); a plan typed over the selection replaces it.
 
 **Out:** UIA/clipboard implementation (072).
 

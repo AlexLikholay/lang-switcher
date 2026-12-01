@@ -88,7 +88,8 @@ tests/
   LangSwitcher.App.Tests               composition, resources (Windows)
   LangSwitcher.E2E.Tests               real hook + real engine against a test window (Windows)
   Shared/                              test sources linked into several test projects: the printable-key
-                                       count spec table of the hook and the token buffer (ticket 012); in
+                                       count spec table of the hook, the token buffer and the fake gate
+                                       (tickets 012, 020); in
                                        Desktop/ the test window, test input and the desktop session lock,
                                        which keeps the projects that type into the session from running at
                                        the same time (Platform.Windows.Tests, E2E.Tests; ticket 015)
@@ -378,6 +379,8 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 ### 11.3 Test layers
 
 Unit (Core, Linux) → replayed keystroke streams through a fake platform (Core, Linux) → Windows integration tests against a test window (Platform.Windows, E2E; Windows) → EvalHarness gate. Replayed streams are synthesized from text through layout-map snapshots, never recorded from real typing. Test categories per ADR-0020. The E2E tests run the host in the test process, against a test window whose process is on the host's allowlist, typing as test input (ticket 015).
+
+**The fake platform (ticket 020)** is deterministic: its keyboard source plays a *keystroke script* as the engine reads its events, on the engine thread and on fake time (`FakeTimeProvider`). Before each step the engine handles what came before, so it is slower than the user only where it awaits fake time (a switch latency, a verification delay); fake time moves only where the script waits, a millisecond at a time, or where a test moves it, so the 150 ms watchdog fires only then; when the script ends, time runs on until the gate holds nothing and no fake operation waits. The source simulates the input gate of §5.1 (arming, the printable-key count, closings in turn, replay, the watchdog); keys that pass or are replayed reach a *text surface* under the layout then active, and the injector follows the rules of ticket 013.
 
 ---
 

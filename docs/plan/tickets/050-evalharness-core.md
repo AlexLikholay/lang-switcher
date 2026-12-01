@@ -20,6 +20,7 @@
 - Correctable-token classification (ADR-0023); per-direction recall over correctable tokens; raw recall; per-reason `NoAction` counters; decision-latency histogram.
 - Regression set: `data/eval/regression/*.tsv` plus the 032 golden suite run against real packs.
 - Output: JSON (machine) and Markdown (human) reports; deterministic results.
+- **From 020:** type corpora with `FakePlatform` and `KeystrokeScript.Type(text, layout)` through the committed snapshots; a run is deterministic (one thread, fake time). A script is built in memory before it plays, so build one per document or sentence; a character a layout cannot type without Caps Lock or a dead key throws.
 
 **Out:** corpora (051); calibration (052); CI gating (054).
 
