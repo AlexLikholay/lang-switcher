@@ -26,7 +26,7 @@ Questions raised while reading the baseline and the answers given; recorded as A
 | 7 | ru↔uk and identical renderings | In scope; convert identical text, switch layout only if resolved | ADR-0026 |
 | 8 | Persisting typed content | Only user-data records; learning counters in memory; no debug-content mode in v1 | ADR-0027 |
 | 9 | Manual conversion details | Switches layout; OOV allowed; selection per-word source by script | ADR-0025 |
-| 10 | Layout-switch fallback | Decided by spike 017 (an ADR if dropped) | §16, ticket 017 |
+| 10 | Layout-switch fallback | Decided by spike 017 (an ADR if dropped): dropped on 2026-12-01, 077 not needed | §16, ticket 017, ADR-0034 |
 | 11 | Projects/data outside §3 | Platform.Fake, Updates, LayoutMapDump, snapshots, extra test projects | ADR-0020 |
 | 12 | Tests needing an interactive desktop | `RequiresDesktop` trait; always run locally on Windows; in CI only if the runner supports it | ADR-0020 |
 | 13 | Milestone order | Proposed order kept, with the adjustments below | this file |
@@ -45,7 +45,7 @@ Questions raised while reading the baseline and the answers given; recorded as A
 | M3 | Language packs | 040–046 | cloud | en/ru/uk packs built reproducibly in CI from pinned sources with a clean licence ledger |
 | M4 | EvalHarness, calibration, CI gates | 050–054 | cloud | Calibrated `thresholds.json`; CI fails on FP / wrong-language / recall / perf regressions |
 | M5 | UserData | 060–062 | cloud | SQLite user store, settings store, import/export, delete-all |
-| M6 | Full Platform.Windows | 070–075, 077 | win | Focus/password/elevation, verification, selection/clipboard, layout service, hotkeys, hook resilience — each with integration tests |
+| M6 | Full Platform.Windows | 070–075 (077 not needed, ADR-0034) | win | Focus/password/elevation, verification, selection/clipboard, layout service, hotkeys, hook resilience — each with integration tests |
 | M7 | App, UI, onboarding | 090–098 | win | Composed tray app with settings, journal, onboarding; privacy and memory budgets verified; real-app matrix passed |
 | M8 | Packaging, signing, release | 100–104 | win | Velopack installer, release pipeline, opt-in update check, release readiness; signing after the first release |
 
@@ -82,7 +82,7 @@ graph LR
 ### Parallel lanes
 
 - **Cloud lane:** 002, 003, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028).
-- **Windows lane:** 001 → 010…013, 015…017 → 070…075, 077 → 090…098 → 100…104.
+- **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104.
 
 The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
 
@@ -101,7 +101,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [014](tickets/014-tracer-core-slice.md) | Tracer Core slice | M1 | cloud | M | 004, 010 | Done |
 | [015](tickets/015-tracer-end-to-end.md) | Tracer bullet end-to-end in Notepad | M1 | win | M | 010, 011, 012, 013, 014 | Done |
 | [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Done |
-| [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Todo |
+| [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Done |
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Todo |
 | [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Todo |
 | [022](tickets/022-token-filter.md) | Per-candidate token filter | M2 | cloud | S | 021 | Todo |
@@ -136,8 +136,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Todo |
 | [074](tickets/074-hotkeys-platform.md) | Hotkeys and swallowing | M6 | win | S | 012, 027, 028 | Todo |
 | [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Todo |
-| [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Todo |
-| [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075, 077 | Todo |
+| [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Not needed (ADR-0034) |
+| [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Todo |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Todo |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 091 | Todo |
 | [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 061, 091 | Todo |
@@ -152,7 +152,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-61 tickets: 32 cloud, 29 win. 077 is conditional on the outcome of 017 (implemented, or closed with an ADR).
+61 tickets: 32 cloud, 29 win. 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -191,6 +191,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0031 Layout of the thread with the keyboard focus | 015, 017, 070, 073 |
 | 0032 UIA timeouts of 50 ms, caller deadlines | 016, 070, 071 |
 | 0033 Resolved element (positive evidence of no password field) | 016, 031, 070 |
+| 0034 No hotkey-emulation fallback for layout switching | 017, 073, 077 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -205,7 +206,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 5.2 | Layout maps | 010, 073 |
 | 5.3 | Decision trigger | 012, 014, 026 |
 | 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031 |
-| 5.5 | Applying a correction | 013, 015, 026, 071, 073, 077, 098 |
+| 5.5 | Applying a correction | 013, 015, 017, 026, 071, 073, 098 |
 | 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097 |
 | 6 | Focus context, exclusions, profiles | 031, 070, 095 |
 | 7 | Language packs, sources, builder | 040–046 |
@@ -217,7 +218,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 13 | macOS readiness | 002, 004 |
 | 14 | Distribution | 100–103 |
 | 15 | Port interfaces | 004 |
-| 16 | Open items | 041 (FST), 017/077 (fallback), human tasks H5–H7 |
+| 16 | Open items | 041 (FST), 017 (fallback: dropped, ADR-0034), human tasks H5–H7 |
 
 ## Human tasks (not agent work)
 

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Throwaway spike of ticket 017 (layout switching across applications). Not in LangSwitcher.slnx, referenced by
+    nothing, never shipped: its findings live in docs/spikes/017-layout-switching.md. It measures the product's
+    WindowsLayoutService.SwitchToAsync (ticket 013, ADR-0031) as it is, so it references Platform.Windows and uses only
+    its public surface. Run it as README.md says.
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>LayoutSwitchSpike</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

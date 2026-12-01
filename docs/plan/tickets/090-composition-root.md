@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | M |
 | Status | Todo |
-| Blocked by | 015, 026, 031, 046, 060, 061, 070, 071, 072, 073, 074, 075, 077 |
+| Blocked by | 015, 026, 031, 046, 060, 061, 070, 071, 072, 073, 074, 075 (077 not needed: ADR-0034) |
 | Blocks | 091, 098, 100 |
 
 ## Goal
