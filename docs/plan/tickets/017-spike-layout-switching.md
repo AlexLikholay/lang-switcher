@@ -53,7 +53,7 @@ Measurement protocol (≥ 30 switches per app and setting), scripted and documen
 - [x] Acceptance criteria restated, measurement plan listed, task list created
 - [x] Measurement script written first and checked on one app (self-test on the tool's own windows, then Notepad with the user)
 - [x] Smallest prototype that answers the question
-- [x] `dotnet build -warnaserror` and `dotnet test` of the solution still green: 695 of 695 in 11 projects, none skipped, after the docs were written. The spike code is outside the solution.
+- [x] `dotnet build -warnaserror` and `dotnet test` of the solution still green: 695 of 695 in 11 projects, none skipped, after the docs were written. The spike code is outside the solution. CI green on Linux and Windows ([run 46624814475](https://github.com/AlexLikholay/lang-switcher/actions/runs/46624814475): 695 tests on `windows-latest` in 11 projects and 280 on `ubuntu-latest`, none skipped)
 - [x] EvalHarness gates: n/a
 - [x] Self-review; prototype clearly marked throwaway
 - [x] Docs updated (spike report, ADR-0034, ARCHITECTURE §5.5 step 4, §16, §17, RISKS R8, R27 and measurements, tickets 070, 073, 077, 090, ticket status, ROADMAP board, README); commit message references `#017`
@@ -99,3 +99,8 @@ Measurement protocol (≥ 30 switches per app and setting), scripted and documen
     - our request moves the other threads of the process, except in Word.
   - **070:** a console window's client and conhost thread; the process of a UWP application (ApplicationFrameHost or the application's own).
   - **077:** not needed.
+- **CI:** [run 46624814475](https://github.com/AlexLikholay/lang-switcher/actions/runs/46624814475) (push) on `43d7d34`.
+  - **Both jobs green:** Linux 84 s, Windows 117 s.
+  - **Windows:** 695 tests in 11 projects on `windows-latest`, none skipped, the `RequiresDesktop` ones included.
+  - **Linux:** 280 tests on `ubuntu-latest`.
+  - **Nothing measured on the runner:** the spike ran on the dev machine only, and this ticket changes no solution code.
