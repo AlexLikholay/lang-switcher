@@ -32,6 +32,6 @@ internal sealed class PrintableKeyCounter
         };
     }
 
-    /// <summary>A buffer reset trigger that is no keystroke: a mouse button down, the user's layout switch.</summary>
+    /// <summary>A buffer reset trigger that is no keystroke: a mouse button down, the user's layout switch, foreign input.</summary>
     internal void Reset() => Count = 0;
 }

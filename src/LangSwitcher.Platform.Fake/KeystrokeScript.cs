@@ -131,6 +131,31 @@ public sealed class KeystrokeScript
         return this;
     }
 
+    /// <summary>
+    /// Another program injects input, a text expander say (foreign input, a buffer reset trigger): the keyboard source
+    /// reports it and starts its count again, as the hook does (ticket 021). What the program types is not modelled: the
+    /// surface gets nothing.
+    /// </summary>
+    /// <returns>This script.</returns>
+    public KeystrokeScript ForeignInput()
+    {
+        _steps.Add(new ForeignInputStep());
+        return this;
+    }
+
+    /// <summary>
+    /// The platform publishes a focus snapshot: the focus moved, or its classification finished (ticket 021). The keyboard
+    /// source publishes it through the fake focus provider; its count goes on, since the hook does not see the focus. The
+    /// surface stays the same: the fake platform has one text input.
+    /// </summary>
+    /// <param name="snapshot">The snapshot; the default one for a focus that is not classified.</param>
+    /// <returns>This script.</returns>
+    public KeystrokeScript Focus(FocusSnapshot snapshot)
+    {
+        _steps.Add(new FocusStep(snapshot));
+        return this;
+    }
+
     /// <summary>The inverse map: for each character, the key that types it with the fewest modifiers, without Caps Lock or a dead key.</summary>
     private static Dictionary<char, LayoutMapEntry> KeysOf(LayoutMap map)
     {

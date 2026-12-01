@@ -8,7 +8,9 @@ namespace LangSwitcher.App.Tracer;
 /// Tracer-only (ticket 015; ticket 090 replaces it with the composition root): the minimal headless host of the tracer
 /// bullet. It composes the hook and gate, the engine, the injector and the layout switch of tickets 010–014, runs the
 /// engine on a thread of its own (ARCHITECTURE §4.1), and arms the gate while the foreground window belongs to a process
-/// on the allowlist; the engine of ticket 014 publishes no arming of its own.
+/// on the allowlist; the engine of ticket 014 publishes no arming of its own. The engine learns the focus from the same
+/// foreground (<see cref="TracerFocus"/>, ticket 021): classified and no password field in such a process, not
+/// classified elsewhere, so it buffers keys only there.
 /// </summary>
 /// <remarks>
 /// Without its engine the host disarms the gate (fail-open, ADR-0016): the closings held when the engine stopped are
@@ -25,6 +27,7 @@ internal sealed class TracerHost : IDisposable
     private readonly Thread _engineThread;
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _engineRun = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private readonly TracerFocus _focus = new();
 
     /// <summary>Taken to publish the arming, so that a late foreground change cannot arm the gate after the engine stopped.</summary>
     private readonly Lock _arming = new();
@@ -39,7 +42,7 @@ internal sealed class TracerHost : IDisposable
         _keyboard = keyboard;
         _allowlist = allowlist;
         var injector = new AllowlistedInjector(new WindowsTextInjector(keyboard), allowlist, ForegroundProcessWatcher.ReadForegroundProcessName);
-        _engine = new Engine(keyboard, new WindowsLayoutService(), injector, lexicons, diagnostics, TimeProvider.System);
+        _engine = new Engine(keyboard, new WindowsLayoutService(), _focus, injector, lexicons, diagnostics, TimeProvider.System);
         _engineThread = new Thread(RunEngine) { IsBackground = true, Name = "Engine (tracer)" };
     }
 
@@ -91,8 +94,8 @@ internal sealed class TracerHost : IDisposable
             host._foreground = new ForegroundProcessWatcher();
             host._foreground.Changed += host.OnForegroundChanged;
 
-            // A change before the subscription is covered: the arming always reads the foreground anew.
-            host.UpdateArming();
+            // A change before the subscription is covered: the host always reads the foreground anew.
+            host.FollowForeground();
             return host;
         }
         catch
@@ -121,14 +124,20 @@ internal sealed class TracerHost : IDisposable
         }
     }
 
-    private void OnForegroundChanged(object? sender, EventArgs e) => UpdateArming();
+    private void OnForegroundChanged(object? sender, EventArgs e) => FollowForeground();
 
-    /// <summary>Arms the gate while the engine runs and the foreground window's process is on the allowlist; disarms it otherwise.</summary>
-    private void UpdateArming()
+    /// <summary>
+    /// Follows the foreground: reports its focus to the engine, and arms the gate while the engine runs and the foreground
+    /// window's process is on the allowlist; disarms it otherwise.
+    /// </summary>
+    private void FollowForeground()
     {
         lock (_arming)
         {
-            Publish(_engineRunning && _allowlist.Allows(ForegroundProcessWatcher.ReadForegroundProcessName()));
+            string? processName = ForegroundProcessWatcher.ReadForegroundProcessName();
+            bool allowed = _allowlist.Allows(processName);
+            _focus.Follow(processName, allowed);
+            Publish(_engineRunning && allowed);
         }
     }
 

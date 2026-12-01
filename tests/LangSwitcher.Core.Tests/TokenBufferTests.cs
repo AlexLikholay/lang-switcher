@@ -5,52 +5,407 @@ using LangSwitcher.Tests.Shared;
 namespace LangSwitcher.Core.Tests;
 
 /// <summary>
-/// The token buffer of ticket 014: printable keys append, Backspace pops, any other key resets; modifier-only presses
-/// change nothing (ADR-0021), and shortcuts and the other buffer reset triggers reset (CONTEXT). It gives every row's
-/// count of the spec table it shares with the hook's counter (ticket 012), so the hook holds a boundary only when the
-/// engine's token has 3 or more printable keys.
+/// The token buffer (CONTEXT, tickets 014 and 021): printable keys append, Backspace takes the last key back, a word
+/// boundary ends the token, which the buffer keeps as its previous token with the boundary's kind; every buffer reset
+/// trigger empties both, while modifier keys pressed alone change nothing (ADR-0021). Nothing is buffered until the
+/// focus is classified, nor in a password field (ADR-0010); a token the buffer did not see whole is incomplete. It gives
+/// every row's count of the spec table it shares with the hook's counter (ticket 012), so the hook holds a boundary only
+/// when the engine's token has 3 or more printable keys.
 /// </summary>
 public sealed class TokenBufferTests
 {
+    /// <summary>The buffer reset triggers of CONTEXT, each as what the engine gets for it.</summary>
+    private static readonly Dictionary<string, Action<TokenBuffer>> _resetTriggers = new()
+    {
+        ["mouse button down"] = buffer => buffer.Apply(new MouseDown()),
+        ["focus change"] = buffer => buffer.Apply(FocusSnapshots.OtherTextField),
+        ["navigation key"] = buffer => Apply(buffer, Typing.Tap(KeyKind.Navigation)),
+        ["Delete"] = buffer => Apply(buffer, Typing.Tap(KeyKind.Delete)),
+        ["Escape"] = buffer => Apply(buffer, Typing.Tap(KeyKind.Escape)),
+        ["function key"] = buffer => Apply(buffer, Typing.Tap(KeyKind.Function)),
+        ["a key no layout map covers (Insert, the numpad with Num Lock on, ...)"] = buffer => Apply(buffer, Typing.Tap(KeyKind.Other)),
+        ["Ctrl shortcut"] = buffer => Apply(buffer, Typing.Chord(Layouts.Us, 'c', ModifierState.Ctrl)),
+        ["Alt shortcut"] = buffer => Apply(buffer, Typing.Chord(Layouts.Us, 'f', ModifierState.Alt)),
+        ["Win shortcut"] = buffer => Apply(buffer, Typing.Chord(Layouts.Us, 'd', ModifierState.Win)),
+        ["the user's layout switch"] = buffer => buffer.Apply(new LayoutChanged(Layouts.Russian.Id, IsUserInitiated: true)),
+        ["foreign input"] = buffer => buffer.Apply(new ForeignInput()),
+    };
+
     public static TheoryData<string> Rows => PrintableKeyCountSpec.Names;
+
+    public static TheoryData<string> ResetTriggers => [.. _resetTriggers.Keys];
+
+    /// <summary>The reset triggers that leave no doubt about the token after them: all but a focus change.</summary>
+    public static TheoryData<string> ResetTriggersOtherThanAFocusChange => [.. _resetTriggers.Keys.Where(trigger => trigger != "focus change")];
+
+    public static TheoryData<KeyKind> ModifierKeys =>
+    [
+        KeyKind.LeftShift, KeyKind.RightShift, KeyKind.LeftCtrl, KeyKind.RightCtrl, KeyKind.LeftAlt, KeyKind.RightAlt,
+        KeyKind.LeftWin, KeyKind.RightWin, KeyKind.CapsLock,
+    ];
+
+    public static TheoryData<KeyKind, BoundaryKind> Boundaries => new()
+    {
+        { KeyKind.Space, BoundaryKind.Space },
+        { KeyKind.Enter, BoundaryKind.Enter },
+        { KeyKind.Tab, BoundaryKind.Tab },
+    };
 
     [Theory]
     [MemberData(nameof(Rows))]
     public void Count_FollowsTheSpecTable(string row)
     {
         PrintableKeyCountRow spec = PrintableKeyCountSpec.Row(row);
-        var buffer = new TokenBuffer();
+        TokenBuffer buffer = Focused();
 
         foreach (InputEvent inputEvent in spec.Events)
         {
             buffer.Apply(inputEvent);
         }
 
-        Assert.Equal(spec.Count, buffer.Keys.Length);
+        Assert.Equal(spec.Count, buffer.Current.Keys.Length);
     }
 
     [Fact]
-    public void Keys_AreEmptyAtFirst() => Assert.True(new TokenBuffer().Keys.IsEmpty);
-
-    [Fact]
-    public void Apply_KeepsThePrintableKeyDownsInOrder_WithTheirModifiers()
+    public void TheBuffer_HoldsNothingAtFirst()
     {
         var buffer = new TokenBuffer();
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void PrintableKeyDowns_AreKeptInOrder_WithTheirModifiers()
+    {
+        TokenBuffer buffer = Focused();
 
         Apply(buffer, Typing.Stream(Layouts.Us, "Ghbdtn"));
 
-        Assert.Equal(Typing.Keys(Layouts.Us, "Ghbdtn").Select(KeyOf), buffer.Keys.ToArray().Select(KeyOf));
-        Assert.Equal(ModifierState.Shift, buffer.Keys[0].Modifiers);
+        AssertKeys("Ghbdtn", buffer.Current.Keys);
+        Assert.Equal(ModifierState.Shift, buffer.Current.Keys[0].Modifiers);
+        Assert.Equal(BoundaryKind.None, buffer.Current.Boundary);
     }
 
     [Fact]
-    public void Apply_BackspaceTakesTheLastKeyBack()
+    public void Backspace_TakesTheLastKeyBack()
     {
-        var buffer = new TokenBuffer();
+        TokenBuffer buffer = Focused();
 
         Apply(buffer, [.. Typing.Stream(Layouts.Us, "ghx"), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "b")]);
 
-        Assert.Equal(Typing.Keys(Layouts.Us, "ghb").Select(KeyOf), buffer.Keys.ToArray().Select(KeyOf));
+        AssertKeys("ghb", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+    }
+
+    [Theory]
+    [MemberData(nameof(ResetTriggers))]
+    public void AResetTrigger_EmptiesTheToken_AndDropsThePreviousOne(string trigger)
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        _resetTriggers[trigger](buffer);
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        AssertNoPreviousToken(buffer);
+
+        // The keys after it start the next token.
+        Apply(buffer, Typing.Stream(Layouts.Us, "ef"));
+        AssertKeys("ef", buffer.Current.Keys);
+    }
+
+    [Theory]
+    [MemberData(nameof(ResetTriggersOtherThanAFocusChange))]
+    public void AResetTrigger_StartsACompleteToken(string trigger)
+    {
+        // The token is incomplete: a Backspace deleted the Space before it (decision of 2026-12-01).
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "cd")]);
+        Assert.True(buffer.Current.IsIncomplete);
+
+        _resetTriggers[trigger](buffer);
+        Apply(buffer, Typing.Stream(Layouts.Us, "ef"));
+
+        AssertKeys("ef", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+    }
+
+    [Theory]
+    [MemberData(nameof(ModifierKeys))]
+    public void AModifierKeyPressedAlone_ChangesNothing(KeyKind modifier)
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        Apply(buffer, Typing.Tap(modifier));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertPreviousToken(buffer, "ab", BoundaryKind.Space);
+    }
+
+    [Theory]
+    [MemberData(nameof(Boundaries))]
+    public void AWordBoundary_EndsTheToken_WhichBecomesThePreviousOne_WithTheBoundarysKind(KeyKind boundaryKey, BoundaryKind boundary)
+    {
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(boundaryKey)]);
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        AssertPreviousToken(buffer, "ab", boundary);
+    }
+
+    [Theory]
+    [MemberData(nameof(Boundaries))]
+    public void AHeldBoundary_EndsTheToken_Too(KeyKind boundaryKey, BoundaryKind boundary)
+    {
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "abc"), Typing.Held(boundaryKey, epoch: 1)]);
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        AssertPreviousToken(buffer, "abc", boundary);
+    }
+
+    [Fact]
+    public void ThePreviousToken_StaysWhileTheNextOneIsTypedAndEdited()
+    {
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cde"), .. Typing.Tap(KeyKind.Backspace)]);
+
+        AssertKeys("cd", buffer.Current.Keys);
+        AssertPreviousToken(buffer, "ab", BoundaryKind.Space);
+    }
+
+    [Fact]
+    public void TheNextBoundary_MakesTheTokenAfterItThePreviousOne()
+    {
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd"), .. Typing.Tap(KeyKind.Enter)]);
+
+        AssertPreviousToken(buffer, "cd", BoundaryKind.Enter);
+    }
+
+    [Fact]
+    public void TwoBoundariesInARow_LeaveAnEmptyPreviousToken()
+    {
+        // Only a single boundary may separate a short word from the next one (ADR-0006).
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Tap(KeyKind.Space)]);
+
+        AssertPreviousToken(buffer, string.Empty, BoundaryKind.Space);
+    }
+
+    [Fact]
+    public void AShortcutOnABoundaryKey_IsNoBoundary_ItResets()
+    {
+        // Ctrl+Space is a shortcut: a buffer reset trigger, never a word boundary (ticket 012).
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd"), .. Typing.Tap(KeyKind.Space, ModifierState.Ctrl)]);
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void TakingBackEveryKeyOfTheToken_KeepsItComplete_AndThePreviousTokenToo()
+    {
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd"), .. Typing.Tap(KeyKind.Backspace), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "e")]);
+
+        AssertKeys("e", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertPreviousToken(buffer, "ab", BoundaryKind.Space);
+    }
+
+    [Fact]
+    public void ABackspaceWithNoKeyToTakeBack_LeavesTheTokenIncomplete_AndDropsThePreviousOne()
+    {
+        // The Backspace deletes the Space, so cd joins ab on the screen: abcd (decision of 2026-12-01).
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void AnUndoRequestWithNoKeyToTakeBack_LeavesTheTokenIncomplete_AndDropsThePreviousOne()
+    {
+        // Released by the engine with its Backspace (no undo window before ticket 027), it deletes the Space.
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "abc"), Typing.Held(KeyKind.Space, epoch: 1), new UndoRequested(Typing.Press(KeyKind.Backspace), new GateEpoch(2)), .. Typing.Stream(Layouts.Us, "d")]);
+
+        AssertKeys("d", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void AnIncompleteToken_EndsAtTheNextBoundary_TheTokenAfterItIsComplete()
+    {
+        TokenBuffer buffer = Focused();
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "cd"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "ef")]);
+
+        AssertKeys("ef", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertPreviousToken(buffer, "cd", BoundaryKind.Space);
+        Assert.True(buffer.Previous.IsIncomplete);
+    }
+
+    [Fact]
+    public void NothingIsBuffered_BeforeTheFocusIsClassified_AndTheTokenIsIncomplete()
+    {
+        var buffer = new TokenBuffer();
+
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        Assert.True(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void KeysTypedBeforeTheFocusIsClassified_LeaveTheRestOfTheirTokenIncomplete()
+    {
+        var buffer = new TokenBuffer();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        buffer.Apply(FocusSnapshots.TextField);
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+
+        // The token after the next boundary is complete.
+        Apply(buffer, [.. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "ef")]);
+        Assert.False(buffer.Current.IsIncomplete);
+        Assert.True(buffer.Previous.IsIncomplete);
+    }
+
+    [Fact]
+    public void AFocusClassifiedBeforeAnyKeyOfTheToken_StartsACompleteToken()
+    {
+        var buffer = new TokenBuffer();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space)]);
+
+        buffer.Apply(FocusSnapshots.TextField);
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void InAPasswordField_NothingIsBuffered()
+    {
+        var buffer = new TokenBuffer();
+        buffer.Apply(FocusSnapshots.PasswordField);
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        Assert.True(buffer.Current.IsIncomplete);
+        Assert.True(buffer.Previous.Keys.IsEmpty);
+    }
+
+    [Fact]
+    public void AFieldFoundToBeAPasswordField_DropsWhatWasBuffered()
+    {
+        TokenBuffer buffer = Focused(FocusSnapshots.Field("field", PasswordStatus.Unknown));
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        buffer.Apply(FocusSnapshots.Field("field", PasswordStatus.Password));
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void AFieldWithAnUnknownPasswordStatus_IsBuffered()
+    {
+        // Manual conversion still works there (ADR-0024).
+        TokenBuffer buffer = Focused(FocusSnapshots.UnknownField);
+
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        AssertKeys("ab", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void AFocusChangeBetweenTokens_StartsACompleteToken()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space)]);
+
+        buffer.Apply(FocusSnapshots.OtherTextField);
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void AFocusChangeInTheMiddleOfAToken_LeavesTheRestOfItIncomplete()
+    {
+        // Some of ab may have reached the new focus before its snapshot came (decision of 2026-12-01).
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        buffer.Apply(FocusSnapshots.OtherTextField);
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void AFocusThatIsNoLongerClassified_StopsTheBuffering()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space)]);
+
+        buffer.Apply(default(FocusSnapshot));
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void ANewSnapshotOfTheSameFocus_ChangesNothing()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        buffer.Apply(FocusSnapshots.TextField with { CanReadText = false, CanReadSelection = false });
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertPreviousToken(buffer, "ab", BoundaryKind.Space);
+    }
+
+    /// <summary>A buffer for a classified text field that is no password field, or for the snapshot given.</summary>
+    private static TokenBuffer Focused(FocusSnapshot? focus = null)
+    {
+        var buffer = new TokenBuffer();
+        buffer.Apply(focus ?? FocusSnapshots.TextField);
+        return buffer;
     }
 
     private static void Apply(TokenBuffer buffer, IEnumerable<InputEvent> events)
@@ -61,6 +416,22 @@ public sealed class TokenBufferTests
         }
     }
 
-    /// <summary>What a key types: its position and modifiers, not when it was pressed.</summary>
+    /// <summary>Asserts that the keys are those that type a text on US (what a key types: its position and modifiers).</summary>
+    private static void AssertKeys(string typedOnUs, ReadOnlySpan<Keystroke> keys) =>
+        Assert.Equal(Typing.Keys(Layouts.Us, typedOnUs).Select(KeyOf), keys.ToArray().Select(KeyOf));
+
+    private static void AssertPreviousToken(TokenBuffer buffer, string typedOnUs, BoundaryKind boundary)
+    {
+        AssertKeys(typedOnUs, buffer.Previous.Keys);
+        Assert.Equal(boundary, buffer.Previous.Boundary);
+    }
+
+    private static void AssertNoPreviousToken(TokenBuffer buffer)
+    {
+        Assert.True(buffer.Previous.Keys.IsEmpty);
+        Assert.Equal(BoundaryKind.None, buffer.Previous.Boundary);
+        Assert.False(buffer.Previous.IsIncomplete);
+    }
+
     private static (ScanCode Code, ModifierState Modifiers) KeyOf(Keystroke keystroke) => (keystroke.Code, keystroke.Modifiers);
 }

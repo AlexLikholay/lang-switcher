@@ -21,10 +21,12 @@ namespace LangSwitcher.Platform.Fake;
 /// operation of the fake platform waits for fake time; then the events end.
 /// </para>
 /// <para>
-/// Every layout change of the layout service is reported as well (the user's own resets the printable-key count).
-/// Not modelled: foreign input; the injector's refusals of ticket 013, for which <see cref="FakeTextInjector.RefusesPlans"/>
-/// stands; and the closing key's key-up, which types nothing. Not thread-safe: the fake platform runs on one thread at
-/// a time.
+/// Every layout change of the layout service is reported as well (the user's own resets the printable-key count). The
+/// script's foreign input is reported and resets the count, as the hook does; what the other program types is not
+/// modelled, so the surface gets nothing and the injector refuses no plan after it. The script's focus snapshots are
+/// published through the focus provider, and the count goes on, since the hook does not see the focus (ticket 021).
+/// Not modelled: the injector's refusals of ticket 013, for which <see cref="FakeTextInjector.RefusesPlans"/> stands;
+/// and the closing key's key-up, which types nothing. Not thread-safe: the fake platform runs on one thread at a time.
 /// </para>
 /// </remarks>
 public sealed class FakeKeyboardSource : IKeyboardSource
@@ -41,6 +43,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
     private readonly KeystrokeScript _script;
     private readonly FakeTextSurface _surface;
     private readonly FakeLayoutService _layouts;
+    private readonly FakeFocusContextProvider _focus;
     private readonly FakeTimeProvider _time;
     private readonly long _start;
     private readonly PrintableKeyCounter _counter = new();
@@ -61,17 +64,21 @@ public sealed class FakeKeyboardSource : IKeyboardSource
     /// <param name="script">What the user does.</param>
     /// <param name="surface">Where keys that pass or are replayed go.</param>
     /// <param name="layouts">The layouts: the active one renders the keys; its changes are reported.</param>
+    /// <param name="focus">The focus provider the script's focus snapshots are published through.</param>
     /// <param name="time">The fake clock of the watchdog, the script's waits and the keystrokes' timestamps.</param>
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
-    public FakeKeyboardSource(KeystrokeScript script, FakeTextSurface surface, FakeLayoutService layouts, FakeTimeProvider time)
+    public FakeKeyboardSource(
+        KeystrokeScript script, FakeTextSurface surface, FakeLayoutService layouts, FakeFocusContextProvider focus, FakeTimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(script);
         ArgumentNullException.ThrowIfNull(surface);
         ArgumentNullException.ThrowIfNull(layouts);
+        ArgumentNullException.ThrowIfNull(focus);
         ArgumentNullException.ThrowIfNull(time);
         _script = script;
         _surface = surface;
         _layouts = layouts;
+        _focus = focus;
         _time = time;
         _start = time.GetTimestamp();
         layouts.Changed += OnLayoutChanged;
@@ -227,6 +234,15 @@ public sealed class FakeKeyboardSource : IKeyboardSource
             case LayoutSwitchStep layoutSwitch:
                 // Reported through OnLayoutChanged.
                 _layouts.SwitchByUser(layoutSwitch.Layout);
+                break;
+            case ForeignInputStep:
+                // As the hook does: the count starts again, and undo pending ends (ticket 012).
+                _counter.Reset();
+                _undoPending = false;
+                _reported.Enqueue(new ForeignInput());
+                break;
+            case FocusStep focus:
+                _focus.Publish(focus.Snapshot);
                 break;
             default:
                 throw new UnreachableException($"An unknown script step: {step.GetType().Name}.");

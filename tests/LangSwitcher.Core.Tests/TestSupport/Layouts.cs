@@ -17,8 +17,11 @@ internal static class Layouts
     /// <summary>Russian (<c>00000419</c>), language <c>ru</c>.</summary>
     internal static LayoutInfo Russian { get; } = Load("00000419");
 
-    /// <summary>Ukrainian (<c>00000422</c>), language <c>uk</c>.</summary>
+    /// <summary>Ukrainian (<c>00000422</c>), language <c>uk</c>. It has no apostrophe.</summary>
     internal static LayoutInfo Ukrainian { get; } = Load("00000422");
+
+    /// <summary>Ukrainian (Enhanced) (<c>00020422</c>), language <c>uk</c>: the apostrophe is on the key left of 1, US's backtick.</summary>
+    internal static LayoutInfo UkrainianEnhanced { get; } = Load("00020422");
 
     private static LayoutInfo Load(string klid) => LayoutMapSnapshot.Load(_directory, klid).ToLayoutInfo();
 }

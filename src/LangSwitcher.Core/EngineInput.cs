@@ -16,3 +16,7 @@ internal abstract record EngineInput
 /// <summary>An input event of the keyboard source, in the order the source reported it.</summary>
 /// <param name="Event">The event.</param>
 internal sealed record KeyboardInput(InputEvent Event) : EngineInput;
+
+/// <summary>A focus snapshot of the focus context provider (ticket 021), in the order the provider published it.</summary>
+/// <param name="Snapshot">The snapshot.</param>
+internal sealed record FocusInput(FocusSnapshot Snapshot) : EngineInput;

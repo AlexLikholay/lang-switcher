@@ -31,6 +31,8 @@
   - **Consoles:** for a classic console window (`ConsoleWindowClass`), `GetWindowThreadProcessId` names the client (cmd.exe here) and one of its threads, which has no keyboard layout. The window and its thread are conhost's (`EnumThreadWindows` over conhost's threads finds it); 073 reads the layout there. Choose the process a profile matches (016's point 10).
   - **UWP applications** (Calculator, Settings): the foreground window is ApplicationFrameHost's `ApplicationFrameWindow`, the focus window the app's `Windows.UI.Core.CoreWindow`, on a thread of the app's own process (CalculatorApp, SystemSettings). The foreground process is ApplicationFrameHost for every such application; the focus window's process names the application. Calculator runs at low integrity, which is not elevated.
 
+- **From 021:** the engine resets its token buffer on a snapshot with another `FocusContextId`, buffers nothing while the snapshot is the default one or a password field, and leaves the rest of a token incomplete (never converted) when the focus changes while it is typed. So: publish the default snapshot at once on a focus or foreground change and the classified one when UIA answers, so that keys typed meanwhile make their token incomplete instead of being buffered under the previous focus; and keep the id stable while the same input has the focus, since every new id costs the word being typed.
+
 **Out:** text verification (071); selection (072).
 
 ## References

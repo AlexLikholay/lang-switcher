@@ -85,11 +85,12 @@ public sealed class EngineMetricsTests
     {
         var keyboard = new ScriptedKeyboardSource([]);
         var layouts = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id);
+        var focus = new StubFocusContextProvider(FocusSnapshots.TextField);
         var injector = new StubTextInjector();
         var lexicons = new TestLexicons();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, injector, lexicons, diagnostics: null!, TimeProvider.System));
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, injector, lexicons, new RecordingDiagnostics(), time: null!));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, lexicons, diagnostics: null!, TimeProvider.System));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, lexicons, new RecordingDiagnostics(), time: null!));
     }
 
     /// <summary>
@@ -116,6 +117,7 @@ public sealed class EngineMetricsTests
         internal RecordingDiagnostics Diagnostics { get; } = new();
 
         internal void Run() =>
-            EngineThread.RunUntilStopped(new Engine(_keyboard, _layouts, _injector, Lexicons, Diagnostics, _time));
+            EngineThread.RunUntilStopped(
+                new Engine(_keyboard, _layouts, new StubFocusContextProvider(FocusSnapshots.TextField), _injector, Lexicons, Diagnostics, _time));
     }
 }

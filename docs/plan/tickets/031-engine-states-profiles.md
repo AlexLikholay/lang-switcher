@@ -27,6 +27,7 @@ The engine state machine and the per-app policy that decides whether the engine 
   - **VS Code**'s editor always mismatches. Open question: accept that, or a quirk that treats its verification as unavailable.
   - **Console process names:** a conhost window's foreground process is the program in it (`cmd.exe`), while its UIA element's process is `conhost.exe`. Profiles match whichever 070 names.
 - **From 020:** `FakeFocusContextProvider.Publish(snapshot)` sets `Current` and raises `Changed`; it starts with the default (unclassified) snapshot.
+- **From 021:** the engine follows `IFocusContextProvider` (focus snapshots are engine inputs, `FocusInput`), and the token buffer already keeps nothing while the focus is not classified or is a password field (`TokenBuffer.Apply(FocusSnapshot)`); a snapshot of another focus context resets it, and a focus change in the middle of a token leaves the rest of the token incomplete. The state machine can take the same inputs.
 
 **Out:** platform detection of these facts (070); profile editor (095).
 

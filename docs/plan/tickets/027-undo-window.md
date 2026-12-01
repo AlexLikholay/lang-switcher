@@ -22,6 +22,7 @@ Backspace right after an automatic correction undoes it, exactly as ADR-0025 def
 - **From 013:** inject the undo plan under the `UndoRequested` epoch: once it reached the target it takes the place of the Backspace, so no opening replays that Backspace, the watchdog's included (`InputGateTests.Inject_UnderAnUndoRequest_ReplacesTheBackspace`).
 - **From 014:** until this ticket the engine never publishes undo pending, and an `UndoRequested` is released with its Backspace while the buffer takes a key back (`EngineTests.AnUndoRequestTheEngineDidNotAskFor_IsReleasedWithItsBackspace`); the undo replaces that.
 - **From 020:** on the fake platform, `SetArming(new GateArming(…, IsUndoPending: true))` makes the fake gate hold the next Backspace as `UndoRequested` (any other non-modifier key ends undo pending); `KeystrokeScript.Wait(3000)` lets the window run out on fake time.
+- **From 021:** without an undo window, an `UndoRequested` released with its Backspace is a Backspace to the buffer: it takes a key of the token back, or, with the token empty (just after a correction's Space, say), it deletes text the buffer never saw, so the next token is incomplete and the previous token dropped. The undo restores the as-typed text and its Space instead: decide here what the buffer holds afterwards.
 
 **Out:** platform-side Backspace swallowing (012/074); persistence (060).
 

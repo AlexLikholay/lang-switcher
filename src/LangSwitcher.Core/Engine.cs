@@ -6,15 +6,16 @@ namespace LangSwitcher.Core;
 
 /// <summary>
 /// The engine (ARCHITECTURE §4.1, §5): a single-threaded actor that owns all engine state. It follows the keyboard
-/// source's events in its token buffer, decides at every boundary the input gate holds, and applies corrections through
-/// the ports. It runs on a thread the host gives it (<see cref="Run"/>); Core starts no thread of its own.
+/// source's events and the focus context's snapshots in its token buffer, decides at every boundary the input gate
+/// holds, and applies corrections through the ports. It runs on a thread the host gives it (<see cref="Run"/>); Core
+/// starts no thread of its own.
 /// </summary>
 /// <remarks>
 /// Ticket 014's slice: the token buffer, the tracer decision policy and the application of a correction (inject under
 /// the closing, switch the layout, open the gate); ticket 015 times the decision, the injection and the switch
-/// (<see cref="EngineMetric"/>). Verification, the journal, the undo window, gate arming and fail-open
-/// handling of faults come in M2 (tickets 026, 027, 031): until then the engine publishes no arming, so the gate holds
-/// only what its host arms it for.
+/// (<see cref="EngineMetric"/>); ticket 021 gives the buffer the focus, the previous token and incomplete tokens.
+/// Verification, the journal, the undo window, gate arming and fail-open handling of faults come in M2 (tickets 026,
+/// 027, 031): until then the engine publishes no arming, so the gate holds only what its host arms it for.
 /// </remarks>
 public sealed class Engine
 {
@@ -23,6 +24,7 @@ public sealed class Engine
 
     private readonly IKeyboardSource _keyboard;
     private readonly ILayoutService _layouts;
+    private readonly IFocusContextProvider _focus;
     private readonly ITextInjector _injector;
     private readonly DecisionPolicy _policy;
     private readonly IDiagnosticsSink _diagnostics;
@@ -34,33 +36,43 @@ public sealed class Engine
     /// <summary>Creates the engine on its ports; it reports no diagnostics.</summary>
     /// <param name="keyboard">The keyboard hook and its input gate.</param>
     /// <param name="layouts">The installed layouts and the active one.</param>
+    /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
     /// <param name="injector">Applies corrections.</param>
     /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
     /// <exception cref="ArgumentNullException">A port is null.</exception>
-    public Engine(IKeyboardSource keyboard, ILayoutService layouts, ITextInjector injector, ILexiconProvider lexicons)
-        : this(keyboard, layouts, injector, lexicons, NoDiagnostics.Instance, TimeProvider.System)
+    public Engine(IKeyboardSource keyboard, ILayoutService layouts, IFocusContextProvider focus, ITextInjector injector, ILexiconProvider lexicons)
+        : this(keyboard, layouts, focus, injector, lexicons, NoDiagnostics.Instance, TimeProvider.System)
     {
     }
 
     /// <summary>Creates the engine on its ports, reporting its latency (<see cref="EngineMetric"/>, ticket 015).</summary>
     /// <param name="keyboard">The keyboard hook and its input gate.</param>
     /// <param name="layouts">The installed layouts and the active one.</param>
+    /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
     /// <param name="injector">Applies corrections.</param>
     /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
     /// <param name="diagnostics">Where the engine's content-free durations go.</param>
     /// <param name="time">The clock the durations are measured on.</param>
     /// <exception cref="ArgumentNullException">A port, the sink or the clock is null.</exception>
     public Engine(
-        IKeyboardSource keyboard, ILayoutService layouts, ITextInjector injector, ILexiconProvider lexicons, IDiagnosticsSink diagnostics, TimeProvider time)
+        IKeyboardSource keyboard,
+        ILayoutService layouts,
+        IFocusContextProvider focus,
+        ITextInjector injector,
+        ILexiconProvider lexicons,
+        IDiagnosticsSink diagnostics,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(keyboard);
         ArgumentNullException.ThrowIfNull(layouts);
+        ArgumentNullException.ThrowIfNull(focus);
         ArgumentNullException.ThrowIfNull(injector);
         ArgumentNullException.ThrowIfNull(lexicons);
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(time);
         _keyboard = keyboard;
         _layouts = layouts;
+        _focus = focus;
         _injector = injector;
         _policy = new DecisionPolicy(lexicons);
         _diagnostics = diagnostics;
@@ -71,7 +83,9 @@ public sealed class Engine
     /// Runs the engine on the calling thread, which becomes the engine thread (CONTEXT), until the keyboard source's
     /// events end or <paramref name="cancellationToken"/> is cancelled. The engine handles its inputs on this thread,
     /// one at a time, a correction's awaited port calls included: their continuations come back to this thread, so no
-    /// other thread touches engine state. A correction in progress when the token is cancelled is finished first.
+    /// other thread touches engine state. A correction in progress when the token is cancelled is finished first. The
+    /// engine follows the focus context while it runs: its current snapshot first, then each one it publishes, as an
+    /// engine input in order with the keyboard events.
     /// </summary>
     /// <param name="cancellationToken">Stops the engine; <see cref="Run"/> then returns normally.</param>
     /// <exception cref="InvalidOperationException">The engine has run before: it runs once.</exception>
@@ -89,14 +103,20 @@ public sealed class Engine
         SynchronizationContext? hostContext = SynchronizationContext.Current;
         var engineContext = new EngineSynchronizationContext();
         SynchronizationContext.SetSynchronizationContext(engineContext);
+
+        // Followed before the current snapshot is read, so that none is missed; one published meanwhile comes as an
+        // engine input ahead of every keyboard event, while the buffer is still empty.
+        _focus.Changed += OnFocusChanged;
         try
         {
+            _buffer.Apply(_focus.Current);
             Task loop = RunLoopAsync(cancellationToken);
             engineContext.RunUntilCompleted(loop);
             loop.GetAwaiter().GetResult();
         }
         finally
         {
+            _focus.Changed -= OnFocusChanged;
             SynchronizationContext.SetSynchronizationContext(hostContext);
         }
     }
@@ -141,27 +161,32 @@ public sealed class Engine
         }
     }
 
+    /// <summary>Queues a focus snapshot as an engine input; called on whichever thread the focus context provider reports on.</summary>
+    private void OnFocusChanged(object? sender, FocusSnapshot snapshot) => _ = _inputs.Writer.TryWrite(new FocusInput(snapshot));
+
     private Task HandleAsync(EngineInput input)
     {
-        if (input is not KeyboardInput { Event: var inputEvent })
+        switch (input)
         {
-            throw new UnreachableException("The engine inputs of ticket 014 are keyboard events only.");
-        }
+            case FocusInput { Snapshot: var snapshot }:
+                _buffer.Apply(snapshot);
+                return Task.CompletedTask;
 
-        switch (inputEvent)
-        {
-            case BoundaryHeld boundary:
+            case KeyboardInput { Event: BoundaryHeld boundary }:
                 return DecideAsync(boundary);
 
-            case UndoRequested undo:
+            case KeyboardInput { Event: UndoRequested undo }:
                 // No undo window is open yet (ticket 027): the Backspace goes to the target as typed.
                 _buffer.Apply(undo);
                 _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: true, Layout: null));
                 return Task.CompletedTask;
 
-            default:
+            case KeyboardInput { Event: var inputEvent }:
                 _buffer.Apply(inputEvent);
                 return Task.CompletedTask;
+
+            default:
+                throw new UnreachableException($"An unknown engine input: {input.GetType().Name}.");
         }
     }
 
@@ -175,9 +200,10 @@ public sealed class Engine
     private async Task DecideAsync(BoundaryHeld boundary)
     {
         long decisionStart = _time.GetTimestamp();
-        Keystroke[] token = _buffer.Keys.ToArray();
+
+        // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _buffer.Apply(boundary);
-        Decision decision = _policy.Decide(token, _layouts.Current, _layouts.Installed, boundary.Keystroke.Kind.ToBoundaryKind());
+        Decision decision = _policy.Decide(_buffer.Previous, _layouts.Current, _layouts.Installed);
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
         if (decision is Decision.Convert { Plan: var plan })
