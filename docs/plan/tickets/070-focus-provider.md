@@ -27,6 +27,9 @@
   - **When to query:** on the focus change, because the first query to a process takes 14–72 ms. Ask again when a Chromium or Electron window answers with a pane without the keyboard focus: the field came after 61–135 ms. Keep the element and its text pattern in the snapshot for 071.
   - **Interop:** AOT-compatible; the report lists the vtable slots and ids.
   - **Consoles:** the foreground process is the program in the console, while the UIA element's process is `conhost.exe`.
+- **From 017** ([report](../../spikes/017-layout-switching.md#for-070-focus-provider)):
+  - **Consoles:** for a classic console window (`ConsoleWindowClass`), `GetWindowThreadProcessId` names the client (cmd.exe here) and one of its threads, which has no keyboard layout. The window and its thread are conhost's (`EnumThreadWindows` over conhost's threads finds it); 073 reads the layout there. Choose the process a profile matches (016's point 10).
+  - **UWP applications** (Calculator, Settings): the foreground window is ApplicationFrameHost's `ApplicationFrameWindow`, the focus window the app's `Windows.UI.Core.CoreWindow`, on a thread of the app's own process (CalculatorApp, SystemSettings). The foreground process is ApplicationFrameHost for every such application; the focus window's process names the application. Calculator runs at low integrity, which is not elevated.
 
 **Out:** text verification (071); selection (072).
 
