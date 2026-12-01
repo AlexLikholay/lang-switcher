@@ -13,7 +13,8 @@ internal abstract record Decision
     }
 
     /// <summary>Leave the text as it is; the closing key is replayed.</summary>
-    internal sealed record NoAction : Decision;
+    /// <param name="Reason">Why: content-free, never typed content.</param>
+    internal sealed record NoAction(NoActionReason Reason) : Decision;
 
     /// <summary>Replace the as-typed text with the plan's text, then switch to the plan's layout.</summary>
     /// <param name="Plan">What the injector does; holds typed content, never logged.</param>
