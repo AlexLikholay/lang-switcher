@@ -52,14 +52,28 @@ public sealed class TracerLexiconTests
     }
 
     [Fact]
-    public void EveryLanguageWithWords_HasALexicon_AndNoPackFactsOrCharacterModel()
+    public void EveryLanguageWithWords_HasALexicon_AndPackFacts_ButNoCharacterModel()
     {
-        // The engine of ticket 014 decides with lexicons only; the tracer has no pack manifest or character model.
+        // The token filter reads the pack facts of every candidate (ticket 022): a language without them is no candidate.
         Assert.All(TracerLexicon.Words.Keys, language =>
         {
             Assert.NotNull(TracerLexicon.Instance.LexiconFor(language));
-            Assert.Null(TracerLexicon.Instance.LanguageInfoFor(language));
+            ILanguageInfo facts = Assert.IsAssignableFrom<ILanguageInfo>(TracerLexicon.Instance.LanguageInfoFor(language));
+            Assert.Equal(language, facts.Language);
             Assert.Null(TracerLexicon.Instance.CharModelFor(language));
         });
+    }
+
+    [Theory]
+    [InlineData("en", "Latin", "helloHELLO")]
+    [InlineData("ru", "Cyrillic", "приветёПРИВЕТЁ")]
+    public void ThePackFacts_KnowEveryLetterOfTheWords_InBothCases(string language, string script, string letters)
+    {
+        ILanguageInfo facts = TracerLexicon.Instance.LanguageInfoFor(language)!;
+
+        Assert.Equal(script, facts.Script);
+        Assert.All(letters, letter => Assert.Contains(letter, facts.Alphabet));
+        Assert.All(TracerLexicon.Words[language], word => Assert.All(word, letter => Assert.Contains(letter, facts.Alphabet)));
+        Assert.Contains('-', facts.InWordChars);
     }
 }

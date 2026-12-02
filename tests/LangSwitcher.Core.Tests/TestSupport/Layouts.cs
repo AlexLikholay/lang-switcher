@@ -23,5 +23,32 @@ internal static class Layouts
     /// <summary>Ukrainian (Enhanced) (<c>00020422</c>), language <c>uk</c>: the apostrophe is on the key left of 1, US's backtick.</summary>
     internal static LayoutInfo UkrainianEnhanced { get; } = Load("00020422");
 
+    /// <summary>
+    /// Russian (Typewriter) (<c>00010419</c>), language <c>ru</c>: the digits need Shift, and US's slash key types ё, so
+    /// keys that type punctuation elsewhere are letters here.
+    /// </summary>
+    internal static LayoutInfo RussianTypewriter { get; } = Load("00010419");
+
+    /// <summary>
+    /// A layout built in the tests, no Windows keyboard: Russian (<c>00000419</c>), language <c>ru</c>, except that the
+    /// keys of м, у and е type v, e and t. It types letters of two scripts, which no committed snapshot does (ticket 022):
+    /// <c>приvet</c> is typed in it with the keys of US's <c>ghbvet</c>.
+    /// </summary>
+    internal static LayoutInfo RussianWithLatinLetters { get; } = new(
+        new LayoutId("test:ru-latin"),
+        "ru",
+        new LayoutMap(Russian.Map.Entries.Select(entry => entry with { Text = Latin(entry.Text) })));
+
     private static LayoutInfo Load(string klid) => LayoutMapSnapshot.Load(_directory, klid).ToLayoutInfo();
+
+    private static string Latin(string text) => text switch
+    {
+        "м" => "v",
+        "М" => "V",
+        "у" => "e",
+        "У" => "E",
+        "е" => "t",
+        "Е" => "T",
+        _ => text,
+    };
 }

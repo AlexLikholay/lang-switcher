@@ -4,7 +4,8 @@ namespace LangSwitcher.Core.Tests.TestSupport;
 
 /// <summary>
 /// An in-test <see cref="ILexiconProvider"/>: a few words per language, authored in the test (ticket 014). A language
-/// without words has no pack. Records the thread of every lexicon request.
+/// without words has no pack; a language with words has the pack facts of <see cref="TestLanguages"/>, which exist for
+/// en, ru and uk only (ticket 022). Records the thread of every lexicon request.
 /// </summary>
 internal sealed class TestLexicons : ILexiconProvider
 {
@@ -28,7 +29,8 @@ internal sealed class TestLexicons : ILexiconProvider
         return _lexicons.GetValueOrDefault(language);
     }
 
-    public ILanguageInfo? LanguageInfoFor(string language) => null;
+    public ILanguageInfo? LanguageInfoFor(string language) =>
+        _lexicons.ContainsKey(language) ? TestLanguages.For(language) : null;
 
     public ICharModel? CharModelFor(string language) => null;
 

@@ -18,6 +18,7 @@ One data-driven golden suite that runs every golden pair and forbidden case thro
 - Runner in `Core.Tests` with fixture lexicons (authored, Apache-2.0) and layout snapshots.
 - All golden pairs from 014–031 migrated, plus forbidden cases for every `NoAction` reason.
 - `tests/golden/README.md`: how to add a case.
+- **From 022:** `C:\temp` has two keyings on US: the backslash key `2B`, which the filter blocks for every candidate, and the ISO key left of Z (`56`), which types ґ in Ukrainian, so that Ukrainian passes the filter and eligibility stops `СЖґеуьз`: cover both. `приvet` needs a layout that types letters of two scripts, which no snapshot does: Core.Tests builds one, `Layouts.RussianWithLatinLetters` (Russian with v, e and t). The filter's forbidden cases end in `NoAction(Filtered)`.
 
 **Out:** real packs (they join via EvalHarness in 050).
 

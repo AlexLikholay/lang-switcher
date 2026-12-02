@@ -13,7 +13,8 @@ namespace LangSwitcher.Core;
 /// <remarks>
 /// Ticket 014's slice: the token buffer, the tracer decision policy and the application of a correction (inject under
 /// the closing, switch the layout, open the gate); ticket 015 times the decision, the injection and the switch
-/// (<see cref="EngineMetric"/>); ticket 021 gives the buffer the focus, the previous token and incomplete tokens.
+/// (<see cref="EngineMetric"/>); ticket 021 gives the buffer the focus, the previous token and incomplete tokens; ticket
+/// 022 puts the token filter before the tracer policy's veto.
 /// Verification, the journal, the undo window, gate arming and fail-open handling of faults come in M2 (tickets 026,
 /// 027, 031): until then the engine publishes no arming, so the gate holds only what its host arms it for.
 /// </remarks>
