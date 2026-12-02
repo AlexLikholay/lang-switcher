@@ -1,0 +1,76 @@
+using LangSwitcher.Platform.Abstractions;
+
+namespace LangSwitcher.Core.Tests.TestSupport;
+
+/// <summary>
+/// An in-test <see cref="IUserStore"/> (ticket 023): user-lexicon words and exceptions authored in the test, held in
+/// memory. Words are looked up exactly; exceptions are matched as the contract requires, ignoring Shift and Caps Lock
+/// (ADR-0025). Writes update what later reads see.
+/// </summary>
+internal sealed class TestUserData : IUserStore
+{
+    private const ModifierState Ignored = ModifierState.Shift | ModifierState.CapsLock;
+
+    private readonly HashSet<(string Language, string Word)> _words = [];
+    private readonly List<(Keystroke[] Keys, string From, string To)> _exceptions = [];
+
+    /// <summary>Adds a word to the user lexicon of a language, as the user would.</summary>
+    /// <param name="language">A BCP-47 language.</param>
+    /// <param name="word">The word, as rendered.</param>
+    /// <returns>This store.</returns>
+    internal TestUserData WithWord(string language, string word)
+    {
+        AddWord(language, word, UserLexiconSource.Manual);
+        return this;
+    }
+
+    /// <summary>Adds an exception, as the user would.</summary>
+    /// <param name="keys">The core's key sequence.</param>
+    /// <param name="from">The source language.</param>
+    /// <param name="to">The target language.</param>
+    /// <returns>This store.</returns>
+    internal TestUserData WithException(Keystroke[] keys, string from, string to)
+    {
+        AddException(keys, from, to, ExceptionSource.Manual);
+        return this;
+    }
+
+    public bool ContainsWord(string language, ReadOnlySpan<char> word) => _words.Contains((language, word.ToString()));
+
+    public bool HasException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage)
+    {
+        foreach ((Keystroke[] keys, string from, string to) in _exceptions)
+        {
+            if (from == fromLanguage && to == toLanguage && Matches(keys, keySequence))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public void AddWord(string language, string word, UserLexiconSource source) => _words.Add((language, word));
+
+    public void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source) =>
+        _exceptions.Add((keySequence.ToArray(), fromLanguage, toLanguage));
+
+    /// <summary>The same keys, Shift and Caps Lock aside.</summary>
+    private static bool Matches(Keystroke[] stored, ReadOnlySpan<Keystroke> keys)
+    {
+        if (stored.Length != keys.Length)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < keys.Length; i++)
+        {
+            if (stored[i].Code != keys[i].Code || (stored[i].Modifiers & ~Ignored) != (keys[i].Modifiers & ~Ignored))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+}

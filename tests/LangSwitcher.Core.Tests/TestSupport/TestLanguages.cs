@@ -19,21 +19,28 @@ internal static class TestLanguages
     /// <summary>The packs of en, ru and uk.</summary>
     internal static IReadOnlyList<ILanguageInfo> All { get; } = [En, Ru, Uk];
 
+    /// <summary>en, ru and uk, enabled in the settings (ticket 023).</summary>
+    internal static IReadOnlySet<string> Enabled { get; } = new HashSet<string>(["en", "ru", "uk"], StringComparer.Ordinal);
+
     /// <summary>The facts of a test language.</summary>
     /// <param name="language">A BCP-47 language.</param>
     /// <returns>The facts of en, ru or uk; <see langword="null"/> for any other language.</returns>
     internal static ILanguageInfo? For(string language) => All.FirstOrDefault(facts => facts.Language == language);
 
-    private sealed class Facts(string language, string script, string lowercase, string inWordChars) : ILanguageInfo
+    /// <summary>The facts of a test language with another minimum veto frequency (ticket 023).</summary>
+    /// <param name="language">A BCP-47 language.</param>
+    /// <param name="minVetoFreq">The minimum veto frequency.</param>
+    /// <returns>The facts of en, ru or uk; <see langword="null"/> for any other language.</returns>
+    internal static ILanguageInfo? For(string language, byte minVetoFreq) =>
+        For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq } : null;
+
+    private sealed record Facts(string Language, string Script, IReadOnlySet<char> Alphabet, IReadOnlySet<char> InWordChars) : ILanguageInfo
     {
-        public string Language { get; } = language;
+        internal Facts(string language, string script, string lowercase, string inWordChars)
+            : this(language, script, (lowercase + lowercase.ToUpperInvariant()).ToHashSet(), inWordChars.ToHashSet())
+        {
+        }
 
-        public string Script { get; } = script;
-
-        public IReadOnlySet<char> Alphabet { get; } = (lowercase + lowercase.ToUpperInvariant()).ToHashSet();
-
-        public IReadOnlySet<char> InWordChars { get; } = inWordChars.ToHashSet();
-
-        public byte MinVetoFreq => 1;
+        public byte MinVetoFreq { get; init; } = 1;
     }
 }

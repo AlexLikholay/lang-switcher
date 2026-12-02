@@ -76,8 +76,9 @@ public sealed class TracerHostTests(ITestOutputHelper output)
     {
         await using TracerSession session = TracerSession.Start();
 
-        // A second English layout (US-International, which some programs load into the session) renders hello too: two
-        // candidates, so the tracer rule takes no action (identical renderings are one candidate from ticket 023 on).
+        // A second English layout (US-International, which some programs load into the session) renders hello too: one
+        // text candidate with two layouts, so hello is typed but the layout is not switched (ADR-0026, ticket 023) until
+        // the same-script tie-break (ticket 025) picks one.
         Assert.True(
             session.Layouts.Installed.Count(layout => layout.Language == "en") == 1,
             "The session has more than one English layout; unload US-International (F0010409) or sign out and in.");

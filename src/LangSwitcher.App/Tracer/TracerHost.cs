@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using LangSwitcher.Core;
 using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.Platform.Windows;
@@ -10,7 +11,8 @@ namespace LangSwitcher.App.Tracer;
 /// engine on a thread of its own (ARCHITECTURE §4.1), and arms the gate while the foreground window belongs to a process
 /// on the allowlist; the engine of ticket 014 publishes no arming of its own. The engine learns the focus from the same
 /// foreground (<see cref="TracerFocus"/>, ticket 021): classified and no password field in such a process, not
-/// classified elsewhere, so it buffers keys only there.
+/// classified elsewhere, so it buffers keys only there. It decides with no user data (<see cref="TracerUserData"/>) and
+/// with the languages of the tracer lexicon enabled (ticket 023).
 /// </summary>
 /// <remarks>
 /// Without its engine the host disarms the gate (fail-open, ADR-0016): the closings held when the engine stopped are
@@ -20,6 +22,9 @@ internal sealed class TracerHost : IDisposable
 {
     /// <summary>How long disposing waits for the engine's run to end; it ends as soon as the keyboard events do.</summary>
     private static readonly TimeSpan _stopTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>The languages enabled in the tracer's settings, which it has none of: those of the tracer lexicon (ticket 023).</summary>
+    private static readonly FrozenSet<string> _enabledLanguages = TracerLexicon.Words.Keys.ToFrozenSet(StringComparer.Ordinal);
 
     private readonly WindowsKeyboardSource _keyboard;
     private readonly TracerAllowlist _allowlist;
@@ -42,7 +47,16 @@ internal sealed class TracerHost : IDisposable
         _keyboard = keyboard;
         _allowlist = allowlist;
         var injector = new AllowlistedInjector(new WindowsTextInjector(keyboard), allowlist, ForegroundProcessWatcher.ReadForegroundProcessName);
-        _engine = new Engine(keyboard, new WindowsLayoutService(), _focus, injector, lexicons, diagnostics, TimeProvider.System);
+        _engine = new Engine(
+            keyboard,
+            new WindowsLayoutService(),
+            _focus,
+            injector,
+            lexicons,
+            TracerUserData.Instance,
+            _enabledLanguages,
+            diagnostics,
+            TimeProvider.System);
         _engineThread = new Thread(RunEngine) { IsBackground = true, Name = "Engine (tracer)" };
     }
 

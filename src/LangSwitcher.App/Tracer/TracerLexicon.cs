@@ -52,14 +52,14 @@ internal sealed class TracerLexicon : ILexiconProvider
 
         public IReadOnlySet<char> InWordChars { get; } = inWordChars.ToFrozenSet();
 
-        /// <summary>The tracer rule ignores frequencies: every tracer word has class 1.</summary>
+        /// <summary>Every tracer word has class 1 (<see cref="WordSet"/>), so every tracer word vetoes (ticket 023).</summary>
         public byte MinVetoFreq => 1;
     }
 
     /// <summary>The words of one language: exact, case-sensitive lookups without allocation (<see cref="ILexicon"/>).</summary>
     private sealed class WordSet(IEnumerable<string> words) : ILexicon
     {
-        /// <summary>Every tracer word has the same frequency class: the tracer rule does not weigh words.</summary>
+        /// <summary>Every tracer word has the same frequency class: the tracer lexicon does not weigh words.</summary>
         private const byte FrequencyClass = 1;
 
         private readonly FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> _words =

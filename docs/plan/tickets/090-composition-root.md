@@ -27,6 +27,7 @@
 - Cold-start measurement (process start → hook installed).
 - **From 015:** the tracer-only code to remove is marked "Tracer-only (ticket 015": `App/Program.cs` (the console host), `App/Tracer/` (`TracerHost`, `TracerLexicon`, `TracerAllowlist`, `AllowlistedInjector`, `LatencyLog`), `ForegroundProcessWatcher` in Platform.Windows (070's provider replaces it) and their tests (`App.Tests/Tracer`, `ForegroundProcessWatcherTests`); the E2E tests (`TracerHostTests`, `TracerSession`, `ThrowingLexicons`) move onto the composed app, which they run in the test process with a source that takes test input. App is a console application until 091. The host's rules to keep: the engine on a thread of the host's, and pass-through (the gate disarmed) once the engine stops.
 - **From 021:** the engine's constructors take an `IFocusContextProvider` (070's); the tracer host passes `TracerFocus` (`App/Tracer`, tracer-only, with its tests in `App.Tests/Tracer`), which goes with the tracer.
+- **From 023:** the engine's constructors take an `IUserStore` and the enabled languages; the tracer host passes `TracerUserData` (`App/Tracer`, tracer-only: no data, keeps nothing, with its tests in `App.Tests/Tracer`) and the languages of `TracerLexicon` (en, ru), which go with the tracer. Wire 060's store and 061's enabled languages.
 
 **Out:** tray and windows (091+).
 

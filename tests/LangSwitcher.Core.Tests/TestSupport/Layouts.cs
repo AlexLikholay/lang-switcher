@@ -39,6 +39,13 @@ internal static class Layouts
         "ru",
         new LayoutMap(Russian.Map.Entries.Select(entry => entry with { Text = Latin(entry.Text) })));
 
+    /// <summary>
+    /// A layout built in the tests, no Windows keyboard: US's map under another id, language <c>en</c>. It stands for a
+    /// second English layout that types the letters as US does, such as US-International (<c>F0010409</c>), which some
+    /// programs load into the session next to US (ticket 015).
+    /// </summary>
+    internal static LayoutInfo UsCopy { get; } = new(new LayoutId("test:en-us-copy"), "en", Us.Map);
+
     private static LayoutInfo Load(string klid) => LayoutMapSnapshot.Load(_directory, klid).ToLayoutInfo();
 
     private static string Latin(string text) => text switch
