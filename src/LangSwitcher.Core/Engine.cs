@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using System.Diagnostics;
 using System.Threading.Channels;
 using LangSwitcher.Platform.Abstractions;
@@ -11,10 +12,12 @@ namespace LangSwitcher.Core;
 /// starts no thread of its own.
 /// </summary>
 /// <remarks>
-/// Ticket 014's slice: the token buffer, the tracer decision policy and the application of a correction (inject under
-/// the closing, switch the layout, open the gate); ticket 015 times the decision, the injection and the switch
+/// Ticket 014's slice: the token buffer, a tracer decision policy and the application of a correction (inject under the
+/// closing, switch the layout, open the gate); ticket 015 times the decision, the injection and the switch
 /// (<see cref="EngineMetric"/>); ticket 021 gives the buffer the focus, the previous token and incomplete tokens; ticket
-/// 022 puts the token filter before the tracer policy's veto.
+/// 022 puts the token filter before the veto; ticket 023 makes the hard rules of the decision policy real (length, veto,
+/// candidates, exceptions, eligibility), on the user data and the languages enabled in the settings. Scoring and the
+/// same-script tie-break come in tickets 024 and 025: until then only one eligible text converts.
 /// Verification, the journal, the undo window, gate arming and fail-open handling of faults come in M2 (tickets 026,
 /// 027, 031): until then the engine publishes no arming, so the gate holds only what its host arms it for.
 /// </remarks>
@@ -40,9 +43,21 @@ public sealed class Engine
     /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
     /// <param name="injector">Applies corrections.</param>
     /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
-    /// <exception cref="ArgumentNullException">A port is null.</exception>
-    public Engine(IKeyboardSource keyboard, ILayoutService layouts, IFocusContextProvider focus, ITextInjector injector, ILexiconProvider lexicons)
-        : this(keyboard, layouts, focus, injector, lexicons, NoDiagnostics.Instance, TimeProvider.System)
+    /// <param name="userData">The user's own data: user lexicon and exceptions.</param>
+    /// <param name="enabledLanguages">
+    /// The languages enabled in the settings (BCP-47, e.g. <c>uk</c>): only their layouts are candidates. The engine keeps a
+    /// copy of the set.
+    /// </param>
+    /// <exception cref="ArgumentNullException">A port, the user data or the set of enabled languages is null.</exception>
+    public Engine(
+        IKeyboardSource keyboard,
+        ILayoutService layouts,
+        IFocusContextProvider focus,
+        ITextInjector injector,
+        ILexiconProvider lexicons,
+        IUserStore userData,
+        IReadOnlySet<string> enabledLanguages)
+        : this(keyboard, layouts, focus, injector, lexicons, userData, enabledLanguages, NoDiagnostics.Instance, TimeProvider.System)
     {
     }
 
@@ -52,15 +67,22 @@ public sealed class Engine
     /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
     /// <param name="injector">Applies corrections.</param>
     /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
+    /// <param name="userData">The user's own data: user lexicon and exceptions.</param>
+    /// <param name="enabledLanguages">
+    /// The languages enabled in the settings (BCP-47, e.g. <c>uk</c>): only their layouts are candidates. The engine keeps a
+    /// copy of the set.
+    /// </param>
     /// <param name="diagnostics">Where the engine's content-free durations go.</param>
     /// <param name="time">The clock the durations are measured on.</param>
-    /// <exception cref="ArgumentNullException">A port, the sink or the clock is null.</exception>
+    /// <exception cref="ArgumentNullException">A port, the user data, the set of enabled languages, the sink or the clock is null.</exception>
     public Engine(
         IKeyboardSource keyboard,
         ILayoutService layouts,
         IFocusContextProvider focus,
         ITextInjector injector,
         ILexiconProvider lexicons,
+        IUserStore userData,
+        IReadOnlySet<string> enabledLanguages,
         IDiagnosticsSink diagnostics,
         TimeProvider time)
     {
@@ -69,13 +91,15 @@ public sealed class Engine
         ArgumentNullException.ThrowIfNull(focus);
         ArgumentNullException.ThrowIfNull(injector);
         ArgumentNullException.ThrowIfNull(lexicons);
+        ArgumentNullException.ThrowIfNull(userData);
+        ArgumentNullException.ThrowIfNull(enabledLanguages);
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(time);
         _keyboard = keyboard;
         _layouts = layouts;
         _focus = focus;
         _injector = injector;
-        _policy = new DecisionPolicy(lexicons);
+        _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal));
         _diagnostics = diagnostics;
         _time = time;
     }

@@ -20,6 +20,7 @@ Score eligible candidates and the as-typed text, compute Evidence and Margin, an
 - `thresholds.json` schema (versioned) and parser (System.Text.Json source generation, AOT-safe); validation: all sets present; `unverified` ≥ `verified` and `strict` ≥ `normal` per threshold.
 - Initial **conservative** (pre-calibration) values committed to `data/thresholds/thresholds.json`.
 - A decision-latency micro-benchmark (reported, not gated).
+- **From 023:** `DecisionPolicy.Decide` ends with the eligible candidates deduplicated into text candidates (private `TextCandidate`: the whole rendering, edges included, with its layouts, in the order of the installed layouts; ADR-0026). Until this ticket one text candidate converts and several are `NoAction(Ambiguous)`: score the text candidates and the as-typed text here (Margin +∞ for one text candidate). The hard rules before scoring stay as they are; `NoActionReason` lists them in step order, and the length rule and the veto judge both cores (ARCHITECTURE §5.4 steps 2 and 4).
 
 **Out:** context prior source and tie-break (025); calibration (052).
 

@@ -19,6 +19,7 @@ One data-driven golden suite that runs every golden pair and forbidden case thro
 - All golden pairs from 014–031 migrated, plus forbidden cases for every `NoAction` reason.
 - `tests/golden/README.md`: how to add a case.
 - **From 022:** `C:\temp` has two keyings on US: the backslash key `2B`, which the filter blocks for every candidate, and the ISO key left of Z (`56`), which types ґ in Ukrainian, so that Ukrainian passes the filter and eligibility stops `СЖґеуьз`: cover both. `приvet` needs a layout that types letters of two scripts, which no snapshot does: Core.Tests builds one, `Layouts.RussianWithLatinLetters` (Russian with v, e and t). The filter's forbidden cases end in `NoAction(Filtered)`.
+- **From 023:** this ticket's golden pairs, in `DecisionPolicyTests` and `EngineOnTheFakePlatformTests`: forbidden `ns`, `yf`, `b` (`ShortWord`, the policy only: the gate holds no boundary before 3 printable keys), `it.` (`ShortWord`, though `шею` is Russian), `hello`, `her`, `,the` (`Veto`), `ghbdtn` and `Ghbdtn` with an exception en→ru (`Exception`), `ghbdtn` with Russian disabled (`NoCandidate`); allowed `nfr` → `так` with the layout kept (ru and uk installed), `rjn` → `кот` from the user lexicon, `ghbdtn/` → `привет.`.
 
 **Out:** real packs (they join via EvalHarness in 050).
 

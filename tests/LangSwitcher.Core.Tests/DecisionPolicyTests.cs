@@ -4,11 +4,12 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Core.Tests;
 
 /// <summary>
-/// The tracer decision policy of ticket 014: convert iff the as-typed text is not in the current language's lexicon
-/// and exactly one other layout's rendering is in its lexicon; else no action. A token that is not auto-convertible is
-/// no action (ticket 021). Before the tracer's veto, the token filter judges the candidates, the other installed layouts
-/// whose language has a pack and that render the keys: none left is <see cref="NoActionReason.Filtered"/> (ticket 022).
-/// Golden pairs with the lexicon {ru: привет, en: hello}; each forbidden case fails one condition only.
+/// The decision policy's hard rules before scoring (ARCHITECTURE §5.4 steps 1–5, ticket 023): the preconditions, the
+/// length rule, the token filter (ticket 022), the veto, and the candidates with their exceptions, eligibility and
+/// deduplication (ADR-0026), each ending in its <see cref="NoActionReason"/>. Without scoring (ticket 024) and tie-break
+/// (ticket 025), eligible candidates of one text convert, of several texts are ambiguous. Golden pairs with the lexicon
+/// {ru: привет, en: hello} unless a test authors its own; each forbidden case fails one condition only. Every language
+/// of the installed layouts is enabled and the user has no data, unless a test says otherwise.
 /// </summary>
 public sealed class DecisionPolicyTests
 {
@@ -16,6 +17,11 @@ public sealed class DecisionPolicyTests
 
     /// <summary>The key left of Z on ISO keyboards: \ on US and in Russian, ґ in Ukrainian.</summary>
     private static readonly ScanCode _isoBackslash = new(0x56, IsExtended: false);
+
+    /// <summary>US's apostrophe key.</summary>
+    private static readonly ScanCode _apostrophe = new(0x28, IsExtended: false);
+
+    // Conversions.
 
     [Fact]
     public void GhbdtnTypedOnUs_ConvertsToRussianPrivet()
@@ -35,95 +41,143 @@ public sealed class DecisionPolicyTests
         Assert.Equal(new ReplacementPlan(5, "hello", BoundaryKind.Space, Layouts.Us.Id, "руддщ"), convert.Plan);
     }
 
-    [Fact]
-    public void HelloTypedOnUs_IsNoAction() =>
-        Assert.IsType<Decision.NoAction>(Decide(_golden, "hello", Layouts.Us, [Layouts.Us, Layouts.Russian]));
-
-    [Fact]
-    public void AWordOfTheCurrentLanguage_IsNoAction_EvenWhenAnotherLayoutRendersAWord()
-    {
-        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["руддщ"]));
-
-        Assert.IsType<Decision.NoAction>(Decide(lexicons, "hello", Layouts.Us, [Layouts.Us, Layouts.Russian]));
-    }
-
-    [Fact]
-    public void ATokenNoOtherLayoutRendersAsAWord_IsNoAction() =>
-        Assert.IsType<Decision.NoAction>(Decide(_golden, "ghbdtnn", Layouts.Us, [Layouts.Us, Layouts.Russian]));
-
-    [Fact]
-    public void TwoOtherLayoutsRenderingAWord_AreNoAction()
-    {
-        // ru and uk render the keys alike, and both lexicons have the word: the tracer has no tie-break (M2, ADR-0026).
-        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привет"]));
-
-        Assert.IsType<Decision.NoAction>(Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]));
-    }
-
-    [Fact]
-    public void ALayoutWhoseLanguageHasNoPack_IsNoCandidate()
-    {
-        Decision decision = Decide(_golden, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
-
-        Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
-        Assert.Equal(Layouts.Russian.Id, convert.Plan.TargetLayout);
-    }
-
-    [Fact]
-    public void ACurrentLayoutWhoseLanguageHasNoPack_IsNoAction()
-    {
-        // Without the current language's lexicon the as-typed text cannot be ruled out as a word (RISKS R21).
-        Decision decision = Decide(_golden, "руддщ", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
-
-        Assert.IsType<Decision.NoAction>(decision);
-    }
-
-    [Fact]
-    public void ACurrentLayoutThatIsNotInstalled_IsNoAction()
-    {
-        var policy = new DecisionPolicy(_golden);
-
-        Decision decision = policy.Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn")), new LayoutId("hkl:E0200804"), [Layouts.Us, Layouts.Russian]);
-
-        Assert.IsType<Decision.NoAction>(decision);
-    }
-
-    [Fact]
-    public void ATokenTheCurrentLayoutDoesNotRender_IsNoAction()
-    {
-        // AltGr+U types ґ in Ukrainian and nothing in Russian: what is on screen is unknown, so nothing is converted.
-        Keystroke[] keys = Typing.Keys(Layouts.Ukrainian, "ганок");
-        keys[0] = keys[0] with { Modifiers = ModifierState.AltGr };
-        var lexicons = new TestLexicons(("ru", ["привет"]), ("uk", ["ґанок"]));
-        var policy = new DecisionPolicy(lexicons);
-
-        Decision decision = policy.Decide(Ended(keys), Layouts.Russian.Id, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
-
-        Assert.IsType<Decision.NoAction>(decision);
-    }
-
-    [Fact]
-    public void AnIncompleteToken_IsNoAction()
-    {
-        // The same keys, complete, convert (GhbdtnTypedOnUs_ConvertsToRussianPrivet); here the buffer missed some of the
-        // token's keys, so its rendering need not be the text before the caret (ticket 021).
-        var token = new Token(Typing.Keys(Layouts.Us, "ghbdtn"), BoundaryKind.Space, isIncomplete: true);
-
-        Assert.IsType<Decision.NoAction>(new DecisionPolicy(_golden).Decide(token, Layouts.Us.Id, [Layouts.Us, Layouts.Russian]));
-    }
-
     [Theory]
     [InlineData(KeyKind.Space, BoundaryKind.Space)]
     [InlineData(KeyKind.Enter, BoundaryKind.Enter)]
     [InlineData(KeyKind.Tab, BoundaryKind.Tab)]
     public void ThePlan_ReEmitsTheBoundaryThatEndedTheToken(KeyKind boundaryKey, BoundaryKind boundary)
     {
-        var policy = new DecisionPolicy(_golden);
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
 
-        Decision decision = policy.Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn"), boundaryKey.ToBoundaryKind()), Layouts.Us.Id, [Layouts.Us, Layouts.Russian]);
+        Decision decision = Policy(_golden, installed).Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn"), boundaryKey.ToBoundaryKind()), Layouts.Us.Id, installed);
 
         Assert.Equal(boundary, Assert.IsType<Decision.Convert>(decision).Plan.Boundary);
     }
+
+    [Theory]
+    [InlineData("k.,k.", "люблю")]
+    [InlineData("[jhjij", "хорошо")]
+    [InlineData(";bpym", "жизнь")]
+    public void GoldenAllowed_TypedOnUs_ConvertsToRussian(string typed, string word)
+    {
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [word]));
+
+        Decision decision = Decide(lexicons, typed, Layouts.Us, [Layouts.Us, Layouts.Russian]);
+
+        Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
+        Assert.Equal(new ReplacementPlan(typed.Length, word, BoundaryKind.Space, Layouts.Russian.Id, typed), convert.Plan);
+    }
+
+    // Preconditions: what is on screen, and whether it is a word of the current language, must be known.
+
+    [Fact]
+    public void ACurrentLayoutThatIsNotInstalled_IsUnknownLayout()
+    {
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Decision decision = Policy(_golden, installed).Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn")), new LayoutId("hkl:E0200804"), installed);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.UnknownLayout), decision);
+    }
+
+    [Fact]
+    public void AnIncompleteToken_IsIncomplete()
+    {
+        // The same keys, complete, convert (GhbdtnTypedOnUs_ConvertsToRussianPrivet); here the buffer missed some of the
+        // token's keys, so its rendering need not be the text before the caret (ticket 021).
+        var token = new Token(Typing.Keys(Layouts.Us, "ghbdtn"), BoundaryKind.Space, isIncomplete: true);
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Incomplete), Policy(_golden, installed).Decide(token, Layouts.Us.Id, installed));
+    }
+
+    [Fact]
+    public void ATokenWithADeadKeyOfTheCurrentLayout_IsDeadKey()
+    {
+        // A layout built in the test: US with its apostrophe a dead key, as on US-International. Typed there, the token's
+        // text is unknown (ADR-0003); on US the same keys are the English word don't.
+        var withADeadKey = new LayoutInfo(
+            new LayoutId("test:en-dead-apostrophe"),
+            "en",
+            new LayoutMap(Layouts.Us.Map.Entries.Select(entry =>
+                entry.Code == _apostrophe && entry.Modifiers == ModifierState.None ? entry with { IsDeadKey = true } : entry)));
+        LayoutInfo[] installed = [withADeadKey, Layouts.Russian];
+
+        Decision decision = Policy(_golden, installed).Decide(Ended(Typing.Keys(Layouts.Us, "don't")), withADeadKey.Id, installed);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.DeadKey), decision);
+    }
+
+    [Fact]
+    public void ACurrentLayoutWhoseLanguageHasNoPack_IsNoPack()
+    {
+        // Without the current language's lexicon the as-typed text cannot be ruled out as a word (RISKS R21).
+        Decision decision = Decide(_golden, "руддщ", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoPack), decision);
+    }
+
+    [Fact]
+    public void ATokenTheCurrentLayoutDoesNotRender_IsNotRendered()
+    {
+        // AltGr+U types ґ in Ukrainian and nothing in Russian: what is on screen is unknown, so nothing is converted.
+        Keystroke[] keys = Typing.Keys(Layouts.Ukrainian, "ганок");
+        keys[0] = keys[0] with { Modifiers = ModifierState.AltGr };
+        var lexicons = new TestLexicons(("ru", ["привет"]), ("uk", ["ґанок"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        Decision decision = Policy(lexicons, installed).Decide(Ended(keys), Layouts.Russian.Id, installed);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotRendered), decision);
+    }
+
+    // Step 2: the length rule.
+
+    [Theory]
+    [InlineData("ns", "ты")]
+    [InlineData("yf", "на")]
+    [InlineData("b", "и")]
+    public void GoldenForbidden_ShortWordsTypedOnUs_AreShortWords_ThoughTheirRussianRenderingIsAWord(string typed, string rendering)
+    {
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [rendering]));
+
+        Assert.Equal(rendering, Rendering.Render(Typing.Keys(Layouts.Us, typed), Layouts.Russian.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.ShortWord), Decide(lexicons, typed, Layouts.Us, [Layouts.Us, Layouts.Russian]));
+    }
+
+    [Theory]
+    [InlineData("it.", "шею")]
+    [InlineData("at.", "фею")]
+    public void AWordOfTwoLettersAndADot_IsAShortWord_ThoughItsRussianReadingIsAWordOfThreeLetters(string typed, string rendering)
+    {
+        // In Russian the dot key types ю, so the Russian core is the whole token, whose keys type it. on US: neither short
+        // nor a word. The length rule judges the current layout's own interpretation too, whose core is it (ticket 021).
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [rendering]));
+
+        Assert.Equal(rendering, Rendering.Render(Typing.Keys(Layouts.Us, typed), Layouts.Russian.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.ShortWord), Decide(lexicons, typed, Layouts.Us, [Layouts.Us, Layouts.Russian]));
+    }
+
+    [Fact]
+    public void ACandidateWhoseCoreTypesTwoCharactersInTheCurrentLayout_IsDropped_AsAShortWord()
+    {
+        // бшы typed in Russian is ,is on US: its core is is, whose keys type шы in Russian. The as-typed core бшы is not short.
+        var lexicons = new TestLexicons(("ru", ["привет"]), ("en", ["is"]));
+
+        Assert.Equal(",is", Rendering.Render(Typing.Keys(Layouts.Russian, "бшы"), Layouts.Us.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.ShortWord), Decide(lexicons, "бшы", Layouts.Russian, [Layouts.Us, Layouts.Russian]));
+    }
+
+    [Fact]
+    public void TheLengthRule_ComesBeforeTheFilter()
+    {
+        // HT is in ALL CAPS of two characters, which the filter blocks too: the reason is the length rule's (§5.4 step 2).
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["РЕ"]));
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.ShortWord), Decide(lexicons, "HT", Layouts.Us, [Layouts.Us, Layouts.Russian]));
+    }
+
+    // Step 3: the token filter (ticket 022).
 
     [Theory]
     [InlineData("user_id", "гыук_шв")]
@@ -144,6 +198,7 @@ public sealed class DecisionPolicyTests
     [Fact]
     public void Жкх_TypedInRussian_IsFiltered_ThoughTheEnglishRenderingIsAWord()
     {
+        // On US the keys type :R{, whose core is R alone, one key: the filter's verdict on the as-typed core ЖКХ comes first.
         var lexicons = new TestLexicons(("ru", ["привет"]), ("en", [":R{"]));
 
         Assert.Equal(new Decision.NoAction(NoActionReason.Filtered), Decide(lexicons, "ЖКХ", Layouts.Russian, [Layouts.Us, Layouts.Russian]));
@@ -162,8 +217,8 @@ public sealed class DecisionPolicyTests
     [Fact]
     public void GhbdtnAndADigit_IsFiltered_ForRussianTypewriter_WhereTheDigitKeyTypesNo()
     {
-        // Russian (Typewriter) types № with the 1 key: its core is привет, but the digit is in the as-typed core.
-        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет№"]));
+        // Russian (Typewriter) types № with the 1 key: its core is привет, a word, but the digit is in the as-typed core.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]));
 
         Decision decision = Decide(lexicons, "ghbdtn1", Layouts.Us, [Layouts.Us, Layouts.RussianTypewriter]);
 
@@ -183,54 +238,15 @@ public sealed class DecisionPolicyTests
     }
 
     [Fact]
-    public void CTemp_IsNeverConverted()
-    {
-        // With US's backslash key the filter blocks every candidate; with the ISO key Ukrainian passes it, as the key types
-        // ґ there, and its rendering СЖґеуьз is no word.
-        var policy = new DecisionPolicy(new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"])));
-        Keystroke[] usKey = Typing.Keys(Layouts.Us, @"C:\temp");
-        Keystroke[] isoKey = Typing.Keys(Layouts.Us, @"C:\temp");
-        isoKey[2] = isoKey[2] with { Code = _isoBackslash };
-        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
-
-        Assert.Equal(new Decision.NoAction(NoActionReason.Filtered), policy.Decide(Ended(usKey), Layouts.Us.Id, installed));
-        Decision.NoAction noAction = Assert.IsType<Decision.NoAction>(policy.Decide(Ended(isoKey), Layouts.Us.Id, installed));
-        Assert.NotEqual(NoActionReason.Filtered, noAction.Reason);
-    }
-
-    [Theory]
-    [InlineData("k.,k.", "люблю")]
-    [InlineData("[jhjij", "хорошо")]
-    [InlineData(";bpym", "жизнь")]
-    public void GoldenAllowed_TypedOnUs_ConvertsToRussian(string typed, string word)
-    {
-        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [word]));
-
-        Decision decision = Decide(lexicons, typed, Layouts.Us, [Layouts.Us, Layouts.Russian]);
-
-        Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
-        Assert.Equal(new ReplacementPlan(typed.Length, word, BoundaryKind.Space, Layouts.Russian.Id, typed), convert.Plan);
-    }
-
-    [Fact]
-    public void GhbdtnAndASlash_IsNotFiltered()
-    {
-        // The slash key types a dot in Russian, punctuation after the core привет. Until ticket 023 decides on cores, the
-        // tracer looks up the whole rendering, привет., and takes no action for another reason.
-        Decision decision = Decide(_golden, "ghbdtn/", Layouts.Us, [Layouts.Us, Layouts.Russian]);
-
-        Assert.False(decision is Decision.NoAction { Reason: NoActionReason.Filtered });
-    }
-
-    [Fact]
     public void ACandidateTheFilterBlocks_LeavesTheOthers()
     {
         // аґрус typed on US with the ISO key left of Z: f\hec. The key types \ in Russian, which the filter blocks, and ґ in
-        // Ukrainian. Both renderings are words here: without the filter, two candidates would be no action.
+        // Ukrainian. Both renderings are words here: without the filter, two texts would be ambiguous.
         Keystroke[] keys = Typing.Keys(Layouts.Ukrainian, "аґрус");
         var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [@"а\рус"]), ("uk", ["аґрус"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
 
-        Decision decision = new DecisionPolicy(lexicons).Decide(Ended(keys), Layouts.Us.Id, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+        Decision decision = Policy(lexicons, installed).Decide(Ended(keys), Layouts.Us.Id, installed);
 
         Assert.Equal(@"f\hec", Rendering.Render(keys, Layouts.Us.Map));
         Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
@@ -247,12 +263,151 @@ public sealed class DecisionPolicyTests
     }
 
     [Fact]
+    public void CTemp_IsNeverConverted()
+    {
+        // With US's backslash key the filter blocks every candidate; with the ISO key Ukrainian passes it, as the key types
+        // ґ there, and its rendering СЖґеуьз is no word: only eligibility stops it.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+        DecisionPolicy policy = Policy(lexicons, installed);
+        Keystroke[] usKey = Typing.Keys(Layouts.Us, @"C:\temp");
+        Keystroke[] isoKey = Typing.Keys(Layouts.Us, @"C:\temp");
+        isoKey[2] = isoKey[2] with { Code = _isoBackslash };
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Filtered), policy.Decide(Ended(usKey), Layouts.Us.Id, installed));
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), policy.Decide(Ended(isoKey), Layouts.Us.Id, installed));
+    }
+
+    // Step 4: the veto.
+
+    [Theory]
+    [InlineData("hello", "руддщ")]
+    [InlineData("her", "рук")]
+    public void GoldenForbidden_EnglishWordsTypedOnUs_AreVetoed_ThoughTheirRussianRenderingIsAWord(string typed, string rendering)
+    {
+        var lexicons = new TestLexicons(("en", [typed]), ("ru", [rendering]));
+
+        Assert.Equal(rendering, Rendering.Render(Typing.Keys(Layouts.Us, typed), Layouts.Russian.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(lexicons, typed, Layouts.Us, [Layouts.Us, Layouts.Russian]));
+    }
+
+    [Theory]
+    [InlineData(1, 2, false)]
+    [InlineData(2, 2, true)]
+    [InlineData(3, 2, true)]
+    public void AWordOfTheCurrentLanguage_Vetoes_FromTheMinimumVetoFrequencyOn(byte frequencyClass, byte minVetoFreq, bool vetoes)
+    {
+        var lexicons = new TestLexicons(("en", ["her"]), ("ru", ["рук"])) { FrequencyClass = frequencyClass, MinVetoFreq = minVetoFreq };
+
+        Decision decision = Decide(lexicons, "her", Layouts.Us, [Layouts.Us, Layouts.Russian]);
+
+        Decision expected = vetoes
+            ? new Decision.NoAction(NoActionReason.Veto)
+            : new Decision.Convert(new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"));
+        Assert.Equal(expected, decision);
+    }
+
+    [Fact]
+    public void AWordOfTheCurrentLanguagesUserLexicon_Vetoes()
+    {
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(_golden, "ghbdtn", Layouts.Us, installed, new TestUserData().WithWord("en", "ghbdtn")));
+        Assert.IsType<Decision.Convert>(Decide(_golden, "ghbdtn", Layouts.Us, installed, new TestUserData().WithWord("ru", "ghbdtn")));
+    }
+
+    [Fact]
+    public void AWordOfTheCurrentLanguage_IsVetoed_ThoughACandidatesCoreIsShort()
+    {
+        // хлеб typed in Russian is [kt, on US, whose core kt types ле: the veto on the as-typed core comes first.
+        var lexicons = new TestLexicons(("ru", ["хлеб"]), ("en", ["kt"]));
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(lexicons, "хлеб", Layouts.Russian, [Layouts.Us, Layouts.Russian]));
+    }
+
+    [Fact]
+    public void AnEnglishWordAfterAComma_IsVetoed_ThoughTheWholeTokenTypesARussianWord()
+    {
+        // ,the typed on US (a space before the comma): its core the is an English word. In Russian the comma key types б,
+        // so the token types беру there, and the keys of that core type ,the on US, no English word: the veto judges the
+        // as-typed core, not the token with its punctuation.
+        var vetoed = new TestLexicons(("en", ["the"]), ("ru", ["беру"]));
+        var notVetoed = new TestLexicons(("en", ["hello"]), ("ru", ["беру"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Assert.Equal("беру", Rendering.Render(Typing.Keys(Layouts.Us, ",the"), Layouts.Russian.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(vetoed, ",the", Layouts.Us, installed));
+        Assert.Equal(
+            new Decision.Convert(new ReplacementPlan(4, "беру", BoundaryKind.Space, Layouts.Russian.Id, ",the")),
+            Decide(notVetoed, ",the", Layouts.Us, installed));
+    }
+
+    [Fact]
+    public void ACandidateWhoseCoreTypesAWordOfTheCurrentLanguage_IsDropped_AsVetoed()
+    {
+        // бкот typed in Russian is ,rjn on US: its core rjn types кот in Russian, a Russian word, though бкот is none.
+        var vetoed = new TestLexicons(("ru", ["кот"]), ("en", ["rjn"]));
+        var notVetoed = new TestLexicons(("ru", ["привет"]), ("en", ["rjn"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(vetoed, "бкот", Layouts.Russian, installed));
+        Assert.Equal(
+            new Decision.Convert(new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот")),
+            Decide(notVetoed, "бкот", Layouts.Russian, installed));
+    }
+
+    [Fact]
+    public void TheVeto_ComesBeforeNoCandidate()
+    {
+        // Only the current layout is installed: a word of its language is vetoed all the same (ADR-0026: context history).
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(_golden, "hello", Layouts.Us, [Layouts.Us]));
+    }
+
+    // Step 5: the candidate set.
+
+    [Fact]
     public void WithoutACandidate_NothingIsFiltered()
     {
         // Only the current layout is installed: there is no candidate for the filter to block.
-        Decision.NoAction noAction = Assert.IsType<Decision.NoAction>(Decide(_golden, "HTTP", Layouts.Us, [Layouts.Us]));
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), Decide(_golden, "HTTP", Layouts.Us, [Layouts.Us]));
+    }
 
-        Assert.NotEqual(NoActionReason.Filtered, noAction.Reason);
+    [Fact]
+    public void ALayoutWhoseLanguageHasNoPack_IsNoCandidate()
+    {
+        Decision decision = Decide(_golden, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+
+        Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
+        Assert.Equal(Layouts.Russian.Id, convert.Plan.TargetLayout);
+    }
+
+    [Theory]
+    [InlineData("en ru", "00000419")]
+    [InlineData("en uk", "00000422")]
+    public void ALayoutOfALanguageDisabledInTheSettings_IsNoCandidate(string enabled, string target)
+    {
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["так"]), ("uk", ["так"]));
+
+        Decision decision = Decide(lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], enabled: enabled.Split(' '));
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(target), "nfr")), decision);
+    }
+
+    [Fact]
+    public void WhenTheOnlyOtherLayoutsLanguageIsDisabled_ThereIsNoCandidate()
+    {
+        Decision decision = Decide(_golden, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], enabled: ["en"]);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decision);
+    }
+
+    [Fact]
+    public void ATokenMayBeConvertedFromALanguageDisabledInTheSettings()
+    {
+        // The settings choose the candidates: installed layouts ∩ enabled languages ∩ available packs (ADR-0007).
+        Decision decision = Decide(_golden, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], enabled: ["ru"]);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn")), decision);
     }
 
     [Fact]
@@ -263,11 +418,12 @@ public sealed class DecisionPolicyTests
         Keystroke[] keys = Typing.Keys(Layouts.Ukrainian, "ГАН");
         keys[0] = keys[0] with { Modifiers = ModifierState.Shift | ModifierState.AltGr };
         var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
 
-        Decision decision = new DecisionPolicy(lexicons).Decide(Ended(keys), Layouts.Ukrainian.Id, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+        Decision decision = Policy(lexicons, installed).Decide(Ended(keys), Layouts.Ukrainian.Id, installed);
 
         Assert.Equal("ҐАН", Rendering.Render(keys, Layouts.Ukrainian.Map));
-        Assert.NotEqual(NoActionReason.Filtered, Assert.IsType<Decision.NoAction>(decision).Reason);
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decision);
     }
 
     [Fact]
@@ -277,14 +433,202 @@ public sealed class DecisionPolicyTests
         var unknown = new LayoutInfo(new LayoutId("test:xx"), "xx", Layouts.Russian.Map);
         var lexicons = new TestLexicons(("en", ["hello"]), ("xx", ["привет"]));
 
-        Decision decision = new DecisionPolicy(lexicons).Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn")), Layouts.Us.Id, [Layouts.Us, unknown]);
+        Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, unknown]);
 
-        Assert.IsType<Decision.NoAction>(decision);
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decision);
     }
 
-    /// <summary>Decides on a text typed in the current layout, ended by Space.</summary>
-    private static Decision Decide(TestLexicons lexicons, string typed, LayoutInfo current, LayoutInfo[] installed) =>
-        new DecisionPolicy(lexicons).Decide(Ended(Typing.Keys(current, typed)), current.Id, installed);
+    [Fact]
+    public void ALayoutThatTypesTheKeysAsTheCurrentOneDoes_IsNoCandidate()
+    {
+        // xylyl is an English word below the minimum veto frequency: not vetoed, yet in the lexicon. Converting it to the
+        // layout that types it alike would change no text, only switch the layout.
+        var lexicons = new TestLexicons(("en", ["xylyl"]), ("ru", ["привет"])) { MinVetoFreq = 2 };
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), Decide(lexicons, "xylyl", Layouts.Us, [Layouts.Us, Layouts.UsCopy]));
+    }
+
+    // Step 5: exceptions.
+
+    [Fact]
+    public void AnException_KeepsItsKeysFromBeingConverted_InItsDirection()
+    {
+        TestUserData userData = new TestUserData().WithException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru");
+
+        Decision decision = Decide(_golden, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], userData);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Exception), decision);
+    }
+
+    [Theory]
+    [InlineData(ModifierState.Shift, "Привет", "Ghbdtn")]
+    [InlineData(ModifierState.CapsLock, "ПРИВЕТ", "GHBDTN")]
+    public void AnException_IgnoresShiftAndCapsLock(ModifierState modifier, string rendering, string asTyped)
+    {
+        // Shift on the first key, or Caps Lock on every key; the lexicon has the word in that case, so that only the
+        // exception keeps it from being converted.
+        Keystroke[] keys = Typing.Keys(Layouts.Us, "ghbdtn");
+        for (int i = 0; i < keys.Length; i++)
+        {
+            keys[i] = i == 0 || modifier == ModifierState.CapsLock ? keys[i] with { Modifiers = keys[i].Modifiers | modifier } : keys[i];
+        }
+
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [rendering]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+        TestUserData userData = new TestUserData().WithException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru");
+
+        Assert.Equal(asTyped, Rendering.Render(keys, Layouts.Us.Map));
+        Assert.Equal(
+            new Decision.Convert(new ReplacementPlan(6, rendering, BoundaryKind.Space, Layouts.Russian.Id, asTyped)),
+            Policy(lexicons, installed).Decide(Ended(keys), Layouts.Us.Id, installed));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Exception), Policy(lexicons, installed, userData).Decide(Ended(keys), Layouts.Us.Id, installed));
+    }
+
+    [Fact]
+    public void AnException_KeepsNoOtherDirectionFromConverting()
+    {
+        // ghbdtn types привет in Ukrainian too, here a word of its lexicon: the exception en→ru leaves en→uk.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привет"]));
+        TestUserData userData = new TestUserData().WithException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru");
+
+        Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], userData);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdtn")), decision);
+    }
+
+    [Fact]
+    public void AnException_IsMatchedOnTheCandidatesCoreKeys()
+    {
+        // ghbdtn/ types привет. in Russian, whose core is привет: the exception for its keys holds with the dot after it.
+        // бкот typed in Russian types ,rjn on US, whose core is rjn: the exception for rjn holds, though the as-typed core
+        // is бкот; without it, бкот converts (ACandidateWhoseCoreTypesAWordOfTheCurrentLanguage_IsDropped_AsVetoed).
+        TestUserData enToRu = new TestUserData().WithException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru");
+        TestUserData ruToEn = new TestUserData().WithException(Typing.Keys(Layouts.Us, "rjn"), "ru", "en");
+        var lexicons = new TestLexicons(("ru", ["привет"]), ("en", ["rjn"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Exception), Decide(_golden, "ghbdtn/", Layouts.Us, installed, enToRu));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Exception), Decide(lexicons, "бкот", Layouts.Russian, installed, ruToEn));
+    }
+
+    // Step 5: eligibility.
+
+    [Fact]
+    public void ATokenNoCandidateRendersAsAWord_IsNotEligible() =>
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), Decide(_golden, "ghbdtnn", Layouts.Us, [Layouts.Us, Layouts.Russian]));
+
+    [Fact]
+    public void AWordOfTheTargetsUserLexicon_IsEligible()
+    {
+        // rjn types кот in Russian, which the Russian lexicon here does not have.
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), Decide(_golden, "rjn", Layouts.Us, installed));
+        Assert.Equal(
+            new Decision.Convert(new ReplacementPlan(3, "кот", BoundaryKind.Space, Layouts.Russian.Id, "rjn")),
+            Decide(_golden, "rjn", Layouts.Us, installed, new TestUserData().WithWord("ru", "кот")));
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), Decide(_golden, "rjn", Layouts.Us, installed, new TestUserData().WithWord("uk", "кот")));
+    }
+
+    [Fact]
+    public void GhbdtnAndASlash_ConvertsToPrivetAndADot()
+    {
+        // The slash key types a dot in Russian, punctuation after the core привет, which is eligible; the plan replaces the
+        // whole token (ticket 021).
+        Decision decision = Decide(_golden, "ghbdtn/", Layouts.Us, [Layouts.Us, Layouts.Russian]);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(7, "привет.", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn/")), decision);
+    }
+
+    // Step 5: text candidates (ADR-0026).
+
+    [Fact]
+    public void Nfr_TypedOnUs_IsOneTextCandidate_Так_WithTheRussianAndUkrainianLayouts()
+    {
+        // The text is converted; without a tie-break (ticket 025) the layout is not switched.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["так"]), ("uk", ["так"]));
+
+        Decision decision = Decide(lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
+    }
+
+    [Theory]
+    [InlineData("ru", "00000419")]
+    [InlineData("uk", "00000422")]
+    public void AText_OfOneEligibleLayoutOnly_SwitchesToThatLayout(string language, string target)
+    {
+        // Both layouts type так; only one language's lexicon has it.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [language == "ru" ? "так" : "привет"]), ("uk", [language == "uk" ? "так" : "привіт"]));
+
+        Decision decision = Decide(lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(target), "nfr")), decision);
+    }
+
+    [Fact]
+    public void TwoEnglishLayoutsThatTypeHelloAlike_AreOneTextCandidate()
+    {
+        // руддщ typed in Russian with US and a second English layout that types the letters as US does (ticket 015).
+        Decision decision = Decide(_golden, "руддщ", Layouts.Russian, [Layouts.Us, Layouts.UsCopy, Layouts.Russian]);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(5, "hello", BoundaryKind.Space, targetLayout: null, "руддщ")), decision);
+    }
+
+    [Fact]
+    public void RenderingsOfOneCoreWithOtherPunctuation_AreTwoTextCandidates()
+    {
+        // US's backtick key types an apostrophe in Ukrainian (Enhanced) and | in Russian (Typewriter): both cores are привет,
+        // a word of both lexicons here, but the texts that would replace the token differ.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привет"]));
+
+        Decision decision = Decide(lexicons, "ghbdtn`", Layouts.Us, [Layouts.Us, Layouts.UkrainianEnhanced, Layouts.RussianTypewriter]);
+
+        Assert.Equal("привет'", Rendering.Render(Typing.Keys(Layouts.Us, "ghbdtn`"), Layouts.UkrainianEnhanced.Map));
+        Assert.Equal("привет|", Rendering.Render(Typing.Keys(Layouts.Us, "ghbdtn`"), Layouts.RussianTypewriter.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Ambiguous), decision);
+    }
+
+    [Fact]
+    public void EligibleCandidatesOfDifferentTexts_AreAmbiguous()
+    {
+        // ghbdsn types привыт in Russian and привіт in Ukrainian: with both in their lexicons, only scoring and the tie-break
+        // (tickets 024, 025) could tell them apart. With привыт no word, привіт is the only candidate.
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+        var both = new TestLexicons(("en", ["hello"]), ("ru", ["привыт"]), ("uk", ["привіт"]));
+        var ukrainianOnly = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"]));
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Ambiguous), Decide(both, "ghbdsn", Layouts.Us, installed));
+        Assert.Equal(
+            new Decision.Convert(new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")),
+            Decide(ukrainianOnly, "ghbdsn", Layouts.Us, installed));
+    }
+
+    // The reason when every candidate is dropped.
+
+    [Fact]
+    public void WhenEveryCandidateTheFilterPassedIsDropped_TheReasonIsTheLatestOfTheirs()
+    {
+        // Russian is dropped by the exception, Ukrainian, which types привет too, as not eligible: the later step.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"]));
+        TestUserData userData = new TestUserData().WithException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru");
+
+        Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], userData);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), decision);
+    }
+
+    /// <summary>
+    /// Decides on a text typed in the current layout, ended by Space. The user has the data given, none by default; the
+    /// languages given are enabled, by default those of every installed layout.
+    /// </summary>
+    private static Decision Decide(
+        TestLexicons lexicons, string typed, LayoutInfo current, LayoutInfo[] installed, TestUserData? userData = null, string[]? enabled = null) =>
+        Policy(lexicons, installed, userData, enabled).Decide(Ended(Typing.Keys(current, typed)), current.Id, installed);
+
+    /// <summary>The policy on the lexicons and user data given, with the languages given enabled, by default those of every installed layout.</summary>
+    private static DecisionPolicy Policy(TestLexicons lexicons, LayoutInfo[] installed, TestUserData? userData = null, string[]? enabled = null) =>
+        new(lexicons, userData ?? new TestUserData(), (enabled ?? [.. installed.Select(layout => layout.Language)]).ToHashSet(StringComparer.Ordinal));
 
     /// <summary>A complete token that a boundary ended.</summary>
     private static Token Ended(Keystroke[] keys, BoundaryKind boundary = BoundaryKind.Space) => new(keys, boundary, isIncomplete: false);

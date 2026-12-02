@@ -5,7 +5,8 @@ namespace LangSwitcher.Core.Tests.TestSupport;
 /// <summary>
 /// An in-test <see cref="ILexiconProvider"/>: a few words per language, authored in the test (ticket 014). A language
 /// without words has no pack; a language with words has the pack facts of <see cref="TestLanguages"/>, which exist for
-/// en, ru and uk only (ticket 022). Records the thread of every lexicon request.
+/// en, ru and uk only (ticket 022). Every word has one frequency class, and every pack one minimum veto frequency, 1
+/// unless the test sets them (ticket 023). Records the thread of every lexicon request.
 /// </summary>
 internal sealed class TestLexicons : ILexiconProvider
 {
@@ -22,27 +23,37 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <summary>Runs inside every <see cref="LexiconFor"/> call (ticket 015: lets time pass during a decision).</summary>
     internal Action? WhileLookingUp { get; init; }
 
+    /// <summary>The frequency class of every word (ticket 023).</summary>
+    internal byte FrequencyClass { get; init; } = 1;
+
+    /// <summary>The minimum veto frequency of every pack (ticket 023).</summary>
+    internal byte MinVetoFreq { get; init; } = 1;
+
     public ILexicon? LexiconFor(string language)
     {
         LookupThreads.Enqueue(Environment.CurrentManagedThreadId);
         WhileLookingUp?.Invoke();
-        return _lexicons.GetValueOrDefault(language);
+        return _lexicons.TryGetValue(language, out WordSet? words) ? new Lexicon(words, FrequencyClass) : null;
     }
 
     public ILanguageInfo? LanguageInfoFor(string language) =>
-        _lexicons.ContainsKey(language) ? TestLanguages.For(language) : null;
+        _lexicons.ContainsKey(language) ? TestLanguages.For(language, MinVetoFreq) : null;
 
     public ICharModel? CharModelFor(string language) => null;
 
-    /// <summary>Exact, case-sensitive lookups, as <see cref="ILexicon"/> requires; every word has frequency class 1.</summary>
-    private sealed class WordSet(IEnumerable<string> words) : ILexicon
+    /// <summary>The words of one language.</summary>
+    private sealed class WordSet(IEnumerable<string> words)
     {
-        private readonly HashSet<string> _words = new(words, StringComparer.Ordinal);
+        internal HashSet<string> Words { get; } = new(words, StringComparer.Ordinal);
+    }
 
-        public bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequencyClass)
+    /// <summary>Exact, case-sensitive lookups, as <see cref="ILexicon"/> requires; every word has the same frequency class.</summary>
+    private sealed class Lexicon(WordSet words, byte frequencyClass) : ILexicon
+    {
+        public bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequency)
         {
-            bool found = _words.Contains(word.ToString());
-            frequencyClass = found ? (byte)1 : (byte)0;
+            bool found = words.Words.Contains(word.ToString());
+            frequency = found ? frequencyClass : (byte)0;
             return found;
         }
     }

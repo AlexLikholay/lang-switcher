@@ -6,9 +6,11 @@ namespace LangSwitcher.Core.Tests;
 
 /// <summary>
 /// The tracer slice of ticket 014 on the fake platform (ticket 020): a keystroke script typed through the fake keyboard
-/// source and its input gate, the real engine deciding with the golden lexicon {ru: привет, en: hello}, and the result
-/// read from the text surface. The engine publishes no arming before ticket 026, so the test arms the gate, as the
-/// tracer host does; the focus is a classified text field that is no password field (ticket 021).
+/// source and its input gate, the real engine deciding with the golden lexicon {ru: привет, en: hello} unless a test
+/// authors its own, and the result read from the text surface. The engine publishes no arming before ticket 026, so the
+/// test arms the gate, as the tracer host does; the focus is a classified text field that is no password field (ticket
+/// 021). The hard rules of ticket 023 in replayed streams: short words, the veto, text candidates, exceptions, the user
+/// lexicon and the languages enabled in the settings.
 /// </summary>
 public sealed class EngineOnTheFakePlatformTests
 {
@@ -72,16 +74,96 @@ public sealed class EngineOnTheFakePlatformTests
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
     }
 
-    /// <summary>US and Russian installed, the current layout given, a text field focused, the gate armed.</summary>
-    private static FakePlatform Armed(KeystrokeScript script, LayoutInfo current)
+    [Fact]
+    public void ItAndADotAndSpaceOnUs_StaysAsTyped_ThoughItsRussianReadingIsAWord()
     {
-        var platform = new FakePlatform([Layouts.Us, Layouts.Russian], current.Id, script);
+        // Three keys, so the gate holds the Space; the core it is a short word, though the keys type шею in Russian.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("it. ", Layouts.Us), Layouts.Us);
+
+        Run(platform, new TestLexicons(("en", ["hello"]), ("ru", ["шею"])));
+
+        Assert.Equal("it. ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void HerAndSpaceOnUs_StaysAsTyped_ThoughItsRussianRenderingIsAWord()
+    {
+        FakePlatform platform = Armed(new KeystrokeScript().Type("her ", Layouts.Us), Layouts.Us);
+
+        Run(platform, new TestLexicons(("en", ["her"]), ("ru", ["рук"])));
+
+        Assert.Equal("her ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void NfrAndSpaceOnUs_BecomesТак_AndTheLayoutStaysUs()
+    {
+        // так in Russian and Ukrainian alike, a word of both: the text is converted, the layout not switched (ADR-0026).
+        FakePlatform platform = Armed(new KeystrokeScript().Type("nfr ", Layouts.Us), Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(platform, new TestLexicons(("en", ["hello"]), ("ru", ["так"]), ("uk", ["так"])));
+
+        Assert.Equal("так ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void AnException_KeepsGhbdtnAndGhbdtnWithACapitalFromBeingConverted()
+    {
+        FakePlatform platform = Armed(new KeystrokeScript().Type("ghbdtn Ghbdtn ", Layouts.Us), Layouts.Us);
+        TestUserData userData = new TestUserData().WithException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru");
+
+        Run(platform, new TestLexicons(("en", ["hello"]), ("ru", ["привет", "Привет"])), userData);
+
+        Assert.Equal("ghbdtn Ghbdtn ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void RjnAndSpaceOnUs_BecomesКот_AWordOfTheUsersRussianLexicon()
+    {
+        FakePlatform platform = Armed(new KeystrokeScript().Type("rjn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, Golden, new TestUserData().WithWord("ru", "кот"));
+
+        Assert.Equal("кот ", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void GhbdtnAndSpaceOnUs_StaysAsTyped_WhenRussianIsDisabledInTheSettings()
+    {
+        FakePlatform platform = Armed(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, Golden, enabled: new HashSet<string>(["en"], StringComparer.Ordinal));
+
+        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    /// <summary>The layouts given installed, US and Russian by default, the current layout given, a text field focused, the gate armed.</summary>
+    private static FakePlatform Armed(KeystrokeScript script, LayoutInfo current, params LayoutInfo[] installed)
+    {
+        var platform = new FakePlatform(installed.Length == 0 ? [Layouts.Us, Layouts.Russian] : installed, current.Id, script);
         platform.Focus.Publish(FocusSnapshots.TextField);
         platform.Keyboard.SetArming(new GateArming(IsArmed: true, IsUndoPending: false));
         return platform;
     }
 
-    /// <summary>Runs the engine on the platform, on a thread of its own, until the script has played.</summary>
-    private static void Run(FakePlatform platform) =>
-        EngineThread.RunUntilStopped(new Engine(platform.Keyboard, platform.Layouts, platform.Focus, platform.Injector, Golden));
+    /// <summary>
+    /// Runs the engine on the platform, on a thread of its own, until the script has played: with the lexicons given (the
+    /// golden ones by default), the user data given (none by default) and the languages given enabled (en, ru and uk by
+    /// default).
+    /// </summary>
+    private static void Run(FakePlatform platform, TestLexicons? lexicons = null, TestUserData? userData = null, IReadOnlySet<string>? enabled = null) =>
+        EngineThread.RunUntilStopped(
+            new Engine(
+                platform.Keyboard,
+                platform.Layouts,
+                platform.Focus,
+                platform.Injector,
+                lexicons ?? Golden,
+                userData ?? new TestUserData(),
+                enabled ?? TestLanguages.Enabled));
 }

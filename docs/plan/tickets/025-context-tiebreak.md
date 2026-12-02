@@ -19,6 +19,7 @@ Resolve same-script ambiguity (v1: ru/uk) from the focus context's history and t
 - Context prior term for the scorer (024).
 - Tie-break: top two share a script and `Margin < T_margin` → context history → last manual layout → `NoAction(Ambiguous)` when their texts differ.
 - Identical text (`так`): convert; switch the layout only if the tie-break resolves it.
+- **From 023:** a text candidate keeps its set of layouts, and the plan switches the layout only when the set has one (`ReplacementPlan.TargetLayout` is null otherwise): `nfr` on US with Russian and Ukrainian installed already becomes `так` with US kept, this ticket's session-start case (`DecisionPolicyTests.Nfr_TypedOnUs_IsOneTextCandidate_Так_WithTheRussianAndUkrainianLayouts`). Two layouts of one language are one text candidate too (US and US-International, ticket 015: `TwoEnglishLayoutsThatTypeHelloAlike_AreOneTextCandidate`); a language label cannot pick between them, the last manual layout of their script can. A word of the current language is `NoAction(Veto)`: the context history records its language (ADR-0026).
 
 **Out:** applying corrections (026).
 

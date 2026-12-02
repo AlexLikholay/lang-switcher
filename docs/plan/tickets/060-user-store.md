@@ -20,6 +20,7 @@
 - Listing APIs for the UI (manual vs learned, exceptions).
 - Corrupt or newer-version database: renamed aside, start empty, diagnostic raised (fail-open).
 - Data directory injected by the App (`%LOCALAPPDATA%\LangSwitcher\`).
+- **From 023:** Core reads `ContainsWord` for the veto (the current language: the as-typed core, and each candidate's core keys rendered in the current layout) and for eligibility (the candidate's language: its core's rendering), exactly as rendered, case included (see 041), and `HasException` with the candidate's core keys, Shift and Caps Lock ignored by the store (Core.Tests' `TestUserData` does the same: share the normalisation).
 
 **Out:** settings (061); import/export (062); UI (096).
 

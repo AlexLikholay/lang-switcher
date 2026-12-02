@@ -154,5 +154,6 @@ public sealed class TokenBufferOnTheFakePlatformTests
 
     /// <summary>Runs the engine on the platform, on a thread of its own, until the script has played.</summary>
     private static void Run(FakePlatform platform) =>
-        EngineThread.RunUntilStopped(new Engine(platform.Keyboard, platform.Layouts, platform.Focus, platform.Injector, Golden));
+        EngineThread.RunUntilStopped(
+            new Engine(platform.Keyboard, platform.Layouts, platform.Focus, platform.Injector, Golden, new TestUserData(), TestLanguages.Enabled));
 }

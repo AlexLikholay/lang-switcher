@@ -19,6 +19,7 @@ A human-readable, robust `settings.json` (ARCHITECTURE §8).
 - Atomic write (temp file + rename); unknown fields preserved for forward compatibility.
 - Corrupt file → backed up, defaults used, diagnostic raised.
 - Change notification for the engine and the UI.
+- **From 023:** the engine takes the enabled languages as a set (the constructors' seventh argument; BCP-47 primary subtags, as `LayoutInfo.Language`) and keeps a copy: a change in the settings needs a new engine or an engine input that replaces the set. A layout of a disabled language is no candidate; a token typed in one is still converted to an enabled language.
 
 **Out:** UI (093–095).
 

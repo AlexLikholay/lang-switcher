@@ -89,8 +89,12 @@ public sealed class EngineMetricsTests
         var injector = new StubTextInjector();
         var lexicons = new TestLexicons();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, lexicons, diagnostics: null!, TimeProvider.System));
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, lexicons, new RecordingDiagnostics(), time: null!));
+        var userData = new TestUserData();
+
+        Assert.Throws<ArgumentNullException>(
+            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, diagnostics: null!, TimeProvider.System));
+        Assert.Throws<ArgumentNullException>(
+            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, new RecordingDiagnostics(), time: null!));
     }
 
     /// <summary>
@@ -118,6 +122,15 @@ public sealed class EngineMetricsTests
 
         internal void Run() =>
             EngineThread.RunUntilStopped(
-                new Engine(_keyboard, _layouts, new StubFocusContextProvider(FocusSnapshots.TextField), _injector, Lexicons, Diagnostics, _time));
+                new Engine(
+                    _keyboard,
+                    _layouts,
+                    new StubFocusContextProvider(FocusSnapshots.TextField),
+                    _injector,
+                    Lexicons,
+                    new TestUserData(),
+                    TestLanguages.Enabled,
+                    Diagnostics,
+                    _time));
     }
 }

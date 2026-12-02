@@ -16,6 +16,7 @@ The optional (off by default) pair rule of ADR-0006: when a long word is correct
 **In** — conditions (a)–(e) of ADR-0006; the dedicated `pair` threshold set; one replacement plan covering the short token, its boundary and the long token; the setting is read from engine settings (default off).
 
 - **From 021:** `TokenBuffer.Previous` is the token the last word boundary ended, with that boundary's kind, kept only while keys of the current token follow it: a reset trigger, another boundary, or a Backspace with no key of the current token to take back (it deletes the boundary) drop or replace it, which covers "a single boundary, no edits or resets in between" between the tokens (ADR-0006). The engine ends the token at the held boundary before it decides, so read the previous token before that. An incomplete previous token (`Token.IsIncomplete`) is no candidate for the pair.
+- **From 023:** the length rule judges both cores, so a three-letter word with an ambiguous edge key is a short word too (`'nj` for `это`, `,sk` for `был`; ARCHITECTURE §5.4 step 2, decision of 2026-12-02): recall this rule may win back.
 
 **Out:** settings UI (093).
 

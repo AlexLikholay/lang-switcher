@@ -105,7 +105,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Done |
 | [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Done |
 | [022](tickets/022-token-filter.md) | Per-candidate token filter | M2 | cloud | S | 021 | Done |
-| [023](tickets/023-veto-eligibility.md) | Length, veto, candidates, exceptions, eligibility | M2 | cloud | M | 021, 022 | Todo |
+| [023](tickets/023-veto-eligibility.md) | Length, veto, candidates, exceptions, eligibility | M2 | cloud | M | 021, 022 | Done |
 | [024](tickets/024-scoring-thresholds.md) | Scoring and threshold sets | M2 | cloud | M | 023 | Todo |
 | [025](tickets/025-context-tiebreak.md) | Context history and same-script tie-break | M2 | cloud | M | 024 | Todo |
 | [026](tickets/026-correction-flow.md) | Correction flow | M2 | cloud | M | 020, 024, 025 | Todo |
