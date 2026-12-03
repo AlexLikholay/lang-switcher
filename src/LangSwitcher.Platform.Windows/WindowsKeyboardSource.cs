@@ -25,7 +25,14 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     }
 
     /// <summary>Installs the hook with a classifier of the caller's: test input, fault injection (ticket 011).</summary>
-    internal WindowsKeyboardSource(IDiagnosticsSink diagnostics, IKeyEventClassifier classifier)
+    /// <param name="diagnostics">Where hook faults, forced openings and hold durations are reported (content-free).</param>
+    /// <param name="classifier">Classifies the key events.</param>
+    /// <param name="time">
+    /// The clock the watchdog measures its 150 ms on; <see cref="TimeProvider.System"/> when <see langword="null"/>. The
+    /// timer still fires in real time, but the watchdog opens a closing only once this clock says 150 ms have passed: a
+    /// test that drives the gate by hand on a clock of its own is not raced by it.
+    /// </param>
+    internal WindowsKeyboardSource(IDiagnosticsSink diagnostics, IKeyEventClassifier classifier, TimeProvider? time = null)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(classifier);
@@ -33,7 +40,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
         try
         {
             _gate = new InputGate(
-                classifier, KeyboardStateReader.Read, _events, new SendInputReplayer(), new SendInputCorrectionSender(), _timer, TimeProvider.System, diagnostics);
+                classifier, KeyboardStateReader.Read, _events, new SendInputReplayer(), new SendInputCorrectionSender(), _timer, time ?? TimeProvider.System, diagnostics);
             _hook = HookThread.Start(_gate, _timer);
         }
         catch

@@ -9,6 +9,11 @@ namespace LangSwitcher.Platform.Windows.Tests;
 /// with <c>WM_GETTEXT</c>. The tests install global hooks and type into the session: run them in an unlocked session and
 /// keep hands off the keyboard and mouse (ADR-0020).
 /// </summary>
+/// <remarks>
+/// A test that opens the closing itself runs the watchdog on a stopped clock (<see cref="ManualTimeProvider"/>): the steps
+/// between the hold and its opening take longer than 150 ms on a loaded runner, and the watchdog must not open the closing
+/// first. The tests of the watchdog itself move that clock, or use the real one.
+/// </remarks>
 [Collection(KeyboardInputCollection.Name)]
 [Trait("Category", TestCategory.RequiresDesktop)]
 public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
@@ -39,7 +44,7 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         nint previous = window.ActivateLayout(us.Hkl.Handle);
         try
         {
-            using WindowsKeyboardSource source = TestSource();
+            using WindowsKeyboardSource source = TestSource(new ManualTimeProvider());
             await using var reader = new InputEventReader(source);
             var injector = new WindowsTextInjector(source);
             GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _space);
@@ -83,7 +88,7 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         nint previous = window.ActivateLayout(us.Hkl.Handle);
         try
         {
-            using WindowsKeyboardSource source = TestSource();
+            using WindowsKeyboardSource source = TestSource(new ManualTimeProvider());
             await using var reader = new InputEventReader(source);
             var injector = new WindowsTextInjector(source);
             GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _enter);
@@ -110,7 +115,7 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         nint previous = window.ActivateLayout(us.Hkl.Handle);
         try
         {
-            using WindowsKeyboardSource source = TestSource();
+            using WindowsKeyboardSource source = TestSource(new ManualTimeProvider());
             await using var reader = new InputEventReader(source);
             var injector = new WindowsTextInjector(source);
             GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _space);
@@ -168,12 +173,14 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         nint previous = window.ActivateLayout(us.Hkl.Handle);
         try
         {
-            using WindowsKeyboardSource source = TestSource();
+            var clock = new ManualTimeProvider();
+            using WindowsKeyboardSource source = TestSource(clock);
             await using var reader = new InputEventReader(source);
             var injector = new WindowsTextInjector(source);
             GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _space);
 
             InjectionResult result = await injector.ApplyAsync(Privet(BoundaryKind.Space), epoch);
+            clock.Advance(TimeSpan.FromMilliseconds(150));
             _ = await reader.ReadUntilAsync(e => e is GateForceOpened, _timeout);
 
             // Work posted now runs after the forced opening: once it is done, whatever the opening replayed is sent.
@@ -197,7 +204,7 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         nint previous = window.ActivateLayout(us.Hkl.Handle);
         try
         {
-            using WindowsKeyboardSource source = TestSource();
+            using WindowsKeyboardSource source = TestSource(new ManualTimeProvider());
             await using var reader = new InputEventReader(source);
             var injector = new WindowsTextInjector(source);
             GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _space);
@@ -220,6 +227,42 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         }
     }
 
+    // TEMPORARY reproduction of the CI flake (removed in the next commit): a runner that stalls 300 ms between the hold
+    // and ApplyAsync, on the real clock and on a stopped one.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Repro_AStallAfterTheHold(bool stoppedClock)
+    {
+        using TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
+        using TestWindow window = TestWindow.Open(TestEdit.SingleLine);
+        nint previous = window.ActivateLayout(us.Hkl.Handle);
+        try
+        {
+            var diagnostics = new RecordingDiagnosticsSink();
+            using WindowsKeyboardSource source = TestSource(stoppedClock ? new ManualTimeProvider() : null, diagnostics);
+            await using var reader = new InputEventReader(source);
+            var injector = new WindowsTextInjector(source);
+            GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _space);
+            await Task.Delay(300, TestContext.Current.CancellationToken);
+
+            InjectionResult result = await injector.ApplyAsync(Privet(BoundaryKind.Space), epoch);
+            source.OpenGate(new GateRelease(epoch, ReplayClosingKey: false, Layout: null));
+            TestInput.Send(window, TestKey.Up(_space));
+            string text = window.WaitForEditText("привет ", TimeSpan.FromSeconds(2));
+            int forced = diagnostics.CountOf(KeyboardHookDiagnostic.GateForceOpened);
+            output.WriteLine($"stoppedClock={stoppedClock}: {result.Status}, GateForceOpened={forced}, text='{text}'.");
+
+            Assert.Equal(
+                stoppedClock ? (InjectionStatus.Applied, 0, "привет ") : (InjectionStatus.GateTimeout, 1, "ghbdtn "),
+                (result.Status, forced, text));
+        }
+        finally
+        {
+            _ = window.ActivateLayout(previous);
+        }
+    }
+
     [Fact]
     public async Task ApplyAsync_AfterTheSourceIsDisposed_SendsNothing()
     {
@@ -235,8 +278,9 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         Assert.Equal(string.Empty, window.EditText);
     }
 
-    private static WindowsKeyboardSource TestSource() =>
-        new(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true));
+    /// <summary>A source that takes test input; its watchdog runs on <paramref name="time"/>, the real clock by default.</summary>
+    private static WindowsKeyboardSource TestSource(TimeProvider? time = null, IDiagnosticsSink? diagnostics = null) =>
+        new(diagnostics ?? new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), time);
 
     /// <summary>The plan that corrects <c>ghbdtn</c>: 6 Backspaces, <c>привет</c>, then the boundary.</summary>
     private static ReplacementPlan Privet(BoundaryKind boundary) => new(6, "привет", boundary, targetLayout: null, "ghbdtn");
