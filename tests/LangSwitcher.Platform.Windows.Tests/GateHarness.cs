@@ -48,16 +48,16 @@ internal readonly record struct HookKeyEvent(HookKey Key, bool IsUp, bool Inject
         Marker);
 }
 
-/// <summary>A clock that moves only when told to.</summary>
+/// <summary>A clock that moves only when told to; read and moved from any thread (the hook thread reads it).</summary>
 internal sealed class ManualTimeProvider : TimeProvider
 {
     private long _ticks;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
-    public override long GetTimestamp() => _ticks;
+    public override long GetTimestamp() => Interlocked.Read(ref _ticks);
 
-    internal void Advance(TimeSpan by) => _ticks += by.Ticks;
+    internal void Advance(TimeSpan by) => Interlocked.Add(ref _ticks, by.Ticks);
 }
 
 /// <summary>A watchdog timer that only records what the gate asks of it; the test fires it.</summary>

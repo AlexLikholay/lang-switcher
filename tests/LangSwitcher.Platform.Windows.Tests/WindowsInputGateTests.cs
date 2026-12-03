@@ -9,6 +9,12 @@ namespace LangSwitcher.Platform.Windows.Tests;
 /// replayed. The tests install global hooks and type into the session: run them in an unlocked session and keep hands
 /// off the keyboard and mouse (ADR-0020).
 /// </summary>
+/// <remarks>
+/// The tests open their closings themselves, or have <see cref="WindowsKeyboardSource.Dispose"/> open them, so their
+/// watchdog runs on a stopped clock (<see cref="ManualTimeProvider"/>): on a loaded runner the steps between a hold and its
+/// opening take longer than 150 ms, and the watchdog must not open the closing first. The watchdog's own test runs on the
+/// real clock, which it measures.
+/// </remarks>
 [Collection(KeyboardInputCollection.Name)]
 [Trait("Category", TestCategory.RequiresDesktop)]
 public sealed class WindowsInputGateTests(ITestOutputHelper output)
@@ -296,8 +302,9 @@ public sealed class WindowsInputGateTests(ITestOutputHelper output)
         }
     }
 
+    /// <summary>A source that takes test input, with its watchdog on a stopped clock: only the test or a dispose opens a closing.</summary>
     private static WindowsKeyboardSource TestSource() =>
-        new(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true));
+        new(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), new ManualTimeProvider());
 
     private static ReceivedKey Received(TestKey key) => new(key.Code, key.Direction);
 
