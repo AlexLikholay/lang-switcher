@@ -18,7 +18,8 @@ namespace LangSwitcher.Core;
 /// 022 puts the token filter before the veto; ticket 023 makes the hard rules of the decision policy real (length, veto,
 /// candidates, exceptions, eligibility), on the user data and the languages enabled in the settings; ticket 024 scores the
 /// eligible texts against the as-typed text, with the threshold set of the focus the token was typed in, under the default
-/// app profile until profiles are resolved (ticket 031). The same-script tie-break comes in ticket 025.
+/// app profile until profiles are resolved (ticket 031); ticket 025 keeps the context history of each focus context and
+/// the last manual layout of each script, for the context prior and the same-script tie-break.
 /// Verification, the journal, the undo window, gate arming and fail-open handling of faults come in M2 (tickets 026,
 /// 027, 031): until then the engine publishes no arming, so the gate holds only what its host arms it for.
 /// </remarks>
@@ -31,10 +32,18 @@ public sealed class Engine
     private readonly ILayoutService _layouts;
     private readonly IFocusContextProvider _focus;
     private readonly ITextInjector _injector;
+    private readonly ILexiconProvider _lexicons;
     private readonly DecisionPolicy _policy;
     private readonly IDiagnosticsSink _diagnostics;
     private readonly TimeProvider _time;
     private readonly TokenBuffer _buffer = new();
+    private readonly ContextHistories _contextHistories;
+
+    /// <summary>
+    /// The last manual layout of each script, by the script's name (CONTEXT): the layout the user most recently switched to
+    /// by themselves. In memory, global across focus contexts, for as long as the engine runs.
+    /// </summary>
+    private readonly Dictionary<string, LayoutId> _lastManualLayouts = new(StringComparer.Ordinal);
 
     /// <summary>The focus the engine follows: the latest snapshot, which the token buffer applied too.</summary>
     private FocusSnapshot _focusSnapshot;
@@ -110,9 +119,11 @@ public sealed class Engine
         _layouts = layouts;
         _focus = focus;
         _injector = injector;
+        _lexicons = lexicons;
         _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds);
         _diagnostics = diagnostics;
         _time = time;
+        _contextHistories = new ContextHistories(time);
     }
 
     /// <summary>
@@ -217,6 +228,11 @@ public sealed class Engine
                 _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: true, Layout: null));
                 return Task.CompletedTask;
 
+            case KeyboardInput { Event: LayoutChanged { IsUserInitiated: true } change }:
+                _buffer.Apply(change);
+                FollowManualSwitch(change.Layout);
+                return Task.CompletedTask;
+
             case KeyboardInput { Event: var inputEvent }:
                 _buffer.Apply(inputEvent);
                 return Task.CompletedTask;
@@ -234,12 +250,28 @@ public sealed class Engine
     }
 
     /// <summary>
+    /// The user switched the layout by themselves: it becomes the last manual layout of its language's script (ADR-0026).
+    /// A layout that is not installed, or whose language has no pack facts, is of no script the engine knows: it changes
+    /// nothing.
+    /// </summary>
+    private void FollowManualSwitch(LayoutId layout)
+    {
+        if (_layouts.Installed.FirstOrDefault(installed => installed.Id == layout) is { } switchedTo
+            && _lexicons.LanguageInfoFor(switchedTo.Language) is { } facts)
+        {
+            _lastManualLayouts[facts.Script] = layout;
+        }
+    }
+
+    /// <summary>
     /// Decides on the token the held boundary ended, in the focus it was typed in: a change of focus ends the token (ticket
-    /// 021). A correction is injected under the boundary's closing, the layout switched, and the gate opened without the
-    /// closing key (the plan re-emitted it), for the new layout if the switch was confirmed. No action, or a plan the
-    /// platform did not apply, opens the gate with the closing key: it is still the gate's to replay, except where the plan
-    /// took its place (ticket 013). The decision, the injection and the switch are timed, each over its own span
-    /// (<see cref="EngineMetric"/>, ticket 015).
+    /// 021), with that focus context's history and the last manual layouts (ticket 025). A correction is injected under the
+    /// boundary's closing, the layout switched, and the gate opened without the closing key (the plan re-emitted it), for
+    /// the new layout if the switch was confirmed. No action, or a plan the platform did not apply, opens the gate with the
+    /// closing key: it is still the gate's to replay, except where the plan took its place (ticket 013). The context
+    /// history records the target language of an applied correction that names one, and the current language of a token
+    /// vetoed as a word of it; nothing else (ADR-0026). The decision, the injection and the switch are timed, each over its
+    /// own span (<see cref="EngineMetric"/>, ticket 015).
     /// </summary>
     private async Task DecideAsync(BoundaryHeld boundary)
     {
@@ -247,16 +279,31 @@ public sealed class Engine
 
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _buffer.Apply(boundary);
-        Decision decision = _policy.Decide(_buffer.Previous, _layouts.Current, _layouts.Installed, _focusSnapshot, AppProfile.Default);
+        FocusContextId context = _focusSnapshot.Id;
+        LayoutId current = _layouts.Current;
+        IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
+        Decision decision = _policy.Decide(
+            _buffer.Previous, current, installed, _focusSnapshot, AppProfile.Default, _contextHistories.LanguagesOf(context), _lastManualLayouts);
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
-        if (decision is Decision.Convert { Plan: var plan })
+        if (decision is Decision.NoAction { Reason: NoActionReason.Veto })
+        {
+            // The policy vetoes a word of the current layout's language only where that layout is installed.
+            _contextHistories.Record(context, installed.First(layout => layout.Id == current).Language);
+        }
+
+        if (decision is Decision.Convert { Plan: var plan, TargetLanguage: var targetLanguage })
         {
             long injectionStart = _time.GetTimestamp();
             InjectionResult injection = await _injector.ApplyAsync(plan, boundary.Epoch);
             _diagnostics.RecordDuration(EngineMetric.Injection, _time.GetElapsedTime(injectionStart));
             if (injection.IsApplied)
             {
+                if (targetLanguage is not null)
+                {
+                    _contextHistories.Record(context, targetLanguage);
+                }
+
                 bool switched = plan.TargetLayout is LayoutId target && await SwitchAsync(target);
                 _keyboard.OpenGate(new GateRelease(boundary.Epoch, ReplayClosingKey: false, switched ? plan.TargetLayout : null));
                 return;

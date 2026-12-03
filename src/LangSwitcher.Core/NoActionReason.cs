@@ -64,14 +64,15 @@ internal enum NoActionReason
 
     /// <summary>
     /// The best text candidate's Evidence, its score less the as-typed text's, is below the threshold set's <c>T_act</c>
-    /// (steps 6 and 7, ADR-0005, ticket 024): the as-typed text may be what was meant.
+    /// (steps 6 and 7, ADR-0005, ticket 024), or that of the text the same-script tie-break tells (step 8, ticket 025): the
+    /// as-typed text may be what was meant.
     /// </summary>
     InsufficientEvidence,
 
     /// <summary>
     /// The best text candidate's Margin, its score less the second text candidate's, is below the threshold set's
-    /// <c>T_margin</c> (step 7, ADR-0026, ticket 024): which text is meant cannot be told. The same-script tie-break
-    /// (step 8) comes in ticket 025.
+    /// <c>T_margin</c> (step 7, ADR-0026, ticket 024), and the same-script tie-break (step 8, ticket 025) tells neither of
+    /// the two, or the one it tells scores less than <c>T_margin</c> over a third text: which text is meant cannot be told.
     /// </summary>
     Ambiguous,
 }

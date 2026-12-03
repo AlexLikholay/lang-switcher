@@ -78,6 +78,32 @@ public sealed class EngineTests
         Assert.Equal([new GateRelease(new GateEpoch(1), ReplayClosingKey: true, Layout: null)], rig.Keyboard.Releases);
     }
 
+    [Theory]
+    [InlineData(InjectionStatus.Applied, true)]
+    [InlineData(InjectionStatus.NotInserted, false)]
+    public void ACorrection_RecordsItsTargetLanguage_OnlyWhereThePlatformAppliedIt(InjectionStatus status, bool recorded)
+    {
+        // lzre. becomes дякую, a Ukrainian word only; the switch to Ukrainian is not confirmed, so US stays. ghbdsn then
+        // types привыт in Russian and привіт in Ukrainian, which tie unless the context history says Ukrainian (ticket 025).
+        var rig = new Rig(
+            [
+                .. Typing.Stream(Layouts.Us, "lzre."), Typing.Held(KeyKind.Space, 1),
+                .. Typing.Stream(Layouts.Us, "ghbdsn"), Typing.Held(KeyKind.Space, 2),
+            ],
+            Layouts.Us)
+        {
+            LayoutService = new StubLayoutService([Layouts.Us, Layouts.Russian, Layouts.Ukrainian], Layouts.Us.Id) { ConfirmsSwitches = false },
+            Injector = new StubTextInjector { Status = status },
+            Lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привыт"]), ("uk", ["привіт", "дякую"])),
+        };
+
+        rig.Run();
+
+        var thanks = new ReplacementPlan(5, "дякую", BoundaryKind.Space, Layouts.Ukrainian.Id, "lzre.");
+        ReplacementPlan[] expected = recorded ? [thanks, new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")] : [thanks];
+        Assert.Equal(expected, rig.Injector.Plans);
+    }
+
     [Fact]
     public void ASwitchThatIsNotConfirmed_StillOpensTheGateWithoutTheClosingKey_ForNoNewLayout()
     {
@@ -195,7 +221,9 @@ public sealed class EngineTests
     public void EngineWorkAndAwaitedContinuations_RunOnTheEngineThread()
     {
         // Events arrive from thread-pool threads and every port call completes on one: the engine must come back to its
-        // thread after each of them. hello is typed during the first hold, so it is replayed under Russian (руддщ).
+        // thread after each of them. hello is typed during the first hold, so it is replayed under Russian (руддщ). The
+        // first correction records Russian in the context history, which gives руддщ a prior of 1 (ticket 025): hello is
+        // of class 2 here, so that it still scores higher.
         var rig = new Rig(
             [
                 .. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1),
@@ -203,6 +231,7 @@ public sealed class EngineTests
             ],
             Layouts.Us)
         {
+            Lexicons = Golden.WithClass("en", "hello", 2),
             DeliversFromOtherThreads = true,
             Injector = new StubTextInjector { CompletesOnOtherThreads = true },
             LayoutService = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id) { CompletesOnOtherThreads = true },

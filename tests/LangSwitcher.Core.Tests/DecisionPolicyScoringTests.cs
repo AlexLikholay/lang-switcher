@@ -33,17 +33,17 @@ public sealed class DecisionPolicyScoringTests
     [InlineData("Strict", false)]
     public void GhbdtnTypedOnUs_ConvertsToPrivet_WithTheCommittedThresholds_InEverySet(string mode, bool canReadText)
     {
-        Decision decision = Decide(Fixture(), "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed, Focus(canReadText), Profile(mode));
+        Decision decision = Decide(ScoringFixtures.Golden(), "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed, Focus(canReadText), Profile(mode));
 
-        Assert.Equal(new Decision.Convert(new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn")), decision);
+        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn")), decision);
     }
 
     [Fact]
     public void RuddshchTypedOnRussian_ConvertsToHello_WithTheCommittedThresholds()
     {
-        Decision decision = Decide(Fixture(), "руддщ", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
+        Decision decision = Decide(ScoringFixtures.Golden(), "руддщ", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
 
-        Assert.Equal(new Decision.Convert(new ReplacementPlan(5, "hello", BoundaryKind.Space, Layouts.Us.Id, "руддщ")), decision);
+        Assert.Equal(new Decision.Convert("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, Layouts.Us.Id, "руддщ")), decision);
     }
 
     [Fact]
@@ -52,7 +52,7 @@ public sealed class DecisionPolicyScoringTests
         // ghbdsn types привыт in Russian (a made-up word here, class 14) and привіт in Ukrainian (class 15): their scores
         // are 1.3 apart, under the margin threshold.
         Decision decision = Decide(
-            Fixture(("ru", "привыт", 14, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
+            ScoringFixtures.Golden(("ru", "привыт", 14, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
 
         Assert.Equal(new Decision.NoAction(NoActionReason.Ambiguous), decision);
     }
@@ -62,9 +62,9 @@ public sealed class DecisionPolicyScoringTests
     {
         // привыт is a rare word here (class 2): привіт scores 13.3 higher.
         Decision decision = Decide(
-            Fixture(("ru", "привыт", 2, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
+            ScoringFixtures.Golden(("ru", "привыт", 2, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
 
-        Assert.Equal(new Decision.Convert(new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")), decision);
     }
 
     [Theory]
@@ -74,12 +74,12 @@ public sealed class DecisionPolicyScoringTests
     {
         // her is an English word of class 4, under the veto's frequency 6: as likely as рук under the character models,
         // so Evidence is the difference of their classes, 6 or 10, against 8 in the committed set.
-        TestLexicons lexicons = Words(minVetoFreq: 6, ("en", "her", 4, -2), ("ru", "рук", candidateClass, -2));
+        TestLexicons lexicons = ScoringFixtures.Words(minVetoFreq: 6, ("en", "her", 4, -2), ("ru", "рук", candidateClass, -2));
 
         Decision decision = Decide(lexicons, "her", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
 
         Decision expected = converts
-            ? new Decision.Convert(new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"))
+            ? new Decision.Convert("ru", new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"))
             : new Decision.NoAction(NoActionReason.InsufficientEvidence);
         Assert.Equal(expected, decision);
     }
@@ -99,7 +99,7 @@ public sealed class DecisionPolicyScoringTests
         Decision decision = Decide(lexicons, "бкот", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Uniform(new ThresholdSet(act, double.Epsilon)));
 
         Decision expected = converts
-            ? new Decision.Convert(new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот"))
+            ? new Decision.Convert("en", new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот"))
             : new Decision.NoAction(NoActionReason.InsufficientEvidence);
         Assert.Equal(expected, decision);
     }
@@ -117,13 +117,13 @@ public sealed class DecisionPolicyScoringTests
         Decision decision = Decide(
             lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Uniform(new ThresholdSet(10, double.Epsilon)));
 
-        Assert.Equal(new Decision.Convert(new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
+        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
     }
 
     [Theory]
-    [InlineData(1, 3, "привіт", "00000422")]
-    [InlineData(3, 1, "привыт", "00000419")]
-    public void TheBestTextConverts_WhereverItsLayoutIsInstalled(byte russianClass, byte ukrainianClass, string text, string layout)
+    [InlineData(1, 3, "uk", "привіт", "00000422")]
+    [InlineData(3, 1, "ru", "привыт", "00000419")]
+    public void TheBestTextConverts_WhereverItsLayoutIsInstalled(byte russianClass, byte ukrainianClass, string language, string text, string layout)
     {
         TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привыт"]), ("uk", ["привіт"]))
             .WithClass("ru", "привыт", russianClass)
@@ -131,7 +131,7 @@ public sealed class DecisionPolicyScoringTests
 
         Decision decision = Decide(lexicons, "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Lowest);
 
-        Assert.Equal(new Decision.Convert(new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn")), decision);
     }
 
     // The thresholds: Evidence ≥ T_act and Margin ≥ T_margin.
@@ -292,7 +292,8 @@ public sealed class DecisionPolicyScoringTests
 
     /// <summary>
     /// Decides on a text typed in the current layout, ended by Space, with every installed layout's language enabled and no
-    /// user data: in a text field whose text can be read, under the default profile, unless the test says otherwise.
+    /// user data, at session start (no context history, no last manual layout): in a text field whose text can be read,
+    /// under the default profile, unless the test says otherwise.
     /// </summary>
     private static Decision Decide(
         TestLexicons lexicons,
@@ -308,36 +309,9 @@ public sealed class DecisionPolicyScoringTests
                 current.Id,
                 installed,
                 focus ?? FocusSnapshots.TextField,
-                profile ?? AppProfile.Default);
-
-    /// <summary>
-    /// The fixture data of the golden cases, with the words given: frequent words (classes 15 to 17) that their language's
-    /// character model finds likely (−2 per character and word end); the wrong-layout texts typed here are no words, and
-    /// their language's model finds them unlikely (−4.5).
-    /// </summary>
-    private static TestLexicons Fixture(params (string Language, string Word, byte Class, double PerSymbol)[] words) =>
-        Words(minVetoFreq: 1, [("en", "hello", 17, -2), ("ru", "привет", 16, -2), ("uk", "привіт", 15, -2), .. words])
-            .WithLogProb("en", "ghbdtn", LogProb("ghbdtn", -4.5))
-            .WithLogProb("en", "ghbdsn", LogProb("ghbdsn", -4.5))
-            .WithLogProb("ru", "руддщ", LogProb("руддщ", -4.5));
-
-    /// <summary>The lexicons of the words given, each with its class and its log-probability per character and word end.</summary>
-    private static TestLexicons Words(byte minVetoFreq, params (string Language, string Word, byte Class, double PerSymbol)[] words)
-    {
-        var lexicons = new TestLexicons([.. words.GroupBy(word => word.Language).Select(language => (language.Key, language.Select(word => word.Word).ToArray()))])
-        {
-            MinVetoFreq = minVetoFreq,
-        };
-        foreach ((string language, string word, byte frequencyClass, double perSymbol) in words)
-        {
-            _ = lexicons.WithClass(language, word, frequencyClass).WithLogProb(language, word, LogProb(word, perSymbol));
-        }
-
-        return lexicons;
-    }
-
-    /// <summary>The log-probability of a word whose characters and end each have the log-probability given.</summary>
-    private static double LogProb(string word, double perSymbol) => perSymbol * (word.Length + 1);
+                profile ?? AppProfile.Default,
+                contextHistory: [],
+                ManualLayouts.None);
 
     private static FocusSnapshot Focus(bool canReadText) => canReadText ? FocusSnapshots.TextField : FocusSnapshots.UnreadableTextField;
 

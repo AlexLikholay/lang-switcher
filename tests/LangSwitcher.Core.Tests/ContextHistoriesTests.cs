@@ -1,0 +1,136 @@
+using System.Reflection;
+using LangSwitcher.Core.Tests.TestSupport;
+using LangSwitcher.Platform.Abstractions;
+
+namespace LangSwitcher.Core.Tests;
+
+/// <summary>
+/// The context histories (CONTEXT: context history; ARCHITECTURE §6, ADR-0007, ADR-0026, ticket 025): for each focus
+/// context, the language labels of its last 8 tokens, each with the time it was recorded, never a word. A history expires
+/// once 10 minutes have passed since its newest label: the user has not written in that context for that long. On a
+/// clock the tests move.
+/// </summary>
+public sealed class ContextHistoriesTests
+{
+    private static readonly FocusContextId _a = FocusSnapshots.TextField.Id;
+    private static readonly FocusContextId _b = FocusSnapshots.OtherTextField.Id;
+
+    [Fact]
+    public void AHistory_HoldsTheLabelsRecordedInItsFocusContext_OldestFirst()
+    {
+        var histories = new ContextHistories(new ManualTime());
+
+        histories.Record(_a, "uk");
+        histories.Record(_a, "ru");
+        histories.Record(_a, "uk");
+
+        Assert.Equal(["uk", "ru", "uk"], histories.LanguagesOf(_a));
+    }
+
+    [Fact]
+    public void AHistory_KeepsItsLast8Labels()
+    {
+        var histories = new ContextHistories(new ManualTime());
+        histories.Record(_a, "ru");
+        for (int i = 0; i < 7; i++)
+        {
+            histories.Record(_a, "uk");
+        }
+
+        Assert.Equal(["ru", "uk", "uk", "uk", "uk", "uk", "uk", "uk"], histories.LanguagesOf(_a));
+
+        histories.Record(_a, "en");
+
+        Assert.Equal(["uk", "uk", "uk", "uk", "uk", "uk", "uk", "en"], histories.LanguagesOf(_a));
+    }
+
+    [Fact]
+    public void EachFocusContext_HasAHistoryOfItsOwn()
+    {
+        var histories = new ContextHistories(new ManualTime());
+
+        histories.Record(_a, "uk");
+        histories.Record(_b, "ru");
+
+        Assert.Equal(["uk"], histories.LanguagesOf(_a));
+        Assert.Equal(["ru"], histories.LanguagesOf(_b));
+        Assert.Empty(histories.LanguagesOf(new FocusContextId("third editor")));
+    }
+
+    [Fact]
+    public void AHistory_Expires10MinutesAfterItsNewestLabel()
+    {
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_a, "uk");
+
+        time.Advance(TimeSpan.FromMinutes(10) - TimeSpan.FromTicks(1));
+        Assert.Equal(["uk"], histories.LanguagesOf(_a));
+
+        time.Advance(TimeSpan.FromTicks(1));
+        Assert.Empty(histories.LanguagesOf(_a));
+    }
+
+    [Fact]
+    public void ANewLabel_KeepsTheWholeHistoryAlive()
+    {
+        // 10 minutes of inactivity: the older labels last as long as the newest.
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_a, "uk");
+        time.Advance(TimeSpan.FromMinutes(9));
+        histories.Record(_a, "ru");
+        time.Advance(TimeSpan.FromMinutes(9));
+
+        Assert.Equal(["uk", "ru"], histories.LanguagesOf(_a));
+
+        time.Advance(TimeSpan.FromMinutes(1));
+
+        Assert.Empty(histories.LanguagesOf(_a));
+    }
+
+    [Fact]
+    public void AnExpiredHistory_StartsAfreshWithItsNextLabel()
+    {
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_a, "uk");
+        time.Advance(TimeSpan.FromMinutes(10));
+
+        histories.Record(_a, "ru");
+
+        Assert.Equal(["ru"], histories.LanguagesOf(_a));
+    }
+
+    [Fact]
+    public void ExpiredHistories_AreDropped_WhenALabelIsRecorded()
+    {
+        // Kept for the focus contexts the user wrote in for the last 10 minutes only, however many they visit.
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_a, "uk");
+        time.Advance(TimeSpan.FromMinutes(5));
+        histories.Record(_b, "ru");
+        time.Advance(TimeSpan.FromMinutes(5));
+
+        histories.Record(new FocusContextId("third editor"), "en");
+
+        Assert.Equal(2, histories.Count);
+        Assert.Equal(["ru"], histories.LanguagesOf(_b));
+    }
+
+    [Fact]
+    public void TheContextHistories_HoldLanguageLabelsAndTimestampsOnly()
+    {
+        // ADR-0007: never a word. The histories hold their clock and, keyed by focus context, queues of labels; a label is
+        // a language and a timestamp, the language its only string.
+        Assert.Equal([typeof(Dictionary<FocusContextId, Queue<LanguageLabel>>), typeof(TimeProvider)], FieldTypesOf(typeof(ContextHistories)));
+        Assert.Equal([typeof(long), typeof(string)], FieldTypesOf(typeof(LanguageLabel)));
+        Assert.Equal(typeof(string), typeof(LanguageLabel).GetProperty(nameof(LanguageLabel.Language))!.PropertyType);
+        Assert.Equal(typeof(long), typeof(LanguageLabel).GetProperty(nameof(LanguageLabel.Timestamp))!.PropertyType);
+    }
+
+    /// <summary>The types of a type's instance fields, of any accessibility, ordered by name.</summary>
+    private static Type[] FieldTypesOf(Type type) =>
+        [.. type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(field => field.FieldType).OrderBy(fieldType => fieldType.Name, StringComparer.Ordinal)];
+}

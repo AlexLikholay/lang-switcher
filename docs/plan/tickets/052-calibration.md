@@ -19,6 +19,7 @@ Calibrate scoring weights and every threshold set on the calibration split under
 - Evaluate on the gate split; report.
 - May compare SCOWL sizes (045 parameter) and `minVetoFreq` sensitivity; changes to builder defaults are separate commits.
 - **From 024:** `thresholds.json` format 1 is read strictly (`Thresholds.Parse`, `data/thresholds/README.md`): unknown members are rejected, so provenance needs format 2 and its reader in Core. Every weight and threshold positive and finite; each `unverified` threshold at least its `verified` one, each `strict` one at least the `normal` one; `pair` is not ordered against the others. The committed values are conservative guesses on a scale of frequency classes and nats per symbol. A decision does not expose its Evidence and Margin: calibration needs them per token, content-free.
+- **From 025:** `contextPrior` (`w3`) now has a source: the share of the language's labels in the context history of the focus, 0 to 1, on the as-typed text too (the current language's). Its committed value, 1, is a guess; calibrate it with the others on replayed streams, where the history builds as in use.
 
 **Out:** CI enforcement (054).
 

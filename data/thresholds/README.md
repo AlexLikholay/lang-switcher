@@ -28,7 +28,7 @@ The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.
 - `weights`: the weight of each term of a word's score in a language, `S = w1·class + w2·logP/(n+1) + w3·prior + w4·boost`:
   - `lexiconFrequency` (`w1`): the word's frequency class in the language's lexicon, already on a log scale (ticket 045); 0 for a word the lexicon does not have.
   - `charModel` (`w2`): the character model's natural-log probability of the word, its end included, divided by the number of its characters (Unicode scalars) plus one for the end: nats per symbol, at most 0. A log-probability outside the model's contract, not a finite number at most 0 (an unsmoothed −∞ included), leaves the word without a score, and nothing converts.
-  - `contextPrior` (`w3`): the context prior, which has no source before ticket 025: it adds nothing yet.
+  - `contextPrior` (`w3`): the context prior, the share of the language's labels among those of the context history of the focus, from 0 to 1; 0 at session start (ticket 025).
   - `userLexicon` (`w4`): the boost of a word of the language's user lexicon, 1 for such a word and 0 otherwise.
 - `normal`, `strict`: the threshold sets of the app profile's mode (ARCHITECTURE §6). `verified` decides where the focus lets the text before the caret be read; `unverified` where it does not, and for an as-typed core in ALL CAPS (ADR-0023).
 - `pair`: the set of the retroactive pair (ARCHITECTURE §5.4 step 9, ticket 030); nothing reads it yet.
@@ -48,7 +48,8 @@ Not calibrated: chosen to be conservative until ticket 052 replaces them (calibr
 
 - With weights of 1, Evidence is roughly the difference of frequency classes plus that of the per-symbol log-probabilities. A likely word scores about −2 nats per symbol under its language's model, a text typed in the wrong layout about −4 to −5 under the current language's: a candidate's Evidence over such a text is about its class plus 2 to 3.
 - `act` asks for that much over the as-typed text: 8 on `normal.verified`, rising to 12 on `strict.unverified`. A rare word, or a candidate against an as-typed text that is itself a word of the current language under the veto's frequency, stays as typed.
-- `margin` keeps two plausible texts of the same keys (`привет` and `привіт`) from converting on a near tie: 3 to 5. The same-script tie-break comes in ticket 025.
+- `margin` keeps two plausible texts of the same keys (`привет` and `привіт`) from converting on a near tie: 3 to 5. Where the two are of one script, the same-script tie-break may still pick one, by the context history or the last manual layout of their script (ticket 025).
+- `contextPrior` is 1: a history all of one language adds 1 to that language's score, the as-typed text's included where it is the current language; little against `act` and `margin`.
 - `userLexicon` is 10: a word the user taught converts, though it is rare.
 - `pair` is the strictest; nothing reads it before ticket 030.
 

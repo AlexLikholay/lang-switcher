@@ -11,7 +11,9 @@ namespace LangSwitcher.Core.Tests;
 /// test arms the gate, as the tracer host does; the focus is a classified text field that is no password field (ticket
 /// 021). The hard rules of ticket 023 in replayed streams: short words, the veto, text candidates, exceptions, the user
 /// lexicon and the languages enabled in the settings. The engine decides with the lowest thresholds unless a test says
-/// otherwise; ticket 024's threshold set follows the focus.
+/// otherwise; ticket 024's threshold set follows the focus. Ticket 025: the context history each focus context records
+/// and the last manual layout of each script, which the user's own layout switches set, break ties of texts of one
+/// script. The engine runs on the fake platform's clock.
 /// </summary>
 public sealed class EngineOnTheFakePlatformTests
 {
@@ -23,6 +25,17 @@ public sealed class EngineOnTheFakePlatformTests
         normalUnverified: new ThresholdSet(2, double.Epsilon),
         strictVerified: new ThresholdSet(2, double.Epsilon),
         strictUnverified: new ThresholdSet(2, double.Epsilon));
+
+    /// <summary>Texts that score less than 4 apart tie; any Evidence converts.</summary>
+    private static readonly Thresholds _tieUnder4 = TestThresholds.Uniform(new ThresholdSet(double.Epsilon, 4));
+
+    private static readonly LayoutInfo[] _usRussianUkrainian = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+    /// <summary>
+    /// ghbdsn types привыт in Russian and привіт in Ukrainian, here words of the same class, which tie; nfr types так in
+    /// both, a word of both; lzre. types дякую in both, a Ukrainian word only.
+    /// </summary>
+    private static TestLexicons SameScript => new(("en", ["hello"]), ("ru", ["привыт", "так"]), ("uk", ["привіт", "так", "дякую"]));
 
     [Fact]
     public void GhbdtnAndSpaceOnUs_BecomesPrivetAndSpace_AndTheLayoutRussian()
@@ -182,6 +195,167 @@ public sealed class EngineOnTheFakePlatformTests
         Assert.Equal(text, platform.Surface.Text);
     }
 
+    // Ticket 025: the context history and the last manual layout.
+
+    [Theory]
+    [InlineData(false, "ghbdsn ", "00000409")]
+    [InlineData(true, "привіт ", "00000422")]
+    public void GhbdsnOnUs_AfterTheUserSwitchedToUkrainian_BecomesPrivit(bool switched, string text, string layout)
+    {
+        // At session start привыт and привіт tie, and ghbdsn stays as typed. The user's switch to Ukrainian and back to US
+        // makes Ukrainian the last manual Cyrillic layout.
+        var script = new KeystrokeScript();
+        if (switched)
+        {
+            _ = script.SwitchLayout(Layouts.Ukrainian.Id).SwitchLayout(Layouts.Us.Id);
+        }
+
+        FakePlatform platform = Armed(script.Type("ghbdsn ", Layouts.Us), Layouts.Us, _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal(text, platform.Surface.Text);
+        Assert.Equal(new LayoutId(layout), platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void ACorrection_RecordsItsTargetLanguage()
+    {
+        // lzre. becomes дякую, a Ukrainian word only, and the history Ukrainian; the user switches back to US.
+        FakePlatform platform = Armed(
+            new KeystrokeScript().Type("lzre. ", Layouts.Us).SwitchLayout(Layouts.Us.Id).Type("ghbdsn ", Layouts.Us), Layouts.Us, _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal("дякую привіт ", platform.Surface.Text);
+        Assert.Equal(Layouts.Ukrainian.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void TheEnginesOwnLayoutSwitch_IsNoManualSwitch()
+    {
+        // The correction to дякую switches the layout to Ukrainian; in another focus, which has no history, nothing tells
+        // привыт from привіт.
+        FakePlatform platform = Armed(
+            new KeystrokeScript()
+                .Type("lzre. ", Layouts.Us)
+                .SwitchLayout(Layouts.Us.Id)
+                .Focus(FocusSnapshots.OtherTextField)
+                .Type("ghbdsn ", Layouts.Us),
+            Layouts.Us,
+            _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal("дякую ghbdsn ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void TheHistoryOfOneFocus_GoesBeforeTheLastManualLayout_AndAnotherFocusHasNone()
+    {
+        // In one focus the user types привіт in Ukrainian, a word of it (vetoed: the history says uk), then switches to
+        // Russian, the last manual Cyrillic layout, and to US. ghbdsn becomes привіт there, by its history, and привыт in
+        // another focus, by the last manual layout.
+        FakePlatform platform = Armed(
+            new KeystrokeScript()
+                .SwitchLayout(Layouts.Ukrainian.Id)
+                .Type("привіт ", Layouts.Ukrainian)
+                .SwitchLayout(Layouts.Russian.Id)
+                .SwitchLayout(Layouts.Us.Id)
+                .Type("ghbdsn ", Layouts.Us)
+                .SwitchLayout(Layouts.Us.Id)
+                .Focus(FocusSnapshots.OtherTextField)
+                .Type("ghbdsn ", Layouts.Us),
+            Layouts.Us,
+            _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal("привіт привіт привыт ", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+    }
+
+    [Theory]
+    [InlineData("так ", "так привіт ")]
+    [InlineData("та ", "та ghbdsn ")]
+    [InlineData("ТАК ", "ТАК ghbdsn ")]
+    public void AVetoedWord_RecordsTheCurrentLanguage_AShortOrFilteredOneNothing(string typed, string text)
+    {
+        // так is a Ukrainian word, vetoed; та is a short word; ТАК, ALL CAPS of 3, is filtered. The layout Ukrainian is
+        // current from the start, which is no manual switch; the user switches to US.
+        FakePlatform platform = Armed(
+            new KeystrokeScript().Type(typed, Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("ghbdsn ", Layouts.Us),
+            Layouts.Ukrainian,
+            _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal(text, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void ТакInNoLayoutTheTieBreakTells_RecordsNoLanguage()
+    {
+        // At session start nfr becomes так with US kept: Russian or Ukrainian, nothing tells, so nothing is recorded.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("nfr ghbdsn ", Layouts.Us), Layouts.Us, _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal("так ghbdsn ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void NfrOnUs_WithAUkrainianHistory_BecomesТак_AndTheLayoutUkrainian()
+    {
+        FakePlatform platform = Armed(
+            new KeystrokeScript().Type("так ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("nfr ", Layouts.Us),
+            Layouts.Ukrainian,
+            _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal("так так ", platform.Surface.Text);
+        Assert.Equal(Layouts.Ukrainian.Id, platform.Layouts.Current);
+    }
+
+    [Theory]
+    [InlineData(599_999, "так привіт ")]
+    [InlineData(600_000, "так ghbdsn ")]
+    public void TheContextHistory_ExpiresAfter10MinutesOfIdleTime(int idleMilliseconds, string text)
+    {
+        FakePlatform platform = Armed(
+            new KeystrokeScript().Type("так ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Wait(idleMilliseconds).Type("ghbdsn ", Layouts.Us),
+            Layouts.Ukrainian,
+            _usRussianUkrainian);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal(text, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void ASwitchToALayoutOfNoKnownScript_ChangesNoLastManualLayout()
+    {
+        // Ukrainian is the last manual Cyrillic layout. The user then switches to a layout whose language has no pack and
+        // to one that is not installed, whose scripts the engine cannot tell, and back to US.
+        var noPack = new LayoutInfo(new LayoutId("test:xx"), "xx", Layouts.Russian.Map);
+        FakePlatform platform = Armed(
+            new KeystrokeScript()
+                .SwitchLayout(Layouts.Ukrainian.Id)
+                .SwitchLayout(noPack.Id)
+                .SwitchLayout(new LayoutId("test:not-installed"))
+                .SwitchLayout(Layouts.Us.Id)
+                .Type("ghbdsn ", Layouts.Us),
+            Layouts.Us,
+            [.. _usRussianUkrainian, noPack]);
+
+        Run(platform, SameScript, thresholds: _tieUnder4);
+
+        Assert.Equal("привіт ", platform.Surface.Text);
+    }
+
     /// <summary>The layouts given installed, US and Russian by default, the current layout given, a text field focused, the gate armed.</summary>
     private static FakePlatform Armed(KeystrokeScript script, LayoutInfo current, params LayoutInfo[] installed) =>
         ArmedIn(FocusSnapshots.TextField, script, current, installed);
@@ -196,9 +370,9 @@ public sealed class EngineOnTheFakePlatformTests
     }
 
     /// <summary>
-    /// Runs the engine on the platform, on a thread of its own, until the script has played: with the lexicons given (the
-    /// golden ones by default), the user data given (none by default), the languages given enabled (en, ru and uk by
-    /// default) and the thresholds given (the lowest by default).
+    /// Runs the engine on the platform, on a thread of its own and the platform's clock, until the script has played: with
+    /// the lexicons given (the golden ones by default), the user data given (none by default), the languages given enabled
+    /// (en, ru and uk by default) and the thresholds given (the lowest by default).
     /// </summary>
     private static void Run(
         FakePlatform platform, TestLexicons? lexicons = null, TestUserData? userData = null, IReadOnlySet<string>? enabled = null, Thresholds? thresholds = null) =>
@@ -211,5 +385,7 @@ public sealed class EngineOnTheFakePlatformTests
                 lexicons ?? Golden,
                 userData ?? new TestUserData(),
                 enabled ?? TestLanguages.Enabled,
-                thresholds ?? TestThresholds.Lowest));
+                thresholds ?? TestThresholds.Lowest,
+                NoDiagnostics.Instance,
+                platform.Time));
 }
