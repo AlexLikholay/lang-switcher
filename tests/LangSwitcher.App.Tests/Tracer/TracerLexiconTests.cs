@@ -52,16 +52,38 @@ public sealed class TracerLexiconTests
     }
 
     [Fact]
-    public void EveryLanguageWithWords_HasALexicon_AndPackFacts_ButNoCharacterModel()
+    public void EveryLanguageWithWords_HasAPack_WhoseCharacterModelWeighsNoWordAgainstAnother()
     {
-        // The token filter reads the pack facts of every candidate (ticket 022): a language without them is no candidate.
+        // The token filter reads the pack facts of every candidate (ticket 022), the scores its character model (ticket 024):
+        // a language without them is no candidate. The tracer's model finds every word alike, so its words alone decide.
         Assert.All(TracerLexicon.Words.Keys, language =>
         {
             Assert.NotNull(TracerLexicon.Instance.LexiconFor(language));
             ILanguageInfo facts = Assert.IsAssignableFrom<ILanguageInfo>(TracerLexicon.Instance.LanguageInfoFor(language));
             Assert.Equal(language, facts.Language);
-            Assert.Null(TracerLexicon.Instance.CharModelFor(language));
+            ICharModel charModel = Assert.IsAssignableFrom<ICharModel>(TracerLexicon.Instance.CharModelFor(language));
+            Assert.All<string>([.. TracerLexicon.Words[language], "ghbdtn", "руддщ", "x"], word => Assert.Equal(0, charModel.LogProb(word)));
         });
+    }
+
+    [Fact]
+    public void EveryWord_HasTheSameFrequencyClass_AtTheMinimumVetoFrequencyOrMore()
+    {
+        // The tracer lexicon does not weigh words (ticket 024), and every tracer word vetoes (ticket 023).
+        var classes = new HashSet<byte>();
+        foreach ((string language, IReadOnlyList<string> words) in TracerLexicon.Words)
+        {
+            ILexicon lexicon = TracerLexicon.Instance.LexiconFor(language)!;
+            byte minVetoFreq = TracerLexicon.Instance.LanguageInfoFor(language)!.MinVetoFreq;
+            foreach (string word in words)
+            {
+                Assert.True(lexicon.TryGetFrequency(word, out byte frequencyClass));
+                Assert.True(frequencyClass >= minVetoFreq);
+                _ = classes.Add(frequencyClass);
+            }
+        }
+
+        _ = Assert.Single(classes);
     }
 
     [Theory]

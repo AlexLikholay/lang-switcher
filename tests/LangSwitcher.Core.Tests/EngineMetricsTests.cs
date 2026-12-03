@@ -92,9 +92,9 @@ public sealed class EngineMetricsTests
         var userData = new TestUserData();
 
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, diagnostics: null!, TimeProvider.System));
+            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, TestThresholds.Lowest, diagnostics: null!, TimeProvider.System));
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, new RecordingDiagnostics(), time: null!));
+            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), time: null!));
     }
 
     /// <summary>
@@ -130,6 +130,7 @@ public sealed class EngineMetricsTests
                     Lexicons,
                     new TestUserData(),
                     TestLanguages.Enabled,
+                    TestThresholds.Lowest,
                     Diagnostics,
                     _time));
     }

@@ -1,0 +1,55 @@
+# Thresholds
+
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora and commits them here; until then the file holds conservative initial values (below).
+
+## Format (version 1)
+
+```json
+{
+  "format": 1,
+  "weights": {
+    "lexiconFrequency": 1,
+    "charModel": 1,
+    "contextPrior": 1,
+    "userLexicon": 10
+  },
+  "normal": {
+    "verified": { "act": 8, "margin": 3 },
+    "unverified": { "act": 10, "margin": 4 }
+  },
+  "strict": {
+    "verified": { "act": 10, "margin": 4 },
+    "unverified": { "act": 12, "margin": 5 }
+  },
+  "pair": { "act": 14, "margin": 6 }
+}
+```
+
+- `weights`: the weight of each term of a word's score in a language, `S = w1·class + w2·logP/(n+1) + w3·prior + w4·boost`:
+  - `lexiconFrequency` (`w1`): the word's frequency class in the language's lexicon, already on a log scale (ticket 045); 0 for a word the lexicon does not have.
+  - `charModel` (`w2`): the character model's natural-log probability of the word, its end included, divided by the number of its characters (Unicode scalars) plus one for the end: nats per symbol, at most 0. A log-probability outside the model's contract, not a finite number at most 0 (an unsmoothed −∞ included), leaves the word without a score, and nothing converts.
+  - `contextPrior` (`w3`): the context prior, which has no source before ticket 025: it adds nothing yet.
+  - `userLexicon` (`w4`): the boost of a word of the language's user lexicon, 1 for such a word and 0 otherwise.
+- `normal`, `strict`: the threshold sets of the app profile's mode (ARCHITECTURE §6). `verified` decides where the focus lets the text before the caret be read; `unverified` where it does not, and for an as-typed core in ALL CAPS (ADR-0023).
+- `pair`: the set of the retroactive pair (ARCHITECTURE §5.4 step 9, ticket 030); nothing reads it yet.
+- `act` and `margin`, in units of the score: the best text candidate converts when its *Evidence*, its score less the as-typed text's, is at least `act`, and its *Margin*, its score less the second text candidate's, is at least `margin`. With one text candidate the Margin is +∞.
+- The text candidates score as the best of their layouts, the as-typed text as the best of its readings in the current language: its own core and each eligible candidate's core keys rendered there (ticket 024).
+- Files are UTF-8 without a byte order mark, indented by two spaces, with LF line ends and a final line end.
+
+The reader is strict. It rejects, with an `InvalidDataException` that names the member at fault:
+
+- another format version; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
+- a weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
+- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each. Equal values are valid.
+
+## Initial values
+
+Not calibrated: chosen to be conservative until ticket 052 replaces them (calibration targets of ADR-0023: FP per clean word ≤ 1/10,000 for `normal.verified`, ≤ 1/30,000 for `normal.unverified` and `strict.*`, ≤ 1/100,000 for `pair`).
+
+- With weights of 1, Evidence is roughly the difference of frequency classes plus that of the per-symbol log-probabilities. A likely word scores about −2 nats per symbol under its language's model, a text typed in the wrong layout about −4 to −5 under the current language's: a candidate's Evidence over such a text is about its class plus 2 to 3.
+- `act` asks for that much over the as-typed text: 8 on `normal.verified`, rising to 12 on `strict.unverified`. A rare word, or a candidate against an as-typed text that is itself a word of the current language under the veto's frequency, stays as typed.
+- `margin` keeps two plausible texts of the same keys (`привет` and `привіт`) from converting on a near tie: 3 to 5. The same-script tie-break comes in ticket 025.
+- `userLexicon` is 10: a word the user taught converts, though it is rare.
+- `pair` is the strictest; nothing reads it before ticket 030.
+
+`ThresholdsTests.TheCommittedThresholds_AreValid` (Core.Tests) checks on every OS that this file is valid; the golden cases of `DecisionPolicyScoringTests` decide with it.

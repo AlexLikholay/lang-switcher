@@ -5,12 +5,17 @@ namespace LangSwitcher.Core.Tests.TestSupport;
 /// <summary>
 /// An in-test <see cref="ILexiconProvider"/>: a few words per language, authored in the test (ticket 014). A language
 /// without words has no pack; a language with words has the pack facts of <see cref="TestLanguages"/>, which exist for
-/// en, ru and uk only (ticket 022). Every word has one frequency class, and every pack one minimum veto frequency, 1
-/// unless the test sets them (ticket 023). Records the thread of every lexicon request.
+/// en, ru and uk only (ticket 022), and a character model. Every word has one frequency class, and every pack one minimum
+/// veto frequency, 1 unless the test sets them (ticket 023); a test may give single words their own class. The character
+/// model gives every word the log-probability 0, so that it tells no word from another, unless the test gives a word its
+/// own; a test may leave a pack without its character model (ticket 024). Records the thread of every lexicon request.
 /// </summary>
 internal sealed class TestLexicons : ILexiconProvider
 {
     private readonly Dictionary<string, WordSet> _lexicons;
+    private readonly Dictionary<(string Language, string Word), byte> _classes = [];
+    private readonly Dictionary<(string Language, string Word), double> _logProbs = [];
+    private readonly HashSet<string> _withoutCharModel = new(StringComparer.Ordinal);
 
     /// <summary>Creates the provider.</summary>
     /// <param name="lexicons">The words of each language that has a pack, e.g. <c>("ru", ["привет"])</c>.</param>
@@ -23,23 +28,59 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <summary>Runs inside every <see cref="LexiconFor"/> call (ticket 015: lets time pass during a decision).</summary>
     internal Action? WhileLookingUp { get; init; }
 
-    /// <summary>The frequency class of every word (ticket 023).</summary>
+    /// <summary>The frequency class of every word without a class of its own (ticket 023).</summary>
     internal byte FrequencyClass { get; init; } = 1;
 
     /// <summary>The minimum veto frequency of every pack (ticket 023).</summary>
     internal byte MinVetoFreq { get; init; } = 1;
 
+    /// <summary>Gives a word of a language's lexicon a frequency class of its own (ticket 024).</summary>
+    /// <param name="language">A language with words.</param>
+    /// <param name="word">One of its words.</param>
+    /// <param name="frequencyClass">The word's class.</param>
+    /// <returns>This provider.</returns>
+    internal TestLexicons WithClass(string language, string word, byte frequencyClass)
+    {
+        _classes[(language, word)] = frequencyClass;
+        return this;
+    }
+
+    /// <summary>Gives a word its log-probability under a language's character model (ticket 024); in or out of the lexicon.</summary>
+    /// <param name="language">A language with words.</param>
+    /// <param name="word">The word.</param>
+    /// <param name="logProb">The natural logarithm of its probability, word boundaries included: a value ≤ 0.</param>
+    /// <returns>This provider.</returns>
+    internal TestLexicons WithLogProb(string language, string word, double logProb)
+    {
+        _logProbs[(language, word)] = logProb;
+        return this;
+    }
+
+    /// <summary>Leaves a language's pack without its character model (ticket 024).</summary>
+    /// <param name="language">A language with words.</param>
+    /// <returns>This provider.</returns>
+    internal TestLexicons WithoutCharModel(string language)
+    {
+        _withoutCharModel.Add(language);
+        return this;
+    }
+
     public ILexicon? LexiconFor(string language)
     {
         LookupThreads.Enqueue(Environment.CurrentManagedThreadId);
         WhileLookingUp?.Invoke();
-        return _lexicons.TryGetValue(language, out WordSet? words) ? new Lexicon(words, FrequencyClass) : null;
+        return _lexicons.TryGetValue(language, out WordSet? words) ? new Lexicon(words, word => ClassOf(language, word)) : null;
     }
 
     public ILanguageInfo? LanguageInfoFor(string language) =>
         _lexicons.ContainsKey(language) ? TestLanguages.For(language, MinVetoFreq) : null;
 
-    public ICharModel? CharModelFor(string language) => null;
+    public ICharModel? CharModelFor(string language) =>
+        _lexicons.ContainsKey(language) && !_withoutCharModel.Contains(language)
+            ? new CharModel(word => _logProbs.GetValueOrDefault((language, word)))
+            : null;
+
+    private byte ClassOf(string language, string word) => _classes.TryGetValue((language, word), out byte frequencyClass) ? frequencyClass : FrequencyClass;
 
     /// <summary>The words of one language.</summary>
     private sealed class WordSet(IEnumerable<string> words)
@@ -47,14 +88,21 @@ internal sealed class TestLexicons : ILexiconProvider
         internal HashSet<string> Words { get; } = new(words, StringComparer.Ordinal);
     }
 
-    /// <summary>Exact, case-sensitive lookups, as <see cref="ILexicon"/> requires; every word has the same frequency class.</summary>
-    private sealed class Lexicon(WordSet words, byte frequencyClass) : ILexicon
+    /// <summary>Exact, case-sensitive lookups, as <see cref="ILexicon"/> requires.</summary>
+    private sealed class Lexicon(WordSet words, Func<string, byte> classOf) : ILexicon
     {
         public bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequency)
         {
-            bool found = words.Words.Contains(word.ToString());
-            frequency = found ? frequencyClass : (byte)0;
+            string text = word.ToString();
+            bool found = words.Words.Contains(text);
+            frequency = found ? classOf(text) : (byte)0;
             return found;
         }
+    }
+
+    /// <summary>A character model that looks the log-probability of a word up.</summary>
+    private sealed class CharModel(Func<string, double> logProbOf) : ICharModel
+    {
+        public double LogProb(ReadOnlySpan<char> word) => logProbOf(word.ToString());
     }
 }

@@ -15,6 +15,11 @@
     <None Include="..\..\data\layouts\*.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Ticket 024: the committed thresholds, read from thresholds/ next to the tests. -->
+  <ItemGroup>
+    <None Include="..\..\data\thresholds\thresholds.json" LinkBase="thresholds" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Ticket 012: the printable-key count spec table, shared with the hook's counter; the token buffer gives every row's count. -->
   <ItemGroup>
     <Compile Include="..\Shared\PrintableKeyCountSpec.cs" Link="Shared\PrintableKeyCountSpec.cs" />

@@ -6,10 +6,13 @@ namespace LangSwitcher.Core.Tests;
 /// <summary>
 /// The decision policy's hard rules before scoring (ARCHITECTURE §5.4 steps 1–5, ticket 023): the preconditions, the
 /// length rule, the token filter (ticket 022), the veto, and the candidates with their exceptions, eligibility and
-/// deduplication (ADR-0026), each ending in its <see cref="NoActionReason"/>. Without scoring (ticket 024) and tie-break
-/// (ticket 025), eligible candidates of one text convert, of several texts are ambiguous. Golden pairs with the lexicon
-/// {ru: привет, en: hello} unless a test authors its own; each forbidden case fails one condition only. Every language
-/// of the installed layouts is enabled and the user has no data, unless a test says otherwise.
+/// deduplication (ADR-0026), each ending in its <see cref="NoActionReason"/>. The policy scores with the lowest thresholds
+/// here (ticket 024, <see cref="DecisionPolicyScoringTests"/>): a text converts when it scores higher than the as-typed
+/// text and every other text, and words score alike unless a test says otherwise, so eligible candidates of one text
+/// convert and of several texts are ambiguous. Golden pairs with the lexicon {ru: привет, en: hello} unless a test
+/// authors its own; each forbidden case fails one condition only. Every language of the installed layouts is enabled,
+/// the user has no data, and the focus is a text field whose text can be read, under the default profile, unless a test
+/// says otherwise.
 /// </summary>
 public sealed class DecisionPolicyTests
 {
@@ -49,7 +52,7 @@ public sealed class DecisionPolicyTests
     {
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
 
-        Decision decision = Policy(_golden, installed).Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn"), boundaryKey.ToBoundaryKind()), Layouts.Us.Id, installed);
+        Decision decision = Decide(Policy(_golden, installed), Ended(Typing.Keys(Layouts.Us, "ghbdtn"), boundaryKey.ToBoundaryKind()), Layouts.Us.Id, installed);
 
         Assert.Equal(boundary, Assert.IsType<Decision.Convert>(decision).Plan.Boundary);
     }
@@ -75,7 +78,7 @@ public sealed class DecisionPolicyTests
     {
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
 
-        Decision decision = Policy(_golden, installed).Decide(Ended(Typing.Keys(Layouts.Us, "ghbdtn")), new LayoutId("hkl:E0200804"), installed);
+        Decision decision = Decide(Policy(_golden, installed), Ended(Typing.Keys(Layouts.Us, "ghbdtn")), new LayoutId("hkl:E0200804"), installed);
 
         Assert.Equal(new Decision.NoAction(NoActionReason.UnknownLayout), decision);
     }
@@ -88,7 +91,7 @@ public sealed class DecisionPolicyTests
         var token = new Token(Typing.Keys(Layouts.Us, "ghbdtn"), BoundaryKind.Space, isIncomplete: true);
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
 
-        Assert.Equal(new Decision.NoAction(NoActionReason.Incomplete), Policy(_golden, installed).Decide(token, Layouts.Us.Id, installed));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Incomplete), Decide(Policy(_golden, installed), token, Layouts.Us.Id, installed));
     }
 
     [Fact]
@@ -103,7 +106,7 @@ public sealed class DecisionPolicyTests
                 entry.Code == _apostrophe && entry.Modifiers == ModifierState.None ? entry with { IsDeadKey = true } : entry)));
         LayoutInfo[] installed = [withADeadKey, Layouts.Russian];
 
-        Decision decision = Policy(_golden, installed).Decide(Ended(Typing.Keys(Layouts.Us, "don't")), withADeadKey.Id, installed);
+        Decision decision = Decide(Policy(_golden, installed), Ended(Typing.Keys(Layouts.Us, "don't")), withADeadKey.Id, installed);
 
         Assert.Equal(new Decision.NoAction(NoActionReason.DeadKey), decision);
     }
@@ -118,6 +121,15 @@ public sealed class DecisionPolicyTests
     }
 
     [Fact]
+    public void ACurrentLanguageWithoutACharacterModel_IsNoPack()
+    {
+        // Ticket 024: the as-typed text is scored with the current language's character model; a pack without one is none.
+        TestLexicons lexicons = new TestLexicons(("ru", ["привет"]), ("en", ["hello"])).WithoutCharModel("en");
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoPack), Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian]));
+    }
+
+    [Fact]
     public void ATokenTheCurrentLayoutDoesNotRender_IsNotRendered()
     {
         // AltGr+U types ґ in Ukrainian and nothing in Russian: what is on screen is unknown, so nothing is converted.
@@ -126,7 +138,7 @@ public sealed class DecisionPolicyTests
         var lexicons = new TestLexicons(("ru", ["привет"]), ("uk", ["ґанок"]));
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
 
-        Decision decision = Policy(lexicons, installed).Decide(Ended(keys), Layouts.Russian.Id, installed);
+        Decision decision = Decide(Policy(lexicons, installed), Ended(keys), Layouts.Russian.Id, installed);
 
         Assert.Equal(new Decision.NoAction(NoActionReason.NotRendered), decision);
     }
@@ -246,7 +258,7 @@ public sealed class DecisionPolicyTests
         var lexicons = new TestLexicons(("en", ["hello"]), ("ru", [@"а\рус"]), ("uk", ["аґрус"]));
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
 
-        Decision decision = Policy(lexicons, installed).Decide(Ended(keys), Layouts.Us.Id, installed);
+        Decision decision = Decide(Policy(lexicons, installed), Ended(keys), Layouts.Us.Id, installed);
 
         Assert.Equal(@"f\hec", Rendering.Render(keys, Layouts.Us.Map));
         Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
@@ -274,8 +286,8 @@ public sealed class DecisionPolicyTests
         Keystroke[] isoKey = Typing.Keys(Layouts.Us, @"C:\temp");
         isoKey[2] = isoKey[2] with { Code = _isoBackslash };
 
-        Assert.Equal(new Decision.NoAction(NoActionReason.Filtered), policy.Decide(Ended(usKey), Layouts.Us.Id, installed));
-        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), policy.Decide(Ended(isoKey), Layouts.Us.Id, installed));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Filtered), Decide(policy, Ended(usKey), Layouts.Us.Id, installed));
+        Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), Decide(policy, Ended(isoKey), Layouts.Us.Id, installed));
     }
 
     // Step 4: the veto.
@@ -297,7 +309,9 @@ public sealed class DecisionPolicyTests
     [InlineData(3, 2, true)]
     public void AWordOfTheCurrentLanguage_Vetoes_FromTheMinimumVetoFrequencyOn(byte frequencyClass, byte minVetoFreq, bool vetoes)
     {
-        var lexicons = new TestLexicons(("en", ["her"]), ("ru", ["рук"])) { FrequencyClass = frequencyClass, MinVetoFreq = minVetoFreq };
+        // рук is more frequent than her at every class here, so that it scores higher where her is not vetoed (ticket 024).
+        TestLexicons lexicons = new TestLexicons(("en", ["her"]), ("ru", ["рук"])) { FrequencyClass = frequencyClass, MinVetoFreq = minVetoFreq }
+            .WithClass("ru", "рук", 4);
 
         Decision decision = Decide(lexicons, "her", Layouts.Us, [Layouts.Us, Layouts.Russian]);
 
@@ -420,7 +434,7 @@ public sealed class DecisionPolicyTests
         var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"]));
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
 
-        Decision decision = Policy(lexicons, installed).Decide(Ended(keys), Layouts.Ukrainian.Id, installed);
+        Decision decision = Decide(Policy(lexicons, installed), Ended(keys), Layouts.Ukrainian.Id, installed);
 
         Assert.Equal("ҐАН", Rendering.Render(keys, Layouts.Ukrainian.Map));
         Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decision);
@@ -436,6 +450,17 @@ public sealed class DecisionPolicyTests
         Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, unknown]);
 
         Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decision);
+    }
+
+    [Fact]
+    public void ALayoutWhosePackHasNoCharacterModel_IsNoCandidate()
+    {
+        // Ticket 024: a candidate is scored with its language's character model; a pack without one is none.
+        TestLexicons lexicons = new TestLexicons(("ru", ["привет"]), ("en", ["hello"]), ("uk", ["привет"])).WithoutCharModel("ru");
+
+        Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+
+        Assert.Equal(new Decision.Convert(new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdtn")), decision);
     }
 
     [Fact]
@@ -480,8 +505,8 @@ public sealed class DecisionPolicyTests
         Assert.Equal(asTyped, Rendering.Render(keys, Layouts.Us.Map));
         Assert.Equal(
             new Decision.Convert(new ReplacementPlan(6, rendering, BoundaryKind.Space, Layouts.Russian.Id, asTyped)),
-            Policy(lexicons, installed).Decide(Ended(keys), Layouts.Us.Id, installed));
-        Assert.Equal(new Decision.NoAction(NoActionReason.Exception), Policy(lexicons, installed, userData).Decide(Ended(keys), Layouts.Us.Id, installed));
+            Decide(Policy(lexicons, installed), Ended(keys), Layouts.Us.Id, installed));
+        Assert.Equal(new Decision.NoAction(NoActionReason.Exception), Decide(Policy(lexicons, installed, userData), Ended(keys), Layouts.Us.Id, installed));
     }
 
     [Fact]
@@ -592,8 +617,8 @@ public sealed class DecisionPolicyTests
     [Fact]
     public void EligibleCandidatesOfDifferentTexts_AreAmbiguous()
     {
-        // ghbdsn types привыт in Russian and привіт in Ukrainian: with both in their lexicons, only scoring and the tie-break
-        // (tickets 024, 025) could tell them apart. With привыт no word, привіт is the only candidate.
+        // ghbdsn types привыт in Russian and привіт in Ukrainian: with both in their lexicons, they score alike here, so
+        // only the tie-break (ticket 025) could tell them apart. With привыт no word, привіт is the only candidate.
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
         var both = new TestLexicons(("en", ["hello"]), ("ru", ["привыт"]), ("uk", ["привіт"]));
         var ukrainianOnly = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["привіт"]));
@@ -624,11 +649,22 @@ public sealed class DecisionPolicyTests
     /// </summary>
     private static Decision Decide(
         TestLexicons lexicons, string typed, LayoutInfo current, LayoutInfo[] installed, TestUserData? userData = null, string[]? enabled = null) =>
-        Policy(lexicons, installed, userData, enabled).Decide(Ended(Typing.Keys(current, typed)), current.Id, installed);
+        Decide(Policy(lexicons, installed, userData, enabled), Ended(Typing.Keys(current, typed)), current.Id, installed);
 
-    /// <summary>The policy on the lexicons and user data given, with the languages given enabled, by default those of every installed layout.</summary>
+    /// <summary>
+    /// The policy on the lexicons and user data given, with the languages given enabled, by default those of every installed
+    /// layout, and the lowest thresholds.
+    /// </summary>
     private static DecisionPolicy Policy(TestLexicons lexicons, LayoutInfo[] installed, TestUserData? userData = null, string[]? enabled = null) =>
-        new(lexicons, userData ?? new TestUserData(), (enabled ?? [.. installed.Select(layout => layout.Language)]).ToHashSet(StringComparer.Ordinal));
+        new(
+            lexicons,
+            userData ?? new TestUserData(),
+            (enabled ?? [.. installed.Select(layout => layout.Language)]).ToHashSet(StringComparer.Ordinal),
+            TestThresholds.Lowest);
+
+    /// <summary>Decides with a policy in a text field whose text can be read, under the default profile.</summary>
+    private static Decision Decide(DecisionPolicy policy, Token token, LayoutId current, LayoutInfo[] installed) =>
+        policy.Decide(token, current, installed, FocusSnapshots.TextField, AppProfile.Default);
 
     /// <summary>A complete token that a boundary ended.</summary>
     private static Token Ended(Keystroke[] keys, BoundaryKind boundary = BoundaryKind.Space) => new(keys, boundary, isIncomplete: false);

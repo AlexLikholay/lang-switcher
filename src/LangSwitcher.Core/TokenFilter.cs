@@ -95,7 +95,7 @@ internal readonly ref struct TokenFilter
             return TokenFilterReason.CamelCase;
         }
 
-        if (IsShortAllCaps(characters))
+        if (characters.Length is >= 2 and <= 4 && IsAllCaps(core))
         {
             return TokenFilterReason.AllCaps;
         }
@@ -129,9 +129,27 @@ internal readonly ref struct TokenFilter
         return false;
     }
 
-    /// <summary>ALL CAPS of 2 to 4 characters, letters or not: no lowercase letter, at least one uppercase one.</summary>
-    private static bool IsShortAllCaps(Rune[] characters) =>
-        characters.Length is >= 2 and <= 4 && characters.Any(Rune.IsUpper) && !characters.Any(Rune.IsLower);
+    /// <summary>
+    /// ALL CAPS, letters or not: no lowercase letter, at least one uppercase one. The shape rule blocks it at 2 to 4
+    /// characters; the decision policy decides on a longer one with the unverified threshold set (ADR-0023, ticket 024).
+    /// </summary>
+    /// <param name="text">A core.</param>
+    /// <returns>Whether it is in ALL CAPS.</returns>
+    internal static bool IsAllCaps(string text)
+    {
+        bool anyUppercase = false;
+        foreach (Rune character in text.EnumerateRunes())
+        {
+            if (Rune.IsLower(character))
+            {
+                return false;
+            }
+
+            anyUppercase |= Rune.IsUpper(character);
+        }
+
+        return anyUppercase;
+    }
 
     /// <summary>
     /// Letters of more than one script: no one script's packs know every letter of the core that a pack knows. A letter's

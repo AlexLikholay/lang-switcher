@@ -18,6 +18,11 @@
     <ProjectReference Include="..\LangSwitcher.Updates\LangSwitcher.Updates.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 024: the tracer host decides with the committed thresholds, read from thresholds/ next to the app. -->
+  <ItemGroup>
+    <None Include="..\..\data\thresholds\thresholds.json" LinkBase="thresholds" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Ticket 015: the tests drive the tracer host and its parts directly. -->
   <ItemGroup>
     <InternalsVisibleTo Include="LangSwitcher.App.Tests" />

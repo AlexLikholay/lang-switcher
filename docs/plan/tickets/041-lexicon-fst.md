@@ -19,6 +19,7 @@ The lexicon section: a minimal acyclic automaton of all word forms → quantized
 - `ILexicon.TryGetFrequency(ReadOnlySpan<char>)`; lookup normalisation: exact form, then lower-cased; apostrophe variants `'`, `ʼ`, `’` unified.
 - Size and speed benchmarks.
 - **From 023:** the policy looks words up as rendered, case included: `Ghbdtn` looks up `Привет` for eligibility, `Hello` on US looks up `Hello` for the veto. `ILexicon`'s contract says exact (ordinal, case-sensitive), this ticket "exact form, then lower-cased": settle which holds, in the interface's doc and the lookup, so that a capitalised word is vetoed and eligible alike. The fixtures and the tracer store lower-case forms, so a capitalised word is neither yet (`EngineOnTheFakePlatformTests.AnException_KeepsGhbdtnAndGhbdtnWithACapitalFromBeingConverted` stores `Привет`).
+- **From 024:** the score's frequency term is the class `TryGetFrequency` gives for the exact form: a capitalised or ALL CAPS form scores the class stored for that form, 0 where it is absent, so how this ticket normalises case decides how such words score (`GHBDTN` scores as `ПРИВЕТ`).
 
 **Out:** sources and frequency join (045).
 

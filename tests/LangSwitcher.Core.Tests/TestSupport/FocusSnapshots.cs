@@ -11,6 +11,12 @@ internal static class FocusSnapshots
     /// <summary>Another such field, in another focus context.</summary>
     internal static FocusSnapshot OtherTextField { get; } = Field("other editor", PasswordStatus.NotPassword);
 
+    /// <summary>
+    /// A text field that is no password field, in another focus context, whose text cannot be read: a correction there
+    /// cannot be verified (ticket 024: the unverified path).
+    /// </summary>
+    internal static FocusSnapshot UnreadableTextField { get; } = Field("unreadable editor", PasswordStatus.NotPassword) with { CanReadText = false };
+
     /// <summary>A password field.</summary>
     internal static FocusSnapshot PasswordField { get; } = Field("password", PasswordStatus.Password);
 
