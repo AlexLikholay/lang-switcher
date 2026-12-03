@@ -227,42 +227,6 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
         }
     }
 
-    // TEMPORARY reproduction of the CI flake (removed in the next commit): a runner that stalls 300 ms between the hold
-    // and ApplyAsync, on the real clock and on a stopped one.
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Repro_AStallAfterTheHold(bool stoppedClock)
-    {
-        using TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
-        using TestWindow window = TestWindow.Open(TestEdit.SingleLine);
-        nint previous = window.ActivateLayout(us.Hkl.Handle);
-        try
-        {
-            var diagnostics = new RecordingDiagnosticsSink();
-            using WindowsKeyboardSource source = TestSource(stoppedClock ? new ManualTimeProvider() : null, diagnostics);
-            await using var reader = new InputEventReader(source);
-            var injector = new WindowsTextInjector(source);
-            GateEpoch epoch = await TypeGhbdtnAndHoldAsync(window, source, reader, _space);
-            await Task.Delay(300, TestContext.Current.CancellationToken);
-
-            InjectionResult result = await injector.ApplyAsync(Privet(BoundaryKind.Space), epoch);
-            source.OpenGate(new GateRelease(epoch, ReplayClosingKey: false, Layout: null));
-            TestInput.Send(window, TestKey.Up(_space));
-            string text = window.WaitForEditText("привет ", TimeSpan.FromSeconds(2));
-            int forced = diagnostics.CountOf(KeyboardHookDiagnostic.GateForceOpened);
-            output.WriteLine($"stoppedClock={stoppedClock}: {result.Status}, GateForceOpened={forced}, text='{text}'.");
-
-            Assert.Equal(
-                stoppedClock ? (InjectionStatus.Applied, 0, "привет ") : (InjectionStatus.GateTimeout, 1, "ghbdtn "),
-                (result.Status, forced, text));
-        }
-        finally
-        {
-            _ = window.ActivateLayout(previous);
-        }
-    }
-
     [Fact]
     public async Task ApplyAsync_AfterTheSourceIsDisposed_SendsNothing()
     {
@@ -279,8 +243,8 @@ public sealed class WindowsTextInjectorTests(ITestOutputHelper output)
     }
 
     /// <summary>A source that takes test input; its watchdog runs on <paramref name="time"/>, the real clock by default.</summary>
-    private static WindowsKeyboardSource TestSource(TimeProvider? time = null, IDiagnosticsSink? diagnostics = null) =>
-        new(diagnostics ?? new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), time);
+    private static WindowsKeyboardSource TestSource(TimeProvider? time = null) =>
+        new(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), time);
 
     /// <summary>The plan that corrects <c>ghbdtn</c>: 6 Backspaces, <c>привет</c>, then the boundary.</summary>
     private static ReplacementPlan Privet(BoundaryKind boundary) => new(6, "привет", boundary, targetLayout: null, "ghbdtn");
