@@ -46,6 +46,13 @@ internal static class Layouts
     /// </summary>
     internal static LayoutInfo UsCopy { get; } = new(new LayoutId("test:en-us-copy"), "en", Us.Map);
 
+    /// <summary>
+    /// A layout built in the tests, no Windows keyboard: US's map under the language <c>ru</c>, as Windows lets a language
+    /// have any keyboard (the US keyboard added to Russian). It types Latin letters, and its language's script is Cyrillic
+    /// (ticket 025).
+    /// </summary>
+    internal static LayoutInfo UsUnderRussian { get; } = new(new LayoutId("test:ru-us"), "ru", Us.Map);
+
     private static LayoutInfo Load(string klid) => LayoutMapSnapshot.Load(_directory, klid).ToLayoutInfo();
 
     private static string Latin(string text) => text switch

@@ -32,6 +32,7 @@ Complete `ILayoutService` (list changes, user-initiated switch detection, per-ap
   - **Our own switch** moves every thread of the focus thread's process that has a layout in 14 of 15 applications; in Word only the focus thread. Confirm on the focus thread, as now.
   - **Per-app setting:** either value switches the same way: 900 requests measured with each. The 50 ms budget holds; the slowest confirmed switch took 28.7 ms (Windows Terminal, setting off).
   - **No fallback:** ADR-0034; 077 is not needed.
+- **From 025:** the engine follows `LayoutChanged` input events with `IsUserInitiated: true` into the last manual layout of the script of the layout's language (`ILexiconProvider.LanguageInfoFor(language).Script`); a layout not in `Installed` changes nothing. So report `true` only for the user's own switches, never for `SwitchToAsync`'s or a layout-list change. Until then the Windows platform reports no layout change, and only the context history breaks a same-script tie there.
 
 **Out:** a layout-switch fallback: none, ADR-0034.
 

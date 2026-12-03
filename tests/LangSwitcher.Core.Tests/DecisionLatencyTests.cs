@@ -7,8 +7,9 @@ namespace LangSwitcher.Core.Tests;
 
 /// <summary>
 /// The decision-latency micro-benchmark of ticket 024: how long the decision policy takes on fixture data, with the
-/// committed thresholds, over a mix of tokens that convert and that do not. Reported in the test output, not gated:
-/// ARCHITECTURE §11.2 budgets the decision at a boundary under 5 ms p99, and ticket 053 measures it on real packs.
+/// committed thresholds, at session start, over a mix of tokens that convert and that do not. Reported in the test
+/// output, not gated: ARCHITECTURE §11.2 budgets the decision at a boundary under 5 ms p99, and ticket 053 measures it on
+/// real packs.
 /// </summary>
 /// <param name="output">Where the report goes.</param>
 public sealed class DecisionLatencyTests(ITestOutputHelper output)
@@ -55,7 +56,7 @@ public sealed class DecisionLatencyTests(ITestOutputHelper output)
         {
             (Keystroke[] keys, LayoutInfo current) = tokens[i % tokens.Length];
             long start = Stopwatch.GetTimestamp();
-            Decision decision = policy.Decide(Ended(keys), current.Id, installed, FocusSnapshots.TextField, AppProfile.Default);
+            Decision decision = policy.Decide(Ended(keys), current.Id, installed, FocusSnapshots.TextField, AppProfile.Default, contextHistory: [], ManualLayouts.None);
             durations[i] = Stopwatch.GetTimestamp() - start;
             conversions += decision is Decision.Convert ? 1 : 0;
         }
@@ -73,7 +74,7 @@ public sealed class DecisionLatencyTests(ITestOutputHelper output)
     private static (Keystroke[] Keys, LayoutInfo Current) Typed(string text, LayoutInfo current) => (Typing.Keys(current, text), current);
 
     private static Decision Decide(DecisionPolicy policy, (Keystroke[] Keys, LayoutInfo Current) typed, LayoutInfo[] installed) =>
-        policy.Decide(Ended(typed.Keys), typed.Current.Id, installed, FocusSnapshots.TextField, AppProfile.Default);
+        policy.Decide(Ended(typed.Keys), typed.Current.Id, installed, FocusSnapshots.TextField, AppProfile.Default, contextHistory: [], ManualLayouts.None);
 
     /// <summary>A complete token that Space ended.</summary>
     private static Token Ended(Keystroke[] keys) => new(keys, BoundaryKind.Space, isIncomplete: false);

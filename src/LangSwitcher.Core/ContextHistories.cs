@@ -1,0 +1,76 @@
+using LangSwitcher.Platform.Abstractions;
+
+namespace LangSwitcher.Core;
+
+/// <summary>
+/// The context histories (CONTEXT: context history; ARCHITECTURE §6, ADR-0007, ADR-0026, ticket 025): for each focus
+/// context, the language labels of its last <see cref="Capacity"/> tokens, each with the time it was recorded; never a
+/// word. A history expires once <see cref="IdleTimeout"/> has passed since its newest label, when the user has not written
+/// in its focus context for that long: it then has no labels, and is dropped when the next label is recorded. In memory
+/// only, on the engine thread.
+/// </summary>
+internal sealed class ContextHistories
+{
+    /// <summary>How many labels a history keeps, the newest (decision of 2026-12-03).</summary>
+    internal const int Capacity = 8;
+
+    /// <summary>How long a history lasts after its newest label (ADR-0007).</summary>
+    internal static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(10);
+
+    private readonly TimeProvider _time;
+    private readonly Dictionary<FocusContextId, Queue<LanguageLabel>> _histories = [];
+
+    /// <summary>Creates the histories, empty.</summary>
+    /// <param name="time">The clock of the labels' timestamps.</param>
+    internal ContextHistories(TimeProvider time) => _time = time;
+
+    /// <summary>How many focus contexts have a history kept: an expired one is dropped when the next label is recorded.</summary>
+    internal int Count => _histories.Count;
+
+    /// <summary>
+    /// Records a language label as the newest of a focus context's history; beyond <see cref="Capacity"/>, the oldest goes.
+    /// The histories that expired are dropped first, so an expired history starts afresh.
+    /// </summary>
+    /// <param name="context">The focus context the token was typed in.</param>
+    /// <param name="language">The language: the target language of a correction, or the current language of a token vetoed as a word of it (ADR-0026).</param>
+    internal void Record(FocusContextId context, string language)
+    {
+        long now = _time.GetTimestamp();
+        foreach ((FocusContextId other, Queue<LanguageLabel> labels) in _histories)
+        {
+            if (IsExpired(labels, now))
+            {
+                _ = _histories.Remove(other);
+            }
+        }
+
+        if (!_histories.TryGetValue(context, out Queue<LanguageLabel>? history))
+        {
+            history = new Queue<LanguageLabel>(Capacity);
+            _histories.Add(context, history);
+        }
+
+        if (history.Count == Capacity)
+        {
+            _ = history.Dequeue();
+        }
+
+        history.Enqueue(new LanguageLabel(language, now));
+    }
+
+    /// <summary>The languages of a focus context's history.</summary>
+    /// <param name="context">The focus context.</param>
+    /// <returns>Its labels' languages, oldest first; none when it has no history or its history expired.</returns>
+    internal IReadOnlyList<string> LanguagesOf(FocusContextId context) =>
+        _histories.TryGetValue(context, out Queue<LanguageLabel>? history) && !IsExpired(history, _time.GetTimestamp())
+            ? [.. history.Select(label => label.Language)]
+            : [];
+
+    /// <summary>Whether a history's newest label is <see cref="IdleTimeout"/> old or older.</summary>
+    private bool IsExpired(Queue<LanguageLabel> history, long now) => _time.GetElapsedTime(history.Last().Timestamp, now) >= IdleTimeout;
+}
+
+/// <summary>A label of a context history: a language and when it was recorded; never a word (ADR-0007).</summary>
+/// <param name="Language">The BCP-47 language, e.g. <c>uk</c>.</param>
+/// <param name="Timestamp">When it was recorded, a timestamp of the histories' clock.</param>
+internal readonly record struct LanguageLabel(string Language, long Timestamp);

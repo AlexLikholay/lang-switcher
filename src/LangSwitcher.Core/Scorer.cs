@@ -11,7 +11,10 @@ namespace LangSwitcher.Core;
 /// The character model's log-probability, length-normalised: per character (Unicode scalar) and the word's end, which the
 /// model counts too, so that words of different lengths compare.
 /// </item>
-/// <item>The context prior: no source before ticket 025, so it adds nothing yet.</item>
+/// <item>
+/// The context prior (ticket 025): the share of the language's labels among those of the context history of the focus
+/// the token was typed in, from 0 to 1; 0 without a history.
+/// </item>
 /// <item>The user-lexicon boost: 1 for a word of the language's user lexicon, else 0.</item>
 /// </list>
 /// A word whose log-probability is outside the model's contract, not a finite number at most 0 (an unsmoothed −∞
@@ -27,14 +30,18 @@ internal sealed class Scorer(ScoringWeights weights, IUserStore userData)
     /// <param name="language">The word's language.</param>
     /// <param name="lexicon">The language's lexicon.</param>
     /// <param name="charModel">The language's character model.</param>
+    /// <param name="prior">The language's context prior, from 0 to 1.</param>
     /// <returns>The score: the higher, the likelier the word is what was meant; not a number for a word without one.</returns>
-    internal double Score(string word, string language, ILexicon lexicon, ICharModel charModel)
+    internal double Score(string word, string language, ILexicon lexicon, ICharModel charModel, double prior)
     {
         byte frequencyClass = lexicon.TryGetFrequency(word, out byte found) ? found : (byte)0;
         double logProb = charModel.LogProb(word);
         double logProbPerSymbol = double.IsFinite(logProb) && logProb <= 0 ? logProb / (CharactersOf(word) + 1) : double.NaN;
         double userLexiconBoost = userData.ContainsWord(language, word) ? 1 : 0;
-        return (weights.LexiconFrequency * frequencyClass) + (weights.CharModel * logProbPerSymbol) + (weights.UserLexicon * userLexiconBoost);
+        return (weights.LexiconFrequency * frequencyClass)
+            + (weights.CharModel * logProbPerSymbol)
+            + (weights.ContextPrior * prior)
+            + (weights.UserLexicon * userLexiconBoost);
     }
 
     /// <summary>The characters of a word, counted as the length rule counts them (Unicode scalars).</summary>
