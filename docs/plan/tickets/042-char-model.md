@@ -17,6 +17,7 @@ The character model section (order 5, smoothed, quantized) and `ICharModel.LogPr
 - Training from a frequency-weighted word list with word-boundary symbols; smoothing method chosen and recorded here (e.g. interpolated Kneser–Ney or Witten–Bell).
 - Quantized storage in section `0x03`; reader over the memory-mapped section.
 - `LogProb(word)` length-normalised.
+- **From 024:** the scorer normalises: it divides `ICharModel.LogProb(word)`, the natural log with the word's end and not normalised as the interface documents, by the word's characters (Unicode scalars) plus one. Keep `LogProb` unnormalised, or the score normalises twice (this ticket's "`LogProb(word)` length-normalised" read as the term of the score), and finite: a value that is not a finite number at most 0 (an unsmoothed −∞) leaves the word without a score, and nothing converts. A language without a character model has no pack for the policy: no candidate, `NoAction(NoPack)` as the current language.
 
 **Out:** sources (045); scoring weights (024/052).
 

@@ -18,7 +18,8 @@ internal enum NoActionReason
     DeadKey,
 
     /// <summary>
-    /// The current layout's language has no pack: the as-typed text cannot be ruled out as a word of it (RISKS R21).
+    /// The current layout's language has no pack (lexicon, facts and character model): the as-typed text can be neither
+    /// ruled out as a word of it (RISKS R21) nor scored (ticket 024).
     /// </summary>
     NoPack,
 
@@ -56,8 +57,21 @@ internal enum NoActionReason
     NotEligible,
 
     /// <summary>
-    /// The eligible candidates have different texts (ADR-0026): until scoring and the same-script tie-break (tickets 024,
-    /// 025), which one is meant cannot be told.
+    /// The app profile requires verification and the focus does not let the text before the caret be read (step 7,
+    /// ADR-0024, ticket 024): there were eligible candidates, but no threshold set may decide on them.
+    /// </summary>
+    VerificationRequired,
+
+    /// <summary>
+    /// The best text candidate's Evidence, its score less the as-typed text's, is below the threshold set's <c>T_act</c>
+    /// (steps 6 and 7, ADR-0005, ticket 024): the as-typed text may be what was meant.
+    /// </summary>
+    InsufficientEvidence,
+
+    /// <summary>
+    /// The best text candidate's Margin, its score less the second text candidate's, is below the threshold set's
+    /// <c>T_margin</c> (step 7, ADR-0026, ticket 024): which text is meant cannot be told. The same-script tie-break
+    /// (step 8) comes in ticket 025.
     /// </summary>
     Ambiguous,
 }

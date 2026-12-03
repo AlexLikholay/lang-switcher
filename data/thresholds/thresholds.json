@@ -1,0 +1,18 @@
+{
+  "format": 1,
+  "weights": {
+    "lexiconFrequency": 1,
+    "charModel": 1,
+    "contextPrior": 1,
+    "userLexicon": 10
+  },
+  "normal": {
+    "verified": { "act": 8, "margin": 3 },
+    "unverified": { "act": 10, "margin": 4 }
+  },
+  "strict": {
+    "verified": { "act": 10, "margin": 4 },
+    "unverified": { "act": 12, "margin": 5 }
+  },
+  "pair": { "act": 14, "margin": 6 }
+}

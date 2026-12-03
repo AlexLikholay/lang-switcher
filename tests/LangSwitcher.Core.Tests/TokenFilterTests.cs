@@ -159,6 +159,7 @@ public sealed class TokenFilterTests
     [InlineData("ghbdtn")]
     [InlineData("Ghbdtn")]
     [InlineData("GHBDTN")]
+    [InlineData("Rjn")] // Кот: Title case of 2 to 4 characters is no ALL CAPS.
     [InlineData("Ym.-Qjhr")] // Нью-Йорк: only letters next to each other count, here Title on both sides of the hyphen.
     [InlineData("O'Brien")]
     public void OtherCasePatterns_Pass(string typed) =>
@@ -178,6 +179,20 @@ public sealed class TokenFilterTests
     [InlineData("U.S.A")] // Five characters, three of them letters: the length is the core's rendered length.
     public void AllCapsOfOneOrFiveCharacters_Passes(string typed) =>
         Assert.Null(Filter(Typing.Keys(Layouts.Us, typed), Layouts.Us, Layouts.Russian));
+
+    [Theory]
+    [InlineData("HTTP", true)]
+    [InlineData("ПРИВЕТ", true)]
+    [InlineData("A-B", true)] // Letters or not: no lowercase letter, and one uppercase letter or more.
+    [InlineData("U.S.A", true)]
+    [InlineData("Привет", false)]
+    [InlineData("hTTP", false)]
+    [InlineData("привет", false)]
+    [InlineData("123", false)]
+    [InlineData("-", false)]
+    [InlineData("", false)]
+    public void AllCaps_IsNoLowercaseLetter_AndOneUppercaseLetterOrMore(string core, bool isAllCaps) =>
+        Assert.Equal(isAllCaps, TokenFilter.IsAllCaps(core));
 
     [Fact]
     public void AllCaps_IsJudgedOnTheCore_WithoutThePunctuationAroundIt()

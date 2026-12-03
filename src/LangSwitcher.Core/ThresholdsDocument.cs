@@ -1,0 +1,52 @@
+using System.Text.Json.Serialization;
+
+namespace LangSwitcher.Core;
+
+/// <summary>
+/// The JSON document of <see cref="Thresholds"/> (format 1, data/thresholds/README.md). Every member is nullable, so that
+/// a missing or null one is reported by its path.
+/// </summary>
+internal sealed class ThresholdsDocument
+{
+    public int? Format { get; init; }
+
+    public ScoringWeightsDocument? Weights { get; init; }
+
+    public ProfileModeDocument? Normal { get; init; }
+
+    public ProfileModeDocument? Strict { get; init; }
+
+    public ThresholdSetDocument? Pair { get; init; }
+}
+
+/// <summary>The <c>weights</c> of a thresholds document.</summary>
+internal sealed class ScoringWeightsDocument
+{
+    public double? LexiconFrequency { get; init; }
+
+    public double? CharModel { get; init; }
+
+    public double? ContextPrior { get; init; }
+
+    public double? UserLexicon { get; init; }
+}
+
+/// <summary>The threshold sets of a profile mode, <c>normal</c> or <c>strict</c>, in a thresholds document.</summary>
+internal sealed class ProfileModeDocument
+{
+    public ThresholdSetDocument? Verified { get; init; }
+
+    public ThresholdSetDocument? Unverified { get; init; }
+}
+
+/// <summary>A threshold set of a thresholds document.</summary>
+internal sealed class ThresholdSetDocument
+{
+    public double? Act { get; init; }
+
+    public double? Margin { get; init; }
+}
+
+/// <summary>Source-generated serialization of <see cref="ThresholdsDocument"/> (Core is trimmable and AOT-compatible, ADR-0020).</summary>
+[JsonSerializable(typeof(ThresholdsDocument))]
+internal sealed partial class ThresholdsJsonContext : JsonSerializerContext;

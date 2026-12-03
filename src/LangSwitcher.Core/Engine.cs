@@ -16,8 +16,9 @@ namespace LangSwitcher.Core;
 /// closing, switch the layout, open the gate); ticket 015 times the decision, the injection and the switch
 /// (<see cref="EngineMetric"/>); ticket 021 gives the buffer the focus, the previous token and incomplete tokens; ticket
 /// 022 puts the token filter before the veto; ticket 023 makes the hard rules of the decision policy real (length, veto,
-/// candidates, exceptions, eligibility), on the user data and the languages enabled in the settings. Scoring and the
-/// same-script tie-break come in tickets 024 and 025: until then only one eligible text converts.
+/// candidates, exceptions, eligibility), on the user data and the languages enabled in the settings; ticket 024 scores the
+/// eligible texts against the as-typed text, with the threshold set of the focus the token was typed in, under the default
+/// app profile until profiles are resolved (ticket 031). The same-script tie-break comes in ticket 025.
 /// Verification, the journal, the undo window, gate arming and fail-open handling of faults come in M2 (tickets 026,
 /// 027, 031): until then the engine publishes no arming, so the gate holds only what its host arms it for.
 /// </remarks>
@@ -34,6 +35,9 @@ public sealed class Engine
     private readonly IDiagnosticsSink _diagnostics;
     private readonly TimeProvider _time;
     private readonly TokenBuffer _buffer = new();
+
+    /// <summary>The focus the engine follows: the latest snapshot, which the token buffer applied too.</summary>
+    private FocusSnapshot _focusSnapshot;
     private readonly Channel<EngineInput> _inputs = Channel.CreateUnbounded<EngineInput>(new UnboundedChannelOptions { SingleReader = true });
     private int _started;
 
@@ -48,7 +52,8 @@ public sealed class Engine
     /// The languages enabled in the settings (BCP-47, e.g. <c>uk</c>): only their layouts are candidates. The engine keeps a
     /// copy of the set.
     /// </param>
-    /// <exception cref="ArgumentNullException">A port, the user data or the set of enabled languages is null.</exception>
+    /// <param name="thresholds">The weights of the scores and the threshold sets (ADR-0023).</param>
+    /// <exception cref="ArgumentNullException">A port, the user data, the set of enabled languages or the thresholds are null.</exception>
     public Engine(
         IKeyboardSource keyboard,
         ILayoutService layouts,
@@ -56,8 +61,9 @@ public sealed class Engine
         ITextInjector injector,
         ILexiconProvider lexicons,
         IUserStore userData,
-        IReadOnlySet<string> enabledLanguages)
-        : this(keyboard, layouts, focus, injector, lexicons, userData, enabledLanguages, NoDiagnostics.Instance, TimeProvider.System)
+        IReadOnlySet<string> enabledLanguages,
+        Thresholds thresholds)
+        : this(keyboard, layouts, focus, injector, lexicons, userData, enabledLanguages, thresholds, NoDiagnostics.Instance, TimeProvider.System)
     {
     }
 
@@ -72,9 +78,12 @@ public sealed class Engine
     /// The languages enabled in the settings (BCP-47, e.g. <c>uk</c>): only their layouts are candidates. The engine keeps a
     /// copy of the set.
     /// </param>
+    /// <param name="thresholds">The weights of the scores and the threshold sets (ADR-0023).</param>
     /// <param name="diagnostics">Where the engine's content-free durations go.</param>
     /// <param name="time">The clock the durations are measured on.</param>
-    /// <exception cref="ArgumentNullException">A port, the user data, the set of enabled languages, the sink or the clock is null.</exception>
+    /// <exception cref="ArgumentNullException">
+    /// A port, the user data, the set of enabled languages, the thresholds, the sink or the clock is null.
+    /// </exception>
     public Engine(
         IKeyboardSource keyboard,
         ILayoutService layouts,
@@ -83,6 +92,7 @@ public sealed class Engine
         ILexiconProvider lexicons,
         IUserStore userData,
         IReadOnlySet<string> enabledLanguages,
+        Thresholds thresholds,
         IDiagnosticsSink diagnostics,
         TimeProvider time)
     {
@@ -93,13 +103,14 @@ public sealed class Engine
         ArgumentNullException.ThrowIfNull(lexicons);
         ArgumentNullException.ThrowIfNull(userData);
         ArgumentNullException.ThrowIfNull(enabledLanguages);
+        ArgumentNullException.ThrowIfNull(thresholds);
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(time);
         _keyboard = keyboard;
         _layouts = layouts;
         _focus = focus;
         _injector = injector;
-        _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal));
+        _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds);
         _diagnostics = diagnostics;
         _time = time;
     }
@@ -134,7 +145,7 @@ public sealed class Engine
         _focus.Changed += OnFocusChanged;
         try
         {
-            _buffer.Apply(_focus.Current);
+            Follow(_focus.Current);
             Task loop = RunLoopAsync(cancellationToken);
             engineContext.RunUntilCompleted(loop);
             loop.GetAwaiter().GetResult();
@@ -194,7 +205,7 @@ public sealed class Engine
         switch (input)
         {
             case FocusInput { Snapshot: var snapshot }:
-                _buffer.Apply(snapshot);
+                Follow(snapshot);
                 return Task.CompletedTask;
 
             case KeyboardInput { Event: BoundaryHeld boundary }:
@@ -215,12 +226,20 @@ public sealed class Engine
         }
     }
 
+    /// <summary>Follows a focus snapshot: the token buffer applies it, and the decisions until the next one are made in it.</summary>
+    private void Follow(FocusSnapshot snapshot)
+    {
+        _focusSnapshot = snapshot;
+        _buffer.Apply(snapshot);
+    }
+
     /// <summary>
-    /// Decides on the token the held boundary ended. A correction is injected under the boundary's closing, the layout
-    /// switched, and the gate opened without the closing key (the plan re-emitted it), for the new layout if the switch was
-    /// confirmed. No action, or a plan the platform did not apply, opens the gate with the closing key: it is still the
-    /// gate's to replay, except where the plan took its place (ticket 013). The decision, the injection and the switch
-    /// are timed, each over its own span (<see cref="EngineMetric"/>, ticket 015).
+    /// Decides on the token the held boundary ended, in the focus it was typed in: a change of focus ends the token (ticket
+    /// 021). A correction is injected under the boundary's closing, the layout switched, and the gate opened without the
+    /// closing key (the plan re-emitted it), for the new layout if the switch was confirmed. No action, or a plan the
+    /// platform did not apply, opens the gate with the closing key: it is still the gate's to replay, except where the plan
+    /// took its place (ticket 013). The decision, the injection and the switch are timed, each over its own span
+    /// (<see cref="EngineMetric"/>, ticket 015).
     /// </summary>
     private async Task DecideAsync(BoundaryHeld boundary)
     {
@@ -228,7 +247,7 @@ public sealed class Engine
 
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _buffer.Apply(boundary);
-        Decision decision = _policy.Decide(_buffer.Previous, _layouts.Current, _layouts.Installed);
+        Decision decision = _policy.Decide(_buffer.Previous, _layouts.Current, _layouts.Installed, _focusSnapshot, AppProfile.Default);
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
         if (decision is Decision.Convert { Plan: var plan })

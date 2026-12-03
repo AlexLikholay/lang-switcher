@@ -273,10 +273,10 @@ public sealed class EngineTests
         var layouts = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id);
         var injector = new StubTextInjector();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus: null!, injector, Golden, new TestUserData(), TestLanguages.Enabled));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus: null!, injector, Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest));
         Assert.Throws<ArgumentNullException>(
             () => new Engine(
-                keyboard, layouts, focus: null!, injector, Golden, new TestUserData(), TestLanguages.Enabled, new RecordingDiagnostics(), TimeProvider.System));
+                keyboard, layouts, focus: null!, injector, Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), TimeProvider.System));
     }
 
     [Fact]
@@ -288,12 +288,26 @@ public sealed class EngineTests
         var injector = new StubTextInjector();
         var diagnostics = new RecordingDiagnostics();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, userData: null!, TestLanguages.Enabled));
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), enabledLanguages: null!));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, userData: null!, TestLanguages.Enabled, TestThresholds.Lowest));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), enabledLanguages: null!, TestThresholds.Lowest));
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, Golden, userData: null!, TestLanguages.Enabled, diagnostics, TimeProvider.System));
+            () => new Engine(keyboard, layouts, focus, injector, Golden, userData: null!, TestLanguages.Enabled, TestThresholds.Lowest, diagnostics, TimeProvider.System));
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), enabledLanguages: null!, diagnostics, TimeProvider.System));
+            () => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), enabledLanguages: null!, TestThresholds.Lowest, diagnostics, TimeProvider.System));
+    }
+
+    [Fact]
+    public void TheConstructors_RefuseMissingThresholds()
+    {
+        var keyboard = new ScriptedKeyboardSource([]);
+        var layouts = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id);
+        var focus = new StubFocusContextProvider(FocusSnapshots.TextField);
+        var injector = new StubTextInjector();
+
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), TestLanguages.Enabled, thresholds: null!));
+        Assert.Throws<ArgumentNullException>(
+            () => new Engine(
+                keyboard, layouts, focus, injector, Golden, new TestUserData(), TestLanguages.Enabled, thresholds: null!, new RecordingDiagnostics(), TimeProvider.System));
     }
 
     [Fact]
@@ -310,7 +324,8 @@ public sealed class EngineTests
             injector,
             Golden,
             new TestUserData(),
-            enabled);
+            enabled,
+            TestThresholds.Lowest);
         _ = enabled.Remove("ru");
 
         EngineThread.RunUntilStopped(engine);
@@ -336,7 +351,8 @@ public sealed class EngineTests
             new StubTextInjector(),
             Golden,
             new TestUserData(),
-            TestLanguages.Enabled);
+            TestLanguages.Enabled,
+            TestThresholds.Lowest);
 
     /// <summary>
     /// The stub ports of a replayed stream. The defaults are the golden setup: US and Russian installed, the current layout
@@ -371,6 +387,6 @@ public sealed class EngineTests
         /// <summary>Runs the engine on a thread of its own until the script ends.</summary>
         /// <returns>The managed id of the engine thread.</returns>
         internal int Run() =>
-            EngineThread.RunUntilStopped(new Engine(Keyboard, LayoutService, Focus, Injector, Lexicons, new TestUserData(), TestLanguages.Enabled));
+            EngineThread.RunUntilStopped(new Engine(Keyboard, LayoutService, Focus, Injector, Lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest));
     }
 }

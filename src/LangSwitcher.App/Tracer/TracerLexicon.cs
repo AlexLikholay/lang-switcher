@@ -6,8 +6,9 @@ namespace LangSwitcher.App.Tracer;
 /// <summary>
 /// Tracer-only (ticket 015; ticket 090 removes it): the hard-coded lexicon of the tracer host, at most 20 words, in place
 /// of the language packs of M3. A language without words has no pack, so the engine stays silent for its layouts. A
-/// language with words has the pack facts the token filter reads (ticket 022): its alphabet, in-word characters and
-/// script; the tracer has no character models, which the engine does not read yet.
+/// language with words has a pack: its words, the pack facts the token filter reads (ticket 022), its alphabet, in-word
+/// characters and script, and a character model that weighs no word against another (ticket 024), so that the tracer
+/// decides on its words alone.
 /// </summary>
 internal sealed class TracerLexicon : ILexiconProvider
 {
@@ -39,7 +40,7 @@ internal sealed class TracerLexicon : ILexiconProvider
     public ILanguageInfo? LanguageInfoFor(string language) => _facts.GetValueOrDefault(language);
 
     /// <inheritdoc/>
-    public ICharModel? CharModelFor(string language) => null;
+    public ICharModel? CharModelFor(string language) => _lexicons.ContainsKey(language) ? UninformativeCharModel.Instance : null;
 
     /// <summary>The pack facts of one tracer language, from its letters in lower case (CONTEXT: in-word character).</summary>
     private sealed class Facts(string language, string script, string lowercase, string inWordChars) : ILanguageInfo
@@ -52,15 +53,20 @@ internal sealed class TracerLexicon : ILexiconProvider
 
         public IReadOnlySet<char> InWordChars { get; } = inWordChars.ToFrozenSet();
 
-        /// <summary>Every tracer word has class 1 (<see cref="WordSet"/>), so every tracer word vetoes (ticket 023).</summary>
+        /// <summary>Lower than the class of every tracer word (<see cref="WordSet"/>), so every tracer word vetoes (ticket 023).</summary>
         public byte MinVetoFreq => 1;
     }
 
     /// <summary>The words of one language: exact, case-sensitive lookups without allocation (<see cref="ILexicon"/>).</summary>
     private sealed class WordSet(IEnumerable<string> words) : ILexicon
     {
-        /// <summary>Every tracer word has the same frequency class: the tracer lexicon does not weigh words.</summary>
-        private const byte FrequencyClass = 1;
+        /// <summary>
+        /// Every tracer word has the same frequency class: the tracer lexicon does not weigh words. With the character model
+        /// that weighs no word against another, a tracer word's Evidence over a text that is no word is its class: 12 is
+        /// above the act threshold of the set the tracer decides with, the committed <c>normal.unverified</c> (10 before
+        /// calibration, ticket 052), since its focus never lets the text be read (ticket 024).
+        /// </summary>
+        private const byte FrequencyClass = 12;
 
         private readonly FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> _words =
             words.ToFrozenSet(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
@@ -71,5 +77,16 @@ internal sealed class TracerLexicon : ILexiconProvider
             frequencyClass = found ? FrequencyClass : (byte)0;
             return found;
         }
+    }
+
+    /// <summary>
+    /// A character model that finds every word alike, log-probability 0 (ticket 024): it adds the same to every score, so
+    /// Evidence and Margin rest on the frequency classes alone.
+    /// </summary>
+    private sealed class UninformativeCharModel : ICharModel
+    {
+        internal static UninformativeCharModel Instance { get; } = new();
+
+        public double LogProb(ReadOnlySpan<char> word) => 0;
     }
 }

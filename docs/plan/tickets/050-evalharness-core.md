@@ -23,6 +23,7 @@
 - **From 020:** type corpora with `FakePlatform` and `KeystrokeScript.Type(text, layout)` through the committed snapshots; a run is deterministic (one thread, fake time). A script is built in memory before it plays, so build one per document or sentence; a character a layout cannot type without Caps Lock or a dead key throws.
 - **From 021:** publish a classified focus that is no password field (`FakePlatform.Focus.Publish`) before the script plays: until then the engine buffers nothing.
 - **From 023:** `NoActionReason` gives each no action its reason, in step order: count them per direction. The length rule on both cores costs recall for three-letter words with an ambiguous edge key (`это` typed `'nj`; ARCHITECTURE §5.4 step 2, decision of 2026-12-02): the report shows how much.
+- **From 024:** the policy decides with `Thresholds` (`Thresholds.Parse` of `--thresholds`), a `FocusSnapshot` and an `AppProfile`: publish a focus whose `CanReadText` matches the path the run measures (`verified` or `unverified`). New reasons to count: `VerificationRequired`, `InsufficientEvidence`; `Ambiguous` is now a low Margin.
 
 **Out:** corpora (051); calibration (052); CI gating (054).
 

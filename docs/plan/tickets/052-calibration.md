@@ -18,6 +18,7 @@ Calibrate scoring weights and every threshold set on the calibration split under
 - Deterministic output with provenance (pack SHA-256s, corpus hashes, harness version).
 - Evaluate on the gate split; report.
 - May compare SCOWL sizes (045 parameter) and `minVetoFreq` sensitivity; changes to builder defaults are separate commits.
+- **From 024:** `thresholds.json` format 1 is read strictly (`Thresholds.Parse`, `data/thresholds/README.md`): unknown members are rejected, so provenance needs format 2 and its reader in Core. Every weight and threshold positive and finite; each `unverified` threshold at least its `verified` one, each `strict` one at least the `normal` one; `pair` is not ordered against the others. The committed values are conservative guesses on a scale of frequency classes and nats per symbol. A decision does not expose its Evidence and Margin: calibration needs them per token, content-free.
 
 **Out:** CI enforcement (054).
 

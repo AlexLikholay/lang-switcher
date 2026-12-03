@@ -11,6 +11,9 @@ public interface ICharModel
     /// length-normalised (the scorer does that). Allocation-free and safe to call from any thread.
     /// </summary>
     /// <param name="word">The word.</param>
-    /// <returns>A value ≤ 0.</returns>
+    /// <returns>
+    /// A finite value ≤ 0. The scorer gives a word with any other value no score, so nothing converts (ticket 024): a
+    /// smoothed model never finds a word impossible.
+    /// </returns>
     double LogProb(ReadOnlySpan<char> word);
 }
