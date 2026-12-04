@@ -56,6 +56,7 @@ Unit tests on tiny corpora with hand-computed probabilities; AUC sanity test; be
 - **Production `IPackSectionReaders` (from 040, 041):** `PackSectionReaders` composes `LexiconSection.Read` and `CharModelSection.Read`, both over the mapped section without copying (`PackCharModelSectionTests`).
 - **Debug build:** the tests run without optimizations, where a property getter is a call; the lookup reads its arrays through fields of a `ref struct` (p99 22 µs → 11 µs in Debug).
 - **Test counts:** LanguagePacks.Tests 146 (31 new); whole run on Linux 2027 (1996 before).
+- **CI:** [run 47414576969](https://github.com/AlexLikholay/lang-switcher/actions/runs/47414576969) (push) on `b2e6267`: both jobs green (Linux 2 min, Windows 3.5 min); on `ubuntu-latest` 2027 tests in 8 projects, on `windows-latest` 2462 in 11, none failed or skipped.
 
 ## Open for later tickets
 - **043:** the character-model stage calls `CharModelBuilder.Build(words)`: `(word, weight)` pairs in any order, weights positive and finite, a word may repeat (merged in its lower-cased form); not empty, no U+0000, U+FFFF or character outside the BMP. The bytes are identical for the same input on the same runtime and OS (`Math.Log` may differ in the last bit between platforms): build the packs on one OS (046).
