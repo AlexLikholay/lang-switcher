@@ -114,7 +114,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [029](tickets/029-selection-conversion.md) | Selection conversion (Core) | M2 | cloud | S | 028 | Done |
 | [030](tickets/030-retroactive-pair.md) | Retroactive pair correction | M2 | cloud | S | 024, 026 | Done |
 | [031](tickets/031-engine-states-profiles.md) | Engine states, app profiles, password policy | M2 | cloud | M | 026 | Done |
-| [032](tickets/032-golden-suite.md) | Golden-pair regression suite | M2 | cloud | S | 025, 026, 027, 028, 030, 031 | Todo |
+| [032](tickets/032-golden-suite.md) | Golden-pair regression suite | M2 | cloud | S | 025, 026, 027, 028, 030, 031 | Done |
 | [040](tickets/040-pack-format.md) | Pack format and reader | M3 | cloud | M | 004 | Todo |
 | [041](tickets/041-lexicon-fst.md) | Lexicon FST | M3 | cloud | M | 040 | Todo |
 | [042](tickets/042-char-model.md) | Character n-gram model | M3 | cloud | M | 040 | Todo |

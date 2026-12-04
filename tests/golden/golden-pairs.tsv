@@ -1,0 +1,105 @@
+# The golden suite (ticket 032): every golden pair and forbidden case, run through the full engine on the fake
+# platform with the fixture lexicon (lexicon.tsv). Format and how to add a case: README.md.
+id	typed	layout	setup	action	expected	expected_layout	reason
+en-ru/ghbdtn	ghbdtn	00000409	-	space	привет␣	00000419	Applied
+en-ru/ghbdtn-with-ukrainian	ghbdtn	00000409	installed=00000409,00000419,00000422	space	привет␣	00000419	Applied
+en-ru/ghbdtn-enter	ghbdtn	00000409	-	enter	привет⏎	00000419	Applied
+en-ru/ghbdtn-tab	ghbdtn	00000409	-	tab	привет⇥	00000419	Applied
+en-ru/ghbdtn-slash	ghbdtn/	00000409	-	space	привет.␣	00000419	Applied
+en-ru/k.,k.	k.,k.	00000409	-	space	люблю␣	00000419	Applied
+en-ru/rjn-user-lexicon	rjn	00000409	userword=ru:кот	space	кот␣	00000419	Applied
+en-ru/ghbdtn-then-rfr	ghbdtn␣rfr	00000409	-	space	привет␣как␣	00000419	NoAction(Veto)
+en-ru/ghbdtn-unverified	ghbdtn	00000409	focus=unreadable	space	привет␣	00000419	Applied
+en-ru/ghbdtn-unknown-field-allowed	ghbdtn	00000409	focus=unknown;profile=passwordUnknown:allow	space	привет␣	00000419	Applied
+ru-en/ruddshch	руддщ	00000419	-	space	hello␣	00000409	Applied
+en-uk/ghbdsn	ghbdsn	00000409	installed=00000409,00000419,00000422	space	привіт␣	00000422	Applied
+en-uk/lzre.	lzre.	00000409	installed=00000409,00000419,00000422	space	дякую␣	00000422	Applied
+uk-en/ruddshch	руддщ	00000422	installed=00000409,00000422	space	hello␣	00000409	Applied
+ru-uk/vyn	вын	00000419	installed=00000409,00000419,00000422	space	він␣	00000422	Applied
+uk-ru/misl	місль	00000422	installed=00000409,00000419,00000422	space	мысль␣	00000419	Applied
+ru-uk/nfr-session-start	nfr	00000409	installed=00000409,00000419,00000422	space	так␣	00000409	Applied
+ru-uk/nfr-ukrainian-history	так␣{switch 00000409}nfr	00000422	installed=00000409,00000419,00000422	space	так␣так␣	00000422	Applied
+ru-uk/ghbdsn-after-switch-to-ukrainian	{switch 00000422}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привіт␣	00000422	Applied
+ru-uk/ghbdsn-after-switch-to-russian	{switch 00000419}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привыт␣	00000419	Applied
+ru-uk/ghbdsn-russian-history	привет␣{switch 00000409}ghbdsn	00000419	installed=00000409,00000419,00000422;word=ru:привыт	space	привет␣привыт␣	00000419	Applied
+ru-uk/ghbdsn-history-over-manual-layout	{switch 00000422}привіт␣{switch 00000419}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привіт␣привіт␣	00000422	Applied
+pair/yt-ele	yt␣,ele	00000409	retro=on	space	не␣буду␣	00000419	Applied
+pair/sk-ltkfnm	,sk␣ltkfnm	00000409	retro=on	space	был␣делать␣	00000419	Applied
+pair/ds-ele	ds␣,ele	00000409	retro=on	space	вы␣буду␣	00000419	Applied
+pair/off	yt␣,ele	00000409	-	space	yt␣буду␣	00000419	Applied
+pair/ds-with-ukrainian-vi	ds␣,ele	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:ві	space	ds␣буду␣	00000419	Applied
+pair/enter-between	yt⏎,ele	00000409	retro=on	space	yt⏎буду␣	00000419	Applied
+pair/two-spaces-between	yt␣␣,ele	00000409	retro=on	space	yt␣␣буду␣	00000419	Applied
+pair/click-between	yt␣{click},ele	00000409	retro=on	space	yt␣буду␣	00000419	Applied
+pair/incomplete-short-word	x␣⌫yt␣,ele	00000409	retro=on	space	xyt␣буду␣	00000419	Applied
+pair/source-word-on	on␣,ele	00000409	retro=on	space	on␣буду␣	00000419	Applied
+pair/all-caps-yt	YT␣,ele	00000409	retro=on	space	YT␣буду␣	00000419	Applied
+pair/no-target-language	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on	space	yt␣так␣	00000409	Applied
+learning/vfif-after-two-manual-conversions	vfif{manual}{switch 00000409}␣vfif{manual}{switch 00000409}␣vfif	00000409	-	space	маша␣маша␣маша␣	00000419	Applied
+undo/ghbdtn	ghbdtn	00000409	-	undo	ghbdtn␣	00000409	Undone
+undo/records-an-exception	ghbdtn␣⌫ghbdtn	00000409	-	space	ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
+undo/nfr-records-both-exceptions	nfr␣⌫nfr	00000409	installed=00000409,00000419,00000422	space	nfr␣nfr␣	00000409	NoAction(Exception)
+undo/none-after-enter	ghbdtn⏎⌫	00000409	-	none	привет	00000419	Applied
+undo/none-after-3-seconds	ghbdtn␣{wait 3000}⌫	00000409	-	none	привет	00000419	Applied
+undo/pair	yt␣,ele	00000409	retro=on	undo	yt␣,ele␣	00000409	Undone
+manual/ghbdtn	ghbdtn	00000409	-	manual	привет	00000419	ManuallyConverted
+manual/ghbdtn-back-to-the-original	ghbdtn	00000409	-	manual×2	ghbdtn	00000409	ManuallyConverted
+manual/vfif-out-of-vocabulary	vfif	00000409	-	manual	маша	00000419	ManuallyConverted
+manual/previous-token	vfif␣	00000409	-	manual	маша␣	00000419	ManuallyConverted
+manual/ruddshch	руддщ	00000419	-	manual	hello	00000409	ManuallyConverted
+manual/while-paused	ghbdtn	00000409	paused	manual	привет	00000419	ManuallyConverted
+manual/unknown-field	ghbdtn	00000409	focus=unknown	manual	привет	00000419	ManuallyConverted
+manual/password-field	ghbdtn	00000409	focus=password	manual	ghbdtn	00000409	-
+manual/excluded-application	ghbdtn	00000409	process=keepassxc.exe	manual	ghbdtn	00000409	-
+manual/then-a-boundary	ghbdtn{manual}	00000409	-	space	привет␣	00000419	NoAction(ManuallyConverted)
+selection/ghbdtn-vbh	ghbdtn␣vbh	00000409	-	selection	привет␣мир	00000419	ManuallyConverted
+selection/ruddshch-world	руддщ␣цщкдв	00000419	-	selection	hello␣world	00000409	ManuallyConverted
+selection/privit	привіт	00000409	installed=00000409,00000419,00000422	selection	ghbdsn	00000409	ManuallyConverted
+selection/hello-mir-first-press	hello␣мир	00000409	-	selection	hello␣vbh	00000409	ManuallyConverted
+selection/hello-mir	hello␣мир	00000409	-	selection×2	руддщ␣мир	00000419	ManuallyConverted
+selection/edges-stay	ghbdtn,	00000409	-	selection	привет,	00000419	ManuallyConverted
+forbidden/ns	ns	00000409	-	space	ns␣	00000409	-
+forbidden/yf	yf	00000409	-	space	yf␣	00000409	-
+forbidden/b	b	00000409	-	space	b␣	00000409	-
+forbidden/it.	it.	00000409	-	space	it.␣	00000409	NoAction(ShortWord)
+forbidden/hello	hello	00000409	-	space	hello␣	00000409	NoAction(Veto)
+forbidden/her	her	00000409	-	space	her␣	00000409	NoAction(Veto)
+forbidden/comma-the	,the	00000409	-	space	,the␣	00000409	NoAction(Veto)
+forbidden/kak-on-russian	как	00000419	-	space	как␣	00000419	NoAction(Veto)
+forbidden/tak-on-ukrainian	так	00000422	installed=00000409,00000419,00000422	space	так␣	00000422	NoAction(Veto)
+forbidden/user_id	user_id	00000409	-	space	user_id␣	00000409	NoAction(Filtered)
+forbidden/c-temp-backslash-key	C:\temp	00000409	installed=00000409,00000419,00000422	space	C:\temp␣	00000409	NoAction(Filtered)
+forbidden/c-temp-iso-key	{keys 00000422}СЖґеуьз	00000409	installed=00000409,00000419,00000422	space	C:\temp␣	00000409	NoAction(NotEligible)
+forbidden/two-scripts	приvet	test:ru-latin	installed=test:ru-latin,00000409	space	приvet␣	test:ru-latin	NoAction(Filtered)
+forbidden/camel-case	getValue	00000409	-	space	getValue␣	00000409	NoAction(Filtered)
+forbidden/all-caps-of-3	NFR	00000409	installed=00000409,00000419,00000422	space	NFR␣	00000409	NoAction(Filtered)
+forbidden/digit	ghbdtn1	00000409	-	space	ghbdtn1␣	00000409	NoAction(Filtered)
+forbidden/exception	ghbdtn	00000409	exception=00000409:ghbdtn:en>ru	space	ghbdtn␣	00000409	NoAction(Exception)
+forbidden/exception-capital	Ghbdtn	00000409	exception=00000409:ghbdtn:en>ru	space	Ghbdtn␣	00000409	NoAction(Exception)
+forbidden/russian-disabled	ghbdtn	00000409	enabled=en	space	ghbdtn␣	00000409	NoAction(NoCandidate)
+forbidden/no-other-layout	ghbdtn	00000409	installed=00000409	space	ghbdtn␣	00000409	NoAction(NoCandidate)
+forbidden/vfif-no-word	vfif	00000409	-	space	vfif␣	00000409	NoAction(NotEligible)
+forbidden/oeg-rare-word	oeg	00000409	-	space	oeg␣	00000409	NoAction(InsufficientEvidence)
+forbidden/ghbdsn-session-start	ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	ghbdsn␣	00000409	NoAction(Ambiguous)
+forbidden/ghbdsn-history-expired	так␣{switch 00000409}{wait 600000}ghbdsn	00000422	installed=00000409,00000419,00000422;word=ru:привыт	space	так␣ghbdsn␣	00000409	NoAction(Ambiguous)
+forbidden/ghbdsn-other-focus	так␣{switch 00000409}{focus other}ghbdsn	00000422	installed=00000409,00000419,00000422;word=ru:привыт	space	так␣ghbdsn␣	00000409	NoAction(Ambiguous)
+forbidden/verification-required	ghbdtn	00000409	focus=unreadable;process=cmd.exe	space	ghbdtn␣	00000409	NoAction(VerificationRequired)
+forbidden/application-corrected-it	ghbdtn	00000409	autocorrect=ghbdtn>ghbdtN	space	ghbdtN␣	00000409	NoAction(VerifyMismatch)
+forbidden/verification-unavailable	ghbdtn	00000409	verifier=unavailable	space	ghbdtn␣	00000409	NoAction(VerifyUnavailable)
+forbidden/gate-timeout	ghbdtn	00000409	focus=unreadable;slow	space	ghbdtn␣	00000409	NoAction(GateTimeout)
+forbidden/fault-while-scoring	ghbdtn	00000409	fault=scoring	space	ghbdtn␣	00000409	NoAction(InternalError)
+forbidden/paused	ghbdtn	00000409	paused	space	ghbdtn␣	00000409	-
+forbidden/paused-boundary-held	ghbdtn	00000409	paused;armed=always	space	ghbdtn␣	00000409	NoAction(NotActive)
+forbidden/password-field	ghbdtn	00000409	focus=password	space	ghbdtn␣	00000409	-
+forbidden/unknown-field	ghbdtn	00000409	focus=unknown	space	ghbdtn␣	00000409	-
+forbidden/unknown-field-boundary-held	ghbdtn	00000409	focus=unknown;armed=always	space	ghbdtn␣	00000409	NoAction(PasswordUnknown)
+forbidden/keepassxc	ghbdtn	00000409	process=keepassxc.exe	space	ghbdtn␣	00000409	-
+forbidden/1password	ghbdtn	00000409	process=1password.exe	space	ghbdtn␣	00000409	-
+forbidden/mstsc	ghbdtn	00000409	process=mstsc.exe	space	ghbdtn␣	00000409	-
+forbidden/vmconnect	ghbdtn	00000409	process=vmconnect.exe	space	ghbdtn␣	00000409	-
+forbidden/elevated-window	ghbdtn	00000409	focus=elevated	space	ghbdtn␣	00000409	-
+forbidden/unknown-layout	{keys 00000409}ghbdtn	test:not-installed	-	space	␣	test:not-installed	NoAction(UnknownLayout)
+forbidden/incomplete-token	⌫ghbdtn	00000409	surface=x	space	ghbdtn␣	00000409	NoAction(Incomplete)
+forbidden/dead-key	{keys 00000409}don't	test:en-dead-apostrophe	installed=test:en-dead-apostrophe,00000419	space	dont␣	test:en-dead-apostrophe	NoAction(DeadKey)
+forbidden/no-pack	руддщ	00000422	installed=00000409,00000422;packs=en,ru;enabled=en,ru	space	руддщ␣	00000422	NoAction(NoPack)
+forbidden/not-rendered	ghbdtn{keys 00000419}₽	00000409	-	space	ghbdtn␣	00000409	NoAction(NotRendered)

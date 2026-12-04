@@ -21,9 +21,6 @@ public sealed class DecisionPolicyTests
     /// <summary>The key left of Z on ISO keyboards: \ on US and in Russian, ґ in Ukrainian.</summary>
     private static readonly ScanCode _isoBackslash = new(0x56, IsExtended: false);
 
-    /// <summary>US's apostrophe key.</summary>
-    private static readonly ScanCode _apostrophe = new(0x28, IsExtended: false);
-
     // Conversions.
 
     [Fact]
@@ -97,13 +94,9 @@ public sealed class DecisionPolicyTests
     [Fact]
     public void ATokenWithADeadKeyOfTheCurrentLayout_IsDeadKey()
     {
-        // A layout built in the test: US with its apostrophe a dead key, as on US-International. Typed there, the token's
+        // A layout built in the tests: US with its apostrophe a dead key, as on US-International. Typed there, the token's
         // text is unknown (ADR-0003); on US the same keys are the English word don't.
-        var withADeadKey = new LayoutInfo(
-            new LayoutId("test:en-dead-apostrophe"),
-            "en",
-            new LayoutMap(Layouts.Us.Map.Entries.Select(entry =>
-                entry.Code == _apostrophe && entry.Modifiers == ModifierState.None ? entry with { IsDeadKey = true } : entry)));
+        LayoutInfo withADeadKey = Layouts.UsWithADeadApostrophe;
         LayoutInfo[] installed = [withADeadKey, Layouts.Russian];
 
         Decision decision = Decide(Policy(_golden, installed), Ended(Typing.Keys(Layouts.Us, "don't")), withADeadKey.Id, installed);

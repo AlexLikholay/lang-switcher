@@ -8,7 +8,7 @@ namespace LangSwitcher.Core.Tests.TestSupport;
 /// en, ru and uk only (ticket 022), and a character model. Every word has one frequency class, and every pack one minimum
 /// veto frequency, 1 unless the test sets them (ticket 023); a test may give single words their own class. The character
 /// model gives every word the log-probability 0, so that it tells no word from another, unless the test gives a word its
-/// own; a test may leave a pack without its character model (ticket 024). Records the thread of every lexicon request.
+/// own or a log-probability per character for every other word (ticket 032); a test may leave a pack without its character model (ticket 024). Records the thread of every lexicon request.
 /// </summary>
 internal sealed class TestLexicons : ILexiconProvider
 {
@@ -33,6 +33,12 @@ internal sealed class TestLexicons : ILexiconProvider
     /// default, throws none.
     /// </summary>
     internal int FaultsWhileScoring { get; set; }
+
+    /// <summary>
+    /// The character model's log-probability per character and word end of every word without a log-probability of its
+    /// own (ticket 032); 0, the default, makes the model tell no such word from another.
+    /// </summary>
+    internal double UnlistedPerSymbol { get; init; }
 
     /// <summary>The frequency class of every word without a class of its own (ticket 023).</summary>
     internal byte FrequencyClass { get; init; } = 1;
@@ -85,7 +91,7 @@ internal sealed class TestLexicons : ILexiconProvider
         _lexicons.ContainsKey(language) && !_withoutCharModel.Contains(language)
             ? new CharModel(word => FaultsWhileScoring > 0 && FaultsWhileScoring-- > 0
                 ? throw new InvalidOperationException("A fault while scoring (test).")
-                : _logProbs.GetValueOrDefault((language, word)))
+                : _logProbs.TryGetValue((language, word), out double logProb) ? logProb : UnlistedPerSymbol * (word.Length + 1))
             : null;
 
     private byte ClassOf(string language, string word) => _classes.TryGetValue((language, word), out byte frequencyClass) ? frequencyClass : FrequencyClass;
