@@ -58,7 +58,7 @@ Replayed keystroke streams through the fake platform with scripted verifier/swit
 - [x] Acceptance criteria restated, tests listed, task list created
 - [x] Tests written first and observed failing for the right reason (against stubs that compiled: no verification, no journal entries, no arming, faults ending `Run`)
 - [x] Smallest change that makes them pass
-- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1370 tests on Linux in 8 projects; Windows in CI (below)
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1370 tests on Linux in 8 projects, 1802 on Windows in 11 (CI)
 - [x] EvalHarness gates: n/a (EvalHarness arrives in 050)
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [x] Docs updated (ARCHITECTURE §4.1, §5.1, §5.5; CONTEXT: gate arming, correction journal, content-free diagnostics, verification; tickets 027, 028, 030, 031, 032, 050, 071, 090, 092; ROADMAP board); commit message references `#026`
@@ -80,4 +80,5 @@ Replayed keystroke streams through the fake platform with scripted verifier/swit
 - **Tests:** Core.Tests 644 (`CorrectionFlowTests` 16, `CorrectionJournalTests` 6, `EngineTests` more for faults, arming and the verifier, `TokenBufferTests` 2, policy tests now assert the threshold set); App.Tests `TracerKeyboardTests`, `TracerVerifierTests`; the E2E fault case now expects the engine to go on (fail-open per input), the old "a fault ends the engine" case was replaced, as the ticket asks.
 - **Checked:** 15 mutations, each failing the tests meant for it, then reverted (no verification, no Mismatch check, Unavailable proceeding on a verified set, StrictVerified not verified, no journal entry, no history, arming of `Unknown`, no disarm, fault ending `Run`, no buffer reset, no counters, …), except `ForgetPrevious` on `Partial`: unobservable in the engine until 027/028 read the previous token; covered by `TokenBufferTests`.
 - **Known limitations** (each owned by the ticket named): the journal has no keys and no undo entries (027, 092); no platform verifier yet, so on Windows every conversion goes through `Unavailable` (071, 090); `Partial` is not simulated by the fake injector beyond the stubs.
+- **CI:** [run 47312191388](https://github.com/AlexLikholay/lang-switcher/actions/runs/47312191388) (push) on `671f15f`: both jobs green (Linux 74 s, Windows 172 s); on `ubuntu-latest` 1370 tests in 8 projects, on `windows-latest` 1802 in 11, none failed or skipped.
 - **Open for later tickets** (also noted in those tickets): 027, 028, 030, 031, 032, 050, 071, 090, 092.
