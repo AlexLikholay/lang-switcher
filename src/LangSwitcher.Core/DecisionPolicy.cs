@@ -311,6 +311,231 @@ internal sealed class DecisionPolicy(
         return [.. texts.OrderByDescending(text => text.Score).Select(text => text.Target)];
     }
 
+    /// <summary>
+    /// The texts a selection's conversion cycles through (ADR-0025, ticket 029; decisions of 2026-12-04): for each enabled
+    /// language with a pack and an installed layout, the whole selection with its words converted to that language,
+    /// best score first; a text the same as the selection is none, and identical texts are one, in the language that scores
+    /// best (the first installed of equal ones). Every automatic rule is bypassed, as for a token's manual conversion.
+    /// </summary>
+    /// <remarks>
+    /// A word (<see cref="SelectionConversion.Words"/>) converts where its source layout is known and its script is not the
+    /// target's: each letter is typed with the source layout's key and rendered in the target layout; a character between
+    /// its letters is rendered too where that key types letters in the target layout, and stays otherwise; its edges, the
+    /// white space and every other character stay. A word with a letter the target layout does not render stays whole.
+    /// The target layout of a language is the current layout where it is of that language, else the last manual layout of
+    /// its script where that is of that language, else its first installed layout. A text scores as the sum of the scores of
+    /// its converted words in its language, with that language's context prior.
+    /// </remarks>
+    /// <param name="selection">The selected text.</param>
+    /// <param name="current">The layout active before the first press.</param>
+    /// <param name="installed">The installed layouts.</param>
+    /// <param name="contextHistory">The languages of the labels of the context history of the focus, oldest first.</param>
+    /// <param name="lastManualLayouts">The last manual layout of each script, by the script's name.</param>
+    /// <returns>The texts, best first; none for a selection that does not convert (<see cref="SelectionConversion.IsConvertible"/>) or with nothing to convert.</returns>
+    internal IReadOnlyList<SelectionTarget> SelectionTargetsFor(
+        string selection,
+        LayoutInfo current,
+        IReadOnlyList<LayoutInfo> installed,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    {
+        if (!SelectionConversion.IsConvertible(selection))
+        {
+            return [];
+        }
+
+        Dictionary<LayoutId, Dictionary<char, Keystroke>> keys = installed.ToDictionary(layout => layout.Id, layout => SelectionConversion.KeysOf(layout.Map));
+        List<SourcedWord> words = [];
+        foreach (Range word in SelectionConversion.Words(selection))
+        {
+            if (SourceOf(selection.AsSpan()[word], current, installed, keys, lastManualLayouts) is { } source)
+            {
+                words.Add(source with { Range = word });
+            }
+        }
+
+        var context = new TieBreakContext(contextHistory, lastManualLayouts);
+        List<(SelectionTarget Target, double Score)> texts = [];
+        foreach (string language in installed.Select(layout => layout.Language).Distinct(StringComparer.Ordinal))
+        {
+            if (!enabledLanguages.Contains(language) || PackOf(language) is not { } pack)
+            {
+                continue;
+            }
+
+            LayoutInfo target = TargetLayoutOf(language, pack.Facts.Script, current, installed, lastManualLayouts);
+            var text = new StringBuilder(selection.Length);
+            double score = 0;
+            int copied = 0;
+            foreach (SourcedWord word in words)
+            {
+                if (word.Script == pack.Facts.Script || Converted(selection.AsSpan()[word.Range], word.Keys, target.Map) is not { } converted)
+                {
+                    continue;
+                }
+
+                (int start, int length) = word.Range.GetOffsetAndLength(selection.Length);
+                text.Append(selection, copied, start - copied).Append(converted);
+                copied = start + length;
+                score += Score(converted, language, pack, context.PriorOf(language));
+            }
+
+            string result = text.Append(selection, copied, selection.Length - copied).ToString();
+            if (result == selection)
+            {
+                continue;
+            }
+
+            int same = texts.FindIndex(existing => existing.Target.Text == result);
+            if (same < 0)
+            {
+                texts.Add((new SelectionTarget(result, target), score));
+            }
+            else if (score > texts[same].Score)
+            {
+                texts[same] = (new SelectionTarget(result, target), score);
+            }
+        }
+
+        // Stable: equal scores keep the installed order; a score that is not a number comes last.
+        return [.. texts.OrderByDescending(text => text.Score).Select(text => text.Target)];
+    }
+
+    /// <summary>
+    /// The source layout of a selection's word (CONTEXT): of the installed layouts of a language with pack facts whose
+    /// alphabet has every letter of the word, and which type every letter, the current layout, else the last manual layout
+    /// of their script, else any of them where they all type the word with the same keys. The languages must share one
+    /// script. <see langword="null"/> when the source is unknown: no such layout, or several that disagree.
+    /// </summary>
+    private SourcedWord? SourceOf(
+        ReadOnlySpan<char> word,
+        LayoutInfo current,
+        IReadOnlyList<LayoutInfo> installed,
+        Dictionary<LayoutId, Dictionary<char, Keystroke>> keys,
+        IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    {
+        string? script = null;
+        List<LayoutInfo> sources = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (lexicons.LanguageInfoFor(layout.Language) is not { } facts || !TypesEveryLetter(word, facts, keys[layout.Id]))
+            {
+                continue;
+            }
+
+            if (script is not null && script != facts.Script)
+            {
+                return null;
+            }
+
+            script = facts.Script;
+            sources.Add(layout);
+        }
+
+        if (script is null)
+        {
+            return null;
+        }
+
+        LayoutInfo? source = sources.FirstOrDefault(layout => layout.Id == current.Id)
+            ?? (lastManualLayouts.TryGetValue(script, out LayoutId manual) ? sources.FirstOrDefault(layout => layout.Id == manual) : null);
+        if (source is null)
+        {
+            Keystroke?[] first = KeysOf(word, keys[sources[0].Id]);
+            foreach (LayoutInfo other in sources)
+            {
+                if (!KeysOf(word, keys[other.Id]).SequenceEqual(first))
+                {
+                    return null;
+                }
+            }
+
+            source = sources[0];
+        }
+
+        return new SourcedWord(default, script, KeysOf(word, keys[source.Id]));
+    }
+
+    /// <summary>Whether a language's alphabet has every letter of a word, and a layout of it types each one.</summary>
+    private static bool TypesEveryLetter(ReadOnlySpan<char> word, ILanguageInfo facts, Dictionary<char, Keystroke> keys)
+    {
+        foreach (char c in word)
+        {
+            if (char.IsLetter(c) && (!facts.Alphabet.Contains(SelectionConversion.Lower(c)) || !keys.ContainsKey(c)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>The keys that type each character of a word in a layout; null for a character it does not type.</summary>
+    private static Keystroke?[] KeysOf(ReadOnlySpan<char> word, Dictionary<char, Keystroke> keys)
+    {
+        var typed = new Keystroke?[word.Length];
+        for (int i = 0; i < word.Length; i++)
+        {
+            typed[i] = keys.TryGetValue(word[i], out Keystroke key) ? key : null;
+        }
+
+        return typed;
+    }
+
+    /// <summary>
+    /// A word rendered in a target layout: each letter's key, and each other character's key where it types letters
+    /// there (else the character stays). <see langword="null"/> where the layout does not render a letter's key.
+    /// </summary>
+    private static string? Converted(ReadOnlySpan<char> word, Keystroke?[] keys, LayoutMap target)
+    {
+        var converted = new StringBuilder(word.Length);
+        for (int i = 0; i < word.Length; i++)
+        {
+            LayoutMapEntry? entry = keys[i] is { } key ? target.Lookup(key.Code, key.Modifiers) : null;
+            if (char.IsLetter(word[i]))
+            {
+                if (entry is not { IsDeadKey: false } letter)
+                {
+                    return null;
+                }
+
+                converted.Append(letter.Text);
+            }
+            else if (entry is { IsDeadKey: false } other && SelectionConversion.IsLetters(other.Text))
+            {
+                converted.Append(other.Text);
+            }
+            else
+            {
+                converted.Append(word[i]);
+            }
+        }
+
+        return converted.ToString();
+    }
+
+    /// <summary>
+    /// The layout a selection's conversion to a language switches to: the current layout where it is of that language,
+    /// else the last manual layout of the language's script where it is installed and of that language, else the first
+    /// installed layout of the language.
+    /// </summary>
+    private static LayoutInfo TargetLayoutOf(
+        string language, string script, LayoutInfo current, IReadOnlyList<LayoutInfo> installed, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    {
+        if (current.Language == language)
+        {
+            return current;
+        }
+
+        if (lastManualLayouts.TryGetValue(script, out LayoutId manual)
+            && installed.FirstOrDefault(layout => layout.Id == manual && layout.Language == language) is { } manualLayout)
+        {
+            return manualLayout;
+        }
+
+        return installed.First(layout => layout.Language == language);
+    }
+
     /// <summary>Whether the exceptions hold one for a core to a language already.</summary>
     private static bool Holds(List<UndoException> exceptions, ReadOnlySpan<Keystroke> core, string language)
     {
@@ -634,6 +859,9 @@ internal sealed class DecisionPolicy(
     /// rendered in the current layout (its as-typed core) and in the candidate layout (its word).
     /// </summary>
     private readonly record struct Candidate(LayoutInfo Layout, Pack Pack, Interpretation Reading, string Rendering, string AsTypedCore, string Word);
+
+    /// <summary>A selection's word with a known source layout: its range, its script, and the source layout's key of each character (null where it types none).</summary>
+    private sealed record SourcedWord(Range Range, string Script, Keystroke?[] Keys);
 
     /// <summary>The rendering of one or more eligible candidates (ADR-0026: text candidate).</summary>
     private sealed record TextCandidate(string Text, List<Candidate> Candidates);

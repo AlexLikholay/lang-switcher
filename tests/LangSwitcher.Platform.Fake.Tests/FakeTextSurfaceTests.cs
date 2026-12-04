@@ -45,6 +45,34 @@ public sealed class FakeTextSurfaceTests
     }
 
     [Fact]
+    public void Apply_TypesOverTheSelection()
+    {
+        var surface = new FakeTextSurface("a ghbdtn vbh b");
+        surface.Select(2, 10);
+
+        surface.Apply(new ReplacementPlan(0, "привет мир", BoundaryKind.None, targetLayout: null, string.Empty));
+
+        Assert.Equal("a привет мир b", surface.Text);
+        Assert.Equal(12, surface.Caret);
+        Assert.Equal(0, surface.SelectionLength);
+    }
+
+    [Theory]
+    [InlineData("a\r\nb", 2, "a")]
+    [InlineData("a\nb", 2, "a")]
+    [InlineData("a\rb", 2, "a")]
+    [InlineData("a\r\n", 1, "a")]
+    [InlineData("\r\nb", 2, "")]
+    public void ABackspace_DeletesALineBreak_ACarriageReturnAndLineFeedAsOne(string text, int backspaces, string expected)
+    {
+        var surface = new FakeTextSurface(text);
+
+        surface.Apply(new ReplacementPlan(backspaces, string.Empty, BoundaryKind.None, targetLayout: null, string.Empty));
+
+        Assert.Equal(expected, surface.Text);
+    }
+
+    [Fact]
     public void Apply_RejectsNull() => Assert.Throws<ArgumentNullException>(() => new FakeTextSurface().Apply(null!));
 
     [Theory]

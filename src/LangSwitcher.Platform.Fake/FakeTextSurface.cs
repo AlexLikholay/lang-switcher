@@ -10,7 +10,8 @@ namespace LangSwitcher.Platform.Fake;
 /// <remarks>
 /// What a key does: a printable key types its layout-map entry (nothing without one, or for a dead key: the surface
 /// does not compose dead keys, and no committed snapshot has one); Space, Enter and Tab type a space, a line feed and a
-/// tab; Backspace and Delete delete the selection, or the UTF-16 unit before or after the caret. Typed text replaces the
+/// tab; Backspace and Delete delete the selection, or the UTF-16 unit before or after the caret (Backspace: a line break of
+/// a carriage return and a line feed as one). Typed text replaces the
 /// selection. Key-ups, modifier keys, shortcuts (Ctrl, Alt or Win held) and every other key type nothing and leave the
 /// caret where it is: navigation keys are not modelled. Not thread-safe: the fake platform runs on one thread at a time
 /// (ticket 020).
@@ -146,8 +147,10 @@ public sealed class FakeTextSurface
         }
         else if (_selectionStart > 0)
         {
-            _text = _text.Remove(_selectionStart - 1, 1);
-            _selectionStart--;
+            // A line break of a carriage return and a line feed goes with one press, as in a Windows edit control (ticket 029).
+            int length = _selectionStart > 1 && _text[_selectionStart - 2] == '\r' && _text[_selectionStart - 1] == '\n' ? 2 : 1;
+            _text = _text.Remove(_selectionStart - length, length);
+            _selectionStart -= length;
         }
 
         Corrected();

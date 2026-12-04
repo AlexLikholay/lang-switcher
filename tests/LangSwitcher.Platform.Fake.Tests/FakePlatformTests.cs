@@ -36,5 +36,16 @@ public sealed class FakePlatformTests
     {
         Assert.Throws<ArgumentNullException>(() => new FakePlatform(null!, Snapshots.Us.Id, new KeystrokeScript()));
         Assert.Throws<ArgumentNullException>(() => new FakePlatform([Snapshots.Us], Snapshots.Us.Id, null!));
+        Assert.Throws<ArgumentNullException>(() => new FakePlatform([Snapshots.Us], Snapshots.Us.Id, new KeystrokeScript(), text: null!));
+    }
+
+    [Fact]
+    public async Task TheSurface_MayHoldAText_AtFirst_WithTheCaretAtItsEnd()
+    {
+        var platform = new FakePlatform([Snapshots.Us], Snapshots.Us.Id, new KeystrokeScript().Type("!", Snapshots.Us), "a\r\nb");
+
+        _ = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.Equal("a\r\nb!", platform.Surface.Text);
     }
 }
