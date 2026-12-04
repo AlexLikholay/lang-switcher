@@ -22,5 +22,13 @@ internal abstract record Decision
     /// are of several languages, which the same-script tie-break did not tell apart.
     /// </param>
     /// <param name="Plan">What the injector does; holds typed content, never logged.</param>
-    internal sealed record Convert(string? TargetLanguage, ReplacementPlan Plan) : Decision;
+    /// <param name="ThresholdSet">
+    /// The threshold set that decided (ARCHITECTURE §5.4 step 7): where verification cannot tell, only an unverified set's
+    /// conversion goes on (§5.5 step 2, ticket 026).
+    /// </param>
+    internal sealed record Convert(string? TargetLanguage, ReplacementPlan Plan, ThresholdSetId ThresholdSet) : Decision
+    {
+        /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>
+        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.StrictVerified;
+    }
 }

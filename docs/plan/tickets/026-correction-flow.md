@@ -5,7 +5,7 @@
 | Milestone | M2 — Core on the fake platform + golden pairs |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 020, 024, 025 |
 | Blocks | 027, 028, 030, 031, 032, 090 |
 
@@ -43,23 +43,41 @@ ARCHITECTURE §4.1, §5, §5.5; ADR-0004, ADR-0008, ADR-0009, ADR-0016, ADR-0021
 `Core` (correction orchestrator, journal), `Core.Tests` on `Platform.Fake`.
 
 ## Acceptance criteria
-- [ ] Golden E2E on the fake platform: `ghbdtn␣` → surface `привет␣`, layout ru; `rfr` typed during the hold is rendered under ru (`как`).
-- [ ] Verifier `Mismatch` (surface autocorrected) → surface unchanged, `VerifyMismatch`.
-- [ ] Verifier `Unavailable`: decision on the `verified` set → abort; on the `unverified` set → proceeds.
-- [ ] Switch timeout → text corrected, held keys replayed after the timeout, diagnostic counted.
-- [ ] Watchdog before injection → `GateTimeout`, surface shows only the user's own keys.
-- [ ] Fault injection in scoring → gate opened, typing preserved, engine processes the next token.
-- [ ] Journal keeps exactly the last 20 corrections; no persistence API exists.
+- [x] Golden E2E on the fake platform: `ghbdtn␣` → surface `привет␣`, layout ru; `rfr` typed during the hold is rendered under ru (`как`). `CorrectionFlowTests.GhbdtnAndSpace_BecomesPrivetAndSpace_AndRfrTypedDuringTheHold_IsRenderedUnderRussian` (the surface reads `привет как `, the journal holds the correction, no manual arming).
+- [x] Verifier `Mismatch` (surface autocorrected) → surface unchanged, `VerifyMismatch`. `CorrectionFlowTests.WhenTheApplicationCorrectedTheTextItself_VerificationMismatches_AndTheTextIsLeftAsItIs`, `AMismatchedCorrection_RecordsNoLanguageInTheContextHistory`, `AMismatch_AbortsAConversionOnTheUnverifiedSet_Too`, `WhenTheWatchdogOpenedTheGateBeforeVerification_VerificationMismatches`.
+- [x] Verifier `Unavailable`: decision on the `verified` set → abort; on the `unverified` set → proceeds. `CorrectionFlowTests.WhereVerificationCannotTell_AConversionOnTheVerifiedSet_IsAborted` (no text access; an answer after 31 ms), `WhereVerificationCannotTell_AConversionOnTheUnverifiedSet_GoesOn`, `WhereTheFocusCannotReadItsText_TheVerifierIsNotAsked_AndTheUnverifiedSetsConversionGoesOn`; `DecisionPolicyTests.AConversionNeedsVerification_WhereAVerifiedSetDecided`; `EngineTests.TheVerifier_IsAskedForTheAsTypedText_Within30Ms`.
+- [x] Switch timeout → text corrected, held keys replayed after the timeout, diagnostic counted. `CorrectionFlowTests.WhenTheSwitchIsNotConfirmed_TheTextStaysCorrected_AndTheHeldKeysAreReplayedAfterTheTimeout` (`CorrectionOutcome.SwitchUnconfirmed`).
+- [x] Watchdog before injection → `GateTimeout`, surface shows only the user's own keys. `CorrectionFlowTests.WhenTheWatchdogOpenedTheGateBeforeTheInjection_NothingIsInjected_GateTimeout`.
+- [x] Fault injection in scoring → gate opened, typing preserved, engine processes the next token. `CorrectionFlowTests.AFaultWhileScoring_OpensTheGate_KeepsTheTyping_AndTheEngineGoesOn` (`InternalError` counted, the token after the fault is incomplete); `EngineTests.AFaultOfTheInjector_…`, `AFaultOfTheLayoutSwitch_…`, `AFaultOfTheKeyboardSource_StillEndsTheRun_AndTheGateIsDisarmed`; E2E `TracerHostTests.WhenADecisionFaults_TheEngineOpensTheGate_AndGoesOn_AndNoKeyStaysDown` (Windows, CI).
+- [x] Journal keeps exactly the last 20 corrections; no persistence API exists. `CorrectionFlowTests.TheJournal_KeepsExactlyTheLast20Corrections`; `CorrectionJournalTests` (6, among them `TheJournal_HasNoPersistenceApi`: no members beyond `Record`/`Entries`/`Capacity`, no serialization attributes, no `System.IO` types; `AnEntry_ShowsNoTextWhenItIsPrinted`).
 
 ## Test plan
 Replayed keystroke streams through the fake platform with scripted verifier/switch/watchdog outcomes; golden pairs above.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#026`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (against stubs that compiled: no verification, no journal entries, no arming, faults ending `Run`)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1370 tests on Linux in 8 projects; Windows in CI (below)
+- [x] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §4.1, §5.1, §5.5; CONTEXT: gate arming, correction journal, content-free diagnostics, verification; tickets 027, 028, 030, 031, 032, 050, 071, 090, 092; ROADMAP board); commit message references `#026`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-04)
+- **Decisions (user, 2026-12-04)**, asked before the tests were written:
+  - *Arming* only for a classified focus whose password status is `NotPassword`; `Unknown` is not armed (ADR-0024's safer reading; 031's profiles may allow it).
+  - *No verifier call* where the focus snapshot cannot read its text (`CanReadText = false`): the result is `Unavailable` at once.
+  - *A watchdog that fired during verification* is treated as a fault of the correction: nothing is written (the boundary was replayed, so verification mismatches; on an unreadable focus the injection gives `GateTimeout`).
+  - *Fail-open also resets the token buffer*: the token after a fault is incomplete, so no decision is made on text whose start the engine may have lost.
+- **Read from the docs, not decided anew:** `Unavailable` on a verified set aborts with a reason of its own (`VerifyUnavailable`), as the ticket names only `VerifyMismatch`; `Decision.Convert` carries the `ThresholdSetId` that decided (024's note); only an applied correction records history and journal (025's note); `NotInserted` and `Partial` are outcomes, counted as `CorrectionOutcome`, not no-action reasons.
+- **Design** (Core internal unless said):
+  - `NoActionReason` gains `VerifyMismatch`, `VerifyUnavailable`, `GateTimeout`, `InternalError`; `EngineMetric.Verification`; `CorrectionOutcome` (`Applied`, `NotInserted`, `Partial`, `SwitchUnconfirmed`).
+  - `Decision.Convert(TargetLanguage, Plan, ThresholdSet)` with `NeedsVerification`; `DecisionPolicy` takes an `IDiagnosticsSink` and counts the token filter's `TokenFilterReason` of each blocked candidate.
+  - `CorrectionJournal` (capacity 20, oldest first, a copy on read, memory only) of `CorrectionJournalEntry` records whose `ToString` shows lengths only.
+  - `Engine` takes an `ITextVerifier` (both constructors; null refused): `ConvertAsync` verifies (30 ms), injects, switches, records history and journal, opens the gate; `PublishArming` from each followed focus snapshot, on change; disarms when `Run` ends; per-input fail-open (`FailOpen`). `TokenBuffer.ForgetPrevious` (after `Partial`) and `ResetAfterFault`.
+  - Tracer host: `TracerVerifier` (always `Unavailable`) and `TracerKeyboard` (records the engine's arming for `IsArmed`); the host no longer arms the gate itself.
+- **Tests:** Core.Tests 644 (`CorrectionFlowTests` 16, `CorrectionJournalTests` 6, `EngineTests` more for faults, arming and the verifier, `TokenBufferTests` 2, policy tests now assert the threshold set); App.Tests `TracerKeyboardTests`, `TracerVerifierTests`; the E2E fault case now expects the engine to go on (fail-open per input), the old "a fault ends the engine" case was replaced, as the ticket asks.
+- **Checked:** 15 mutations, each failing the tests meant for it, then reverted (no verification, no Mismatch check, Unavailable proceeding on a verified set, StrictVerified not verified, no journal entry, no history, arming of `Unknown`, no disarm, fault ending `Run`, no buffer reset, no counters, …), except `ForgetPrevious` on `Partial`: unobservable in the engine until 027/028 read the previous token; covered by `TokenBufferTests`.
+- **Known limitations** (each owned by the ticket named): the journal has no keys and no undo entries (027, 092); no platform verifier yet, so on Windows every conversion goes through `Unavailable` (071, 090); `Partial` is not simulated by the fake injector beyond the stubs.
+- **Open for later tickets** (also noted in those tickets): 027, 028, 030, 031, 032, 050, 071, 090, 092.

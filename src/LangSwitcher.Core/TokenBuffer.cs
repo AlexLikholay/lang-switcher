@@ -88,6 +88,18 @@ internal sealed class TokenBuffer
         }
     }
 
+    /// <summary>
+    /// The platform inserted part of a plan (ticket 026): the text before the caret is unknown, so the previous token no
+    /// longer stands for text one boundary away.
+    /// </summary>
+    internal void ForgetPrevious() => ClearPrevious();
+
+    /// <summary>
+    /// A fault while the engine handled an input (ticket 026): the buffer may not reflect the text, so it drops what it
+    /// holds and the token after the fault is incomplete (decision of 2026-12-04).
+    /// </summary>
+    internal void ResetAfterFault() => Reset(incomplete: true);
+
     private void Apply(Keystroke keystroke)
     {
         if (keystroke.Direction == KeyDirection.Up || keystroke.Kind.IsModifier())

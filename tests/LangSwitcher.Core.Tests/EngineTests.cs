@@ -81,6 +81,7 @@ public sealed class EngineTests
     [Theory]
     [InlineData(InjectionStatus.Applied, true)]
     [InlineData(InjectionStatus.NotInserted, false)]
+    [InlineData(InjectionStatus.Partial, false)]
     public void ACorrection_RecordsItsTargetLanguage_OnlyWhereThePlatformAppliedIt(InjectionStatus status, bool recorded)
     {
         // lzre. becomes дякую, a Ukrainian word only; the switch to Ukrainian is not confirmed, so US stays. ghbdsn then
@@ -141,6 +142,140 @@ public sealed class EngineTests
                 new GateRelease(new GateEpoch(2), ReplayClosingKey: true, Layout: null),
             ],
             rig.Keyboard.Releases);
+    }
+
+    [Fact]
+    public void APartlyInsertedPlan_KeepsTheLayout_RecordsNothing_AndOpensTheGateWithTheClosingKey()
+    {
+        // The text before the caret is unknown: no switch, no journal entry; the gate does not replay a closing key a plan
+        // reached the target in place of (ticket 013), so the engine opens it as for no action.
+        var rig = new Rig([.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1)], Layouts.Us)
+        {
+            Injector = new StubTextInjector { Status = InjectionStatus.Partial },
+        };
+
+        rig.Run();
+
+        Assert.Empty(rig.LayoutService.Switches);
+        Assert.Equal([new GateRelease(new GateEpoch(1), ReplayClosingKey: true, Layout: null)], rig.Keyboard.Releases);
+        Assert.Equal(1, rig.Diagnostics.CountOf(CorrectionOutcome.Partial));
+        Assert.Equal(0, rig.Diagnostics.CountOf(CorrectionOutcome.Applied));
+        Assert.Empty(rig.Engine!.Journal.Entries);
+    }
+
+    [Fact]
+    public void AFaultOfTheInjector_OpensTheGateWithTheClosingKey_AndTheEngineGoesOn()
+    {
+        bool failed = false;
+        var rig = new Rig(
+            [
+                .. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1),
+                .. Typing.Stream(Layouts.Us, "hello"), Typing.Held(KeyKind.Space, 2),
+            ],
+            Layouts.Us)
+        {
+            Injector = new StubTextInjector
+            {
+                WhileApplying = () =>
+                {
+                    if (!failed)
+                    {
+                        failed = true;
+                        throw new InvalidOperationException("The injector failed (test).");
+                    }
+                },
+            },
+        };
+
+        rig.Run();
+
+        Assert.Equal(
+            [new GateRelease(new GateEpoch(1), ReplayClosingKey: true, Layout: null), new GateRelease(new GateEpoch(2), ReplayClosingKey: true, Layout: null)],
+            rig.Keyboard.Releases);
+        Assert.Equal(1, rig.Diagnostics.CountOf(NoActionReason.InternalError));
+        Assert.Equal(1, rig.Diagnostics.CountOf(NoActionReason.Incomplete));
+        Assert.Empty(rig.Engine!.Journal.Entries);
+    }
+
+    [Fact]
+    public void AFaultOfTheLayoutSwitch_OpensTheGate_AndTheEngineGoesOn()
+    {
+        // The plan reached the target already, so the gate replays no closing key, whatever the opening says (ticket 013).
+        var rig = new Rig(
+            [.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1), .. Typing.Stream(Layouts.Us, "rfr")],
+            Layouts.Us)
+        {
+            LayoutService = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id)
+            {
+                WhileSwitching = () => throw new InvalidOperationException("The switch failed (test)."),
+            },
+        };
+
+        rig.Run();
+
+        Assert.Equal([new GateRelease(new GateEpoch(1), ReplayClosingKey: true, Layout: null)], rig.Keyboard.Releases);
+        Assert.Equal(1, rig.Diagnostics.CountOf(NoActionReason.InternalError));
+    }
+
+    [Fact]
+    public void TheEngine_PublishesItsArming_AndDisarmsTheGateWhenItStops()
+    {
+        var rig = new Rig(Typing.Stream(Layouts.Us, "ghbdtn"), Layouts.Us);
+
+        int engineThread = rig.Run();
+
+        Assert.Equal(
+            [(new GateArming(IsArmed: true, IsUndoPending: false), engineThread), (default(GateArming), engineThread)],
+            rig.Keyboard.Armings);
+    }
+
+    [Theory]
+    [MemberData(nameof(FociThatAreNotArmed))]
+    public void TheEngine_DoesNotArmTheGate_UnlessTheFocusIsAClassifiedFieldThatIsNoPasswordField(FocusSnapshot focus)
+    {
+        var rig = new Rig(Typing.Stream(Layouts.Us, "ghbdtn"), Layouts.Us) { Focus = new StubFocusContextProvider(focus) };
+
+        rig.Run();
+
+        Assert.Equal([default, default], rig.Keyboard.Armings.Select(arming => arming.Arming));
+    }
+
+    public static TheoryData<FocusSnapshot> FociThatAreNotArmed => new(default, FocusSnapshots.PasswordField, FocusSnapshots.UnknownField);
+
+    [Fact]
+    public void AFaultOfTheKeyboardSource_StillEndsTheRun_AndTheGateIsDisarmed()
+    {
+        var fault = new InvalidOperationException("The keyboard source failed.");
+        var keyboard = new ScriptedKeyboardSource(Typing.Stream(Layouts.Us, "ghbdtn")) { FailsAfterTheScript = fault };
+
+        EngineThread thread = EngineThread.Start(EngineOn(keyboard), TestContext.Current.CancellationToken);
+
+        Assert.Same(fault, Assert.Throws<InvalidOperationException>(thread.Join));
+        Assert.Equal(default, keyboard.Armings.Last().Arming);
+    }
+
+    [Fact]
+    public void TheConstructors_RefuseAMissingVerifier()
+    {
+        var keyboard = new ScriptedKeyboardSource([]);
+        var layouts = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id);
+        var focus = new StubFocusContextProvider(FocusSnapshots.TextField);
+        var injector = new StubTextInjector();
+
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, verifier: null!, Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest));
+        Assert.Throws<ArgumentNullException>(
+            () => new Engine(
+                keyboard, layouts, focus, injector, verifier: null!, Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), TimeProvider.System));
+    }
+
+    [Fact]
+    public void TheVerifier_IsAskedForTheAsTypedText_Within30Ms()
+    {
+        var rig = new Rig([.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1)], Layouts.Us);
+
+        rig.Run();
+
+        Assert.Equal([("ghbdtn", TimeSpan.FromMilliseconds(30))], rig.Verifier.Requests);
     }
 
     [Fact]
@@ -302,10 +437,10 @@ public sealed class EngineTests
         var layouts = new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id);
         var injector = new StubTextInjector();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus: null!, injector, Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus: null!, injector, new StubTextVerifier(), Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest));
         Assert.Throws<ArgumentNullException>(
             () => new Engine(
-                keyboard, layouts, focus: null!, injector, Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), TimeProvider.System));
+                keyboard, layouts, focus: null!, injector, new StubTextVerifier(), Golden, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), TimeProvider.System));
     }
 
     [Fact]
@@ -317,12 +452,12 @@ public sealed class EngineTests
         var injector = new StubTextInjector();
         var diagnostics = new RecordingDiagnostics();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, userData: null!, TestLanguages.Enabled, TestThresholds.Lowest));
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), enabledLanguages: null!, TestThresholds.Lowest));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), Golden, userData: null!, TestLanguages.Enabled, TestThresholds.Lowest));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), Golden, new TestUserData(), enabledLanguages: null!, TestThresholds.Lowest));
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, Golden, userData: null!, TestLanguages.Enabled, TestThresholds.Lowest, diagnostics, TimeProvider.System));
+            () => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), Golden, userData: null!, TestLanguages.Enabled, TestThresholds.Lowest, diagnostics, TimeProvider.System));
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), enabledLanguages: null!, TestThresholds.Lowest, diagnostics, TimeProvider.System));
+            () => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), Golden, new TestUserData(), enabledLanguages: null!, TestThresholds.Lowest, diagnostics, TimeProvider.System));
     }
 
     [Fact]
@@ -333,10 +468,10 @@ public sealed class EngineTests
         var focus = new StubFocusContextProvider(FocusSnapshots.TextField);
         var injector = new StubTextInjector();
 
-        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, Golden, new TestUserData(), TestLanguages.Enabled, thresholds: null!));
+        Assert.Throws<ArgumentNullException>(() => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), Golden, new TestUserData(), TestLanguages.Enabled, thresholds: null!));
         Assert.Throws<ArgumentNullException>(
             () => new Engine(
-                keyboard, layouts, focus, injector, Golden, new TestUserData(), TestLanguages.Enabled, thresholds: null!, new RecordingDiagnostics(), TimeProvider.System));
+                keyboard, layouts, focus, injector, new StubTextVerifier(), Golden, new TestUserData(), TestLanguages.Enabled, thresholds: null!, new RecordingDiagnostics(), TimeProvider.System));
     }
 
     [Fact]
@@ -351,6 +486,7 @@ public sealed class EngineTests
             new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id),
             new StubFocusContextProvider(FocusSnapshots.TextField),
             injector,
+            new StubTextVerifier(),
             Golden,
             new TestUserData(),
             enabled,
@@ -378,6 +514,7 @@ public sealed class EngineTests
             new StubLayoutService([Layouts.Us, Layouts.Russian], Layouts.Us.Id),
             new StubFocusContextProvider(FocusSnapshots.TextField),
             new StubTextInjector(),
+            new StubTextVerifier(),
             Golden,
             new TestUserData(),
             TestLanguages.Enabled,
@@ -411,11 +548,23 @@ public sealed class EngineTests
 
         internal StubTextInjector Injector { get; init; } = new();
 
+        internal StubTextVerifier Verifier { get; init; } = new();
+
         internal TestLexicons Lexicons { get; init; } = Golden;
 
         /// <summary>Runs the engine on a thread of its own until the script ends.</summary>
         /// <returns>The managed id of the engine thread.</returns>
-        internal int Run() =>
-            EngineThread.RunUntilStopped(new Engine(Keyboard, LayoutService, Focus, Injector, Lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest));
+        internal int Run()
+        {
+            Engine = new Engine(
+                Keyboard, LayoutService, Focus, Injector, Verifier, Lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, Diagnostics, TimeProvider.System);
+            return EngineThread.RunUntilStopped(Engine);
+        }
+
+        /// <summary>What the engine counted and timed.</summary>
+        internal RecordingDiagnostics Diagnostics { get; } = new();
+
+        /// <summary>The engine of the last run.</summary>
+        internal Engine? Engine { get; private set; }
     }
 }

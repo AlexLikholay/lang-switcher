@@ -57,8 +57,25 @@ namespace LangSwitcher.Core;
 /// <param name="userData">The user's own data: user lexicon and exceptions.</param>
 /// <param name="enabledLanguages">The languages enabled in the settings: only their layouts are candidates.</param>
 /// <param name="thresholds">The weights of the scores and the threshold sets.</param>
-internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userData, IReadOnlySet<string> enabledLanguages, Thresholds thresholds)
+/// <param name="diagnostics">
+/// Where the token filter's reason for each candidate it blocks is counted, content-free (<see cref="TokenFilterReason"/>,
+/// ticket 026).
+/// </param>
+internal sealed class DecisionPolicy(
+    ILexiconProvider lexicons, IUserStore userData, IReadOnlySet<string> enabledLanguages, Thresholds thresholds, IDiagnosticsSink diagnostics)
 {
+    /// <summary>Creates the policy; it counts nothing.</summary>
+    /// <param name="lexicons">The packs of the languages that have one: lexicons, facts and character models.</param>
+    /// <param name="userData">The user's own data: user lexicon and exceptions.</param>
+    /// <param name="enabledLanguages">The languages enabled in the settings: only their layouts are candidates.</param>
+    /// <param name="thresholds">The weights of the scores and the threshold sets.</param>
+    internal DecisionPolicy(ILexiconProvider lexicons, IUserStore userData, IReadOnlySet<string> enabledLanguages, Thresholds thresholds)
+        : this(lexicons, userData, enabledLanguages, thresholds, NoDiagnostics.Instance)
+    {
+    }
+
+    private readonly IDiagnosticsSink _diagnostics = diagnostics;
+
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
 
@@ -136,8 +153,9 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
             }
 
             anyCandidate = true;
-            if (filter.Judge(layout.Map, candidate.Pack.Facts) is not null)
+            if (filter.Judge(layout.Map, candidate.Pack.Facts) is { } blocked)
             {
+                _diagnostics.Count(blocked);
                 continue;
             }
 
@@ -188,7 +206,7 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
         }
 
         var context = new TieBreakContext(contextHistory, lastManualLayouts);
-        return Choose(texts, ScoreOfAsTyped(asTypedCore, source, texts, context), _thresholds[set], context, asTyped, token.Boundary);
+        return Choose(texts, ScoreOfAsTyped(asTypedCore, source, texts, context), set, context, asTyped, token.Boundary);
     }
 
     private static Decision.NoAction NoAction(NoActionReason reason) => new(reason);
@@ -230,8 +248,9 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
     /// <c>T_act</c> itself and score at least <c>T_margin</c> over every text but the one it tied with. The comparisons
     /// are written so that a score that is not a number fails them, and a Margin that is not a number is no tie to break.
     /// </summary>
-    private Decision Choose(List<TextCandidate> texts, double asTypedScore, ThresholdSet set, TieBreakContext context, string asTyped, BoundaryKind boundary)
+    private Decision Choose(List<TextCandidate> texts, double asTypedScore, ThresholdSetId setId, TieBreakContext context, string asTyped, BoundaryKind boundary)
     {
+        ThresholdSet set = _thresholds[setId];
         double[] scores = [.. texts.Select(text => ScoreOf(text, context))];
         int best = IndexOfBest(scores);
         if (!(scores[best] - asTypedScore >= set.Act))
@@ -242,7 +261,7 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
         double margin = MarginOf(scores, best, besides: best);
         if (margin >= set.Margin)
         {
-            return ConvertTo(texts[best], context, asTyped, boundary);
+            return ConvertTo(texts[best], context, asTyped, boundary, setId);
         }
 
         if (double.IsNaN(margin))
@@ -263,7 +282,7 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
         }
 
         return MarginOf(scores, picked, besides: tiedWith) >= set.Margin
-            ? ConvertTo(texts[picked], context, asTyped, boundary)
+            ? ConvertTo(texts[picked], context, asTyped, boundary, setId)
             : NoAction(NoActionReason.Ambiguous);
     }
 
@@ -355,7 +374,7 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
     /// context history, if one has more, and of those the last manual layout of its script, if it is one of them. The
     /// decision names the language converted to where the layouts left share one.
     /// </summary>
-    private static Decision.Convert ConvertTo(TextCandidate text, TieBreakContext context, string asTyped, BoundaryKind boundary)
+    private static Decision.Convert ConvertTo(TextCandidate text, TieBreakContext context, string asTyped, BoundaryKind boundary, ThresholdSetId set)
     {
         List<Candidate> layouts = text.Candidates;
         if (context.PreferredAmong(layouts) is { } language)
@@ -371,7 +390,8 @@ internal sealed class DecisionPolicy(ILexiconProvider lexicons, IUserStore userD
         string targetLanguage = layouts[0].Layout.Language;
         return new Decision.Convert(
             layouts.TrueForAll(candidate => candidate.Layout.Language == targetLanguage) ? targetLanguage : null,
-            new ReplacementPlan(asTyped.Length, text.Text, boundary, layouts is [var only] ? only.Layout.Id : null, expectedText: asTyped));
+            new ReplacementPlan(asTyped.Length, text.Text, boundary, layouts is [var only] ? only.Layout.Id : null, expectedText: asTyped),
+            set);
     }
 
     /// <summary>
