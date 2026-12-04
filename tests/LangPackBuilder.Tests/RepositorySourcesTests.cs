@@ -19,7 +19,7 @@ public sealed class RepositorySourcesTests
         foreach (string path in Directory.EnumerateFiles(_directory, "*.json"))
         {
             SourceManifest manifest = SourceManifest.Parse(File.ReadAllText(path), path);
-            Assert.Empty(SourceAdapters.Generic.Problems(manifest, path));
+            Assert.Empty(SourceAdapters.Default.Problems(manifest, path));
         }
     }
 

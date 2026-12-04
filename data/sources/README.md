@@ -33,8 +33,10 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
 - `script`, `alphabet`, `inWordChars`, `minVetoFreq` go into the pack's manifest as they are (ARCHITECTURE §7.1).
 - `sources[]`, in this order, become the pack manifest's licence ledger: `sources[]` (name, version, licence,
   attribution) and `licenses[]` (the distinct SPDX ids). Source names are unique within a file.
-- `adapter` names the source adapter that reads the downloaded file: `word-list` (one form per line) and
-  `frequency-list` (a form and its count per line) now; source-specific adapters come with tickets 044 and 045.
+- `adapter` names the source adapter that reads the downloaded file: `word-list` (one form per line),
+  `frequency-list` (a form and its count per line), `hunspell` (ticket 044: an archive, `.zip` or `.oxt`, holding one
+  Hunspell dictionary, a `.aff` and the `.dic` of the same name, expanded into its word forms); the other
+  source-specific adapters come with ticket 045.
 
 ## Licence policy (ADR-0018)
 
@@ -64,3 +66,6 @@ redirects, so a release asset's redirect host must be reachable too):
 - `raw.githubusercontent.com`: OpenSubtitles frequency lists (hermitdave/FrequencyWords)
 - `opencorpora.org`: the OpenCorpora dictionary
 - the Lebedev Hunspell dictionary's host: to be chosen by 045 (it must serve HTTPS; human task H5 checks the licence)
+
+Not a pack source: the CI reference check of ticket 044 (`tools/LangPackBuilder/HunspellReference/compare.sh`)
+downloads the LibreOffice uk_UA and ru_RU dictionaries, pinned by commit and SHA-256, from `raw.githubusercontent.com`.

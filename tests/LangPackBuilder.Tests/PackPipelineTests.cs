@@ -96,12 +96,12 @@ public sealed class PackPipelineTests : IDisposable
     public async Task ASourceWithAnUnknownAdapter_StopsTheBuildBeforeAnythingIsDownloaded()
     {
         JsonObject json = Fixture.Manifest();
-        json.FirstSource()["adapter"] = "hunspell";
+        json.FirstSource()["adapter"] = "opencorpora";
         FakeHttpHandler handler = Fixture.Handler();
 
         BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, handler, "a"));
 
-        Assert.Contains("no adapter is named 'hunspell'", Assert.Single(exception.Problems), StringComparison.Ordinal);
+        Assert.Contains("no adapter is named 'opencorpora'", Assert.Single(exception.Problems), StringComparison.Ordinal);
         Assert.Empty(handler.Requests);
     }
 

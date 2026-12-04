@@ -23,7 +23,7 @@ public sealed class PackPipeline
     }
 
     /// <summary>The generic adapters with the provisional frequency join.</summary>
-    public static PackPipeline Default { get; } = new(SourceAdapters.Generic, new LogFrequencyJoin());
+    public static PackPipeline Default { get; } = new(SourceAdapters.Default, new LogFrequencyJoin());
 
     /// <summary>Builds the pack and writes it to <paramref name="outputPath"/>, replacing it only once the pack is whole.</summary>
     /// <param name="manifest">The source manifest.</param>
