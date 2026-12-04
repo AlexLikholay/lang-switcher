@@ -1,0 +1,66 @@
+using System.Text;
+using LangPackBuilder.Tests.TestSupport;
+
+namespace LangPackBuilder.Tests;
+
+/// <summary>The generic source adapters of ticket 043 (CONTEXT: source adapter); source-specific ones come with 044, 045.</summary>
+public sealed class SourceAdapterTests : IDisposable
+{
+    private readonly TempDirectory _directory = new();
+
+    public void Dispose() => _directory.Dispose();
+
+    [Fact]
+    public void TheWordListAdapter_ReadsOneFormPerLineAndSkipsBlankLines()
+    {
+        string path = Write("привіт\r\n\nдякую\n  \nп’ять");
+
+        Assert.Equal(["привіт", "дякую", "п’ять"], new WordListAdapter().ReadForms(path));
+    }
+
+    [Fact]
+    public void TheFrequencyListAdapter_ReadsAFormAndItsCountPerLine()
+    {
+        string path = Write("дякую 1000\nп'ять\t40\n\nщось 7\n");
+
+        Assert.Equal([("дякую", 1000L), ("п'ять", 40L), ("щось", 7L)], new FrequencyListAdapter().ReadCounts(path));
+    }
+
+    [Theory]
+    [InlineData("дякую\n")]
+    [InlineData("дякую много\n")]
+    [InlineData("дякую -3\n")]
+    [InlineData("дякую 1 2\n")]
+    public void TheFrequencyListAdapter_FailsOnAMalformedLineAndNamesIt(string text)
+    {
+        string path = Write("привіт 3\n" + text);
+
+        BuildException exception = Assert.Throws<BuildException>(() => new FrequencyListAdapter().ReadCounts(path).ToList());
+
+        Assert.Equal($"{path}, line 2: expected a form and a non-negative count.", Assert.Single(exception.Problems));
+    }
+
+    [Fact]
+    public void TheGenericAdapters_AreRegisteredUnderTheirNames()
+    {
+        Assert.IsType<WordListAdapter>(SourceAdapters.Generic.WordForms["word-list"]);
+        Assert.IsType<FrequencyListAdapter>(SourceAdapters.Generic.Frequencies["frequency-list"]);
+    }
+
+    [Fact]
+    public void ASourceWithAnUnknownAdapter_IsAProblem()
+    {
+        var json = Fixture.Manifest();
+        json.FirstSource()["adapter"] = "scowl";
+        SourceManifest manifest = SourceManifest.Parse(json.Text(), "uk.json");
+
+        Assert.Equal(["uk.json: source 'Fixture words': no adapter is named 'scowl'."], SourceAdapters.Generic.Problems(manifest, "uk.json"));
+    }
+
+    private string Write(string text)
+    {
+        string path = _directory.Combine($"{Guid.NewGuid():N}.txt");
+        File.WriteAllText(path, text, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        return path;
+    }
+}

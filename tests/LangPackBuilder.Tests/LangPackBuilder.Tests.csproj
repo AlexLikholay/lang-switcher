@@ -4,6 +4,11 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
+  <!-- Ticket 043: the committed source manifests and their README, checked by RepositorySourcesTests. -->
+  <ItemGroup>
+    <None Include="..\..\data\sources\*" LinkBase="sources" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\tools\LangPackBuilder\LangPackBuilder.csproj" />
   </ItemGroup>

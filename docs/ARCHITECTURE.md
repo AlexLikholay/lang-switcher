@@ -380,6 +380,8 @@ Section table (type id, offset, length)
 
 Downloads pinned sources (checksum-verified), expands affix dictionaries to word forms, merges, joins frequencies, builds FST and char model, writes manifest with a **license ledger** of every source. CI fails if any source carries NC or ND terms or lacks a recorded license.
 
+- **Ticket 043:** one source manifest per language (`data/sources/<bcp47>.json`, format in `data/sources/README.md`): pack version, language facts and sources pinned by HTTPS URL, version, SHA-256, adapter, SPDX licence, attribution, NC/ND flags. The licence policy (a known SPDX id from the builder's own table, no NC/ND terms, both flags declared false, attribution present) is checked before any download and by a CI step on every push (`LangPackBuilder check`). `build --lang --sources --out [--cache] [--offline]`: the source cache `data/downloads/` keeps files by checksum and re-verifies them; stages adapters → fetch → expand (`IWordFormAdapter`) → merge (canonical forms) → frequency join (`IFrequencyAdapter`, `IFrequencyJoin`) → `LexiconBuilder`, `CharModelBuilder` → `PackWriter`, written atomically; deterministic for the same inputs on the same runtime and OS. The builder's `HttpClient` is outside the "only `Updates` uses the network" rule, which covers `src/`.
+
 ---
 
 ## 8. User data (ADR-0013)

@@ -18,6 +18,8 @@ Expand Hunspell `.aff`/`.dic` dictionaries (uk_UA, Lebedev ru) into full word-fo
 - Streaming output (no full in-memory explosion).
 - Reference comparison against Hunspell's `unmunch` (installed in CI from the Linux package) on a sample.
 
+- **From 043:** the expander is an `IWordFormAdapter` (`ReadForms(path)`: forms in any order, repeats allowed), registered by name in `SourceAdapters`; the pipeline canonicalises apostrophes and merges forms itself.
+
 **Out:** source-specific merging and frequencies (045).
 
 ## References
