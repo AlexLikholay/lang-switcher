@@ -23,6 +23,7 @@ Platform support for all hotkeys of ADR-0014: assigned chords are swallowed, dou
 
 - **From 012:** the hook thread's handler can swallow a key (`HookAction.Swallow`). The undo-pending Backspace is already held exactly once by the gate and reported as `UndoRequested` (012, `WindowsInputGateTests.UndoPending_SwallowsExactlyOneBackspace`); undo pending ends with any other non-modifier key, Ctrl+Backspace included.
 - **From 013:** the injector refuses (`NotInserted`) while Windows has Ctrl, Alt or Win down, with or without a held gate, since its Backspaces would become shortcuts: a manual conversion is injected once the hotkey's keys are up (double Right Ctrl ends with a release); a chord such as Ctrl+Shift+K must be released first.
+- **From 027:** the engine publishes `GateArming.IsUndoPending` while its undo window is open: from just before the opening of a correction whose boundary was Space until any non-modifier key-down, a buffer reset trigger, a focus change, 3 s on the engine's `TimeProvider`, or the undo itself. It injects the undo plan under the `UndoRequested` epoch and opens with `ReplayClosingKey: false` (for the restored layout if the switch was confirmed); an `UndoRequested` with no window open (the gate held it before the engine's publication that ended undo pending) is released with its Backspace. The tracer host now undoes too, in the allowlisted windows (`AllowlistedInjector` refuses the plan elsewhere: `NotInserted`, the Backspace released).
 
 **Out:** editor UI (094); onboarding UI (097).
 

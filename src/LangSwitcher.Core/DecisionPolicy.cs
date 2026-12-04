@@ -209,6 +209,59 @@ internal sealed class DecisionPolicy(
         return Choose(texts, ScoreOfAsTyped(asTypedCore, source, texts, context), set, context, asTyped, token.Boundary);
     }
 
+    /// <summary>
+    /// The exceptions an undo of a conversion records (ADR-0025, ticket 027; decision of 2026-12-04): for each eligible
+    /// candidate of the token that types the text the conversion typed, its core keys from the current language to its
+    /// language, once for each language and core, whichever of the text's layouts the tie-break picked: the user rejected the
+    /// text, so no layout of it may type it again. Asked on the token, layouts and text of a conversion the policy decided.
+    /// </summary>
+    /// <param name="token">The token converted.</param>
+    /// <param name="current">The layout it was typed in.</param>
+    /// <param name="installed">The installed layouts.</param>
+    /// <param name="text">The text the conversion typed.</param>
+    /// <returns>The exceptions, in the order of the installed layouts.</returns>
+    internal IReadOnlyList<UndoException> UndoExceptionsFor(Token token, LayoutId current, IReadOnlyList<LayoutInfo> installed, string text)
+    {
+        ReadOnlySpan<Keystroke> keys = token.Keys;
+        if (installed.FirstOrDefault(layout => layout.Id == current) is not { } currentLayout
+            || PackOf(currentLayout.Language) is not { } currentPack
+            || Rendering.Render(keys, currentLayout.Map) is not { } asTyped)
+        {
+            return [];
+        }
+
+        var source = new Source(currentLayout, currentPack);
+        var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
+        List<UndoException> exceptions = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (CandidateOf(layout, keys, source, asTyped) is { } candidate
+                && candidate.Rendering == text
+                && filter.Judge(layout.Map, candidate.Pack.Facts) is null
+                && Judge(candidate, keys, source) is null
+                && !Holds(exceptions, keys[candidate.Reading.Core], layout.Language))
+            {
+                exceptions.Add(new UndoException(keys[candidate.Reading.Core].ToArray(), currentLayout.Language, layout.Language));
+            }
+        }
+
+        return exceptions;
+    }
+
+    /// <summary>Whether the exceptions hold one for a core to a language already.</summary>
+    private static bool Holds(List<UndoException> exceptions, ReadOnlySpan<Keystroke> core, string language)
+    {
+        foreach (UndoException exception in exceptions)
+        {
+            if (exception.ToLanguage == language && core.SequenceEqual(exception.CoreKeys))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static Decision.NoAction NoAction(NoActionReason reason) => new(reason);
 
     /// <summary>The length rule (ADR-0006): at most 2 characters, counted as the token filter counts them (Unicode scalars).</summary>

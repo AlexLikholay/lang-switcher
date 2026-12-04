@@ -58,6 +58,30 @@ internal sealed class ContextHistories
         history.Enqueue(new LanguageLabel(language, now));
     }
 
+    /// <summary>
+    /// Replaces the newest label of a focus context's history with another language, in place of the correction an undo
+    /// took back (ticket 027); records it where the context has no history, or its history expired.
+    /// </summary>
+    /// <param name="context">The focus context.</param>
+    /// <param name="language">The language the undone token was typed in.</param>
+    internal void ReplaceNewest(FocusContextId context, string language)
+    {
+        if (_histories.TryGetValue(context, out Queue<LanguageLabel>? history) && !IsExpired(history, _time.GetTimestamp()))
+        {
+            LanguageLabel[] older = [.. history.Take(history.Count - 1)];
+            history.Clear();
+            foreach (LanguageLabel label in older)
+            {
+                history.Enqueue(label);
+            }
+
+            history.Enqueue(new LanguageLabel(language, _time.GetTimestamp()));
+            return;
+        }
+
+        Record(context, language);
+    }
+
     /// <summary>The languages of a focus context's history.</summary>
     /// <param name="context">The focus context.</param>
     /// <returns>Its labels' languages, oldest first; none when it has no history or its history expired.</returns>

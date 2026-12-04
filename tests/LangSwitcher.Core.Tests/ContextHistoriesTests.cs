@@ -120,6 +120,36 @@ public sealed class ContextHistoriesTests
     }
 
     [Fact]
+    public void AnUndo_ReplacesTheNewestLabel_KeepingTheOthers()
+    {
+        // Ticket 027 (decision of 2026-12-04): the label of the correction undone becomes the language it was typed in.
+        var histories = new ContextHistories(new ManualTime());
+        histories.Record(_a, "uk");
+        histories.Record(_a, "ru");
+        histories.Record(_b, "ru");
+
+        histories.ReplaceNewest(_a, "en");
+
+        Assert.Equal(["uk", "en"], histories.LanguagesOf(_a));
+        Assert.Equal(["ru"], histories.LanguagesOf(_b));
+    }
+
+    [Fact]
+    public void ReplacingTheNewestLabelOfAContextWithoutAHistory_RecordsTheLabel()
+    {
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_b, "uk");
+        time.Advance(ContextHistories.IdleTimeout);
+
+        histories.ReplaceNewest(_a, "en");
+        histories.ReplaceNewest(_b, "en");
+
+        Assert.Equal(["en"], histories.LanguagesOf(_a));
+        Assert.Equal(["en"], histories.LanguagesOf(_b));
+    }
+
+    [Fact]
     public void TheContextHistories_HoldLanguageLabelsAndTimestampsOnly()
     {
         // ADR-0007: never a word. The histories hold their clock and, keyed by focus context, queues of labels; a label is

@@ -21,6 +21,7 @@
 - Corrupt or newer-version database: renamed aside, start empty, diagnostic raised (fail-open).
 - Data directory injected by the App (`%LOCALAPPDATA%\LangSwitcher\`).
 - **From 023:** Core reads `ContainsWord` for the veto (the current language: the as-typed core, and each candidate's core keys rendered in the current layout) and for eligibility (the candidate's language: its core's rendering), exactly as rendered, case included (see 041), and `HasException` with the candidate's core keys, Shift and Caps Lock ignored by the store (Core.Tests' `TestUserData` does the same: share the normalisation).
+- **From 027:** an undo calls `IUserStore.AddException(core keys, from, to, ExceptionSource.Undo)` once for each language of the text's layouts (two for a text like `так`, ru and uk), with the keys as typed, Shift and Caps Lock included: the store normalises them. It is called on the engine thread at the boundary of the user's Backspace, so it must not block (the contract's in-memory write, persisted in the background).
 
 **Out:** settings (061); import/export (062); UI (096).
 

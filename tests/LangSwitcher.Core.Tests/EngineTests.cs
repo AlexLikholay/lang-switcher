@@ -293,7 +293,7 @@ public sealed class EngineTests
     [Fact]
     public void AnUndoRequestTheEngineDidNotAskFor_IsReleasedWithItsBackspace()
     {
-        // The engine opens no undo window yet (ticket 027): the Backspace reaches the target and takes a key back.
+        // No correction opened an undo window (ticket 027): the Backspace reaches the target and takes a key back.
         var rig = new Rig(
             [
                 .. Typing.Stream(Layouts.Us, "ghbdtnn"), new UndoRequested(Typing.Press(KeyKind.Backspace), new GateEpoch(1)),

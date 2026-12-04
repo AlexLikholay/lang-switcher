@@ -62,6 +62,14 @@ public sealed class CorrectionJournalTests
     }
 
     [Fact]
+    public void AnUndoException_ShowsNoKeysWhenItIsPrinted()
+    {
+        string printed = new UndoException(Typing.Keys(Layouts.Us, "ghbdtn"), "en", "ru").ToString();
+
+        Assert.Equal("UndoException { KeyCount = 6, FromLanguage = en, ToLanguage = ru }", printed);
+    }
+
+    [Fact]
     public void TheJournal_HasNoPersistenceApi()
     {
         // Its only members are recording and reading in memory: nothing that saves, loads, serializes or touches a stream.
@@ -83,5 +91,5 @@ public sealed class CorrectionJournalTests
     private static bool IsCompilerGenerated(MemberInfo member) => member.GetCustomAttribute<System.Runtime.CompilerServices.CompilerGeneratedAttribute>() is not null;
 
     private static CorrectionJournalEntry Entry(int i) => new(
-        _start.AddSeconds(i), FocusSnapshots.TextField.Id, Layouts.Us.Id, "ru", Layouts.Russian.Id, LayoutSwitched: true, "ghbdtn", "привет", BoundaryKind.Space);
+        _start.AddSeconds(i), FocusSnapshots.TextField.Id, Layouts.Us.Id, "en", "ru", Layouts.Russian.Id, LayoutSwitched: true, "ghbdtn", "привет", BoundaryKind.Space, [], IsUndo: false);
 }

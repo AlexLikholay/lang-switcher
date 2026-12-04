@@ -22,8 +22,8 @@ namespace LangSwitcher.Core;
 /// the last manual layout of each script, for the context prior and the same-script tie-break; ticket 026 applies a
 /// correction in full (ARCHITECTURE §5.5): verification, injection, the layout switch and the opening, the correction
 /// journal, the gate arming it publishes from the focus it follows, content-free counters of every no action and every
-/// correction's outcome, and fail-open handling of a fault in any engine input. The undo window comes with ticket 027,
-/// engine states and app profiles with ticket 031.
+/// correction's outcome, and fail-open handling of a fault in any engine input; ticket 027 opens the undo window after a
+/// correction whose boundary was Space (ARCHITECTURE §5.6, ADR-0025). Engine states and app profiles come with ticket 031.
 /// </remarks>
 public sealed class Engine
 {
@@ -33,12 +33,16 @@ public sealed class Engine
     /// <summary>How long the engine waits for verification; no answer by then is no verification (ARCHITECTURE §11.2, ADR-0032).</summary>
     private static readonly TimeSpan _verificationTimeout = TimeSpan.FromMilliseconds(30);
 
+    /// <summary>How long an undo window stays open after its correction (ADR-0025).</summary>
+    private static readonly TimeSpan _undoWindowLength = TimeSpan.FromSeconds(3);
+
     private readonly IKeyboardSource _keyboard;
     private readonly ILayoutService _layouts;
     private readonly IFocusContextProvider _focus;
     private readonly ITextInjector _injector;
     private readonly ITextVerifier _verifier;
     private readonly ILexiconProvider _lexicons;
+    private readonly IUserStore _userData;
     private readonly DecisionPolicy _policy;
     private readonly IDiagnosticsSink _diagnostics;
     private readonly TimeProvider _time;
@@ -59,8 +63,17 @@ public sealed class Engine
     /// <summary>The arming the engine published last; <see langword="null"/> before its first publication.</summary>
     private GateArming? _arming;
 
+    /// <summary>The undo window open, if one is (ADR-0025, ticket 027).</summary>
+    private UndoWindow? _undoWindow;
+
+    /// <summary>How many undo windows the engine opened: the last one's number.</summary>
+    private long _undoWindows;
+
     /// <summary>The correction journal: the last 20 corrections, in memory only; the engine thread alone touches it.</summary>
     internal CorrectionJournal Journal { get; } = new();
+
+    /// <summary>The context histories of the focus contexts (ticket 025); the engine thread alone touches them.</summary>
+    internal ContextHistories ContextHistories => _contextHistories;
 
     /// <summary>Creates the engine on its ports; it reports no diagnostics.</summary>
     /// <param name="keyboard">The keyboard hook and its input gate.</param>
@@ -138,6 +151,7 @@ public sealed class Engine
         _injector = injector;
         _verifier = verifier;
         _lexicons = lexicons;
+        _userData = userData;
         _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics);
         _diagnostics = diagnostics;
         _time = time;
@@ -187,6 +201,7 @@ public sealed class Engine
         {
             _focus.Changed -= OnFocusChanged;
             SynchronizationContext.SetSynchronizationContext(hostContext);
+            DisposeUndoWindow();
             _keyboard.SetArming(default);
         }
     }
@@ -244,19 +259,37 @@ public sealed class Engine
 
     private Task HandleAsync(EngineInput input)
     {
+        if (input is KeyboardInput { Event: var closing } && ClosesTheUndoWindow(closing))
+        {
+            CloseUndoWindow();
+        }
+
         switch (input)
         {
             case FocusInput { Snapshot: var snapshot }:
                 Follow(snapshot);
                 return Task.CompletedTask;
 
+            case UndoWindowTimeout { Window: var window }:
+                if (_undoWindow?.Number == window)
+                {
+                    CloseUndoWindow();
+                }
+
+                return Task.CompletedTask;
+
             case KeyboardInput { Event: BoundaryHeld boundary }:
                 return DecideAsync(boundary);
 
             case KeyboardInput { Event: UndoRequested undo }:
-                // No undo window is open yet (ticket 027): the Backspace goes to the target as typed.
-                _buffer.Apply(undo);
-                _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: true, Layout: null));
+                if (_undoWindow is { } open)
+                {
+                    return UndoAsync(open.Correction, undo);
+                }
+
+                // No undo window is open (the gate held the Backspace before the publication that ended undo pending reached
+                // it): it goes to the target as typed.
+                ReleaseBackspace(undo);
                 return Task.CompletedTask;
 
             case KeyboardInput { Event: LayoutChanged { IsUserInitiated: true } change }:
@@ -301,21 +334,29 @@ public sealed class Engine
     /// </summary>
     private void Follow(FocusSnapshot snapshot)
     {
+        // A buffer reset trigger closes the undo window (ADR-0025): another focus context, or one that keeps nothing.
+        if (snapshot.Id != _focusSnapshot.Id || snapshot.Id == default || snapshot.PasswordStatus == PasswordStatus.Password)
+        {
+            DisposeUndoWindow();
+        }
+
         _focusSnapshot = snapshot;
         _buffer.Apply(snapshot);
-        PublishArming(snapshot);
+        PublishArming();
     }
 
     /// <summary>
-    /// Publishes the gate arming a focus calls for (ADR-0021), where it differs from the last one: armed for a classified
-    /// focus that is a field with positive evidence of no password field, unarmed otherwise, a password status that is
-    /// unknown included (decision of 2026-12-04; ADR-0024, and ticket 031 adds the profiles that allow it). The engine is
-    /// <c>Active</c> while it runs until engine states come (ticket 031); undo is never pending before the undo window
-    /// (ticket 027). The hook counts the printable keys itself.
+    /// Publishes the gate arming the focus followed and the undo window call for (ADR-0021), where it differs from the last
+    /// one: armed for a classified focus that is a field with positive evidence of no password field, unarmed otherwise, a
+    /// password status that is unknown included (decision of 2026-12-04; ADR-0024, and ticket 031 adds the profiles that
+    /// allow it); undo pending while an undo window is open (ADR-0025, ticket 027). The engine is <c>Active</c> while it
+    /// runs until engine states come (ticket 031). The hook counts the printable keys itself.
     /// </summary>
-    private void PublishArming(FocusSnapshot snapshot)
+    private void PublishArming()
     {
-        var arming = new GateArming(IsArmed: snapshot.Id != default && snapshot.PasswordStatus == PasswordStatus.NotPassword, IsUndoPending: false);
+        FocusSnapshot snapshot = _focusSnapshot;
+        var arming = new GateArming(
+            IsArmed: snapshot.Id != default && snapshot.PasswordStatus == PasswordStatus.NotPassword, IsUndoPending: _undoWindow is not null);
         if (_arming != arming)
         {
             _arming = arming;
@@ -355,12 +396,17 @@ public sealed class Engine
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
             _buffer.Previous, current, installed, focus, AppProfile.Default, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts);
+
+        // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027).
+        IReadOnlyList<UndoException> undoExceptions = decision is Decision.Convert { Plan.Text: var text }
+            ? _policy.UndoExceptionsFor(_buffer.Previous, current, installed, text)
+            : [];
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
         switch (decision)
         {
             case Decision.Convert conversion:
-                await ConvertAsync(conversion, boundary.Epoch, focus, current);
+                await ConvertAsync(conversion, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions);
                 return;
 
             case Decision.NoAction { Reason: var reason }:
@@ -386,9 +432,11 @@ public sealed class Engine
     /// that mismatches aborts; verification that cannot tell aborts a conversion the verified set decided, since only the
     /// unverified set may decide without it. A plan the platform did not apply opens the gate with the closing key, which
     /// stays the gate's to replay unless the plan took its place (ticket 013). Verification, the injection and the switch
-    /// are timed, each over its own span.
+    /// are timed, each over its own span. A correction whose boundary was Space opens the undo window before the gate
+    /// opens, so that the gate holds a Backspace typed at once (ADR-0025, ticket 027).
     /// </summary>
-    private async Task ConvertAsync(Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutId current)
+    private async Task ConvertAsync(
+        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions)
     {
         ReplacementPlan plan = conversion.Plan;
         VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText) : VerifyResult.Unavailable;
@@ -416,8 +464,25 @@ public sealed class Engine
                     _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
                 }
 
-                Journal.Record(new CorrectionJournalEntry(
-                    _time.GetUtcNow(), focus.Id, current, conversion.TargetLanguage, plan.TargetLayout, switched, plan.ExpectedText, plan.Text, plan.Boundary));
+                var correction = new CorrectionJournalEntry(
+                    _time.GetUtcNow(),
+                    focus.Id,
+                    current.Id,
+                    current.Language,
+                    conversion.TargetLanguage,
+                    plan.TargetLayout,
+                    switched,
+                    plan.ExpectedText,
+                    plan.Text,
+                    plan.Boundary,
+                    undoExceptions,
+                    IsUndo: false);
+                Journal.Record(correction);
+                if (plan.Boundary == BoundaryKind.Space)
+                {
+                    OpenUndoWindow(correction);
+                }
+
                 _keyboard.OpenGate(new GateRelease(epoch, ReplayClosingKey: false, switched ? plan.TargetLayout : null));
                 return;
 
@@ -440,7 +505,145 @@ public sealed class Engine
         }
     }
 
-    /// <summary>Verifies that the text before the caret ends with the as-typed text, within 30 ms, and times it.</summary>
+    /// <summary>
+    /// Undoes a correction (ARCHITECTURE §5.6, ADR-0025, ticket 027): the Backspace the gate held as the next non-modifier
+    /// key in its undo window takes back the correction's text and Space and types the as-typed text and Space, under the
+    /// Backspace's closing, in its place; the layout the correction switched from is switched back to; every exception the
+    /// correction's text calls for is recorded (source <c>undo</c>); the correction's label in the context history becomes
+    /// the source language; the undo is journalled. Where the focus can read its text, verification that mismatches (the
+    /// application changed the text) releases the Backspace as typed; one that cannot tell does not stop the undo
+    /// (decisions of 2026-12-04): nothing came between the correction and the Backspace. A plan the platform did not apply
+    /// releases the Backspace too; the token buffer is left as it is after an undo, its previous token being the as-typed
+    /// token before the caret again.
+    /// </summary>
+    private async Task UndoAsync(CorrectionJournalEntry correction, UndoRequested undo)
+    {
+        // An undo window is used once.
+        CloseUndoWindow();
+        FocusSnapshot focus = _focusSnapshot;
+        LayoutId before = _layouts.Current;
+        LayoutId? restored = correction.TargetLayout is null ? null : correction.SourceLayout;
+        var plan = new ReplacementPlan(
+            correction.Text.Length + 1, correction.AsTyped, BoundaryKind.Space, restored, expectedText: correction.Text + " ");
+        if (focus.CanReadText && await VerifyAsync(plan.ExpectedText) == VerifyResult.Mismatch)
+        {
+            _diagnostics.Count(NoActionReason.VerifyMismatch);
+            ReleaseBackspace(undo);
+            return;
+        }
+
+        long injectionStart = _time.GetTimestamp();
+        InjectionResult injection = await _injector.ApplyAsync(plan, undo.Epoch);
+        _diagnostics.RecordDuration(EngineMetric.Injection, _time.GetElapsedTime(injectionStart));
+        switch (injection.Status)
+        {
+            case InjectionStatus.Applied:
+                _diagnostics.Count(CorrectionOutcome.Undone);
+                bool switched = restored is LayoutId source && await SwitchAsync(source);
+                if (restored is not null && !switched)
+                {
+                    _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
+                }
+
+                foreach (UndoException exception in correction.UndoExceptions)
+                {
+                    _userData.AddException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage, ExceptionSource.Undo);
+                }
+
+                if (correction.TargetLanguage is not null)
+                {
+                    // The correction recorded its target language as the newest label (ticket 025).
+                    _contextHistories.ReplaceNewest(focus.Id, correction.SourceLanguage!);
+                }
+                else
+                {
+                    _contextHistories.Record(focus.Id, correction.SourceLanguage!);
+                }
+
+                Journal.Record(new CorrectionJournalEntry(
+                    _time.GetUtcNow(),
+                    focus.Id,
+                    before,
+                    correction.TargetLanguage,
+                    correction.SourceLanguage,
+                    restored,
+                    switched,
+                    correction.Text,
+                    correction.AsTyped,
+                    BoundaryKind.Space,
+                    [],
+                    IsUndo: true));
+                _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: false, switched ? restored : null));
+                return;
+
+            case InjectionStatus.GateTimeout:
+                // The watchdog replayed the Backspace already: it reached the target as typed.
+                _buffer.Apply(undo);
+                NoAction(NoActionReason.GateTimeout, undo.Epoch);
+                return;
+
+            case InjectionStatus.Partial:
+                _diagnostics.Count(CorrectionOutcome.Partial);
+                _buffer.ForgetPrevious();
+                OpenWithClosingKey(undo.Epoch);
+                return;
+
+            default:
+                _diagnostics.Count(CorrectionOutcome.NotInserted);
+                ReleaseBackspace(undo);
+                return;
+        }
+    }
+
+    /// <summary>
+    /// Whether an input event closes the undo window (ADR-0025): any non-modifier key-down but the Backspace the gate holds
+    /// as an undo request, a Backspace the gate let pass included, and every buffer reset trigger; modifier-only presses,
+    /// key-ups, the engine's own layout switches and forced gate openings do not.
+    /// </summary>
+    private static bool ClosesTheUndoWindow(InputEvent inputEvent) => inputEvent switch
+    {
+        KeystrokeEvent { Keystroke: var key } => key.Direction == KeyDirection.Down && !key.Kind.IsModifier(),
+        BoundaryHeld or MouseDown or ForeignInput => true,
+        LayoutChanged { IsUserInitiated: true } => true,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Opens the undo window after a correction whose boundary was Space (ADR-0025): undo pending is published, and the
+    /// window closes after 3 s on the engine's clock unless something closes it first.
+    /// </summary>
+    private void OpenUndoWindow(CorrectionJournalEntry correction)
+    {
+        DisposeUndoWindow();
+        long number = ++_undoWindows;
+        ITimer timer = _time.CreateTimer(
+            _ => _inputs.Writer.TryWrite(new UndoWindowTimeout(number)), state: null, _undoWindowLength, Timeout.InfiniteTimeSpan);
+        _undoWindow = new UndoWindow(number, correction, timer);
+        PublishArming();
+    }
+
+    /// <summary>Closes the undo window, if one is open, and publishes that undo is no longer pending.</summary>
+    private void CloseUndoWindow()
+    {
+        DisposeUndoWindow();
+        PublishArming();
+    }
+
+    /// <summary>Closes the undo window, if one is open, without publishing the arming.</summary>
+    private void DisposeUndoWindow()
+    {
+        _undoWindow?.Timer.Dispose();
+        _undoWindow = null;
+    }
+
+    /// <summary>Releases a Backspace the gate held as an undo request as typed: it reaches the target, and the buffer follows it.</summary>
+    private void ReleaseBackspace(UndoRequested undo)
+    {
+        _buffer.Apply(undo);
+        OpenWithClosingKey(undo.Epoch);
+    }
+
+    /// <summary>Verifies that the text before the caret ends with the text expected (a plan's), within 30 ms, and times it.</summary>
     private async Task<VerifyResult> VerifyAsync(string expected)
     {
         long start = _time.GetTimestamp();
@@ -458,7 +661,7 @@ public sealed class Engine
 
     private void OpenWithClosingKey(GateEpoch epoch) => _keyboard.OpenGate(new GateRelease(epoch, ReplayClosingKey: true, Layout: null));
 
-    /// <summary>Switches the layout after a correction and times the switch; whether it was confirmed.</summary>
+    /// <summary>Switches the layout after a correction or an undo and times the switch; whether it was confirmed.</summary>
     private async Task<bool> SwitchAsync(LayoutId target)
     {
         long start = _time.GetTimestamp();
@@ -466,4 +669,7 @@ public sealed class Engine
         _diagnostics.RecordDuration(EngineMetric.LayoutSwitch, _time.GetElapsedTime(start));
         return confirmed;
     }
+
+    /// <summary>An open undo window (ADR-0025): its number, the correction it may undo and the timer that closes it.</summary>
+    private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, ITimer Timer);
 }

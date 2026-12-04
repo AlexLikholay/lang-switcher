@@ -12,7 +12,8 @@ internal sealed class TestUserData : IUserStore
     private const ModifierState Ignored = ModifierState.Shift | ModifierState.CapsLock;
 
     private readonly HashSet<(string Language, string Word)> _words = [];
-    private readonly List<(Keystroke[] Keys, string From, string To)> _exceptions = [];
+    /// <summary>The exceptions added, in order, each with its source (ticket 027).</summary>
+    internal List<(Keystroke[] Keys, string From, string To, ExceptionSource Source)> Exceptions { get; } = [];
 
     /// <summary>Adds a word to the user lexicon of a language, as the user would.</summary>
     /// <param name="language">A BCP-47 language.</param>
@@ -39,7 +40,7 @@ internal sealed class TestUserData : IUserStore
 
     public bool HasException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage)
     {
-        foreach ((Keystroke[] keys, string from, string to) in _exceptions)
+        foreach ((Keystroke[] keys, string from, string to, _) in Exceptions)
         {
             if (from == fromLanguage && to == toLanguage && Matches(keys, keySequence))
             {
@@ -53,7 +54,7 @@ internal sealed class TestUserData : IUserStore
     public void AddWord(string language, string word, UserLexiconSource source) => _words.Add((language, word));
 
     public void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source) =>
-        _exceptions.Add((keySequence.ToArray(), fromLanguage, toLanguage));
+        Exceptions.Add((keySequence.ToArray(), fromLanguage, toLanguage, source));
 
     /// <summary>The same keys, Shift and Caps Lock aside.</summary>
     private static bool Matches(Keystroke[] stored, ReadOnlySpan<Keystroke> keys)
