@@ -4,8 +4,8 @@ namespace LangSwitcher.Core.Tests.TestSupport;
 
 /// <summary>
 /// An in-test <see cref="IUserStore"/> (ticket 023): user-lexicon words and exceptions authored in the test, held in
-/// memory. Words are looked up exactly; exceptions are matched as the contract requires, ignoring Shift and Caps Lock
-/// (ADR-0025). Writes update what later reads see.
+/// memory. Words are matched as the contract requires, in any case, apostrophes unified (ticket 041); exceptions are
+/// matched as the contract requires, ignoring Shift and Caps Lock (ADR-0025). Writes update what later reads see.
 /// </summary>
 internal sealed class TestUserData : IUserStore
 {
@@ -39,7 +39,7 @@ internal sealed class TestUserData : IUserStore
         return this;
     }
 
-    public bool ContainsWord(string language, ReadOnlySpan<char> word) => _words.Contains((language, word.ToString()));
+    public bool ContainsWord(string language, ReadOnlySpan<char> word) => _words.Contains((language, Lowered(word)));
 
     public bool HasException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage)
     {
@@ -56,12 +56,24 @@ internal sealed class TestUserData : IUserStore
 
     public void AddWord(string language, string word, UserLexiconSource source)
     {
-        _words.Add((language, word));
+        _words.Add((language, Lowered(word)));
         AddedWords.Add((language, word, source));
     }
 
     public void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source) =>
         Exceptions.Add((keySequence.ToArray(), fromLanguage, toLanguage, source));
+
+    /// <summary>The form a word is matched in: every character <see cref="LexiconForms.Lowered"/>.</summary>
+    private static string Lowered(ReadOnlySpan<char> word)
+    {
+        char[] lowered = new char[word.Length];
+        for (int i = 0; i < word.Length; i++)
+        {
+            lowered[i] = LexiconForms.Lowered(word[i]);
+        }
+
+        return new string(lowered);
+    }
 
     /// <summary>The same keys, Shift and Caps Lock aside.</summary>
     private static bool Matches(Keystroke[] stored, ReadOnlySpan<Keystroke> keys)

@@ -116,7 +116,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [031](tickets/031-engine-states-profiles.md) | Engine states, app profiles, password policy | M2 | cloud | M | 026 | Done |
 | [032](tickets/032-golden-suite.md) | Golden-pair regression suite | M2 | cloud | S | 025, 026, 027, 028, 030, 031 | Done |
 | [040](tickets/040-pack-format.md) | Pack format and reader | M3 | cloud | M | 004 | Done |
-| [041](tickets/041-lexicon-fst.md) | Lexicon FST | M3 | cloud | M | 040 | Todo |
+| [041](tickets/041-lexicon-fst.md) | Lexicon FST | M3 | cloud | M | 040 | Done |
 | [042](tickets/042-char-model.md) | Character n-gram model | M3 | cloud | M | 040 | Todo |
 | [043](tickets/043-builder-pipeline.md) | LangPackBuilder pipeline + licence ledger | M3 | cloud | M | 040 | Todo |
 | [044](tickets/044-affix-expansion.md) | Hunspell affix expansion | M3 | cloud | M | 043 | Todo |
@@ -218,7 +218,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 13 | macOS readiness | 002, 004 |
 | 14 | Distribution | 100–103 |
 | 15 | Port interfaces | 004 |
-| 16 | Open items | 041 (FST), 017 (fallback: dropped, ADR-0034), human tasks H5–H7 |
+| 16 | Open items | 041 (FST: own DAFSA), 017 (fallback: dropped, ADR-0034), human tasks H5–H7 |
 
 ## Human tasks (not agent work)
 

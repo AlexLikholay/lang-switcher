@@ -20,9 +20,10 @@
 - Listing APIs for the UI (manual vs learned, exceptions).
 - Corrupt or newer-version database: renamed aside, start empty, diagnostic raised (fail-open).
 - Data directory injected by the App (`%LOCALAPPDATA%\LangSwitcher\`).
-- **From 023:** Core reads `ContainsWord` for the veto (the current language: the as-typed core, and each candidate's core keys rendered in the current layout) and for eligibility (the candidate's language: its core's rendering), exactly as rendered, case included (see 041), and `HasException` with the candidate's core keys, Shift and Caps Lock ignored by the store (Core.Tests' `TestUserData` does the same: share the normalisation).
+- **From 023:** Core reads `ContainsWord` for the veto (the current language: the as-typed core, and each candidate's core keys rendered in the current layout) and for eligibility (the candidate's language: its core's rendering), as rendered (in any case since 041, below), and `HasException` with the candidate's core keys, Shift and Caps Lock ignored by the store (Core.Tests' `TestUserData` does the same: share the normalisation).
 - **From 027:** an undo calls `IUserStore.AddException(core keys, from, to, ExceptionSource.Undo)` once for each language of the text's layouts (two for a text like `так`, ru and uk), with the keys as typed, Shift and Caps Lock included: the store normalises them. It is called on the engine thread at the boundary of the user's Backspace, so it must not block (the contract's in-memory write, persisted in the background).
 - **From 028:** Core now writes words through `IUserStore.AddWord`: `Learned` after two kept manual conversions of one key sequence to one language (the counters stay in Core's memory, ADR-0027), `Manual` from "add last word to dictionary". Adding an existing word changes nothing (the contract).
+- **From 041:** `ContainsWord` matches in any case: compare the word and the entries in their lower-cased lookup form (`LexiconForms.Lowered` per character: lower-cased, apostrophes unified), as Core.Tests' `TestUserData` does; keep entries as added (the UI lists them so), and treat an `AddWord` that matches an entry as the existing word. Learning stores the rendering as converted (`Привет`), which then counts for every case.
 
 **Out:** settings (061); import/export (062); UI (096).
 

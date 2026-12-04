@@ -142,6 +142,52 @@ public sealed class EngineOnTheFakePlatformTests
     }
 
     [Fact]
+    public void GhbdtnWithACapital_BecomesПриветWithACapital_ThoughTheLexiconStoresItInLowerCase()
+    {
+        // Ticket 041: a lookup tries the exact form, then the lower-cased form.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("Ghbdtn GHBDTN ", Layouts.Us), Layouts.Us);
+
+        Run(platform);
+
+        Assert.Equal("Привет ПРИВЕТ ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void HelloWithACapitalOnUs_IsVetoed_ThoughTheLexiconStoresItInLowerCase()
+    {
+        // Руддщ is made a Russian word, so that only the veto keeps Hello.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("Hello ", Layouts.Us), Layouts.Us);
+
+        Run(platform, new TestLexicons(("en", ["hello"]), ("ru", ["Руддщ"])));
+
+        Assert.Equal("Hello ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void AWordOfTheUsersLexicon_IsEligibleInAnyCase()
+    {
+        // Ticket 041: the user lexicon matches in any case; its Кот makes rjn кот.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("rjn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, new TestLexicons(("en", ["world"]), ("ru", ["мир"])), new TestUserData().WithWord("ru", "Кот"));
+
+        Assert.Equal("кот ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AWordOfTheUsersLexicon_VetoesInAnyCase()
+    {
+        // Ticket 041: the user lexicon matches in any case; its HELLO keeps hello from becoming the Russian word руддщ.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("hello ", Layouts.Us), Layouts.Us);
+
+        Run(platform, new TestLexicons(("en", ["world"]), ("ru", ["руддщ"])), new TestUserData().WithWord("en", "HELLO"));
+
+        Assert.Equal("hello ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
     public void RjnAndSpaceOnUs_BecomesКот_AWordOfTheUsersRussianLexicon()
     {
         FakePlatform platform = Armed(new KeystrokeScript().Type("rjn ", Layouts.Us), Layouts.Us);

@@ -22,6 +22,7 @@
 - A fast CI step that checks the policy on `data/sources/*.json` without downloading.
 - List the source hosts in `data/sources/README.md` (input for human task H3).
 - **From 040:** the last stage calls `PackWriter.Write(stream, packVersion, manifest, sections)`; it is deterministic and checks the manifest's shape (every `PackSource` needs name, version, license, attribution), not the licence policy, which is this ticket's.
+- **From 041:** the lexicon stage calls `LexiconBuilder.Build(entries)`: forms in ascending ordinal order (`string.CompareOrdinal`), each once, not empty, without U+0000, apostrophes as stored. Canonicalise each form with `LexiconForms.Canonicalize` first (`ʼ` and `’` become `'`), merge the forms that become equal (their classes: decide, e.g. the higher), then sort; the builder throws `ArgumentException` otherwise. Deterministic. 5M forms take about 2 s and a few hundred MB.
 
 **Out:** affix expansion (044); concrete adapters (045).
 
