@@ -24,8 +24,9 @@ namespace LangSwitcher.Core;
 /// journal, the gate arming it publishes from the focus it follows, content-free counters of every no action and every
 /// correction's outcome, and fail-open handling of a fault in any engine input; ticket 027 opens the undo window after a
 /// correction whose boundary was Space (ARCHITECTURE §5.6, ADR-0025); ticket 028 adds manual conversion on double Right
-/// Ctrl, with its conversion cycle, implicit learning and the "add last word to dictionary" command (ADR-0014, ADR-0027).
-/// Engine states and app profiles come with ticket 031.
+/// Ctrl, with its conversion cycle, implicit learning and the "add last word to dictionary" command (ADR-0014, ADR-0027);
+/// ticket 029 converts a selection, read on double Right Ctrl or copied through the clipboard by the "convert selection"
+/// command (ADR-0025). Engine states and app profiles come with ticket 031.
 /// </remarks>
 public sealed class Engine
 {
@@ -35,6 +36,18 @@ public sealed class Engine
     /// <summary>How long the engine waits for verification; no answer by then is no verification (ARCHITECTURE §11.2, ADR-0032).</summary>
     private static readonly TimeSpan _verificationTimeout = TimeSpan.FromMilliseconds(30);
 
+    /// <summary>
+    /// How long the engine waits for the selection on double Right Ctrl; no answer by then is no selection (ticket 029: the
+    /// caller's deadline, as verification's, ADR-0032; spike 016 read it at p95 ≤ 4.6 ms).
+    /// </summary>
+    private static readonly TimeSpan _selectionTimeout = TimeSpan.FromMilliseconds(30);
+
+    /// <summary>
+    /// How long the engine waits for the clipboard's copy of the selection on the "convert selection" command; nothing by then
+    /// is no selection (ticket 029; ticket 072 measures the copy).
+    /// </summary>
+    private static readonly TimeSpan _clipboardTimeout = TimeSpan.FromMilliseconds(100);
+
     /// <summary>How long an undo window stays open after its correction (ADR-0025).</summary>
     private static readonly TimeSpan _undoWindowLength = TimeSpan.FromSeconds(3);
 
@@ -43,6 +56,8 @@ public sealed class Engine
     private readonly IFocusContextProvider _focus;
     private readonly ITextInjector _injector;
     private readonly ITextVerifier _verifier;
+    private readonly ISelectionReader _selection;
+    private readonly IClipboardBridge _clipboard;
     private readonly ILexiconProvider _lexicons;
     private readonly IUserStore _userData;
     private readonly DecisionPolicy _policy;
@@ -80,6 +95,9 @@ public sealed class Engine
     /// <summary>The conversion cycle of a manual conversion, while one is open (ticket 028).</summary>
     private ConversionCycle? _cycle;
 
+    /// <summary>The conversion cycle of a selection, while one is open (ticket 029); never open with <see cref="_cycle"/>.</summary>
+    private SelectionCycle? _selectionCycle;
+
     /// <summary>The last word (CONTEXT): the last finished token as it stands on screen; null where that is unknown.</summary>
     private LastWord? _lastWord;
 
@@ -89,7 +107,7 @@ public sealed class Engine
     /// <summary>The context histories of the focus contexts (ticket 025); the engine thread alone touches them.</summary>
     internal ContextHistories ContextHistories => _contextHistories;
 
-    /// <summary>Creates the engine on its ports; it reports no diagnostics.</summary>
+    /// <summary>Creates the engine on its ports; it reports no diagnostics and reads no selection.</summary>
     /// <param name="keyboard">The keyboard hook and its input gate.</param>
     /// <param name="layouts">The installed layouts and the active one.</param>
     /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
@@ -117,7 +135,10 @@ public sealed class Engine
     {
     }
 
-    /// <summary>Creates the engine on its ports, reporting its latency (<see cref="EngineMetric"/>, ticket 015).</summary>
+    /// <summary>
+    /// Creates the engine on its ports, reporting its latency (<see cref="EngineMetric"/>, ticket 015). It reads no selection:
+    /// double Right Ctrl converts the last word only, and the "convert selection" command does nothing.
+    /// </summary>
     /// <param name="keyboard">The keyboard hook and its input gate.</param>
     /// <param name="layouts">The installed layouts and the active one.</param>
     /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
@@ -147,12 +168,55 @@ public sealed class Engine
         Thresholds thresholds,
         IDiagnosticsSink diagnostics,
         TimeProvider time)
+        : this(keyboard, layouts, focus, injector, verifier, NoSelection.Instance, NoSelection.Instance, lexicons, userData, enabledLanguages, thresholds, diagnostics, time)
+    {
+    }
+
+    /// <summary>
+    /// Creates the engine on its ports, the selection's included (ticket 029), reporting its latency
+    /// (<see cref="EngineMetric"/>).
+    /// </summary>
+    /// <param name="keyboard">The keyboard hook and its input gate.</param>
+    /// <param name="layouts">The installed layouts and the active one.</param>
+    /// <param name="focus">The focus context: keys are buffered only for a classified focus that is no password field.</param>
+    /// <param name="injector">Applies corrections.</param>
+    /// <param name="verifier">Verifies the text before the caret before a correction, where the focus lets it be read.</param>
+    /// <param name="selection">Reads the selection on double Right Ctrl, where the focus lets it be read.</param>
+    /// <param name="clipboard">Copies the selection for the "convert selection" command.</param>
+    /// <param name="lexicons">The lexicons of the languages that have a pack.</param>
+    /// <param name="userData">The user's own data: user lexicon and exceptions.</param>
+    /// <param name="enabledLanguages">
+    /// The languages enabled in the settings (BCP-47, e.g. <c>uk</c>): only their layouts are candidates. The engine keeps a
+    /// copy of the set.
+    /// </param>
+    /// <param name="thresholds">The weights of the scores and the threshold sets (ADR-0023).</param>
+    /// <param name="diagnostics">Where the engine's content-free durations go.</param>
+    /// <param name="time">The clock the durations are measured on.</param>
+    /// <exception cref="ArgumentNullException">
+    /// A port, the user data, the set of enabled languages, the thresholds, the sink or the clock is null.
+    /// </exception>
+    public Engine(
+        IKeyboardSource keyboard,
+        ILayoutService layouts,
+        IFocusContextProvider focus,
+        ITextInjector injector,
+        ITextVerifier verifier,
+        ISelectionReader selection,
+        IClipboardBridge clipboard,
+        ILexiconProvider lexicons,
+        IUserStore userData,
+        IReadOnlySet<string> enabledLanguages,
+        Thresholds thresholds,
+        IDiagnosticsSink diagnostics,
+        TimeProvider time)
     {
         ArgumentNullException.ThrowIfNull(keyboard);
         ArgumentNullException.ThrowIfNull(layouts);
         ArgumentNullException.ThrowIfNull(focus);
         ArgumentNullException.ThrowIfNull(injector);
         ArgumentNullException.ThrowIfNull(verifier);
+        ArgumentNullException.ThrowIfNull(selection);
+        ArgumentNullException.ThrowIfNull(clipboard);
         ArgumentNullException.ThrowIfNull(lexicons);
         ArgumentNullException.ThrowIfNull(userData);
         ArgumentNullException.ThrowIfNull(enabledLanguages);
@@ -164,6 +228,8 @@ public sealed class Engine
         _focus = focus;
         _injector = injector;
         _verifier = verifier;
+        _selection = selection;
+        _clipboard = clipboard;
         _lexicons = lexicons;
         _userData = userData;
         _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics);
@@ -179,6 +245,15 @@ public sealed class Engine
     /// is unknown. Safe to call from any thread: the command is an engine input, handled in order on the engine thread.
     /// </summary>
     public void AddLastWordToDictionary() => _ = _inputs.Writer.TryWrite(new AddLastWordCommand());
+
+    /// <summary>
+    /// The explicit "convert selection" command (ARCHITECTURE §5.6, ADR-0014, ticket 029): converts the selection the
+    /// clipboard bridge copies to the next target language, or, while a selection's conversion cycle is open, types its next
+    /// text, as double Right Ctrl does. Nothing happens in a password field or a focus that is not classified, or where
+    /// nothing is copied in time. Safe to call from any thread: the command is an engine input, handled in order on the
+    /// engine thread.
+    /// </summary>
+    public void ConvertSelection() => _ = _inputs.Writer.TryWrite(new ConvertSelectionCommand());
 
     /// <summary>
     /// Runs the engine on the calling thread, which becomes the engine thread (CONTEXT), until the keyboard source's
@@ -311,6 +386,9 @@ public sealed class Engine
                 AddLastWord();
                 return Task.CompletedTask;
 
+            case ConvertSelectionCommand:
+                return ConvertSelectionAsync();
+
             case FocusInput { Snapshot: var snapshot }:
                 Follow(snapshot);
                 return Task.CompletedTask;
@@ -364,7 +442,7 @@ public sealed class Engine
     {
         _diagnostics.Count(NoActionReason.InternalError);
         _buffer.ResetAfterFault();
-        (_cycle, _lastWord) = (null, null);
+        (_cycle, _selectionCycle, _lastWord) = (null, null, null);
         _hotkey.Reset();
         switch (input)
         {
@@ -745,11 +823,28 @@ public sealed class Engine
     /// under no closing (the gate holds nothing of it), and switches the layout to the text's. It closes the undo window,
     /// which a modifier-only press does not. Where the focus can read its text, verification that mismatches forgets the
     /// token: the text is not what the buffer holds. A switch that is not confirmed ends the cycle and forgets the token,
-    /// whose keys no longer render as the text on screen; a plan the platform inserted in part forgets it too.
+    /// whose keys no longer render as the text on screen; a plan the platform inserted in part forgets it too. Ticket 029:
+    /// while a selection's cycle is open, each press types its next text; otherwise, where no token's cycle is open and
+    /// the focus can read its selection, a non-empty selection read within 30 ms is converted in place of the last word,
+    /// or nothing happens when nothing in it converts, since the last word's Backspaces would delete the selection.
     /// </summary>
     private async Task ConvertManuallyAsync()
     {
         CloseUndoWindow();
+        if (_selectionCycle is { } selectionCycle)
+        {
+            await ConvertSelectionStepAsync(selectionCycle);
+            return;
+        }
+
+        // A non-empty selection is converted, never the last word, whose Backspaces would delete the selection (ticket 029).
+        if (_cycle is null && MayConvert(_focusSnapshot) && _focusSnapshot.CanReadSelection
+            && await _selection.GetSelectionAsync(_selectionTimeout) is { Length: > 0 } selection)
+        {
+            await StartSelectionCycleAsync(selection);
+            return;
+        }
+
         if ((_cycle ?? StartCycle()) is not { } cycle)
         {
             return;
@@ -864,6 +959,8 @@ public sealed class Engine
     /// </summary>
     private void EndCycle()
     {
+        // A selection's cycle counts nothing (decision of 2026-12-04).
+        _selectionCycle = null;
         if (_cycle is not { } cycle)
         {
             return;
@@ -907,6 +1004,113 @@ public sealed class Engine
         }
 
         _buffer.MarkLabelled(cycle.OfPrevious);
+    }
+
+    /// <summary>
+    /// The "convert selection" command (ticket 029): the open selection's cycle types its next text; otherwise the conversion
+    /// cycle of a token ends and the selection the clipboard bridge copies, within 100 ms, starts a cycle of its own. It
+    /// closes the undo window, as double Right Ctrl does.
+    /// </summary>
+    private async Task ConvertSelectionAsync()
+    {
+        CloseUndoWindow();
+        if (_selectionCycle is { } open)
+        {
+            await ConvertSelectionStepAsync(open);
+            return;
+        }
+
+        EndCycle();
+        if (MayConvert(_focusSnapshot) && await _clipboard.CopySelectionAsync(_clipboardTimeout) is { Length: > 0 } selection)
+        {
+            await StartSelectionCycleAsync(selection);
+        }
+    }
+
+    /// <summary>Whether a manual conversion may run in a focus: one that is classified and no password field (an unknown status is allowed).</summary>
+    private static bool MayConvert(FocusSnapshot focus) => focus.Id != default && focus.PasswordStatus != PasswordStatus.Password;
+
+    /// <summary>
+    /// Opens a selection's conversion cycle (ticket 029) and types its first text over the selection: its texts come from the
+    /// decision policy, then the selection itself in the layout active now. Nothing happens where the current layout is not
+    /// installed, the selection does not convert (too long, a character outside the Basic Multilingual Plane) or nothing
+    /// in it converts.
+    /// </summary>
+    private async Task StartSelectionCycleAsync(string selection)
+    {
+        IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
+        LayoutId currentId = _layouts.Current;
+        if (installed.FirstOrDefault(layout => layout.Id == currentId) is not { } original)
+        {
+            return;
+        }
+
+        IReadOnlyList<SelectionTarget> texts = _policy.SelectionTargetsFor(
+            selection, original, installed, _contextHistories.LanguagesOf(_focusSnapshot.Id), _lastManualLayouts);
+        if (texts.Count == 0)
+        {
+            return;
+        }
+
+        List<SelectionTarget> steps = [.. texts, new SelectionTarget(selection, original)];
+        await ConvertSelectionStepAsync(new SelectionCycle(steps) { OnScreen = steps.Count - 1 });
+    }
+
+    /// <summary>
+    /// Types a selection's cycle's next text (ticket 029; decisions of 2026-12-04), under no closing, and switches the layout
+    /// to its. The first text is typed over the selection; each later one deletes the text before it with Backspaces (a
+    /// line break of <c>\r\n</c> one), verified first where the focus can read its text: a mismatch ends the cycle. Once
+    /// a text is typed the token buffer forgets what it holds and the token typed next is incomplete, since it joins
+    /// text the buffer never saw; the last word is dropped. A switch that is not confirmed, a plan inserted in part or one
+    /// not inserted ends the cycle.
+    /// </summary>
+    private async Task ConvertSelectionStepAsync(SelectionCycle cycle)
+    {
+        _selectionCycle = null;
+        SelectionTarget onScreen = cycle.Texts[cycle.OnScreen];
+        int nextIndex = (cycle.OnScreen + 1) % cycle.Texts.Count;
+        SelectionTarget next = cycle.Texts[nextIndex];
+        ReplacementPlan plan = cycle.Typed
+            ? new ReplacementPlan(SelectionConversion.BackspacesFor(onScreen.Text), next.Text, BoundaryKind.None, next.Layout.Id, onScreen.Text)
+            : new ReplacementPlan(0, next.Text, BoundaryKind.None, next.Layout.Id, expectedText: string.Empty);
+        if (cycle.Typed && _focusSnapshot.CanReadText && await VerifyAsync(plan.ExpectedText) == VerifyResult.Mismatch)
+        {
+            _diagnostics.Count(NoActionReason.VerifyMismatch);
+            return;
+        }
+
+        long injectionStart = _time.GetTimestamp();
+        InjectionResult injection = await _injector.ApplyAsync(plan, heldGate: null);
+        _diagnostics.RecordDuration(EngineMetric.Injection, _time.GetElapsedTime(injectionStart));
+        switch (injection.Status)
+        {
+            case InjectionStatus.Applied:
+                _diagnostics.Count(CorrectionOutcome.ManuallyConverted);
+                _buffer.ForgetCurrent();
+                _lastWord = null;
+                cycle.OnScreen = nextIndex;
+                cycle.Typed = true;
+                if (await SwitchAsync(next.Layout.Id))
+                {
+                    _selectionCycle = cycle;
+                }
+                else
+                {
+                    _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
+                }
+
+                return;
+
+            case InjectionStatus.Partial:
+                _diagnostics.Count(CorrectionOutcome.Partial);
+                _buffer.ForgetCurrent();
+                _lastWord = null;
+                return;
+
+            default:
+                _diagnostics.Count(CorrectionOutcome.NotInserted);
+                return;
+        }
     }
 
     /// <summary>A manual conversion left the token's text unknown to the buffer: it forgets the token (decision of 2026-12-04).</summary>
@@ -987,6 +1191,16 @@ public sealed class Engine
         }
     }
 
+    /// <summary>No selection: the ports of an engine created without the selection's (ticket 029), which answer nothing.</summary>
+    private sealed class NoSelection : ISelectionReader, IClipboardBridge
+    {
+        internal static NoSelection Instance { get; } = new();
+
+        public Task<string?> GetSelectionAsync(TimeSpan timeout) => Task.FromResult<string?>(null);
+
+        public Task<string?> CopySelectionAsync(TimeSpan timeout) => Task.FromResult<string?>(null);
+    }
+
     /// <summary>An open undo window (ADR-0025): its number, the correction it may undo and the timer that closes it.</summary>
     private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, ITimer Timer);
 
@@ -1002,6 +1216,17 @@ public sealed class Engine
     /// status, the token's keys, its texts with the original last, which of them is on screen, and whether the last switch
     /// was confirmed.
     /// </summary>
+    /// <summary>
+    /// A selection's conversion cycle (CONTEXT: selection conversion, ticket 029): its texts with the selection last, which of
+    /// them is on screen, and whether one was typed already (the selection is gone then).
+    /// </summary>
+    private sealed record SelectionCycle(List<SelectionTarget> Texts)
+    {
+        internal int OnScreen { get; set; }
+
+        internal bool Typed { get; set; }
+    }
+
     private sealed record ConversionCycle(bool OfPrevious, FocusContextId Focus, PasswordStatus PasswordStatus, Keystroke[] Keys, List<ManualTarget> Texts)
     {
         internal int OnScreen { get; set; }

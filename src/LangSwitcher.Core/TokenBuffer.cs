@@ -139,8 +139,9 @@ internal sealed class TokenBuffer
     }
 
     /// <summary>
-    /// A manual conversion of the current token left its text unknown to the buffer (ticket 028; decision of 2026-12-04): the
-    /// buffer drops what it holds and the token after is incomplete, as after a fault.
+    /// A manual conversion of the current token left its text unknown to the buffer (ticket 028; decision of 2026-12-04), or a
+    /// selection's conversion typed text the buffer never saw (ticket 029): the buffer drops what it holds and the token
+    /// after is incomplete, as after a fault.
     /// </summary>
     internal void ForgetCurrent() => Reset(incomplete: true);
 

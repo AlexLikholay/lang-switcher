@@ -22,6 +22,8 @@ Platform support for selection conversion: read the selection via UIA, or via th
   - **Read twice:** in 3 of 31 runs some reads differed from the selection (Edge contenteditable, Discord, Slack), so convert only when two reads agree.
   - **Consoles** expose the buffer's selection, not the input line's: selection conversion there goes through the clipboard only.
 
+- **From 029:** the engine has a constructor that takes `ISelectionReader` and `IClipboardBridge` (the other two read no selection): 090 composes it. Double Right Ctrl asks `GetSelectionAsync(30 ms)` only where the focus snapshot has `CanReadSelection`, so the provider (070) must set it only where the reader can answer; the "convert selection" command calls `CopySelectionAsync(100 ms)` (`Engine._clipboardTimeout`: measure the copy and propose a value if 100 ms is too short). A non-empty selection that does not convert is left alone, never handed to the last word's conversion. The first plan types over the selection with `Backspaces = 0` and `ExpectedText = ""`: the injector must type `KEYEVENTF_UNICODE` text over a selection, the selection's line breaks included (`\r\n`, `\n`, `\r` as the reader returned them); later plans count a `\r\n` as one Backspace (as `FakeTextSurface` does): confirm in Edit, RichEdit, Chrome and Word, else report. Selections with a character outside the BMP are not converted.
+
 **Out:** hotkey assignment (074, 094).
 
 ## References

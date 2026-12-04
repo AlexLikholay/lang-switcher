@@ -26,6 +26,8 @@ One data-driven golden suite that runs every golden pair and forbidden case thro
 - **From 027:** `UndoWindowTests` (Core.Tests) runs the undo on the fake platform (golden pairs `ghbdtn␣` + Backspace → `ghbdtn␣`, the 3 s window on fake time, what closes it, Enter/Tab, verification, the exceptions of a text of two languages): reuse them as golden pairs.
 - **From 028:** the manual-conversion golden pairs are in `ManualConversionTests` (`ghbdtn` + double Right Ctrl → `привет`, ru, again → `ghbdtn`, US; `vfif` → `маша`; Enter/Tab; learning after two kept conversions; "add last word" `kek`), the hotkey's timing in `ManualConversionHotkeyTests`.
 
+- **From 029:** the selection golden pairs are in `SelectionConversionTests` (`ghbdtn vbh` → `привет мир`, ru; `руддщ цщкдв` → `hello world`, US; `привіт` → `ghbdsn`; `hello мир` → `руддщ мир`; punctuation, digits and line breaks; the cycle back to the original; 256 and 257 units). Setup: `new FakePlatform(installed, current, script, text)` gives the surface its text, `KeystrokeScript.Select(start, length)` selects with the mouse (a reset trigger).
+
 **Out:** real packs (they join via EvalHarness in 050).
 
 ## References

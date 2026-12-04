@@ -27,3 +27,6 @@ internal sealed record UndoWindowTimeout(long Window) : EngineInput;
 
 /// <summary>The "add last word to dictionary" command (ARCHITECTURE §5.6, ticket 028), from the tray menu or a hotkey.</summary>
 internal sealed record AddLastWordCommand : EngineInput;
+
+/// <summary>The explicit "convert selection" command (ARCHITECTURE §5.6, ticket 029), from its hotkey through the platform (ticket 074).</summary>
+internal sealed record ConvertSelectionCommand : EngineInput;

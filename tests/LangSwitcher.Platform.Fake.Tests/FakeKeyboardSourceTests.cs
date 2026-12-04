@@ -217,6 +217,26 @@ public sealed class FakeKeyboardSourceTests
     }
 
     [Fact]
+    public async Task ASelectionWithTheMouse_IsReportedAsAMouseDown_StartsTheCountAgain_AndSelectsTheRange()
+    {
+        // Armed: a held boundary of a selection's replacement would show the count did not start again.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("abcde", Snapshots.Us).Select(1, 3).Type("f ", Snapshots.Us));
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.Single(events, inputEvent => inputEvent is MouseDown);
+        Assert.DoesNotContain(events, inputEvent => inputEvent is BoundaryHeld);
+        Assert.Equal("af e", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void Select_RejectsANegativeRange()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => new KeystrokeScript().Select(-1, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new KeystrokeScript().Select(0, -1));
+    }
+
+    [Fact]
     public async Task TheUsersLayoutSwitch_IsReported_StartsTheCountAgain_AndChangesHowKeysRender()
     {
         FakePlatform platform = Armed(

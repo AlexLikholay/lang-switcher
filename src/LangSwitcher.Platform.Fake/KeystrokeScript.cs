@@ -105,6 +105,23 @@ public sealed class KeystrokeScript
         return this;
     }
 
+    /// <summary>
+    /// The user selects a range of the surface's text with the mouse (ticket 029): a mouse button goes down (a buffer reset
+    /// trigger) and the surface selects the range, the caret at its end.
+    /// </summary>
+    /// <param name="start">Where the selection starts, in UTF-16 units.</param>
+    /// <param name="length">How many UTF-16 units; 0 just moves the caret.</param>
+    /// <returns>This script.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="start"/> or <paramref name="length"/> is negative.</exception>
+    /// <remarks>A range outside the surface's text when the step plays throws <see cref="ArgumentOutOfRangeException"/> then.</remarks>
+    public KeystrokeScript Select(int start, int length)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(start);
+        ArgumentOutOfRangeException.ThrowIfNegative(length);
+        _steps.Add(new SelectStep(start, length));
+        return this;
+    }
+
     /// <summary>The user waits: fake time runs on, a millisecond at a time.</summary>
     /// <param name="milliseconds">How long.</param>
     /// <returns>This script.</returns>

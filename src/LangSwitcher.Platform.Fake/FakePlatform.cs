@@ -17,11 +17,24 @@ public sealed class FakePlatform
     /// <exception cref="ArgumentNullException">An argument is null.</exception>
     /// <exception cref="ArgumentException">Two installed layouts share an id.</exception>
     public FakePlatform(IReadOnlyList<LayoutInfo> installed, LayoutId current, KeystrokeScript script)
+        : this(installed, current, script, string.Empty)
+    {
+    }
+
+    /// <summary>Creates the platform with a text on its surface at first, the caret at its end (ticket 029).</summary>
+    /// <param name="installed">The installed layouts, e.g. from layout-map snapshots.</param>
+    /// <param name="current">The layout active at first.</param>
+    /// <param name="script">What the user does.</param>
+    /// <param name="text">The surface's text before the script plays, which no key need type (a line break of <c>\r\n</c>, say).</param>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException">Two installed layouts share an id.</exception>
+    public FakePlatform(IReadOnlyList<LayoutInfo> installed, LayoutId current, KeystrokeScript script, string text)
     {
         ArgumentNullException.ThrowIfNull(installed);
         ArgumentNullException.ThrowIfNull(script);
+        ArgumentNullException.ThrowIfNull(text);
         Time = new FakeTimeProvider();
-        Surface = new FakeTextSurface();
+        Surface = new FakeTextSurface(text);
         Layouts = new FakeLayoutService(installed, current, Time);
         Focus = new FakeFocusContextProvider();
         Keyboard = new FakeKeyboardSource(script, Surface, Layouts, Focus, Time);
