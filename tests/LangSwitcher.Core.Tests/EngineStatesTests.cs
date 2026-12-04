@@ -210,6 +210,32 @@ public sealed class EngineStatesTests
     }
 
     [Fact]
+    public void AFaultWhileLookingUpThePacksAtTheStart_IsCounted_TheEngineIsDegraded_AndGoesOn()
+    {
+        // Fail-open (ADR-0016): the packs cannot be told, so the engine is Degraded; it still runs and arms the gate.
+        FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), FocusSnapshots.TextField);
+        var keyboard = new RecordingKeyboard(platform.Keyboard);
+        var engine = new Engine(
+            keyboard,
+            platform.Layouts,
+            platform.Focus,
+            platform.Injector,
+            platform.Verifier,
+            new FaultingFacts(Golden),
+            new TestUserData(),
+            _enRu,
+            TestThresholds.Lowest,
+            _diagnostics,
+            platform.Time);
+
+        EngineThread.RunUntilStopped(engine);
+
+        Assert.Equal(EngineState.Degraded, engine.State);
+        Assert.Equal(1, _diagnostics.CountOf(NoActionReason.InternalError));
+        Assert.True(keyboard.Armings[0].IsArmed);
+    }
+
+    [Fact]
     public void BeforeTheRun_TheStateIsActive_ForThePacksAreLookedUpOnTheEngineThread()
     {
         FakePlatform platform = On(new KeystrokeScript(), FocusSnapshots.TextField);
@@ -283,6 +309,25 @@ public sealed class EngineStatesTests
         internal EngineState State => Engine.State;
 
         public static implicit operator Engine(RecordedEngine recorded) => recorded.Engine;
+    }
+
+    /// <summary>A lexicon provider whose pack facts fault once, as a pack that fails while it is read could.</summary>
+    private sealed class FaultingFacts(ILexiconProvider inner) : ILexiconProvider
+    {
+        private bool _faulted;
+
+        public ILanguageInfo? LanguageInfoFor(string language) =>
+            _faulted ? inner.LanguageInfoFor(language) : throw Fault();
+
+        public ILexicon? LexiconFor(string language) => inner.LexiconFor(language);
+
+        public ICharModel? CharModelFor(string language) => inner.CharModelFor(language);
+
+        private InvalidOperationException Fault()
+        {
+            _faulted = true;
+            return new InvalidOperationException("A fault while reading a pack (test).");
+        }
     }
 
     /// <summary>A keyboard source that arms the gate whatever the engine publishes: a boundary held before an arming arrives.</summary>

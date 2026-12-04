@@ -347,13 +347,7 @@ public sealed class Engine
         _focus.Changed += OnFocusChanged;
         try
         {
-            // An enabled language without a pack makes the engine Degraded (ticket 031); published with the first focus. A pack
-            // that failed to load gives neither its facts nor its character model; its lexicon is looked up only to decide.
-            if (_enabledLanguages.Any(language => _lexicons.LanguageInfoFor(language) is null || _lexicons.CharModelFor(language) is null))
-            {
-                _ = _states.Degrade();
-            }
-
+            FindMissingPacks();
             Follow(_focus.Current);
             Task loop = RunLoopAsync(cancellationToken);
             engineContext.RunUntilCompleted(loop);
@@ -365,6 +359,30 @@ public sealed class Engine
             SynchronizationContext.SetSynchronizationContext(hostContext);
             DisposeUndoWindow();
             _keyboard.SetArming(default);
+        }
+    }
+
+    /// <summary>
+    /// An enabled language without a pack makes the engine Degraded (ticket 031); published with the first focus. A pack
+    /// that failed to load gives neither its facts nor its character model; its lexicon is looked up only to decide. A fault
+    /// while looking is counted and leaves the engine Degraded, as the packs cannot be told (fail-open, ADR-0016).
+    /// </summary>
+    private void FindMissingPacks()
+    {
+        bool missing;
+        try
+        {
+            missing = _enabledLanguages.Any(language => _lexicons.LanguageInfoFor(language) is null || _lexicons.CharModelFor(language) is null);
+        }
+        catch (Exception)
+        {
+            _diagnostics.Count(NoActionReason.InternalError);
+            missing = true;
+        }
+
+        if (missing)
+        {
+            _ = _states.Degrade();
         }
     }
 
