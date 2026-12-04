@@ -8,9 +8,17 @@ internal sealed class RecordingDiagnostics : IDiagnosticsSink
 {
     private readonly ConcurrentDictionary<Enum, int> _counts = new();
     private readonly ConcurrentQueue<(Enum Metric, TimeSpan Duration)> _durations = new();
+    private readonly ConcurrentQueue<Enum> _events = new();
 
     public void Count<TEvent>(TEvent diagnostic)
-        where TEvent : struct, Enum => _counts.AddOrUpdate(diagnostic, 1, (_, count) => count + 1);
+        where TEvent : struct, Enum
+    {
+        _counts.AddOrUpdate(diagnostic, 1, (_, count) => count + 1);
+        _events.Enqueue(diagnostic);
+    }
+
+    /// <summary>Every event counted, in the order it was counted (ticket 032).</summary>
+    internal Enum[] Events => [.. _events];
 
     public void RecordDuration<TMetric>(TMetric metric, TimeSpan duration)
         where TMetric : struct, Enum => _durations.Enqueue((metric, duration));

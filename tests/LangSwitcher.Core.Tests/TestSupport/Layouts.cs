@@ -53,6 +53,21 @@ internal static class Layouts
     /// </summary>
     internal static LayoutInfo UsUnderRussian { get; } = new(new LayoutId("test:ru-us"), "ru", Us.Map);
 
+    /// <summary>
+    /// A layout built in the tests, no Windows keyboard: US (<c>00000409</c>), language <c>en</c>, with its apostrophe a
+    /// dead key, as on US-International. A token typed there with that key has no known text (ADR-0003).
+    /// </summary>
+    internal static LayoutInfo UsWithADeadApostrophe { get; } = new(
+        new LayoutId("test:en-dead-apostrophe"),
+        "en",
+        new LayoutMap(Us.Map.Entries.Select(entry =>
+            entry.Code == new ScanCode(0x28, IsExtended: false) && entry.Modifiers == ModifierState.None ? entry with { IsDeadKey = true } : entry)));
+
+    /// <summary>Every layout of the tests by its id: the snapshots and the layouts built in the tests (ticket 032).</summary>
+    internal static IReadOnlyDictionary<string, LayoutInfo> ById { get; } =
+        new[] { Us, Russian, Ukrainian, UkrainianEnhanced, RussianTypewriter, RussianWithLatinLetters, UsCopy, UsUnderRussian, UsWithADeadApostrophe }
+            .ToDictionary(layout => layout.Id.Value, StringComparer.Ordinal);
+
     private static LayoutInfo Load(string klid) => LayoutMapSnapshot.Load(_directory, klid).ToLayoutInfo();
 
     private static string Latin(string text) => text switch

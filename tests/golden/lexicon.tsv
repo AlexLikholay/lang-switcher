@@ -1,0 +1,28 @@
+# The fixture lexicon of the golden suite (ticket 032): authored for the tests, Apache-2.0 like the code; no pack data.
+# language	word	frequency class (u8)	character-model log-probability per character and word end (natural log, <= 0)
+# A string a language does not list here scores -4.5 per character and word end under that language's character model.
+# Every pack's minimum veto frequency is 1, so every word listed here vetoes.
+language	word	class	perSymbol
+en	hello	17	-2
+en	world	15	-2
+en	her	15	-2
+en	the	17	-2
+en	on	17	-2
+ru	привет	16	-2
+ru	как	16	-2
+ru	так	15	-2
+ru	люблю	15	-2
+ru	мир	15	-2
+ru	мысль	14	-2
+ru	шею	12	-2
+ru	рук	13	-2
+ru	не	17	-2
+ru	буду	15	-2
+ru	был	16	-2
+ru	делать	15	-2
+ru	вы	16	-2
+ru	щуп	1	-4.5
+uk	привіт	15	-2
+uk	так	15	-2
+uk	дякую	15	-2
+uk	він	16	-2

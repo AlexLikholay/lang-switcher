@@ -5,7 +5,7 @@
 | Milestone | M2 — Core on the fake platform + golden pairs |
 | Environment | `cloud` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 025, 026, 027, 028, 030, 031 |
 | Blocks | 050 |
 
@@ -39,20 +39,40 @@ ARCHITECTURE §11.1, §11.3; ADR-0015, ADR-0023.
 `Core.Tests`, `tests/golden/`.
 
 ## Acceptance criteria
-- [ ] ≥ 60 cases; every `NoAction` reason and every conversion direction (en→ru, en→uk, ru→en, uk→en, ru↔uk) covered.
-- [ ] Includes at least: `ghbdtn→привет`, `руддщ→hello`, `ghbdsn→привіт`, `lzre.→дякую`, `k.,k.→люблю`; forbidden `ns`, `yf`, `b`, `hello`, `her`, `user_id`, `C:\temp`, password field, `Unknown` field, excluded app, session-start ambiguity.
-- [ ] A failing case reports its id and the actual vs expected outcome.
-- [ ] Runs on Linux in < 10 s.
+- [x] ≥ 60 cases; every `NoAction` reason and every conversion direction (en→ru, en→uk, ru→en, uk→en, ru↔uk) covered.
+- [x] Includes at least: `ghbdtn→привет`, `руддщ→hello`, `ghbdsn→привіт`, `lzre.→дякую`, `k.,k.→люблю`; forbidden `ns`, `yf`, `b`, `hello`, `her`, `user_id`, `C:\temp`, password field, `Unknown` field, excluded app, session-start ambiguity.
+- [x] A failing case reports its id and the actual vs expected outcome.
+- [x] Runs on Linux in < 10 s.
 
 ## Test plan
 The suite itself; a deliberately wrong expectation is shown to fail with a clear message (then reverted).
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050); golden suite green
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#032`
-- [ ] Report: what was done, case counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (against a runner stub that compiled: 103 failures, every one `NotImplementedException`; the coverage tests on the data were green)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1849 tests on Linux in 8 projects
+- [x] EvalHarness gates: n/a (EvalHarness arrives in 050); golden suite green
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board, ARCHITECTURE §11.1, CONTEXT: golden case, ticket 050); commit message references `#032`
+- [x] Report: what was done, case counts, deferred items, open questions
+
+## Implementation notes (2026-12-04)
+- **Files.** `tests/golden/golden-pairs.tsv` (102 cases), `tests/golden/lexicon.tsv` (the fixture lexicon, 23 words of en, ru and uk, authored, Apache-2.0), `tests/golden/README.md` (the format, the notation and how to add a case). Both TSV files are copied next to Core.Tests (`golden/`).
+- **The format.** Columns `id`, `typed`, `layout`, `setup`, `action`, `expected`, `expected_layout`, `reason`. `typed` is typed with the keys of the starting layout, so that keys typed after a correction land in the layout it switched to, as the user's do; tokens in braces script the rest of what the user does (`{switch}`, `{keys}`, `{manual}`, `{click}`, `{foreign}`, `{focus other}`, `{wait}`), `␣ ⏎ ⇥ ⌫` stand for Space, Enter, Tab and Backspace. A history, a last manual layout and an expiry are typed before the case's token rather than given as data, so they go through the engine as the user's would. `setup` covers the layouts, focus, process (profile), user profile overrides, pause, the languages enabled and with packs, extra words, the user lexicon, exceptions, the retroactive pair setting, the surface's text, the application's autocorrect, the verifier, a slow decision and a fault.
+- **The outcome** is the surface's whole text, the current layout and the reason: the last no action or correction outcome the engine counted (`RecordingDiagnostics.Events`, in order), `-` for none. A switch that is not confirmed is no outcome of its own. `ns`, `yf` and `b` end with `-`: the gate holds no boundary before 3 printable keys, so the engine decides nothing (the policy's `ShortWord` for them stays in `DecisionPolicyTests`; `it.` is the suite's `ShortWord`). Likewise the password field, the excluded applications, the elevated window, the unknown field and the pause end with `-` (the gate is not armed); `NotActive` and `PasswordUnknown` come with `armed=always`, a boundary held before the arming arrives (as `EngineStatesTests` does).
+- **The scores.** Lexicon words score with their class and their per-character log-probability; every other string scores −4.5 per character and word end (`TestLexicons.UnlistedPerSymbol`), so the committed thresholds decide every case but none needs them lowered. `oeg` → `щуп` (class 1, −4.5) is the suite's `InsufficientEvidence`.
+- **Counts.** 102 cases: 36 `Applied`, 2 `Undone`, 13 `ManuallyConverted`, 38 `NoAction(…)` (all 21 reasons), 13 `-`; directions en→ru, en→uk, ru→en, uk→en, ru→uk, uk→ru. `GoldenSuiteTests` has 113 tests: the 102 cases, the coverage checks (≥ 60 cases, every reason, every direction, the cases this ticket names, every case's layouts, action and tokens known), the failure message, and the parser's rejections.
+- **Test support.** `Layouts.UsWithADeadApostrophe` and `Layouts.ById` (`DecisionPolicyTests` uses the shared layout now), `AlwaysArmedKeyboard` (moved out of `EngineStatesTests`), `RecordingDiagnostics.Events`, `TestLexicons.UnlistedPerSymbol`.
+- **Migrated** from 014–031: the pairs and forbidden cases each ticket's "From" note names, as far as a case is one action's outcome. Left in their classes: what a case cannot observe (the journal's fields, plans, armings, counters other than the last, thread ids), the hotkey's timing (`ManualConversionHotkeyTests`), "add last word" (an engine command, no keystroke), the selection's 256/257 units and line breaks.
+- **Runtime.** On Linux the class runs in about 0.6 s (the 10-minute expiry included: fake time); Core.Tests in about 3 s.
+- **Shown failing:** `forbidden/hello` with the expectation `руддщ␣`, `00000419`, `Applied` fails with
+  ```
+  Golden case forbidden/hello (golden-pairs.tsv, line 65):
+    expected: text "руддщ␣", layout 00000419, reason Applied
+    actual:   text "hello␣", layout 00000409, reason NoAction(Veto)
+  ```
+  then reverted.
+- **Two expectations corrected while writing**, both mine, checked against the tickets that decided them: `ghbdtn␣rfr␣` ends with `NoAction(Veto)` (как, typed after the correction, is vetoed), and `hello мир` becomes `руддщ мир` on the second press (029: the first is `hello vbh`); both are cases now.
+- **CI:** [run 47373922542](https://github.com/AlexLikholay/lang-switcher/actions/runs/47373922542) (push) on `a52f0ee`: both jobs green (Linux 93 s, Windows 152 s); on `ubuntu-latest` 1849 tests in 8 projects, on `windows-latest` 2281 in 11, none failed or skipped. The first run, on `128e966`, failed on Windows in the failure-message test only: its expected raw string has CRLF in a Windows checkout; both sides are now compared without line endings. Every golden case passed on both.
+- **Open for later tickets:** 050 runs these cases against real packs: the parser and runner are test code of Core.Tests (`Golden/`), so EvalHarness needs them shared (linked sources, as `tests/Shared/` does) and a lexicon provider of the packs in place of the fixture's; expectations that depend on the fixture's scores (e.g. `oeg`, `ghbdsn` with `привыт`) will differ and are to be listed, not changed.

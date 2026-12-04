@@ -97,7 +97,7 @@ public sealed class EngineStatesTests
         // The gate armed before it learnt of the focus: the engine's own rule decides.
         FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), FocusSnapshots.UnknownField);
 
-        Run(platform, keyboard: new AlwaysArmed(platform.Keyboard));
+        Run(platform, keyboard: new AlwaysArmedKeyboard(platform.Keyboard));
 
         Assert.Equal("ghbdtn ", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.PasswordUnknown));
@@ -123,7 +123,7 @@ public sealed class EngineStatesTests
     {
         FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), FocusSnapshots.TextField);
 
-        Run(platform, keyboard: new AlwaysArmed(platform.Keyboard), beforeRun: e => e.Pause());
+        Run(platform, keyboard: new AlwaysArmedKeyboard(platform.Keyboard), beforeRun: e => e.Pause());
 
         Assert.Equal("ghbdtn ", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.NotActive));
@@ -328,16 +328,6 @@ public sealed class EngineStatesTests
             _faulted = true;
             return new InvalidOperationException("A fault while reading a pack (test).");
         }
-    }
-
-    /// <summary>A keyboard source that arms the gate whatever the engine publishes: a boundary held before an arming arrives.</summary>
-    private sealed class AlwaysArmed(IKeyboardSource inner) : IKeyboardSource
-    {
-        public IAsyncEnumerable<InputEvent> Events => inner.Events;
-
-        public void SetArming(GateArming arming) => inner.SetArming(arming with { IsArmed = true });
-
-        public void OpenGate(GateRelease release) => inner.OpenGate(release);
     }
 
     /// <summary>A keyboard source that runs the next of its actions after each click it reports: the tray's commands.</summary>
