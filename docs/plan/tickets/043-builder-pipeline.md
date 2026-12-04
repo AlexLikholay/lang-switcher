@@ -37,7 +37,7 @@ ARCHITECTURE §7.2, §7.3; ADR-0012, ADR-0018.
 - [x] Unit tests with local fixture sources (no network): checksum mismatch → fail; NC licence → fail with a clear message; missing licence → fail.
 - [x] Two builds from the same inputs are byte-identical.
 - [x] The manifest of a fixture pack lists every source with version, licence and attribution.
-- [ ] CI policy check runs on every push and fails on a deliberately bad source entry (demonstrated, reverted).
+- [x] CI policy check runs on every push and fails on a deliberately bad source entry (demonstrated, reverted).
 
 ## Test plan
 Unit tests with fixtures; determinism test; CI policy job. No golden pairs.
@@ -62,6 +62,8 @@ Unit tests with fixtures; determinism test; CI policy job. No golden pairs.
 - **Networking:** the downloader uses `HttpClient` in `tools/`; ARCHITECTURE §3's rule that only `Updates` uses `System.Net` covers `src/` (Rule 7 checks the src assemblies), so the tool is outside it. Tests never touch the network (a fake `HttpMessageHandler`).
 - **CI:** a step after Build, on both OSes, runs `check --sources data/sources` before the tests. No source manifest is committed yet (045 pins them), so it passes on none; `RepositorySourcesTests` also checks every committed manifest and that `data/sources/README.md` lists each of its hosts.
 - **Test counts:** LangPackBuilder.Tests 82 (81 new + the smoke test); whole run on Linux 2068 (1987 before).
+- **CI:** [run 47419448643](https://github.com/AlexLikholay/lang-switcher/actions/runs/47419448643) (push) on `e6a8143`: both jobs green (Linux 1.7 min, Windows 2.1 min); on `ubuntu-latest` 2068 tests in 8 projects, on `windows-latest` 2543 in 11, none failed or skipped; the policy step reported 0 source manifests.
+- **Policy step demonstrated:** `344435b` added `data/sources/uk.json` with a `CC-BY-NC-SA-4.0` source; [run 47419965712](https://github.com/AlexLikholay/lang-switcher/actions/runs/47419965712) failed at "Licence policy of the pack sources" on both OSes (tests not run). `b0fcfc5` reverted it; [run 47420343256](https://github.com/AlexLikholay/lang-switcher/actions/runs/47420343256) green on both.
 
 ## Open for later tickets
 - **044:** the Hunspell expander is an `IWordFormAdapter` (forms in any order, repeats allowed; the pipeline canonicalises and merges); register it in `SourceAdapters` under the name the source manifests use. Streaming: the pipeline holds the merged forms as one set (5M forms fit), so the adapter only has to stream its own expansion.
