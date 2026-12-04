@@ -428,6 +428,22 @@ public sealed class TokenBufferTests
     }
 
     [Fact]
+    public void WhereTheEngineForbidsBuffering_NothingIsBuffered_AndWhatWasIsDropped()
+    {
+        // An excluded application or an elevated window (ticket 031): the field itself is no password field.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        buffer.Apply(FocusSnapshots.TextField, mayBuffer: false);
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ef"), .. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "gh")]);
+
+        // As in a password field.
+        Assert.True(buffer.Current.Keys.IsEmpty);
+        Assert.True(buffer.Current.IsIncomplete);
+        Assert.True(buffer.Previous.Keys.IsEmpty);
+    }
+
+    [Fact]
     public void AFieldWithAnUnknownPasswordStatus_IsBuffered()
     {
         // Manual conversion still works there (ADR-0024).

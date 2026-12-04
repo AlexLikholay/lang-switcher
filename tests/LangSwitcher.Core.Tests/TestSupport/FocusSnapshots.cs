@@ -23,6 +23,11 @@ internal static class FocusSnapshots
     /// <summary>A field without positive evidence either way (ADR-0024).</summary>
     internal static FocusSnapshot UnknownField { get; } = Field("unknown", PasswordStatus.Unknown);
 
+    /// <summary>A text field that is no password field, in an application of its own, in a focus context named after it (ticket 031).</summary>
+    /// <param name="process">The application's process name.</param>
+    internal static FocusSnapshot FieldOf(string process) =>
+        new(new FocusContextId("field of " + process), process, PasswordStatus.NotPassword, IsElevated: false, CanReadText: true, CanReadSelection: true);
+
     /// <summary>A classified field.</summary>
     /// <param name="id">The focus context's identifier.</param>
     /// <param name="passwordStatus">Whether it is a password field.</param>

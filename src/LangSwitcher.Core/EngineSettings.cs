@@ -14,4 +14,10 @@ public sealed record EngineSettings
     /// short word right before it may be converted with it. Off by default.
     /// </summary>
     public bool RetroactivePairCorrection { get; init; }
+
+    /// <summary>
+    /// The app profiles (ticket 031): the built-in ones with the user's overrides on top
+    /// (<see cref="AppProfiles.WithUserOverrides"/>); the built-in ones alone by default.
+    /// </summary>
+    public AppProfiles Profiles { get; init; } = AppProfiles.BuiltIn;
 }

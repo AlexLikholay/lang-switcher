@@ -8,6 +8,11 @@
     <ProjectReference Include="..\LangSwitcher.Platform.Abstractions\LangSwitcher.Platform.Abstractions.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 031: the built-in app profiles travel in Core's assembly, so that the exclusions of ADR-0010 cannot be lost with a file. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\data\profiles\app-profiles.json" LogicalName="LangSwitcher.Core.app-profiles.json" />
+  </ItemGroup>
+
   <!-- Ticket 014: the engine's stages (token buffer, rendering, decision policy) are internal; the tests drive them directly. -->
   <ItemGroup>
     <InternalsVisibleTo Include="LangSwitcher.Core.Tests" />
