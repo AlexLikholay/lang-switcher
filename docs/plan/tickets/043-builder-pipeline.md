@@ -21,6 +21,7 @@
 - Pipeline stages with pluggable adapters: expand → merge → frequency join → build sections (041, 042) → write pack (040).
 - A fast CI step that checks the policy on `data/sources/*.json` without downloading.
 - List the source hosts in `data/sources/README.md` (input for human task H3).
+- **From 040:** the last stage calls `PackWriter.Write(stream, packVersion, manifest, sections)`; it is deterministic and checks the manifest's shape (every `PackSource` needs name, version, license, attribution), not the licence policy, which is this ticket's.
 
 **Out:** affix expansion (044); concrete adapters (045).
 
