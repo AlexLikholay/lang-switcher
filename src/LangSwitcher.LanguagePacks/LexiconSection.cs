@@ -54,6 +54,12 @@ public static class LexiconSection
         return dafsa;
     }
 
+    /// <summary>The number of word forms of a section (ticket 046, the pack report).</summary>
+    /// <param name="section">The section's bytes.</param>
+    /// <returns>How many forms the lexicon holds.</returns>
+    /// <exception cref="InvalidDataException">The section breaks the format.</exception>
+    public static long CountForms(ReadOnlyMemory<byte> section) => ((Dafsa)Read(section)).CountForms();
+
     /// <summary>The size of a section of <paramref name="states"/> states and <paramref name="arcs"/> arcs.</summary>
     internal static long SizeOf(int states, int arcs) => HeaderSize + (4L * (states + 1)) + (6L * arcs);
 
@@ -115,6 +121,28 @@ public static class LexiconSection
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// The forms of the automaton: the paths from the root to an end arc. Every arc points to a lower state, so the
+        /// states' path counts are found in ascending order, each from those already known.
+        /// </summary>
+        public long CountForms()
+        {
+            ReadOnlySpan<byte> bytes = section.Span;
+            ReadOnlySpan<uint> starts = MemoryMarshal.Cast<byte, uint>(bytes[HeaderSize.._targetsOffset]);
+            ReadOnlySpan<uint> targets = MemoryMarshal.Cast<byte, uint>(bytes[_targetsOffset.._labelsOffset]);
+            ReadOnlySpan<char> labels = MemoryMarshal.Cast<byte, char>(bytes[_labelsOffset..]);
+            long[] forms = new long[states];
+            for (int state = 0; state < states; state++)
+            {
+                for (int arc = (int)starts[state]; arc < (int)starts[state + 1]; arc++)
+                {
+                    forms[state] += labels[arc] == End ? 1 : forms[targets[arc]];
+                }
+            }
+
+            return forms[states - 1];
         }
 
         private bool Find(

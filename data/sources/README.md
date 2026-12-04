@@ -59,7 +59,12 @@ dotnet run --project tools/LangPackBuilder -- check --sources data/sources
 dotnet run --project tools/LangPackBuilder -- build --lang uk --sources data/sources/uk.json --out artifacts/packs/ [--cache data/downloads] [--offline] [--spot привіт,дякую]
 ```
 
-`--offline` reads the source cache only. `build` prints the stats report in Markdown (ticket 045), with the frequency
+`--offline` reads the source cache only. `build` also writes `<lang>.attribution.txt` next to the pack (ticket 046):
+the attribution text of its licence ledger, for About.
+
+Ticket 046: `report --packs <directory> --spot data/packs/spot-words.json --out <file.md>` loads every pack of a
+directory through the app's provider, fails if one is rejected or lacks a word of its spot list, and writes the
+validation report; CI runs it on the packs it builds, and `docs/packs/README.md` is a committed copy. `build` prints the stats report in Markdown (ticket 045), with the frequency
 class of each `--spot` word as the engine would look it up. A downloaded or cached file whose SHA-256 differs from the pin fails the build.
 
 ## Hosts (input for human task H3)

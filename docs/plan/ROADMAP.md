@@ -121,7 +121,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [043](tickets/043-builder-pipeline.md) | LangPackBuilder pipeline + licence ledger | M3 | cloud | M | 040 | Done |
 | [044](tickets/044-affix-expansion.md) | Hunspell affix expansion | M3 | cloud | M | 043 | Done |
 | [045](tickets/045-source-adapters.md) | Source adapters + frequency join | M3 | cloud | M | 043, 044 | Done |
-| [046](tickets/046-build-packs.md) | Build en/ru/uk packs in CI | M3 | cloud | M | 003, 041, 042, 045 | Todo |
+| [046](tickets/046-build-packs.md) | Build en/ru/uk packs in CI | M3 | cloud | M | 003, 041, 042, 045 | Done |
 | [050](tickets/050-evalharness-core.md) | EvalHarness core | M4 | cloud | M | 020, 032, 046 | Todo |
 | [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | Todo |
 | [052](tickets/052-calibration.md) | Threshold calibration | M4 | cloud | M | 024, 050, 051 | Todo |

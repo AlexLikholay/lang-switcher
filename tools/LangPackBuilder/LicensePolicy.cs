@@ -63,6 +63,18 @@ internal static class LicensePolicy
         ["Unlicense"] = Terms.None,
     };
 
+    /// <summary>
+    /// Licences that pass the policy but whose wording awaits a legal check before a pack with them ships (ticket 046
+    /// marks them in the pack report), with the task that checks them.
+    /// </summary>
+    private static readonly Dictionary<string, string> _pendingChecks = new(StringComparer.Ordinal)
+    {
+        ["LicenseRef-Lebedev"] = "human task H5",
+    };
+
+    /// <summary>The task that checks a licence's wording before its pack ships, or null when none is pending.</summary>
+    public static string? PendingCheck(string license) => _pendingChecks.GetValueOrDefault(license);
+
     /// <summary>What keeps a source with these declarations out of a pack, one clause each; empty when it may go in.</summary>
     public static IEnumerable<string> Problems(string? license, bool? nonCommercial, bool? noDerivatives)
     {

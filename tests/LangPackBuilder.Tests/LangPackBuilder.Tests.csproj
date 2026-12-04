@@ -7,6 +7,8 @@
   <!-- Ticket 043: the committed source manifests and their README, checked by RepositorySourcesTests. -->
   <ItemGroup>
     <None Include="..\..\data\sources\*" LinkBase="sources" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Ticket 046: the spot words the CI report looks up in the real packs, checked by RepositorySpotWordsTests. -->
+    <None Include="..\..\data\packs\*" LinkBase="packs" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

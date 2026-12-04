@@ -35,6 +35,19 @@ public sealed class CliTests : IDisposable
         Assert.Contains("uk.lspack", _output.ToString(), StringComparison.Ordinal);
     }
 
+    /// <summary>Ticket 046: the attribution text of the pack for About (096), next to the pack.</summary>
+    [Fact]
+    public async Task Build_WritesTheAttributionText_NextToThePack()
+    {
+        string sources = WriteManifest("uk.json", Fixture.Manifest());
+
+        Assert.Equal(0, await RunAsync(Fixture.Handler(), "build", "--lang", "uk", "--sources", sources, "--out", Out, "--cache", Cache));
+
+        string text = await File.ReadAllTextAsync(Path.Combine(Out, "uk.attribution.txt"), TestContext.Current.CancellationToken);
+        using PackReader reader = PackReader.Open(Path.Combine(Out, "uk.lspack"));
+        Assert.Equal(PackAttribution.Text(reader.Manifest), text);
+    }
+
     [Fact]
     public async Task Build_PrintsTheStatsReport_WithTheClassOfEachSpotWord()
     {

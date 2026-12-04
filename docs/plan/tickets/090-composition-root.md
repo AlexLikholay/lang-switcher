@@ -35,6 +35,7 @@
 - **From 031:** pass the app profiles in `EngineSettings.Profiles` (`AppProfiles.WithUserOverrides(overrides from 061, sink)`; the built-ins are embedded in Core, nothing to copy next to the app). The tray follows `Engine.State` and `Engine.StateChanged` (raised on the engine thread: marshal it to the UI thread) and calls `Engine.Pause()` / `Engine.Resume()`. `Degraded` comes from an enabled language without a pack, found when the engine starts; an invalid thresholds file is still 090's to treat as `Degraded`, as the engine cannot be created without thresholds.
 - **From 040:** load the packs with `PackLexiconProvider.Load(pathsByLanguage, sectionReaders, diagnostics)`, keep it for the process's lifetime (disposing it unmaps the packs) and surface `LoadFailures` (a rejected pack leaves its language `Degraded`).
 - **From 042:** the production section readers are `new PackSectionReaders()` (lexicon and character model over the mapped sections): pass them to `PackLexiconProvider.Load`.
+- **From 046:** the real packs (`<language>.lspack`) come from CI's `language-packs` artifact or `LangPackBuilder build`; loaded through the provider each takes 4–17 ms (Release, file in the OS cache) and maps its whole file (2.8, 7.9 and 10.3 MB for en, ru, uk: the body checksum reads every page), with about 10 KB of managed heap (`docs/packs/README.md`). Packs ship in the installer with 100.
 
 **Out:** tray and windows (091+).
 
