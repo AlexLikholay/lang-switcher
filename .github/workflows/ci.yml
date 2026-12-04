@@ -82,3 +82,14 @@ jobs:
           name: test-results-${{ matrix.os }}
           path: TestResults/
           if-no-files-found: error
+
+      # Ticket 044: the Hunspell expander on the real uk_UA and ru_RU (Lebedev) dictionaries, pinned by commit and SHA-256
+      # in the script: form counts (in the job summary), spot forms, every form checked by Hunspell itself (its rejections
+      # must be the explained ones in expected-rejects.txt), and a 1,000-entry sample compared with unmunch, each
+      # difference judged by Hunspell. Linux only: the reference tools come from Ubuntu's packages.
+      - name: Hunspell expansion against Hunspell and unmunch
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq hunspell hunspell-tools
+          tools/LangPackBuilder/HunspellReference/compare.sh "$RUNNER_TEMP/hunspell-reference"

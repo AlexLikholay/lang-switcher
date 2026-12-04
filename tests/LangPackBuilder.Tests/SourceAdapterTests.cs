@@ -3,7 +3,7 @@ using LangPackBuilder.Tests.TestSupport;
 
 namespace LangPackBuilder.Tests;
 
-/// <summary>The generic source adapters of ticket 043 (CONTEXT: source adapter); source-specific ones come with 044, 045.</summary>
+/// <summary>The generic source adapters of ticket 043 (CONTEXT: source adapter) and their registry; Hunspell (044) is tested on its own.</summary>
 public sealed class SourceAdapterTests : IDisposable
 {
     private readonly TempDirectory _directory = new();
@@ -41,10 +41,11 @@ public sealed class SourceAdapterTests : IDisposable
     }
 
     [Fact]
-    public void TheGenericAdapters_AreRegisteredUnderTheirNames()
+    public void TheBuildersAdapters_AreRegisteredUnderTheirNames()
     {
-        Assert.IsType<WordListAdapter>(SourceAdapters.Generic.WordForms["word-list"]);
-        Assert.IsType<FrequencyListAdapter>(SourceAdapters.Generic.Frequencies["frequency-list"]);
+        Assert.IsType<WordListAdapter>(SourceAdapters.Default.WordForms["word-list"]);
+        Assert.IsType<FrequencyListAdapter>(SourceAdapters.Default.Frequencies["frequency-list"]);
+        Assert.IsType<HunspellAdapter>(SourceAdapters.Default.WordForms["hunspell"]);
     }
 
     [Fact]
@@ -54,7 +55,7 @@ public sealed class SourceAdapterTests : IDisposable
         json.FirstSource()["adapter"] = "scowl";
         SourceManifest manifest = SourceManifest.Parse(json.Text(), "uk.json");
 
-        Assert.Equal(["uk.json: source 'Fixture words': no adapter is named 'scowl'."], SourceAdapters.Generic.Problems(manifest, "uk.json"));
+        Assert.Equal(["uk.json: source 'Fixture words': no adapter is named 'scowl'."], SourceAdapters.Default.Problems(manifest, "uk.json"));
     }
 
     private string Write(string text)

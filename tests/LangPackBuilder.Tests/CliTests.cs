@@ -131,9 +131,39 @@ public sealed class CliTests : IDisposable
         Assert.Contains("no such directory", _error.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Expand_WritesTheFormsOfAHunspellDictionaryOnePerLineAndReportsTheCounts()
+    {
+        string aff = _directory.Combine("uk_UA.aff");
+        string dic = _directory.Combine("uk_UA.dic");
+        string forms = _directory.Combine("forms.txt");
+        File.WriteAllText(aff, "SET UTF-8\nTRY абв\nSFX A Y 1\nSFX A ити лю бити\n");
+        File.WriteAllText(dic, "2\nлюбити/A\nпривіт\n");
+
+        int exitCode = await RunAsync(Fixture.Handler(), "expand", "--aff", aff, "--dic", dic, "--out", forms);
+
+        Assert.Equal(0, exitCode);
+        Assert.Equal("", _error.ToString());
+        Assert.Equal(["любити", "люблю", "привіт"], File.ReadAllLines(forms).Order(StringComparer.Ordinal));
+        Assert.Equal("Wrote 3 forms (repeats included). Directives without effect on word forms: TRY.", _output.ToString().Trim());
+    }
+
+    [Fact]
+    public async Task Expand_ReportsAnUnsupportedDirective()
+    {
+        string aff = _directory.Combine("uk_UA.aff");
+        string dic = _directory.Combine("uk_UA.dic");
+        File.WriteAllText(aff, "SET UTF-8\nAF 1\n");
+        File.WriteAllText(dic, "1\nпривіт\n");
+
+        Assert.Equal(1, await RunAsync(Fixture.Handler(), "expand", "--aff", aff, "--dic", dic, "--out", _directory.Combine("forms.txt")));
+        Assert.Contains($"{aff}, line 2: the directive AF is not supported", _error.ToString(), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData]
     [InlineData("frobnicate")]
+    [InlineData("expand", "--aff", "uk.aff", "--dic", "uk.dic")]
     [InlineData("build", "--lang", "uk")]
     [InlineData("build", "--lang", "uk", "--sources", "uk.json", "--out")]
     [InlineData("build", "--lang", "uk", "--sources", "uk.json", "--out", "o", "--colour", "red")]

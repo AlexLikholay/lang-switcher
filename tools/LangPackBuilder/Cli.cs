@@ -1,8 +1,11 @@
+using System.Text;
+
 namespace LangPackBuilder;
 
 /// <summary>
 /// The command line (ticket 043). <c>build</c> makes one language's pack from its source manifest; <c>check</c> runs the
-/// licence policy and the adapter check on every <c>*.json</c> of a directory without downloading anything (the CI step).
+/// licence policy and the adapter check on every <c>*.json</c> of a directory without downloading anything (the CI step);
+/// <c>expand</c> writes the word forms of a Hunspell dictionary (ticket 044).
 /// Exit codes: 0 done; 1 the build or check failed, every problem on standard error; 2 a usage error.
 /// </summary>
 public static class Cli
@@ -11,6 +14,7 @@ public static class Cli
         Usage:
           LangPackBuilder build --lang <bcp47> --sources <file.json> --out <directory> [--cache <directory>] [--offline]
           LangPackBuilder check --sources <directory>
+          LangPackBuilder expand --aff <file.aff> --dic <file.dic> --out <file>
         """;
 
     private const string DefaultCache = "data/downloads";
@@ -35,6 +39,9 @@ public static class Cli
                 return await RunAsync(output, error, () => BuildAsync(options, output, handler)).ConfigureAwait(false);
             case "check" when (options = Options(args, ["--sources"], [])) is not null && options.ContainsKey("--sources"):
                 return await RunAsync(output, error, () => Task.FromResult(Check(options["--sources"]!, output))).ConfigureAwait(false);
+            case "expand" when (options = Options(args, ["--aff", "--dic", "--out"], [])) is not null
+                && options.ContainsKey("--aff") && options.ContainsKey("--dic") && options.ContainsKey("--out"):
+                return await RunAsync(output, error, () => Task.FromResult(Expand(options["--aff"]!, options["--dic"]!, options["--out"]!, output))).ConfigureAwait(false);
             default:
                 await error.WriteLineAsync(Usage).ConfigureAwait(false);
                 return 2;
@@ -109,7 +116,7 @@ public static class Cli
         {
             try
             {
-                problems.AddRange(SourceAdapters.Generic.Problems(SourceManifest.Parse(File.ReadAllText(path), path), path));
+                problems.AddRange(SourceAdapters.Default.Problems(SourceManifest.Parse(File.ReadAllText(path), path), path));
             }
             catch (BuildException exception)
             {
@@ -123,6 +130,28 @@ public static class Cli
         }
 
         return problems;
+    }
+
+    /// <summary>
+    /// Ticket 044: the forms of a Hunspell dictionary, one per line in the order they are made (UTF-8), for the reference
+    /// comparison with Hunspell's <c>unmunch</c> and the form counts in CI.
+    /// </summary>
+    private static IReadOnlyList<string> Expand(string aff, string dic, string outputPath, TextWriter output)
+    {
+        HunspellAffixFile affixes = HunspellAffixFile.Parse(File.ReadAllBytes(aff), aff);
+        long count = 0;
+        using (StreamWriter writer = new(outputPath, append: false, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)) { NewLine = "\n" })
+        {
+            foreach (string form in affixes.Expand(() => File.OpenRead(dic), dic))
+            {
+                writer.WriteLine(form);
+                count++;
+            }
+        }
+
+        string neutral = affixes.FormNeutralDirectives.Count == 0 ? "none" : string.Join(", ", affixes.FormNeutralDirectives);
+        output.WriteLine($"Wrote {count} forms (repeats included). Directives without effect on word forms: {neutral}.");
+        return [];
     }
 
     /// <summary>The options after the command, each at most once; null on an unknown option or a missing value.</summary>

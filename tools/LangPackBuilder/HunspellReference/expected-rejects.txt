@@ -1,0 +1,30 @@
+# Ticket 044: the forms of the pinned dictionaries (compare.sh) that the expander makes and Hunspell 1.7.2 rejects, as
+# `hunspell -l` prints them, one per line: "<dictionary> <word>". Each is explained in docs/plan/tickets/044-affix-expansion.md
+# (implementation notes); a change here is a reviewed change.
+#
+# uk_UA.dic lists "+cs=найсправжнісінький/l" and "+cs=субтельніший/l" (markup of the upstream source, kept as words by
+# Hunspell); its tokenizer splits "+cs=" off and reports the rest. "найсправжнісінький" is also a plain entry, so only
+# the "субтельніший" forms are reported.
+uk_UA субтельніша
+uk_UA субтельніше
+uk_UA субтельніший
+uk_UA субтельнішим
+uk_UA субтельнішими
+uk_UA субтельніших
+uk_UA субтельнішого
+uk_UA субтельнішому
+uk_UA субтельнішою
+uk_UA субтельнішої
+uk_UA субтельнішу
+uk_UA субтельніші
+uk_UA субтельнішій
+uk_UA субтельнішім
+# "соц.-дем." is an entry; the tokenizer splits it at the full stops.
+uk_UA -дем
+uk_UA соц
+# Forms of Заза/&j and Зіка/& that are also capitalised forms of the all-caps abbreviations ЗАЗ/2 and ЗІК: Hunspell keeps
+# a hidden capitalised homonym of an all-caps word that only the all-caps spelling may match, and it rejects the
+# capitalised spelling even where another entry gives it.
+uk_UA Зазу
+uk_UA Зазі
+uk_UA Зіку
