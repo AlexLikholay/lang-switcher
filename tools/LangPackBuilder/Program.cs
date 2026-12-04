@@ -1,9 +1,7 @@
 namespace LangPackBuilder;
 
-// Placeholder entry point that exits immediately. The build pipeline arrives with ticket 043.
+/// <summary>The entry point of the pack builder (ticket 043): see <see cref="Cli"/>.</summary>
 internal static class Program
 {
-    private static void Main()
-    {
-    }
+    private static Task<int> Main(string[] args) => Cli.RunAsync(args, Console.Out, Console.Error);
 }
