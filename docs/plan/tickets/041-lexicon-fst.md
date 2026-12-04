@@ -21,6 +21,7 @@ The lexicon section: a minimal acyclic automaton of all word forms → quantized
 - **From 023:** the policy looks words up as rendered, case included: `Ghbdtn` looks up `Привет` for eligibility, `Hello` on US looks up `Hello` for the veto. `ILexicon`'s contract says exact (ordinal, case-sensitive), this ticket "exact form, then lower-cased": settle which holds, in the interface's doc and the lookup, so that a capitalised word is vetoed and eligible alike. The fixtures and the tracer store lower-case forms, so a capitalised word is neither yet (`EngineOnTheFakePlatformTests.AnException_KeepsGhbdtnAndGhbdtnWithACapitalFromBeingConverted` stores `Привет`).
 - **From 024:** the score's frequency term is the class `TryGetFrequency` gives for the exact form: a capitalised or ALL CAPS form scores the class stored for that form, 0 where it is absent, so how this ticket normalises case decides how such words score (`GHBDTN` scores as `ПРИВЕТ`).
 - **From 028:** implicit learning adds the core's rendering as the conversion that reached the count typed it (`Ghbdtn` second → `Привет`), and "add last word" the core as shown; with case-sensitive lookups a capitalised entry helps only the capitalised form: decide the case of user-lexicon entries with the lexicon's.
+- **From 040:** implement `IPackSectionReaders.ReadLexicon(ReadOnlyMemory<byte>)` (LanguagePacks) over section `0x02` as memory over the mapped file, without copying; the section starts 8-byte aligned. A reader that throws rejects the pack (`SectionUnreadable`).
 
 **Out:** sources and frequency join (045).
 

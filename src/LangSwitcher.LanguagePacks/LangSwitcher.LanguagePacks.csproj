@@ -2,10 +2,16 @@
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
+    <!-- The pack reader exposes the memory-mapped file as spans without copying it (ticket 040). -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\LangSwitcher.Core\LangSwitcher.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="LangSwitcher.LanguagePacks.Tests" />
   </ItemGroup>
 
 </Project>
