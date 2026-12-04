@@ -92,7 +92,8 @@ tests/
                                        (tickets 012, 020); in
                                        Desktop/ the test window, test input and the desktop session lock,
                                        which keeps the projects that type into the session from running at
-                                       the same time (Platform.Windows.Tests, E2E.Tests; ticket 015)
+                                       the same time (Platform.Windows.Tests, E2E.Tests; ticket 015), and LanguagePacks.Tests, whose
+                                       lexicon benchmark loads the CPU (ticket 041)
 data/
   sources/                             download scripts with pinned versions + SHA-256 (no raw data)
   profiles/app-profiles.json           built-in app profiles, embedded in Core (format: profiles/README.md; ticket 031)

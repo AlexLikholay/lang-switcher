@@ -9,7 +9,9 @@ namespace LangSwitcher.Tests.Shared;
 /// Keeps apart the test projects that type into the session (ticket 015). <c>dotnet test</c> runs test projects in
 /// parallel, and two of them that install global hooks, inject input, take the foreground or load keyboard layouts
 /// would see each other's keys and change each other's session state. Each such project holds this session-wide mutex
-/// from before its first test until after its last one, so they run one after the other.
+/// from before its first test until after its last one, so they run one after the other. A project whose tests load the
+/// CPU enough to delay a held boundary past the gate's watchdog holds it too (LanguagePacks.Tests' lexicon benchmark,
+/// ticket 041).
 /// </summary>
 public sealed class DesktopSessionLock : IDisposable
 {
