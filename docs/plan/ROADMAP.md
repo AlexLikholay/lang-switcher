@@ -117,7 +117,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [032](tickets/032-golden-suite.md) | Golden-pair regression suite | M2 | cloud | S | 025, 026, 027, 028, 030, 031 | Done |
 | [040](tickets/040-pack-format.md) | Pack format and reader | M3 | cloud | M | 004 | Done |
 | [041](tickets/041-lexicon-fst.md) | Lexicon FST | M3 | cloud | M | 040 | Done |
-| [042](tickets/042-char-model.md) | Character n-gram model | M3 | cloud | M | 040 | Todo |
+| [042](tickets/042-char-model.md) | Character n-gram model | M3 | cloud | M | 040 | Done |
 | [043](tickets/043-builder-pipeline.md) | LangPackBuilder pipeline + licence ledger | M3 | cloud | M | 040 | Todo |
 | [044](tickets/044-affix-expansion.md) | Hunspell affix expansion | M3 | cloud | M | 043 | Todo |
 | [045](tickets/045-source-adapters.md) | Source adapters + frequency join | M3 | cloud | M | 043, 044 | Todo |
