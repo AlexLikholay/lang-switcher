@@ -28,11 +28,24 @@ public sealed class TracerLexiconTests
 
     [Theory]
     [InlineData("ru", "Привет")]
+    [InlineData("ru", "ПРИВЕТ")]
+    [InlineData("en", "HELLO")]
+    [InlineData("en", "Hello")]
+    public void LooksUpTheExactForm_ThenTheLowerCasedForm(string language, string word)
+    {
+        // Ticket 041: the ILexicon contract; the tracer's words are stored in lower case.
+        ILexicon lexicon = Assert.IsAssignableFrom<ILexicon>(TracerLexicon.Instance.LexiconFor(language));
+
+        Assert.True(lexicon.TryGetFrequency(word, out byte frequencyClass));
+        Assert.True(frequencyClass > 0);
+    }
+
+    [Theory]
     [InlineData("ru", "привет ")]
     [InlineData("ru", "приве")]
-    [InlineData("en", "HELLO")]
     [InlineData("en", "привет")]
-    public void LooksUpWordFormsExactly(string language, string word)
+    [InlineData("en", "hellos")]
+    public void FindsNoOtherForm(string language, string word)
     {
         ILexicon lexicon = Assert.IsAssignableFrom<ILexicon>(TracerLexicon.Instance.LexiconFor(language));
 

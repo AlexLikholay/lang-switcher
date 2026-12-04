@@ -53,7 +53,7 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <returns>This provider.</returns>
     internal TestLexicons WithClass(string language, string word, byte frequencyClass)
     {
-        _classes[(language, word)] = frequencyClass;
+        _classes[(language, LexiconForms.Canonicalize(word))] = frequencyClass;
         return this;
     }
 
@@ -99,18 +99,30 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <summary>The words of one language.</summary>
     private sealed class WordSet(IEnumerable<string> words)
     {
-        internal HashSet<string> Words { get; } = new(words, StringComparer.Ordinal);
+        internal HashSet<string> Words { get; } = new(words.Select(LexiconForms.Canonicalize), StringComparer.Ordinal);
     }
 
-    /// <summary>Exact, case-sensitive lookups, as <see cref="ILexicon"/> requires.</summary>
+    /// <summary>Lookups as <see cref="ILexicon"/> requires: the exact form, then the lower-cased form, apostrophes unified (ticket 041).</summary>
     private sealed class Lexicon(WordSet words, Func<string, byte> classOf) : ILexicon
     {
         public bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequency)
         {
-            string text = word.ToString();
-            bool found = words.Words.Contains(text);
-            frequency = found ? classOf(text) : (byte)0;
-            return found;
+            string exact = Map(word, LexiconForms.Canonical);
+            string lowered = Map(word, LexiconForms.Lowered);
+            string? found = words.Words.Contains(exact) ? exact : words.Words.Contains(lowered) ? lowered : null;
+            frequency = found is null ? (byte)0 : classOf(found);
+            return found is not null;
+        }
+
+        private static string Map(ReadOnlySpan<char> word, Func<char, char> map)
+        {
+            char[] mapped = new char[word.Length];
+            for (int i = 0; i < word.Length; i++)
+            {
+                mapped[i] = map(word[i]);
+            }
+
+            return new string(mapped);
         }
     }
 

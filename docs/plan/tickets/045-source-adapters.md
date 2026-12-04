@@ -21,6 +21,7 @@ Turn the pinned sources of ARCHITECTURE §7.2 into merged word-form lists with q
 - Normalisation: lower-casing rules, `ё`/`е` (both forms present in the ru lexicon), apostrophe variants for uk.
 - Manifest data per language: script, alphabet, inWordChars, `minVetoFreq` default.
 - **From 024:** the score's frequency term is the class itself (`w1·class`, already a log scale; 0 for a form the lexicon lacks). The committed thresholds assume that a frequent word's class is about 10 or more (Evidence 8 to 12 at weight 1, `data/thresholds/README.md`) until 052 calibrates them on this ticket's scale.
+- **From 041:** lookups try the exact form, then the lower-cased form (CONTEXT: lookup form), so store common words in lower case and only proper names capitalised (a capitalised common word would not be found in lower case, and a lower-cased proper name would let `москва` count as a word). An ALL CAPS proper name (`МОСКВА`) is found only if stored so; decide whether to store that form. Apostrophes are stored as `'` (U+0027) whatever the source writes.
 
 **Out:** CI pack production (046).
 

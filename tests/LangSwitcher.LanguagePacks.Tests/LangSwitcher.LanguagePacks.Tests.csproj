@@ -4,6 +4,15 @@
     <TargetFramework>net10.0</TargetFramework>
   </PropertyGroup>
 
+  <!--
+    Ticket 041: the lexicon benchmark builds 5M forms (a few seconds of CPU and about a gigabyte of allocations). On a
+    2-vCPU runner that delayed the E2E tracer's held boundary past the gate's 150 ms watchdog (run 47381695963), so this
+    project holds the desktop session lock too: it never runs beside the projects that type into the session.
+  -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Desktop\DesktopSessionLock.cs" Link="Shared\Desktop\DesktopSessionLock.cs" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\..\src\LangSwitcher.LanguagePacks\LangSwitcher.LanguagePacks.csproj" />
   </ItemGroup>

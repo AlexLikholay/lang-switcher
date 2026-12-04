@@ -92,7 +92,8 @@ tests/
                                        (tickets 012, 020); in
                                        Desktop/ the test window, test input and the desktop session lock,
                                        which keeps the projects that type into the session from running at
-                                       the same time (Platform.Windows.Tests, E2E.Tests; ticket 015)
+                                       the same time (Platform.Windows.Tests, E2E.Tests; ticket 015), and LanguagePacks.Tests, whose
+                                       lexicon benchmark loads the CPU (ticket 041)
 data/
   sources/                             download scripts with pinned versions + SHA-256 (no raw data)
   profiles/app-profiles.json           built-in app profiles, embedded in Core (format: profiles/README.md; ticket 031)
@@ -243,6 +244,7 @@ Preconditions: engine `Active`, focus classified, password status `NotPassword` 
    - *The candidate set:* the other installed layouts of a language enabled in the settings and with a pack (lexicon and facts) that interpret the token (step 1) and type other text than the as-typed text. A layout that types the same text (US-International beside US) would change the layout only. The current layout's language need not be enabled. No candidate → `NoAction(NoCandidate)`.
    - *Exceptions* are matched on the candidate's core keys, Shift and Caps Lock ignored, in the direction from the current layout's language to the candidate's: an exception for `ghbdtn` (en→ru) also keeps `Ghbdtn` and `ghbdtn/` from becoming Russian, but does not keep `ghbdtn` from becoming Ukrainian (en→uk).
    - *Eligibility* looks up the rendering of the candidate's core, at any frequency, in its language's lexicon or user lexicon: `ghbdtn/` becomes `привет.`.
+   - *Case* (ticket 041): the veto, eligibility and the score's class look a word up in its *lookup forms*, the exact form, then the lower-cased form, so `Ghbdtn` is eligible as `Привет` and `GHBDTN` scores as `привет`, and `Hello` on US is vetoed as `hello`; the user lexicon matches in any case.
    - *Text candidates:* the eligible candidates that type the same whole text, edges included, are one text candidate with their layouts; texts that differ only at an edge are two. The text that converts replaces the whole token, and the layout is switched only when the text candidate has one layout (`nfr` on US with Russian and Ukrainian installed becomes `так` with US kept, as at session start), or when the same-script tie-break tells which (step 8, ticket 025); which text converts, if any, steps 6 and 7 decide (ticket 024).
    - *Reasons* (`NoActionReason`, declared in the order of the steps): before any step, `UnknownLayout`, `Incomplete`, `DeadKey`, `NoPack` (the current language has no pack: the as-typed text can be neither ruled out as a word, RISKS R21, nor scored) and `NotRendered`. `Filtered` when the filter blocked every candidate; otherwise, when every candidate the filter passed is dropped, the latest of their reasons: `ShortWord`, `Veto`, `Exception`, `NotEligible`. With text candidates left, step 7's: `VerificationRequired`, `InsufficientEvidence`, `Ambiguous`.
 6. **Score** each eligible candidate and the as-typed text:
@@ -360,6 +362,7 @@ Section table (type id, offset, length)
 
 - Unknown section types are ignored (forward compatibility). Unknown `formatVersion` major ⇒ pack rejected, engine `Degraded` for that language.
 - **Byte layout (ticket 040),** little-endian: magic, `formatVersion` as one u16 (major in the high byte, minor in the low; 1.0 now; a later minor is accepted), `packVersion` (SemVer 2.0) and language as u8-length-prefixed ASCII, then the SHA-256 of the *body*, which is everything after it: the section table (u16 count; entries u16 type, u32 offset, u32 length, in ascending type order) and the sections, each at an offset that is a multiple of 8. Manifest fields are all required (`sources[]`: name, version, license, attribution; `licenses[]`: SPDX ids); unknown fields are ignored; its language must be the header's. `PackWriter` is deterministic. `PackReader` memory-maps the file, checks magic, version, header, checksum, section table (inside the file, aligned, no overlap, no type twice) and manifest, and hands sections out as memory over the mapping, never copied (10 MB pack opened in about 6 ms, the checksum most of it).
+- **Lexicon section `0x02` (ticket 041):** an own DAFSA, not a library (§16), built by `LexiconBuilder` from word forms in ascending ordinal order with their classes: each form is followed by an end arc (label U+0000) whose target is its frequency class, so forms with the same rest and class share states (incremental minimisation of sorted input). Little-endian: u32 state count and arc count; u32 first arc of each state (and the arc count after the last); u32 target of each arc, a lower-numbered state or, for an end arc, the class; u16 label of each arc, ascending within a state; the root is the last state. `LexiconSection.Read` checks the structure once (arcs in range and ascending, every target lower than its state, classes ≤ 255) and then looks up over the mapped section without copying or allocating. Lookups use the *lookup forms*: the exact form, then the lower-cased form, apostrophes unified (`LexiconForms` in Core, which every `ILexicon` and the user store follow). 5.04M synthetic Cyrillic forms of a few paradigms: 8.4 MB (1.75 bytes per form), built in 1.9 s, read in 12 ms, lookup p99 2.3 µs on the cloud container.
 - **Providers (ticket 040):** `PackLexiconProvider` (`ILexiconProvider`) loads the pack of each enabled language and gives all of it or nothing: a pack that cannot be opened or is rejected, is of another language, lacks its lexicon or character model, or whose section its reader (`IPackSectionReaders`, tickets 041, 042) throws on, gives none of its parts, so the engine is `Degraded` for that language (§4.2); the `PackRejection` is recorded and counted, content-free. The facts come from the manifest; the reserved word model and unknown sections are ignored.
 - Packs ship with the app and are updated only with the app in v1.
 - Pack license = license required by its sources (e.g. CC BY-SA 4.0 / MPL 1.1), shown in About. Packs are separate artifacts from the Apache-2.0 code.
@@ -552,9 +555,10 @@ public interface ILexiconProvider {
 public interface ILanguageInfo { string Language; string Script; IReadOnlySet<char> Alphabet;
                                  IReadOnlySet<char> InWordChars; byte MinVetoFreq; }
 public interface ILexicon { bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequencyClass); }
+                                                  // exact form, then lower-cased; apostrophes unified (ticket 041)
 public interface ICharModel { double LogProb(ReadOnlySpan<char> word); }   // natural log, not length-normalised
 public interface IUserStore {                     // synchronous in-memory reads; writes persisted in the background
-    bool ContainsWord(string language, ReadOnlySpan<char> word);
+    bool ContainsWord(string language, ReadOnlySpan<char> word);                 // any case (ticket 041)
     bool HasException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage); // Shift/Caps ignored
     void AddWord(string language, string word, UserLexiconSource source);       // Manual | Learned
     void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage,
@@ -570,7 +574,7 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 - Legal check of the Lebedev dictionary license wording for compiled redistribution.
 - Request to dict_uk authors regarding VESUM use in an Apache-2.0 distribution.
 - SignPath Foundation application after the first release.
-- FST implementation: own DAFSA vs. an Apache-compatible library — decide during LanguagePacks implementation (performance + licence).
+- FST implementation: **resolved** by ticket 041 on 2026-12-04: own DAFSA (§7.1). DawgSharp is GPL-3.0 (commercial licence otherwise), so not Apache-compatible; Lucene.NET's FST is Apache-2.0 but in a 4.8 pre-release, marked experimental, a large dependency with its own serialisation (no lookup over our mapped section) and no known trimming/AOT support. The own automaton is a few hundred lines, zero-copy over the section, allocation-free and AOT-safe.
 - Layout-switch fallback (system switch-hotkey emulation, §5.5 step 4): **resolved** by spike 017 on 2026-12-01: dropped (ADR-0034); no measured application refuses the request.
 
 ## 17. ADR index

@@ -19,6 +19,7 @@ The character model section (order 5, smoothed, quantized) and `ICharModel.LogPr
 - `LogProb(word)` length-normalised.
 - **From 024:** the scorer normalises: it divides `ICharModel.LogProb(word)`, the natural log with the word's end and not normalised as the interface documents, by the word's characters (Unicode scalars) plus one. Keep `LogProb` unnormalised, or the score normalises twice (this ticket's "`LogProb(word)` length-normalised" read as the term of the score), and finite: a value that is not a finite number at most 0 (an unsmoothed −∞) leaves the word without a score, and nothing converts. A language without a character model has no pack for the policy: no candidate, `NoAction(NoPack)` as the current language.
 - **From 040:** implement `IPackSectionReaders.ReadCharModel(ReadOnlyMemory<byte>)` (LanguagePacks) over section `0x03` as memory over the mapped file, without copying; the section starts 8-byte aligned. A reader that throws rejects the pack (`SectionUnreadable`).
+- **From 041:** `LexiconSection.Read(ReadOnlyMemory<byte>)` is the lexicon reader; there is no production `IPackSectionReaders` yet: add it here, composing `LexiconSection.Read` with this ticket's reader (`PackLexiconSectionTests` composes the lexicon reader with a fake character model the same way). Whether the character model sees words as typed or in a lookup form (case, apostrophes; `LexiconForms`) is this ticket's to decide.
 
 **Out:** sources (045); scoring weights (024/052).
 

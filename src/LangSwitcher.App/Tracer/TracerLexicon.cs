@@ -57,7 +57,10 @@ internal sealed class TracerLexicon : ILexiconProvider
         public byte MinVetoFreq => 1;
     }
 
-    /// <summary>The words of one language: exact, case-sensitive lookups without allocation (<see cref="ILexicon"/>).</summary>
+    /// <summary>
+    /// The words of one language, looked up as <see cref="ILexicon"/> requires (ticket 041), without allocation: the exact
+    /// form, then the lower-cased form, apostrophes unified. The tracer's words are in lower case.
+    /// </summary>
     private sealed class WordSet(IEnumerable<string> words) : ILexicon
     {
         /// <summary>
@@ -71,11 +74,30 @@ internal sealed class TracerLexicon : ILexiconProvider
         private readonly FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> _words =
             words.ToFrozenSet(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();
 
+        /// <summary>Longer than every tracer word: a longer word is none of them.</summary>
+        private const int MaxLength = 32;
+
         public bool TryGetFrequency(ReadOnlySpan<char> word, out byte frequencyClass)
         {
-            bool found = _words.Contains(word);
+            bool found = false;
+            if (word.Length <= MaxLength)
+            {
+                Span<char> form = stackalloc char[word.Length];
+                found = Contains(word, form, lowered: false) || (LexiconForms.HasLowerForm(word) && Contains(word, form, lowered: true));
+            }
+
             frequencyClass = found ? FrequencyClass : (byte)0;
             return found;
+        }
+
+        private bool Contains(ReadOnlySpan<char> word, Span<char> form, bool lowered)
+        {
+            for (int i = 0; i < word.Length; i++)
+            {
+                form[i] = lowered ? LexiconForms.Lowered(word[i]) : LexiconForms.Canonical(word[i]);
+            }
+
+            return _words.Contains(form);
         }
     }
 

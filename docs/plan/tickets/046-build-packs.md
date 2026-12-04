@@ -18,6 +18,7 @@ Reproducible en, ru and uk packs produced in CI from pinned sources, validated, 
 - CI job: build the three packs (cache keyed by source checksums), validate, upload as artifacts.
 - Validation report (`docs/packs/README.md`, regenerated): size, form count, load time, mapped memory after load, licences.
 - Generated licence/attribution text per pack, for About (096).
+- **From 041:** RISKS R12: the synthetic 5M-form lexicon is 8.4 MB (`LexiconBenchmarkTests`); report the real sections' sizes and flag R12 if a lexicon section is over 20 MB.
 
 **Out:** shipping packs inside the installer (100).
 
