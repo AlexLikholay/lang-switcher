@@ -88,7 +88,7 @@ public sealed class GoldenSuiteTests
             Golden case forbidden/hello (golden-pairs.tsv, line {golden.Line}):
               expected: text "hello␣", layout 00000409, reason NoAction(Veto)
               actual:   text "руддщ␣", layout 00000419, reason Applied
-            """,
+            """.ReplaceLineEndings("\n"),
             message.ReplaceLineEndings("\n"));
     }
 
