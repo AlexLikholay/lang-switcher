@@ -77,6 +77,7 @@ Fixture unit tests; CI run on real sources with the stats report. No golden pair
 
   Spot classes: en `hello` 20, `don't` 0, `the` 25; ru `привет` 21, `люблю` 19, `ещё` 22, `еще` 22, `Москва` 12; uk `привіт` 20, `дякую` 20, `люблю` 19, `п'ять`/`пʼять` 0, `Київ` 0. The uk corpus is small and largely Russian (`что`, `ты`, `это` among its 10 most frequent entries), which explains its low coverage; `Київ` does not occur in it at all (`києва` 4 times).
 - **Test counts:** LangPackBuilder.Tests 198 (140, less the 2 of `LogFrequencyJoin`, plus 60 new: merge normalisation, frequency join, `opencorpora` adapter, multi-file sources and cache, the `.aff`/`.dic` pair, `COMPOUNDRULE`, the stats report in the pipeline and the CLI, the committed manifests); whole run on Linux 2224 (2166 before). `CharModelBenchmarkTests` (p99 timing, R22) failed once in a whole run here and passed alone and in the next whole run; untouched.
+- **CI:** [run 47434618788](https://github.com/AlexLikholay/lang-switcher/actions/runs/47434618788) (push) on `9bcbffb`: both jobs green (Linux 4.4 min with the new stats step, Windows 3.2 min); on `ubuntu-latest` 2224 tests in 8 projects, on `windows-latest` 2659 in 11, none failed or skipped; the stats step reported the same forms, coverage and spot classes as the table above.
 
 ## Open for later tickets
 - **046:** see its "From 045" note: the manifests are pinned; turn the CI stats step into the producing job; add OpenCorpora to `ru.json` once it can be pinned.
