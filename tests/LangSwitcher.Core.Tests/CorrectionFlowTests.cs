@@ -43,7 +43,18 @@ public sealed class CorrectionFlowTests
         CorrectionJournalEntry entry = Assert.Single(engine.Journal.Entries);
         Assert.Equal(
             new CorrectionJournalEntry(
-                entry.At, FocusSnapshots.TextField.Id, Layouts.Us.Id, "ru", Layouts.Russian.Id, LayoutSwitched: true, "ghbdtn", "привет", BoundaryKind.Space),
+                entry.At,
+                FocusSnapshots.TextField.Id,
+                Layouts.Us.Id,
+                "en",
+                "ru",
+                Layouts.Russian.Id,
+                LayoutSwitched: true,
+                "ghbdtn",
+                "привет",
+                BoundaryKind.Space,
+                entry.UndoExceptions,
+                IsUndo: false),
             entry);
     }
 
@@ -254,10 +265,12 @@ public sealed class CorrectionFlowTests
 
         Run(platform, BothWays, keyboard: keyboard);
 
-        // Nothing was held in the field whose password status is unknown: руддщ stayed as typed there.
+        // Nothing was held in the field whose password status is unknown: руддщ stayed as typed there. Each correction
+        // with a Space opens an undo window (ticket 027), which the next focus, or the end of the run, closes.
         Assert.Equal("привет руддщ hello ", platform.Surface.Text);
         var armed = new GateArming(IsArmed: true, IsUndoPending: false);
-        Assert.Equal([armed, default, armed, default], keyboard.Armings);
+        var undoPending = new GateArming(IsArmed: true, IsUndoPending: true);
+        Assert.Equal([armed, undoPending, default, armed, undoPending, default], keyboard.Armings);
     }
 
     [Fact]

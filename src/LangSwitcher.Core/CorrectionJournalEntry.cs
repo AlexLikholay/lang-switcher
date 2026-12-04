@@ -11,26 +11,41 @@ namespace LangSwitcher.Core;
 /// <param name="At">When the correction was applied, on the engine's clock.</param>
 /// <param name="Focus">The focus context the token was typed in.</param>
 /// <param name="SourceLayout">The layout the token was typed in.</param>
+/// <param name="SourceLanguage">
+/// The language of the text replaced: of <paramref name="SourceLayout"/> for a correction; for an undo, the correction's
+/// target language (<see langword="null"/> where the correction's text had layouts of several languages).
+/// </param>
 /// <param name="TargetLanguage">The language converted to; <see langword="null"/> when the text's layouts were of several.</param>
 /// <param name="TargetLayout">The layout the correction switched to, or <see langword="null"/> when the plan kept the layout.</param>
 /// <param name="LayoutSwitched">Whether the switch to <paramref name="TargetLayout"/> was confirmed.</param>
 /// <param name="AsTyped">The as-typed text that was replaced.</param>
 /// <param name="Text">The text that replaced it.</param>
 /// <param name="Boundary">The boundary the correction re-emitted.</param>
+/// <param name="UndoExceptions">
+/// The exceptions an undo of the correction records (ticket 027): one for each language of the text's layouts; none for an
+/// undo.
+/// </param>
+/// <param name="IsUndo">
+/// Whether the entry is an undo (ticket 027): it restored <paramref name="Text"/>, the as-typed text of the correction it
+/// undid, in place of <paramref name="AsTyped"/>, the correction's text, and switched back to the correction's source layout.
+/// </param>
 internal sealed record CorrectionJournalEntry(
     DateTimeOffset At,
     FocusContextId Focus,
     LayoutId SourceLayout,
+    string? SourceLanguage,
     string? TargetLanguage,
     LayoutId? TargetLayout,
     bool LayoutSwitched,
     string AsTyped,
     string Text,
-    BoundaryKind Boundary)
+    BoundaryKind Boundary,
+    IReadOnlyList<UndoException> UndoExceptions,
+    bool IsUndo)
 {
     /// <summary>A content-free description: lengths, boundary and whether the layout was switched, never the texts.</summary>
     /// <returns>The description.</returns>
     public override string ToString() => string.Create(
         CultureInfo.InvariantCulture,
-        $"CorrectionJournalEntry {{ AsTypedLength = {AsTyped.Length}, TextLength = {Text.Length}, Boundary = {Boundary}, LayoutSwitched = {LayoutSwitched} }}");
+        $"CorrectionJournalEntry {{ AsTypedLength = {AsTyped.Length}, TextLength = {Text.Length}, Boundary = {Boundary}, LayoutSwitched = {LayoutSwitched}, IsUndo = {IsUndo} }}");
 }

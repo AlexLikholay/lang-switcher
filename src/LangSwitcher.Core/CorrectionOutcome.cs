@@ -26,4 +26,10 @@ internal enum CorrectionOutcome
     /// held keys are replayed under the layout the target has.
     /// </summary>
     SwitchUnconfirmed,
+
+    /// <summary>
+    /// The user undid a correction (ticket 027): the platform applied the undo's plan, which restored the as-typed text
+    /// and its Space; the layout switch back is counted as <see cref="SwitchUnconfirmed"/> where it was not confirmed.
+    /// </summary>
+    Undone,
 }

@@ -54,7 +54,8 @@ internal sealed class TokenBuffer
                 End(held.Keystroke.Kind.ToBoundaryKind());
                 break;
 
-            // Released by the engine unchanged (it opens no undo window yet), the Backspace reaches the target.
+            // Applied only when the engine releases the Backspace to the target unchanged: no undo window was open, or the
+            // undo did not happen. An undo restores the previous token's text, so the buffer is left as it is (ticket 027).
             case UndoRequested:
                 TakeBack();
                 break;
