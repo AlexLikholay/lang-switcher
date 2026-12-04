@@ -19,6 +19,7 @@ Users can review and manage everything the app stores about them, and see all li
 - Import/export (062) with a per-line error report.
 - **Delete all my data** with an explicit confirmation stating it cannot be undone.
 - About: version, Apache-2.0 notice, each pack's sources and licences (generated in 046), third-party notices.
+- **From 046:** each pack comes with `<language>.attribution.txt` (`PackAttribution.Text` of its manifest): per source, "name, version (licence)" and its attribution, a blank line between sources, no labels (show it under About's own, localised headings). The ledger is also in every pack's manifest (`sources[]`, `licenses[]`), so About can make the same text from the loaded pack. The ru pack's `LicenseRef-Lebedev` awaits its legal check (human task H5) before it ships.
 
 **Out:** —
 

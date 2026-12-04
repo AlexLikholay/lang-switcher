@@ -94,14 +94,55 @@ jobs:
           sudo apt-get install -y -qq hunspell hunspell-tools
           tools/LangPackBuilder/HunspellReference/compare.sh "$RUNNER_TEMP/hunspell-reference"
 
-      # Ticket 045: the en, ru and uk packs built from the pinned real sources (data/sources/*.json), with the stats report
-      # (forms, coverage of the 50,000 most frequent corpus entries, the spot words' classes) in the job summary. The packs
-      # are not kept: producing them for release is ticket 046's. Linux only: one OS builds packs (ticket 043).
-      - name: Language packs from the real sources (stats)
+      # Ticket 046: the en, ru and uk packs, produced from the pinned real sources (data/sources/*.json) on one OS (bytes
+      # are identical per runtime and OS, ticket 043). The source cache data/downloads/ is kept between runs under a key
+      # made of the source manifests, which hold every source's SHA-256; the builder re-verifies each cached file. The
+      # builder runs in Release: the pack bytes do not depend on the configuration, the timings of the report do.
+      - name: Cache the pack sources
+        if: runner.os == 'Linux'
+        uses: actions/cache@v6
+        with:
+          path: data/downloads
+          key: pack-sources-${{ hashFiles('data/sources/*.json') }}
+
+      # Each build appends its stats report (ticket 045: forms, coverage of the 50,000 most frequent corpus entries, the
+      # spot words' classes) to the job summary and writes <lang>.lspack and <lang>.attribution.txt (the text for About).
+      - name: Build the language packs
         if: runner.os == 'Linux'
         run: |
+          dotnet build tools/LangPackBuilder -c Release -warnaserror
           spot="привет,привіт,дякую,люблю,п'ять,пʼять,ещё,еще,hello,don't"
           for lang in en ru uk; do
-            dotnet run --project tools/LangPackBuilder --no-build -- build --lang "$lang" --sources "data/sources/$lang.json" \
-              --out "$RUNNER_TEMP/packs" --cache "$RUNNER_TEMP/downloads" --spot "$spot" | tee -a "$GITHUB_STEP_SUMMARY"
+            dotnet run --project tools/LangPackBuilder -c Release --no-build -- build --lang "$lang" \
+              --sources "data/sources/$lang.json" --out artifacts/packs --spot "$spot" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+
+      # Determinism (ticket 046): a second build of each pack from the cache gives the same SHA-256.
+      - name: Rebuild the language packs and compare
+        if: runner.os == 'Linux'
+        run: |
+          for lang in en ru uk; do
+            dotnet run --project tools/LangPackBuilder -c Release --no-build -- build --lang "$lang" \
+              --sources "data/sources/$lang.json" --out "$RUNNER_TEMP/packs-again" --offline > /dev/null
+          done
+          (cd artifacts/packs && sha256sum en.lspack ru.lspack uk.lspack) > "$RUNNER_TEMP/first.sha256"
+          (cd "$RUNNER_TEMP/packs-again" && sha256sum --check "$RUNNER_TEMP/first.sha256")
+          { echo; echo '### SHA-256 of the packs (two builds, identical)'; echo; echo '```'; cat "$RUNNER_TEMP/first.sha256"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # The validation report (docs/packs/README.md is a committed copy): every pack loaded through the app's provider with
+      # the real section readers, the spot words of data/packs/spot-words.json found in it (a rejected pack or a missing
+      # word fails the step), sizes, forms, load time, memory, licences; a section over 20 MB is flagged for RISKS R12.
+      - name: Validate the language packs
+        if: runner.os == 'Linux'
+        run: |
+          dotnet run --project tools/LangPackBuilder -c Release --no-build -- report --packs artifacts/packs \
+            --spot data/packs/spot-words.json --out artifacts/packs/README.md > /dev/null
+          cat artifacts/packs/README.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the language packs
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: language-packs
+          path: artifacts/packs/
+          if-no-files-found: error

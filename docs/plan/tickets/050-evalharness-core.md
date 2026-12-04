@@ -30,6 +30,7 @@
 - **From 041:** lookups try the exact form, then the lower-cased form (apostrophes unified), and the user lexicon matches in any case, so capitalised and ALL CAPS words are vetoed, eligible and scored as their lower-case forms: report FP and recall for capitalised tokens separately, so that the effect of this rule on the real packs shows.
 
 - **From 045:** frequency classes are `1 + ⌊log₂(count per 2³⁰ corpus tokens)⌋` of the form's join key (lower case, `ё` as `е`), 0 for a form no frequency list has; `minVetoFreq` is 0, so every lexicon form vetoes. Forms with apostrophes have no count (the OpenSubtitles lists split `don't`, `п'ять` at the apostrophe) and are in class 0, and the uk corpus is small (5.2M tokens, much of it Russian: 4.0 % of uk forms have a count, `Київ` none): report recall for words in class 0 separately, per language. Measure the character-model weight choice (the key's corpus count, at least 1; ticket 042) on the real packs.
+- **From 046:** CI's Linux job keeps the real packs as the `language-packs` artifact of each run (`en.lspack`, `ru.lspack`, `uk.lspack`, their `*.attribution.txt` and the validation report); locally `LangPackBuilder build` makes them into `artifacts/packs/` (commands in `docs/packs/README.md`, which also gives their SHA-256: a build that differs is not the measured pack). Load them through `PackLexiconProvider` with `new PackSectionReaders()`, as `LangPackBuilder report` does.
 
 **Out:** corpora (051); calibration (052); CI gating (054).
 

@@ -8,6 +8,37 @@ public sealed class LexiconTests
 {
     private const int Words = 100_000;
 
+    /// <summary>Ticket 046: the pack report counts a lexicon's forms from its section.</summary>
+    [Fact]
+    public void CountForms_CountsEveryFormOnce_SharedEndingsIncluded()
+    {
+        byte[] section = LexiconBuilder.Build([("a", 1), ("ab", 1), ("abc", 2), ("b", 1), ("bc", 2), ("п'ять", 0), ("привіт", 9)]);
+
+        Assert.Equal(7, LexiconSection.CountForms(section));
+    }
+
+    [Fact]
+    public void CountForms_OfManySyntheticForms_IsTheirNumber()
+    {
+        Random random = new(46);
+        SortedSet<string> words = new(StringComparer.Ordinal);
+        while (words.Count < 20_000)
+        {
+            words.Add(SyntheticWords.Random(random));
+        }
+
+        Assert.Equal(words.Count, LexiconSection.CountForms(LexiconBuilder.Build(words.Select(word => (word, (byte)random.Next(256))))));
+    }
+
+    [Fact]
+    public void CountForms_OfAMalformedSection_Throws()
+    {
+        byte[] section = LexiconBuilder.Build([("привіт", 9)]);
+        section[0] ^= 0x01;
+
+        Assert.Throws<InvalidDataException>(() => LexiconSection.CountForms(section));
+    }
+
     [Fact]
     public void EveryInsertedWord_IsFoundWithItsClass_AndNoOtherWordIsFound()
     {

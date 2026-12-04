@@ -17,6 +17,7 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 - CI job on pull requests and `master`: build packs (cached), fetch corpora (cached), run EvalHarness on the gate split and the regression set, run the perf comparator; publish the report as an artifact and a job summary.
 - Fail conditions exactly as ADR-0023.
 - Document in the workflow that the job should be required for merging (human task H8).
+- **From 046:** the packs are built in the Linux job of `ci.yml` (steps "Cache the pack sources" … "Upload the language packs"): the source cache `data/downloads/` is keyed by the source manifests, the builder runs in Release (about 6 s, 17 s and 29 s for en, ru, uk in the cloud container), a second build is compared by SHA-256, and `report` validates them. Reuse those steps (or the `language-packs` artifact) rather than building the packs again.
 
 **Out:** changing thresholds (052).
 
