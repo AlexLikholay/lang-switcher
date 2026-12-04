@@ -52,7 +52,8 @@ public sealed class PackPipelineTests : IDisposable
         Assert.Equal(0, ClassOf(lexicon, "люблю"));
         Assert.Equal(0, ClassOf(lexicon, "Київ"));
         Assert.False(lexicon.TryGetFrequency("щось", out _));
-        Assert.False(lexicon.TryGetFrequency("п’ять", out _));
+        Assert.Equal(6, ClassOf(lexicon, "п’ять"));
+        Assert.Equal(6, ClassOf(lexicon, "пʼять"));
     }
 
     [Fact]
