@@ -18,6 +18,7 @@ The settings window shell and its general pages.
 - Languages: enabled languages = installed layouts ∩ available packs; toggles.
 - Feedback: icon flash, sound.
 - Retroactive pair rule toggle (default off).
+  - **From 030:** the toggle is `EngineSettings.RetroactivePairCorrection` (Core). The engine reads its settings only when it is created (ticket 030 needed no more); applying the toggle live needs a way to hand the engine new settings, an engine input as the commands are, which this ticket adds.
 - UI language; autostart; update check opt-in (default off).
 - Changes persisted through the settings store (061) and applied live.
 

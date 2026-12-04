@@ -48,6 +48,11 @@ namespace LangSwitcher.Core;
 /// <c>T_margin</c> over every text but the one it tied with. The whole token is replaced with the text, edges included,
 /// and the layout is switched when the text candidate has one layout, or when the tie-break tells which of its layouts.
 /// </item>
+/// <item>
+/// The retroactive pair correction (step 9, ticket 030), where the setting is on: a conversion extends to the short word
+/// right before the token, one Space away, when its rendering in the target language is a word, its as-typed text is
+/// none of the current language, and it meets the <c>pair</c> threshold set.
+/// </item>
 /// </list>
 /// When every candidate the filter passed is dropped, the reason is the latest of theirs, in the order of
 /// <see cref="NoActionReason"/>. The rules on the as-typed core come first in their steps, so a word of the current
@@ -61,8 +66,14 @@ namespace LangSwitcher.Core;
 /// Where the token filter's reason for each candidate it blocks is counted, content-free (<see cref="TokenFilterReason"/>,
 /// ticket 026).
 /// </param>
+/// <param name="retroactivePair">Whether the retroactive pair correction is on (step 9, ticket 030); off by default.</param>
 internal sealed class DecisionPolicy(
-    ILexiconProvider lexicons, IUserStore userData, IReadOnlySet<string> enabledLanguages, Thresholds thresholds, IDiagnosticsSink diagnostics)
+    ILexiconProvider lexicons,
+    IUserStore userData,
+    IReadOnlySet<string> enabledLanguages,
+    Thresholds thresholds,
+    IDiagnosticsSink diagnostics,
+    bool retroactivePair = false)
 {
     /// <summary>Creates the policy; it counts nothing.</summary>
     /// <param name="lexicons">The packs of the languages that have one: lexicons, facts and character models.</param>
@@ -75,6 +86,7 @@ internal sealed class DecisionPolicy(
     }
 
     private readonly IDiagnosticsSink _diagnostics = diagnostics;
+    private readonly bool _retroactivePair = retroactivePair;
 
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
@@ -94,6 +106,9 @@ internal sealed class DecisionPolicy(
     /// session start or once it expired.
     /// </param>
     /// <param name="lastManualLayouts">The last manual layout of each script that has one, by the script's name.</param>
+    /// <param name="previous">
+    /// The token before it, the buffer's previous token before the boundary ended this one (ticket 030); none by default.
+    /// </param>
     /// <returns>The decision.</returns>
     internal Decision Decide(
         Token token,
@@ -102,7 +117,8 @@ internal sealed class DecisionPolicy(
         FocusSnapshot focus,
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        Token previous = default)
     {
         ReadOnlySpan<Keystroke> keys = token.Keys;
         if (installed.FirstOrDefault(layout => layout.Id == current) is not { } currentLayout)
@@ -211,7 +227,104 @@ internal sealed class DecisionPolicy(
         }
 
         var context = new TieBreakContext(contextHistory, lastManualLayouts);
-        return Choose(texts, ScoreOfAsTyped(asTypedCore, source, texts, context), set, context, asTyped, token.Boundary);
+        Decision decision = Choose(texts, ScoreOfAsTyped(asTypedCore, source, texts, context), set, context, asTyped, token.Boundary);
+        return decision is Decision.Convert conversion && _retroactivePair
+            ? WithPair(conversion, texts.First(text => text.Text == conversion.Plan.Text), previous, source, installed, context)
+            : decision;
+    }
+
+    /// <summary>
+    /// Step 9, the retroactive pair correction (ADR-0006, ticket 030), where the setting is on: extends a conversion to the
+    /// token before, the previous token before the boundary ended this one, when it is a short word that (a) is complete
+    /// and was not converted manually, (b) ended at a Space, the buffer having kept it while only keys of this token
+    /// followed (no edit or reset between them), (c) renders, in each layout the conversion left, as one text that is a
+    /// word of the target language's lexicon or user lexicon and that no exception forbids, which the token filter passes,
+    /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
+    /// language; and (e) that text meets the <c>pair</c> threshold set: its score in the target language less the as-typed
+    /// text's (scored as for a token), and less every other eligible text's of the short word. The conversion must name its
+    /// target language, so that the direction is known. One plan then replaces the short word, its Space and the token.
+    /// </summary>
+    /// <returns>The conversion extended, or as it was.</returns>
+    private Decision.Convert WithPair(
+        Decision.Convert conversion, TextCandidate converted, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, TieBreakContext context)
+    {
+        ReadOnlySpan<Keystroke> keys = previous.Keys;
+        if (conversion.TargetLanguage is not { } target
+            || previous.Boundary != BoundaryKind.Space
+            || previous.IsManual
+            || keys.IsEmpty
+            || !previous.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.
+            || Segmentation.Interpret(keys, source.Layout.Map) is not { } own)
+        {
+            return conversion;
+        }
+
+        string asTypedCore = Rendering.Render(keys[own.Core], source.Layout.Map)!;
+        if (!IsShort(asTypedCore) || IsWordOf(source, asTypedCore))
+        {
+            return conversion;
+        }
+
+        string asTyped = Rendering.Render(keys, source.Layout.Map)!;
+        var filter = new TokenFilter(keys, source.Layout.Map, PacksOf(installed));
+        List<TextCandidate> texts = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (CandidateOf(layout, keys, source, asTyped) is { } candidate
+                && filter.Judge(layout.Map, candidate.Pack.Facts) is null
+                && Judge(candidate, keys, source, shortWord: true) is null)
+            {
+                AddTo(texts, candidate);
+            }
+        }
+
+        // The layouts the conversion left: its target layout, else those of its text of the target language.
+        List<Candidate> layouts = converted.Candidates.FindAll(candidate => conversion.Plan.TargetLayout is LayoutId layout
+            ? candidate.Layout.Id == layout
+            : candidate.Layout.Language == target);
+        if (texts.Find(text => layouts.TrueForAll(layout => text.Candidates.Exists(candidate => candidate.Layout.Id == layout.Layout.Id))) is not { } pair)
+        {
+            return conversion;
+        }
+
+        ThresholdSet set = _thresholds.Pair;
+        double score = double.NegativeInfinity;
+        foreach (Candidate candidate in pair.Candidates.FindAll(candidate => candidate.Layout.Language == target))
+        {
+            score = Math.Max(score, Score(candidate.Word, target, candidate.Pack, context.PriorOf(target)));
+        }
+
+        // As MarginOf: +∞ with no other text, and Math.Min keeps a NaN.
+        double margin = double.PositiveInfinity;
+        foreach (TextCandidate other in texts)
+        {
+            if (!ReferenceEquals(other, pair))
+            {
+                margin = Math.Min(margin, score - ScoreOf(other, context));
+            }
+        }
+
+        if (!(score - ScoreOfAsTyped(asTypedCore, source, texts, context) >= set.Act) || !(margin >= set.Margin))
+        {
+            return conversion;
+        }
+
+        List<UndoException> exceptions = [];
+        foreach (Candidate candidate in pair.Candidates)
+        {
+            if (!Holds(exceptions, keys[candidate.Reading.Core], candidate.Layout.Language))
+            {
+                exceptions.Add(new UndoException(keys[candidate.Reading.Core].ToArray(), source.Layout.Language, candidate.Layout.Language));
+            }
+        }
+
+        ReplacementPlan plan = conversion.Plan;
+        return conversion with
+        {
+            Plan = new ReplacementPlan(
+                asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, plan.TargetLayout, $"{asTyped} {plan.ExpectedText}"),
+            Pair = new RetroactivePair(plan.Text, exceptions),
+        };
     }
 
     /// <summary>
@@ -802,10 +915,16 @@ internal sealed class DecisionPolicy(
     /// the current layout, by the length rule (step 2) and the veto (step 4); then the exceptions, on its core keys, and
     /// eligibility, on its core's rendering (step 5).
     /// </summary>
+    /// <param name="candidate">The candidate.</param>
+    /// <param name="keys">The token's keys.</param>
+    /// <param name="source">The current layout.</param>
+    /// <param name="shortWord">
+    /// Whether the token is a short word the retroactive pair rule judges (ticket 030): the length rule is not applied.
+    /// </param>
     /// <returns>Why the candidate is dropped; <see langword="null"/> when it is eligible.</returns>
-    private NoActionReason? Judge(Candidate candidate, ReadOnlySpan<Keystroke> keys, Source source)
+    private NoActionReason? Judge(Candidate candidate, ReadOnlySpan<Keystroke> keys, Source source, bool shortWord = false)
     {
-        if (IsShort(candidate.AsTypedCore))
+        if (!shortWord && IsShort(candidate.AsTypedCore))
         {
             return NoActionReason.ShortWord;
         }
