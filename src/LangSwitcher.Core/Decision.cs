@@ -26,8 +26,15 @@ internal abstract record Decision
     /// The threshold set that decided (ARCHITECTURE §5.4 step 7): where verification cannot tell, only an unverified set's
     /// conversion goes on (§5.5 step 2, ticket 026).
     /// </param>
-    internal sealed record Convert(string? TargetLanguage, ReplacementPlan Plan, ThresholdSetId ThresholdSet) : Decision
+    /// <param name="Pair">
+    /// Where the retroactive pair correction extended the plan to the short word before the token, what the plan does not
+    /// tell (ticket 030); <see langword="null"/> otherwise.
+    /// </param>
+    internal sealed record Convert(string? TargetLanguage, ReplacementPlan Plan, ThresholdSetId ThresholdSet, RetroactivePair? Pair = null) : Decision
     {
+        /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short word and Space (ticket 030).</summary>
+        internal string TokenText => Pair?.TokenText ?? Plan.Text;
+
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>
         internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.StrictVerified;
     }

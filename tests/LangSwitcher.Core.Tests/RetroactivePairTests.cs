@@ -1,0 +1,449 @@
+using LangSwitcher.Core.Tests.TestSupport;
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Fake;
+
+namespace LangSwitcher.Core.Tests;
+
+/// <summary>
+/// The retroactive pair correction of ticket 030 (ADR-0006, ARCHITECTURE §5.4 step 9): with the setting on (off by
+/// default), when a token is converted, the short word right before it, one Space away, is converted to the same target
+/// language in the same replacement plan, if (a) it was not converted, (b) only that Space separates them, with no edit or
+/// reset between, (c) its rendering in the target language is a word of its lexicon, (d) its as-typed form is no word of
+/// the source language, and (e) it meets the <c>pair</c> threshold set. Replayed keystroke streams on the fake platform:
+/// the engine decides with the lexicon {ru: не, буду, был, делать; en: hello} and the lowest thresholds, the pair set
+/// included, unless a test says otherwise; en, ru and uk are enabled; the focus is a text field whose text can be read.
+/// </summary>
+public sealed class RetroactivePairTests
+{
+    private static readonly EngineSettings _pairOn = new() { RetroactivePairCorrection = true };
+
+    private static TestLexicons Fixture => new(("ru", ["не", "буду", "был", "делать"]), ("en", ["hello"]));
+
+    private readonly RecordingDiagnostics _diagnostics = new();
+    private readonly TestUserData _userData = new();
+
+    // The setting.
+
+    [Fact]
+    public void TheSetting_IsOffByDefault()
+    {
+        Assert.False(EngineSettings.Default.RetroactivePairCorrection);
+        Assert.False(new EngineSettings().RetroactivePairCorrection);
+    }
+
+    [Fact]
+    public void SettingOff_YtSpaceBuduTypedOnUs_OnlyTheLongWordIsCorrected()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform, pairOn: false);
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+    }
+
+    // Golden pair.
+
+    [Fact]
+    public void SettingOn_YtSpaceBuduTypedOnUs_BecomesNeBudu_WithOnePlan()
+    {
+        var injector = new RecordingInjector();
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+        injector.Inner = platform.Injector;
+
+        Engine engine = Run(platform, injector: injector);
+
+        Assert.Equal("не буду ", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+        Assert.Equal([new ReplacementPlan(7, "не буду", BoundaryKind.Space, Layouts.Russian.Id, "yt ,ele")], injector.Plans);
+        CorrectionJournalEntry entry = Assert.Single(engine.Journal.Entries);
+        Assert.Equal(("yt ,ele", "не буду", "en", "ru"), (entry.AsTyped, entry.Text, entry.SourceLanguage, entry.TargetLanguage));
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Applied));
+        Assert.Equal(["ru"], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
+    }
+
+    [Theory]
+    [InlineData("yt ,ele\n", "не буду\n")]
+    [InlineData("yt ,ele\t", "не буду\t")]
+    public void TheLongWordsOwnBoundary_IsReEmitted_WhateverItIs(string typed, string expected)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(typed, Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AThreeLetterWordWithAnAmbiguousEdgeKey_IsAShortWord_TheRuleMayWinBack()
+    {
+        // ,sk is a short word on US (the comma is punctuation there), though in Russian the comma key types б: был.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(",sk ltkfnm ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("был делать ", platform.Surface.Text);
+    }
+
+    // Forbidden: (b) a single boundary, no edits or resets in between.
+
+    [Theory]
+    [InlineData("yt\n,ele ", "yt\nбуду ")]
+    [InlineData("yt\t,ele ", "yt\tбуду ")]
+    [InlineData("yt  ,ele ", "yt  буду ")]
+    public void AShortWordSeparatedByEnterTabOrTwoSpaces_IsNeverCorrected(string typed, string expected)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(typed, Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AnEditBetweenTheTokens_TheBoundaryDeletedAndTypedAgain_KeepsTheShortWord()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ", Layouts.Us).Press(KeyKind.Backspace).Type(" ,ele ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+    }
+
+    [Theory]
+    [InlineData("click")]
+    [InlineData("foreign input")]
+    [InlineData("navigation keys")]
+    public void AResetBetweenTheTokens_KeepsTheShortWord(string reset)
+    {
+        KeystrokeScript script = new KeystrokeScript().Type("yt ", Layouts.Us);
+        script = reset switch
+        {
+            "click" => script.Click(),
+            "foreign input" => script.ForeignInput(),
+            _ => script.Press(KeyKind.Navigation).Press(KeyKind.Navigation),
+        };
+        FakePlatform platform = OnTextField(script.Type(",ele ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+    }
+
+    // Forbidden: (a) unconverted, and complete.
+
+    [Fact]
+    public void AnIncompleteShortToken_IsNeverCorrected()
+    {
+        // The Backspace deletes the Space the buffer saw: yt joins x, which the buffer dropped, so the token is incomplete
+        // and the text before the caret is xyt, though it ends with what the keys of yt type.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("x ", Layouts.Us).Press(KeyKind.Backspace).Type("yt ,ele ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("xyt буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortTokenConvertedManually_IsLeftAlone()
+    {
+        // The policy alone: the token before was converted manually (ticket 028), so its text is the user's choice.
+        DecisionPolicy policy = Policy(Fixture, [Layouts.Us, Layouts.Russian]);
+
+        Decision decision = Decide(policy, ",ele", previous: new Token(Typing.Keys(Layouts.Us, "yt"), BoundaryKind.Space, isIncomplete: false, isManual: true));
+
+        Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
+        Assert.Equal(new ReplacementPlan(4, "буду", BoundaryKind.Space, Layouts.Russian.Id, ",ele"), convert.Plan);
+    }
+
+    [Fact]
+    public void WithoutTheSettingInThePolicy_ThePreviousTokenIsNotRead()
+    {
+        DecisionPolicy policy = Policy(Fixture, [Layouts.Us, Layouts.Russian], retroactivePair: false);
+
+        Decision decision = Decide(policy, ",ele", previous: new Token(Typing.Keys(Layouts.Us, "yt"), BoundaryKind.Space, isIncomplete: false));
+
+        Assert.Equal(new ReplacementPlan(4, "буду", BoundaryKind.Space, Layouts.Russian.Id, ",ele"), Assert.IsType<Decision.Convert>(decision).Plan);
+    }
+
+    [Fact]
+    public void ALongPreviousWord_IsNoPartOfThePair()
+    {
+        // ghbdtn, a word of English here, is decided at its own boundary: it is no short word. буду is of class 3, so that
+        // the en label the veto leaves in the context history (a prior of 1) does not outweigh it; привет is a word too.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["привет", "буду"]), ("en", ["hello", "ghbdtn"])).WithClass("ru", "буду", 3));
+
+        Assert.Equal("ghbdtn буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void ALongPreviousWordLeftAsTyped_IsNeverConvertedByThePairRule()
+    {
+        // привет (class 1) has an Evidence of 1, below the normal set's T_act of 2: ghbdtn stays. буду (class 3) converts.
+        // The pair set's T_act is the lowest, so only the length rule keeps ghbdtn.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ,ele ", Layouts.Us));
+        var normal = new ThresholdSet(2, double.Epsilon);
+
+        Run(
+            platform,
+            new TestLexicons(("ru", ["привет", "буду"]), ("en", ["hello"])).WithClass("ru", "буду", 3),
+            new Thresholds(new ScoringWeights(1, 1, 1, 1), normal, normal, normal, normal, pair: new ThresholdSet(double.Epsilon, double.Epsilon)));
+
+        Assert.Equal("ghbdtn буду ", platform.Surface.Text);
+    }
+
+    // Forbidden: (c), (d), exceptions.
+
+    [Fact]
+    public void AShortWordWhoseAsTypedFormIsAWordOfTheSourceLanguage_IsKept()
+    {
+        // on types щт in Russian, made a word here so that only the veto stops it.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("on ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["щт", "буду"]), ("en", ["hello", "on"])));
+
+        Assert.Equal("on буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordWhoseAsTypedCoreIsAWordOfTheSourceLanguage_IsKept_ThoughItsTargetCoreIsLonger()
+    {
+        // it. on US: the core it is an English word; in Russian the dot key types ю, and the core шею is a word, of class
+        // 3, so that its score alone would outweigh it.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("it. ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["шею", "буду"]), ("en", ["hello", "it"])).WithClass("ru", "шею", 3));
+
+        Assert.Equal("it. буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordInTheSourceUserLexicon_IsKept()
+    {
+        _userData.WithWord("en", "yt");
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordWhoseTargetRenderingIsNoLexiconWord_IsKept()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["буду"]), ("en", ["hello"])));
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordWhoseTargetRenderingIsInTheTargetUserLexicon_IsCorrected()
+    {
+        _userData.WithWord("ru", "не");
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["буду"]), ("en", ["hello"])));
+
+        Assert.Equal("не буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordWithAnExceptionToTheTargetLanguage_IsKept()
+    {
+        _userData.WithException(Typing.Keys(Layouts.Us, "yt"), "en", "ru");
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordTheTokenFilterBlocks_IsKept()
+    {
+        // YT in ALL CAPS of 2 characters is blocked by the shape rule (ADR-0022), though НЕ would be a word.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("YT ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["НЕ", "буду"]), ("en", ["hello"])));
+
+        Assert.Equal("YT буду ", platform.Surface.Text);
+    }
+
+    // Forbidden: (e) the pair threshold set.
+
+    [Fact]
+    public void AShortWordBelowThePairsTAct_IsKept()
+    {
+        // не scores 1 (class 1) over yt's 0: Evidence 1, below the pair set's T_act of 2; буду converts on the lowest set.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform, thresholds: LowestWithPair(new ThresholdSet(2, double.Epsilon)));
+
+        Assert.Equal("yt буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordThatReachesThePairsTAct_IsCorrected()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["не", "буду"]), ("en", ["hello"])).WithClass("ru", "не", 2), thresholds: LowestWithPair(new ThresholdSet(2, double.Epsilon)));
+
+        Assert.Equal("не буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortWordWithAnotherTextOfAnotherLanguageBelowThePairsTMargin_IsKept()
+    {
+        // ds types вы in Russian and ві in Ukrainian, both words of one class: a Margin of 0. буду is no Ukrainian word.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ds ,ele ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(platform, new TestLexicons(("ru", ["вы", "буду"]), ("uk", ["ві"]), ("en", ["hello"])));
+
+        Assert.Equal("ds буду ", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void AShortWordWhoseOtherLanguagesTextIsNoWord_IsCorrected()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ds ,ele ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(platform, new TestLexicons(("ru", ["вы", "буду"]), ("uk", ["дякую"]), ("en", ["hello"])));
+
+        Assert.Equal("вы буду ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void WhenTheConversionNamesNoTargetLanguage_NoShortWordIsCorrected()
+    {
+        // nfr types так in Russian and Ukrainian alike: at session start the conversion keeps US and names no language
+        // (ticket 025), so the direction of the pair is unknown.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt nfr ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(platform, new TestLexicons(("ru", ["не", "так"]), ("uk", ["не", "так"]), ("en", ["hello"])));
+
+        Assert.Equal("yt так ", platform.Surface.Text);
+    }
+
+    // Undo.
+
+    [Fact]
+    public void AnUndoOfAPair_RestoresBothWords_AndForbidsBothAgain()
+    {
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("yt ,ele ", Layouts.Us).Press(KeyKind.Backspace).Type("yt ,ele ", Layouts.Us));
+
+        Run(platform);
+
+        Assert.Equal("yt ,ele yt ,ele ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Equal(2, _userData.Exceptions.Count);
+        Assert.Contains(_userData.Exceptions, exception => Is(exception, ",ele"));
+        Assert.Contains(_userData.Exceptions, exception => Is(exception, "yt"));
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
+    }
+
+    /// <summary>Whether an exception is the undo's for the keys of a text on US, from en to ru.</summary>
+    private static bool Is((Keystroke[] Keys, string From, string To, ExceptionSource Source) exception, string text) =>
+        WithoutTime(exception.Keys).SequenceEqual(KeysOf(text)) && (exception.From, exception.To, exception.Source) == ("en", "ru", ExceptionSource.Undo);
+
+    private static Keystroke[] KeysOf(string text) => WithoutTime(Typing.Keys(Layouts.Us, text));
+
+    private static Keystroke[] WithoutTime(Keystroke[] keys) => [.. keys.Select(key => key with { TimestampMs = 0 })];
+
+    /// <summary>The lowest thresholds (<see cref="TestThresholds.Lowest"/>) with the pair set given.</summary>
+    private static Thresholds LowestWithPair(ThresholdSet pair)
+    {
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        return new Thresholds(new ScoringWeights(1, 1, 1, 1), lowest, lowest, lowest, lowest, pair);
+    }
+
+    /// <summary>The policy on the lexicons given, no user data, every installed layout's language enabled and the lowest thresholds.</summary>
+    private static DecisionPolicy Policy(TestLexicons lexicons, LayoutInfo[] installed, bool retroactivePair = true) =>
+        new(
+            lexicons,
+            new TestUserData(),
+            installed.Select(layout => layout.Language).ToHashSet(StringComparer.Ordinal),
+            TestThresholds.Lowest,
+            NoDiagnostics.Instance,
+            retroactivePair);
+
+    /// <summary>Decides on a text typed on US and ended by Space, after the previous token given, in a text field at session start.</summary>
+    private static Decision Decide(DecisionPolicy policy, string typed, Token previous) =>
+        policy.Decide(
+            new Token(Typing.Keys(Layouts.Us, typed), BoundaryKind.Space, isIncomplete: false),
+            Layouts.Us.Id,
+            [Layouts.Us, Layouts.Russian],
+            FocusSnapshots.TextField,
+            AppProfile.Default,
+            contextHistory: [],
+            ManualLayouts.None,
+            previous);
+
+    /// <summary>US current, the layouts given installed (US and Russian by default), and a text field published.</summary>
+    private static FakePlatform OnTextField(KeystrokeScript script, params LayoutInfo[] installed)
+    {
+        var platform = new FakePlatform(installed.Length == 0 ? [Layouts.Us, Layouts.Russian] : installed, Layouts.Us.Id, script);
+        platform.Focus.Publish(FocusSnapshots.TextField);
+        return platform;
+    }
+
+    /// <summary>
+    /// Runs the engine on the platform until the script has played, with the lexicons given (the fixture by default), the
+    /// test's user data, en, ru and uk enabled, the thresholds given (the lowest by default) and the injector given (the
+    /// platform's by default); with the pair rule on by default, else with the engine's default settings.
+    /// </summary>
+    private Engine Run(
+        FakePlatform platform, TestLexicons? lexicons = null, Thresholds? thresholds = null, ITextInjector? injector = null, bool pairOn = true)
+    {
+        Engine engine = pairOn
+            ? new Engine(
+                platform.Keyboard,
+                platform.Layouts,
+                platform.Focus,
+                injector ?? platform.Injector,
+                platform.Verifier,
+                platform.Selection,
+                platform.Clipboard,
+                lexicons ?? Fixture,
+                _userData,
+                TestLanguages.Enabled,
+                thresholds ?? TestThresholds.Lowest,
+                _diagnostics,
+                platform.Time,
+                _pairOn)
+            : new Engine(
+                platform.Keyboard,
+                platform.Layouts,
+                platform.Focus,
+                injector ?? platform.Injector,
+                platform.Verifier,
+                lexicons ?? Fixture,
+                _userData,
+                TestLanguages.Enabled,
+                thresholds ?? TestThresholds.Lowest,
+                _diagnostics,
+                platform.Time);
+        EngineThread.RunUntilStopped(engine);
+        return engine;
+    }
+
+    /// <summary>Records every plan and passes it to the platform's injector.</summary>
+    private sealed class RecordingInjector : ITextInjector
+    {
+        internal ITextInjector? Inner { get; set; }
+
+        internal List<ReplacementPlan> Plans { get; } = [];
+
+        public Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate)
+        {
+            Plans.Add(plan);
+            return Inner!.ApplyAsync(plan, heldGate);
+        }
+    }
+}

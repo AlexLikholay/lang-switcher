@@ -26,7 +26,8 @@ namespace LangSwitcher.Core;
 /// correction whose boundary was Space (ARCHITECTURE §5.6, ADR-0025); ticket 028 adds manual conversion on double Right
 /// Ctrl, with its conversion cycle, implicit learning and the "add last word to dictionary" command (ADR-0014, ADR-0027);
 /// ticket 029 converts a selection, read on double Right Ctrl or copied through the clipboard by the "convert selection"
-/// command (ADR-0025). Engine states and app profiles come with ticket 031.
+/// command (ADR-0025); ticket 030 adds the engine settings and the retroactive pair correction (ADR-0006), off by default.
+/// Engine states and app profiles come with ticket 031.
 /// </remarks>
 public sealed class Engine
 {
@@ -61,6 +62,9 @@ public sealed class Engine
     private readonly ILexiconProvider _lexicons;
     private readonly IUserStore _userData;
     private readonly DecisionPolicy _policy;
+
+    /// <summary>Whether the retroactive pair correction is on (ticket 030): only then the decision reads the token before.</summary>
+    private readonly bool _retroactivePair;
     private readonly IDiagnosticsSink _diagnostics;
     private readonly TimeProvider _time;
     private readonly TokenBuffer _buffer = new();
@@ -192,6 +196,7 @@ public sealed class Engine
     /// <param name="thresholds">The weights of the scores and the threshold sets (ADR-0023).</param>
     /// <param name="diagnostics">Where the engine's content-free durations go.</param>
     /// <param name="time">The clock the durations are measured on.</param>
+    /// <param name="settings">The engine settings (ticket 030); <see cref="EngineSettings.Default"/> when null.</param>
     /// <exception cref="ArgumentNullException">
     /// A port, the user data, the set of enabled languages, the thresholds, the sink or the clock is null.
     /// </exception>
@@ -208,7 +213,8 @@ public sealed class Engine
         IReadOnlySet<string> enabledLanguages,
         Thresholds thresholds,
         IDiagnosticsSink diagnostics,
-        TimeProvider time)
+        TimeProvider time,
+        EngineSettings? settings = null)
     {
         ArgumentNullException.ThrowIfNull(keyboard);
         ArgumentNullException.ThrowIfNull(layouts);
@@ -232,7 +238,9 @@ public sealed class Engine
         _clipboard = clipboard;
         _lexicons = lexicons;
         _userData = userData;
-        _policy = new DecisionPolicy(lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics);
+        _retroactivePair = (settings ?? EngineSettings.Default).RetroactivePairCorrection;
+        _policy = new DecisionPolicy(
+            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair);
         _diagnostics = diagnostics;
         _time = time;
         _contextHistories = new ContextHistories(time);
@@ -520,6 +528,10 @@ public sealed class Engine
     {
         long decisionStart = _time.GetTimestamp();
 
+        // The token before this one is the buffer's previous token until the boundary ends this one (ticket 030); a copy,
+        // since the buffer reuses its memory.
+        Token before = _retroactivePair ? Copy(_buffer.Previous) : default;
+
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _ = _buffer.Apply(boundary);
         FocusSnapshot focus = _focusSnapshot;
@@ -527,18 +539,19 @@ public sealed class Engine
         FollowTokenEnded(current);
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            _buffer.Previous, current, installed, focus, AppProfile.Default, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts);
+            _buffer.Previous, current, installed, focus, AppProfile.Default, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
 
-        // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027).
-        IReadOnlyList<UndoException> undoExceptions = decision is Decision.Convert { Plan.Text: var text }
-            ? _policy.UndoExceptionsFor(_buffer.Previous, current, installed, text)
+        // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027), with the
+        // short word's of a retroactive pair (ticket 030).
+        IReadOnlyList<UndoException> undoExceptions = decision is Decision.Convert conversion
+            ? [.. _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
             : [];
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
         switch (decision)
         {
-            case Decision.Convert conversion:
-                await ConvertAsync(conversion, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions);
+            case Decision.Convert convert:
+                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions);
                 return;
 
             case Decision.NoAction { Reason: var reason }:
@@ -592,7 +605,7 @@ public sealed class Engine
                     _buffer.MarkLabelled(previous: true);
                 }
 
-                _lastWord = ShownAfterCorrection(plan, conversion.TargetLanguage, focus);
+                _lastWord = ShownAfterCorrection(plan.TargetLayout, conversion.TokenText, conversion.TargetLanguage, focus);
 
                 bool switched = plan.TargetLayout is LayoutId target && await SwitchAsync(target);
                 if (plan.TargetLayout is not null && !switched)
@@ -1152,14 +1165,14 @@ public sealed class Engine
     /// else in a layout of its target language that types the text; where the text's layouts were of several languages, in
     /// one of them, with no language.
     /// </summary>
-    private LastWord? ShownAfterCorrection(ReplacementPlan plan, string? targetLanguage, FocusSnapshot focus)
+    private LastWord? ShownAfterCorrection(LayoutId? targetLayout, string text, string? targetLanguage, FocusSnapshot focus)
     {
         Token token = _buffer.Previous;
         foreach (LayoutInfo layout in _layouts.Installed)
         {
-            if (plan.TargetLayout is LayoutId target
+            if (targetLayout is LayoutId target
                 ? layout.Id == target
-                : (targetLanguage is null || layout.Language == targetLanguage) && Rendering.Render(token.Keys, layout.Map) == plan.Text)
+                : (targetLanguage is null || layout.Language == targetLanguage) && Rendering.Render(token.Keys, layout.Map) == text)
             {
                 return new LastWord(token.Keys.ToArray(), layout, targetLanguage, focus.PasswordStatus);
             }
@@ -1167,6 +1180,9 @@ public sealed class Engine
 
         return null;
     }
+
+    /// <summary>A copy of a token, in memory of its own: valid after the buffer follows its next event.</summary>
+    private static Token Copy(Token token) => new(token.Keys.ToArray(), token.Boundary, token.IsIncomplete, token.IsManual, token.IsLabelled);
 
     /// <summary>A Backspace with no key of the current token to take back deletes into the last word: it is no longer on screen.</summary>
     private void ForgetTheLastWordIfDeleted()
