@@ -1,0 +1,21 @@
+{
+  "language": "uk",
+  "packVersion": "0.0.1",
+  "script": "Cyrillic",
+  "alphabet": "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
+  "inWordChars": "'ʼ-",
+  "minVetoFreq": 1,
+  "sources": [
+    {
+      "name": "Deliberately bad source (ticket 043 demonstration)",
+      "adapter": "word-list",
+      "version": "1.0",
+      "url": "https://example.org/uk/words.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "license": "CC-BY-NC-SA-4.0",
+      "attribution": "Example",
+      "nonCommercial": false,
+      "noDerivatives": false
+    }
+  ]
+}
