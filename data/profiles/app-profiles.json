@@ -1,0 +1,21 @@
+{
+  "format": 1,
+  "profiles": [
+    {
+      "processes": ["KeePass.exe", "KeePassXC.exe", "1Password.exe", "Bitwarden.exe", "Enpass.exe"],
+      "mode": "disabled"
+    },
+    {
+      "processes": ["mstsc.exe", "msrdc.exe", "vmconnect.exe", "vmware.exe", "vmrc.exe", "VirtualBoxVM.exe", "parsecd.exe", "AnyDesk.exe", "TeamViewer.exe", "rustdesk.exe"],
+      "mode": "disabled"
+    },
+    {
+      "processes": ["WindowsTerminal.exe", "conhost.exe", "OpenConsole.exe", "cmd.exe", "powershell.exe", "pwsh.exe"],
+      "verification": "required"
+    },
+    {
+      "processes": ["WINWORD.EXE"],
+      "quirks": ["word.autocorrect"]
+    }
+  ]
+}

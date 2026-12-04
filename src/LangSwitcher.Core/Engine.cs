@@ -17,8 +17,8 @@ namespace LangSwitcher.Core;
 /// (<see cref="EngineMetric"/>); ticket 021 gives the buffer the focus, the previous token and incomplete tokens; ticket
 /// 022 puts the token filter before the veto; ticket 023 makes the hard rules of the decision policy real (length, veto,
 /// candidates, exceptions, eligibility), on the user data and the languages enabled in the settings; ticket 024 scores the
-/// eligible texts against the as-typed text, with the threshold set of the focus the token was typed in, under the default
-/// app profile until profiles are resolved (ticket 031); ticket 025 keeps the context history of each focus context and
+/// eligible texts against the as-typed text, with the threshold set of the focus the token was typed in, under its app
+/// profile; ticket 025 keeps the context history of each focus context and
 /// the last manual layout of each script, for the context prior and the same-script tie-break; ticket 026 applies a
 /// correction in full (ARCHITECTURE §5.5): verification, injection, the layout switch and the opening, the correction
 /// journal, the gate arming it publishes from the focus it follows, content-free counters of every no action and every
@@ -27,7 +27,8 @@ namespace LangSwitcher.Core;
 /// Ctrl, with its conversion cycle, implicit learning and the "add last word to dictionary" command (ADR-0014, ADR-0027);
 /// ticket 029 converts a selection, read on double Right Ctrl or copied through the clipboard by the "convert selection"
 /// command (ADR-0025); ticket 030 adds the engine settings and the retroactive pair correction (ADR-0006), off by default.
-/// Engine states and app profiles come with ticket 031.
+/// Ticket 031 adds the engine states (<see cref="State"/>, <see cref="StateChanged"/>, <see cref="Pause"/>), the app
+/// profiles resolved for the focus followed, and the password policy of ADR-0024 (ARCHITECTURE §4.2, §6).
 /// </remarks>
 public sealed class Engine
 {
@@ -78,6 +79,21 @@ public sealed class Engine
 
     /// <summary>The focus the engine follows: the latest snapshot, which the token buffer applied too.</summary>
     private FocusSnapshot _focusSnapshot;
+
+    /// <summary>The app profiles (ticket 031): the built-in ones with the user's overrides.</summary>
+    private readonly AppProfiles _profiles;
+
+    /// <summary>The app profile of the focus followed (ticket 031).</summary>
+    private AppProfile _profile = AppProfile.Default;
+
+    /// <summary>The engine's state machine (ticket 031).</summary>
+    private readonly EngineStateMachine _states;
+
+    /// <summary>The languages enabled in the settings, which the engine looks up when it starts: one without a pack degrades it.</summary>
+    private readonly string[] _enabledLanguages;
+
+    /// <summary>The state as <see cref="State"/> reads it from any thread: the <see cref="EngineState"/> value.</summary>
+    private int _state;
     private readonly Channel<EngineInput> _inputs = Channel.CreateUnbounded<EngineInput>(new UnboundedChannelOptions { SingleReader = true });
     private int _started;
 
@@ -238,9 +254,16 @@ public sealed class Engine
         _clipboard = clipboard;
         _lexicons = lexicons;
         _userData = userData;
-        _retroactivePair = (settings ?? EngineSettings.Default).RetroactivePairCorrection;
+        settings ??= EngineSettings.Default;
+        _retroactivePair = settings.RetroactivePairCorrection;
+        _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
         _policy = new DecisionPolicy(
             lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair);
+        _enabledLanguages = [.. enabledLanguages];
+
+        // Whether a language has a pack is read on the engine thread, when the engine starts (ports are the engine thread's).
+        _states = new EngineStateMachine(degraded: false);
+        _state = (int)_states.State;
         _diagnostics = diagnostics;
         _time = time;
         _contextHistories = new ContextHistories(time);
@@ -262,6 +285,33 @@ public sealed class Engine
     /// engine thread.
     /// </summary>
     public void ConvertSelection() => _ = _inputs.Writer.TryWrite(new ConvertSelectionCommand());
+
+    /// <summary>
+    /// Pauses the engine (ARCHITECTURE §4.2, ticket 031): nothing is corrected automatically until <see cref="Resume"/>, and
+    /// the gate is disarmed; manual conversion still works where the focus allows it (decision of 2026-12-04). Safe to call
+    /// from any thread: the command is an engine input, handled in order on the engine thread.
+    /// </summary>
+    public void Pause() => _ = _inputs.Writer.TryWrite(new PauseCommand());
+
+    /// <summary>
+    /// Resumes the engine after <see cref="Pause"/>: its state is the focus's again. Safe to call from any thread: the command
+    /// is an engine input, handled in order on the engine thread.
+    /// </summary>
+    public void Resume() => _ = _inputs.Writer.TryWrite(new ResumeCommand());
+
+    /// <summary>
+    /// The engine's state (ARCHITECTURE §4.2, ticket 031), for the tray: as of the last engine input it handled. Before the
+    /// engine runs, <see cref="EngineState.Active"/>, or <see cref="EngineState.Degraded"/> where a language enabled in the
+    /// settings has no pack. Safe to read from any thread.
+    /// </summary>
+    public EngineState State => (EngineState)Volatile.Read(ref _state);
+
+    /// <summary>
+    /// Raised on the engine thread each time the engine's state changes (ticket 031), with the new state; a handler must
+    /// return at once, as the engine waits for it. A handler that throws is counted
+    /// (<see cref="NoActionReason.InternalError"/>) and the engine goes on.
+    /// </summary>
+    public event EventHandler<EngineState>? StateChanged;
 
     /// <summary>
     /// Runs the engine on the calling thread, which becomes the engine thread (CONTEXT), until the keyboard source's
@@ -297,6 +347,7 @@ public sealed class Engine
         _focus.Changed += OnFocusChanged;
         try
         {
+            FindMissingPacks();
             Follow(_focus.Current);
             Task loop = RunLoopAsync(cancellationToken);
             engineContext.RunUntilCompleted(loop);
@@ -308,6 +359,30 @@ public sealed class Engine
             SynchronizationContext.SetSynchronizationContext(hostContext);
             DisposeUndoWindow();
             _keyboard.SetArming(default);
+        }
+    }
+
+    /// <summary>
+    /// An enabled language without a pack makes the engine Degraded (ticket 031); published with the first focus. A pack
+    /// that failed to load gives neither its facts nor its character model; its lexicon is looked up only to decide. A fault
+    /// while looking is counted and leaves the engine Degraded, as the packs cannot be told (fail-open, ADR-0016).
+    /// </summary>
+    private void FindMissingPacks()
+    {
+        bool missing;
+        try
+        {
+            missing = _enabledLanguages.Any(language => _lexicons.LanguageInfoFor(language) is null || _lexicons.CharModelFor(language) is null);
+        }
+        catch (Exception)
+        {
+            _diagnostics.Count(NoActionReason.InternalError);
+            missing = true;
+        }
+
+        if (missing)
+        {
+            _ = _states.Degrade();
         }
     }
 
@@ -397,6 +472,25 @@ public sealed class Engine
             case ConvertSelectionCommand:
                 return ConvertSelectionAsync();
 
+            case PauseCommand:
+                if (_states.Pause())
+                {
+                    // An undo belongs to automatic correction, which a pause stops.
+                    DisposeUndoWindow();
+                    PublishArming();
+                }
+
+                PublishState();
+
+                return Task.CompletedTask;
+
+            case ResumeCommand:
+                _ = _states.Resume();
+                PublishArming();
+                PublishState();
+
+                return Task.CompletedTask;
+
             case FocusInput { Snapshot: var snapshot }:
                 Follow(snapshot);
                 return Task.CompletedTask;
@@ -466,13 +560,16 @@ public sealed class Engine
     }
 
     /// <summary>
-    /// Follows a focus snapshot: the token buffer applies it, the decisions until the next one are made in it, and the gate
-    /// is armed for it or not.
+    /// Follows a focus snapshot: its application's profile is resolved, the engine's state follows it (ticket 031), the
+    /// token buffer applies it, the decisions until the next one are made in it, and the gate is armed for it or not.
     /// </summary>
     private void Follow(FocusSnapshot snapshot)
     {
+        AppProfile profile = _profiles.For(snapshot.ProcessName);
+        _ = _states.Follow(snapshot, profile);
+
         // A buffer reset trigger closes the undo window (ADR-0025): another focus context, or one that keeps nothing.
-        if (snapshot.Id != _focusSnapshot.Id || snapshot.Id == default || snapshot.PasswordStatus == PasswordStatus.Password)
+        if (snapshot.Id != _focusSnapshot.Id || snapshot.Id == default || snapshot.PasswordStatus == PasswordStatus.Password || !_states.FocusMayBuffer)
         {
             DisposeUndoWindow();
             EndCycle();
@@ -480,22 +577,50 @@ public sealed class Engine
         }
 
         _focusSnapshot = snapshot;
-        _buffer.Apply(snapshot);
+        _profile = profile;
+        _buffer.Apply(snapshot, _states.FocusMayBuffer);
         PublishArming();
+        PublishState();
     }
 
     /// <summary>
-    /// Publishes the gate arming the focus followed and the undo window call for (ADR-0021), where it differs from the last
-    /// one: armed for a classified focus that is a field with positive evidence of no password field, unarmed otherwise, a
-    /// password status that is unknown included (decision of 2026-12-04; ADR-0024, and ticket 031 adds the profiles that
-    /// allow it); undo pending while an undo window is open (ADR-0025, ticket 027). The engine is <c>Active</c> while it
-    /// runs until engine states come (ticket 031). The hook counts the printable keys itself.
+    /// Publishes the engine's state where it differs from the one published last (ticket 031): for <see cref="State"/>,
+    /// counted content-free, and raised as <see cref="StateChanged"/>; a handler's fault is counted and goes no further
+    /// (ADR-0016).
+    /// </summary>
+    private void PublishState()
+    {
+        EngineState state = _states.State;
+        if (state == State)
+        {
+            return;
+        }
+
+        Volatile.Write(ref _state, (int)state);
+        _diagnostics.Count(state);
+        try
+        {
+            StateChanged?.Invoke(this, state);
+        }
+        catch (Exception)
+        {
+            _diagnostics.Count(NoActionReason.InternalError);
+        }
+    }
+
+    /// <summary>
+    /// Publishes the gate arming the engine's state, the focus followed and the undo window call for (ADR-0021), where it
+    /// differs from the last one: armed only in the states that correct automatically (<c>Active</c>, <c>Degraded</c>;
+    /// ticket 031), for a classified focus with positive evidence of no password field, or with none either way where its
+    /// app profile allows it (<c>passwordUnknown: allow</c>, ADR-0024); unarmed otherwise; undo pending while an undo
+    /// window is open (ADR-0025, ticket 027). The hook counts the printable keys itself.
     /// </summary>
     private void PublishArming()
     {
         FocusSnapshot snapshot = _focusSnapshot;
         var arming = new GateArming(
-            IsArmed: snapshot.Id != default && snapshot.PasswordStatus == PasswordStatus.NotPassword, IsUndoPending: _undoWindow is not null);
+            IsArmed: _states.CorrectsAutomatically && snapshot.Id != default && _profile.AllowsAutomaticCorrection(snapshot.PasswordStatus),
+            IsUndoPending: _undoWindow is not null);
         if (_arming != arming)
         {
             _arming = arming;
@@ -537,9 +662,17 @@ public sealed class Engine
         FocusSnapshot focus = _focusSnapshot;
         LayoutId current = _layouts.Current;
         FollowTokenEnded(current);
+
+        // A boundary the gate held before it learnt of the state (ticket 031).
+        if (!_states.CorrectsAutomatically)
+        {
+            NoAction(NoActionReason.NotActive, boundary.Epoch);
+            return;
+        }
+
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            _buffer.Previous, current, installed, focus, AppProfile.Default, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
+            _buffer.Previous, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
 
         // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027), with the
         // short word's of a retroactive pair (ticket 030).
@@ -851,7 +984,7 @@ public sealed class Engine
         }
 
         // A non-empty selection is converted, never the last word, whose Backspaces would delete the selection (ticket 029).
-        if (_cycle is null && MayConvert(_focusSnapshot) && _focusSnapshot.CanReadSelection
+        if (_cycle is null && MayConvert() && _focusSnapshot.CanReadSelection
             && await _selection.GetSelectionAsync(_selectionTimeout) is { Length: > 0 } selection)
         {
             await StartSelectionCycleAsync(selection);
@@ -927,7 +1060,8 @@ public sealed class Engine
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         LayoutId currentId = _layouts.Current;
         Token current = _buffer.Current;
-        if (focus.Id == default
+        if (!_states.FocusAllowsManualConversion
+            || focus.Id == default
             || focus.PasswordStatus == PasswordStatus.Password
             || current.IsIncomplete
             || installed.FirstOrDefault(layout => layout.Id == currentId) is not { } original)
@@ -1034,14 +1168,17 @@ public sealed class Engine
         }
 
         EndCycle();
-        if (MayConvert(_focusSnapshot) && await _clipboard.CopySelectionAsync(_clipboardTimeout) is { Length: > 0 } selection)
+        if (MayConvert() && await _clipboard.CopySelectionAsync(_clipboardTimeout) is { Length: > 0 } selection)
         {
             await StartSelectionCycleAsync(selection);
         }
     }
 
-    /// <summary>Whether a manual conversion may run in a focus: one that is classified and no password field (an unknown status is allowed).</summary>
-    private static bool MayConvert(FocusSnapshot focus) => focus.Id != default && focus.PasswordStatus != PasswordStatus.Password;
+    /// <summary>
+    /// Whether a manual conversion may run in the focus followed: one that is classified and no password field (an unknown
+    /// status is allowed), in no excluded application or elevated window, paused or not (ticket 031).
+    /// </summary>
+    private bool MayConvert() => _states.FocusAllowsManualConversion;
 
     /// <summary>
     /// Opens a selection's conversion cycle (ticket 029) and types its first text over the selection: its texts come from the

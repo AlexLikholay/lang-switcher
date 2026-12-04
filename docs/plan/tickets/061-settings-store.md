@@ -20,6 +20,7 @@ A human-readable, robust `settings.json` (ARCHITECTURE §8).
 - Corrupt file → backed up, defaults used, diagnostic raised.
 - Change notification for the engine and the UI.
 - **From 023:** the engine takes the enabled languages as a set (the constructors' seventh argument; BCP-47 primary subtags, as `LayoutInfo.Language`) and keeps a copy: a change in the settings needs a new engine or an engine input that replaces the set. A layout of a disabled language is no candidate; a token typed in one is still converted to an enabled language.
+- **From 031:** the app-profile overrides are a profiles document (format: `data/profiles/README.md`), which `AppProfiles.WithUserOverrides(json, sink)` merges on the built-in profiles field by field; invalid overrides are dropped whole with `ProfileDiagnostic.InvalidUserProfiles` counted, so the store may hold them as that JSON text. The engine takes them in `EngineSettings.Profiles` when it is created.
 
 **Out:** UI (093–095).
 

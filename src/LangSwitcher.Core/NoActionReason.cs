@@ -8,6 +8,19 @@ namespace LangSwitcher.Core;
 /// </summary>
 internal enum NoActionReason
 {
+    /// <summary>
+    /// The engine was neither <c>Active</c> nor <c>Degraded</c> (ARCHITECTURE §4.2, ticket 031): paused by the user, an
+    /// excluded application, an elevated window or a password field. Only a boundary held before the gate learnt of the
+    /// state gets here; the decision policy says so too for a profile that disables the application.
+    /// </summary>
+    NotActive,
+
+    /// <summary>
+    /// The focus has no positive evidence of no password field (<c>PasswordStatus.Unknown</c>) and its app profile does not
+    /// allow automatic correction there (<c>passwordUnknown: block</c>, the default; ADR-0024, ticket 031).
+    /// </summary>
+    PasswordUnknown,
+
     /// <summary>The current layout is not among the installed layouts: what was typed is unknown.</summary>
     UnknownLayout,
 

@@ -5,7 +5,7 @@
 | Milestone | M2 — Core on the fake platform + golden pairs |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 026 |
 | Blocks | 032, 061, 070, 090, 095 |
 
@@ -40,22 +40,41 @@ ARCHITECTURE §4.2, §6, §9; ADR-0008, ADR-0010, ADR-0011, ADR-0024; CONTEXT: a
 `Core` (state machine, profile model and resolver), `data/profiles/app-profiles.json`, `Core.Tests`.
 
 ## Acceptance criteria
-- [ ] State-transition table fully tested (every state × every event).
-- [ ] `keepassxc.exe`, `1password.exe`, `mstsc.exe`, `vmconnect.exe` → `Excluded`; elevated foreground → `Unsupported`.
-- [ ] Missing pack for a language → `Degraded` for that language: no automatic correction to/from it, manual conversion still works.
-- [ ] `Unknown` password status → no conversion and reason `PasswordUnknown`; with a profile `passwordUnknown: allow` → converts.
-- [ ] Invalid profiles file → built-in defaults used and a diagnostic raised; no crash.
-- [ ] `IDiagnosticsSink` receives no strings derived from tokens (compile-time: API has none).
+- [x] State-transition table fully tested (every state × every event). `EngineStateMachineTests.EachState_OnEachEvent_GoesToTheStateOfTheTable` (6 states × 8 events: pause, resume, a field, a password field, an excluded app, an elevated window, an unknown field, a focus not classified; `TheTable_CoversEveryStateAndEveryEvent`), with the precedence, resume, `Degrade` and per-state capability tests of the class (87).
+- [x] `keepassxc.exe`, `1password.exe`, `mstsc.exe`, `vmconnect.exe` → `Excluded`; elevated foreground → `Unsupported`. `EngineStatesTests.AnExcludedApplication_IsNeitherArmed_NorBuffered_NorConvertedManually` (the four), `AnElevatedWindow_IsUnsupported_NeitherArmed_NorConvertedManually`; `AppProfilesTests.PasswordManagers_AndRemoteAndVirtualMachineClients_AreDisabled_ByDefault` (case-insensitive).
+- [x] Missing pack for a language → `Degraded` for that language: no automatic correction to/from it, manual conversion still works. `EngineStatesTests.AnEnabledLanguageWithoutAPack_IsDegraded_AndTheOthersStillCorrect`, `ManualConversion_ReachesALanguageWithoutAPack_AfterTheTextsThatScore`, `ManualConversion_FromALanguageWithoutAPack_StillWorks`; to and from it the policy already answers no candidate and `NoPack` (023, 024).
+- [x] `Unknown` password status → no conversion and reason `PasswordUnknown`; with a profile `passwordUnknown: allow` → converts. `DecisionPolicyProfileTests` (9); `EngineStatesTests.AnUnknownPasswordStatus_IsNotArmed_AndConvertsNothing_UnderTheDefaultProfile`, `ABoundaryHeldInAnUnknownField_IsNoAction_PasswordUnknown`, `AnUnknownPasswordStatus_IsArmed_AndConverts_WhereTheUsersProfileAllowsIt`.
+- [x] Invalid profiles file → built-in defaults used and a diagnostic raised; no crash. `AppProfilesTests.InvalidUserOverrides_AreDropped_TheBuiltInsUsed_AndADiagnosticCounted` (the built-in file is embedded and checked by the built-in tests; `AnInvalidDocument_IsRejected`, 24 documents).
+- [x] `IDiagnosticsSink` receives no strings derived from tokens (compile-time: API has none). `DiagnosticsSinkTests` (ticket 004) holds the API to enums and durations; the new counters are `EngineState`, `ProfileDiagnostic` and two `NoActionReason`s.
 
 ## Test plan
 Unit tests (state machine, profile parsing/resolution) and fake-platform streams per state. Golden forbidden cases: password field, `Unknown` field, excluded app.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: n/a (EvalHarness arrives in 050)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#031`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (against stubs that compiled: a machine always `Active`, no profiles, no `PasswordUnknown` rule, no pause)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1736 tests on Linux in 8 projects
+- [x] EvalHarness gates: n/a (EvalHarness arrives in 050)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §3, §4.2, §5.1, §5.4, §6; CONTEXT: engine state, app profile, gate arming, engine settings, engine input; data/profiles/README.md; tickets 032, 061, 070, 090, 095; ROADMAP board); commit message references `#031`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-04)
+- **Decisions (user, 2026-12-04)**, asked before the tests were written, where the ticket read two ways:
+  - *Degraded arms the gate as `Active` does:* an enabled language without a pack degrades the engine (the tray shows it), but the languages with packs are corrected as before; only automatic correction to or from that language stops, which the policy did already (no candidate, `NoPack`). "Only `Active` arms" reads "only `Active` and `Degraded`".
+  - *Manual conversion to a language without a pack:* its texts join the cycle after every text that scores, in installed order (from it worked already).
+  - *Manual conversion in the states:* `Paused` stops automatic correction only; `Excluded` and `Unsupported` buffer nothing and convert nothing, like `PasswordField`.
+  - *The built-in profiles are embedded in Core*, so the exclusions cannot be lost with a file; "an invalid profiles file" is the user's overrides, which are then dropped whole with a diagnostic.
+- **Decided while implementing, from the docs:** where states apply together the first of `Paused`, `Unsupported`, `Excluded`, `PasswordField`, `Degraded`, `Active` wins; overrides merge field by field; a focus that is not classified or has an unknown password status leaves the state `Active` (the arming and the policy keep it safe); `Off` and `Learning` (named in 026's note) are not states of ARCHITECTURE §4.2 and were not added; VS Code keeps the default (no quirk: its mismatches are safe); the shells `cmd`, `powershell`, `pwsh` get `verification: required` beside conhost, so either name 070 picks is covered.
+- **Design** (Core):
+  - `EngineState` (public), `EngineStateMachine` (internal: `Follow`, `Pause`, `Resume`, `Degrade`; `CorrectsAutomatically`, `FocusMayBuffer`, `FocusAllowsManualConversion`).
+  - `AppProfile` gains `PasswordUnknown` (`PasswordUnknownPolicy`), `IsDisabled` and `Quirks` (`AppQuirks.WordAutoCorrect`) and `AllowsAutomaticCorrection(status)`; `ProfileMode` keeps no `disabled` (the 024 tests keep an unknown mode strict).
+  - `AppProfiles` (public): `BuiltIn` from the embedded `data/profiles/app-profiles.json` (read with source-generated System.Text.Json from the resource stream: Core uses no file APIs, rule 6), `WithUserOverrides(json, sink)`, `For(processName)`; `EngineSettings.Profiles`. `ProfileDiagnostic.InvalidUserProfiles`.
+  - `NoActionReason.NotActive` and `PasswordUnknown`, first in the enum (preconditions); `DecisionPolicy.Decide` checks them first.
+  - `Engine`: `Pause()`, `Resume()` (engine inputs), `State` (any thread), `StateChanged` (engine thread; handler faults counted as `InternalError`); the profile of each followed snapshot; arming from the state and the profile; `NotActive` for a boundary held in another state; `TokenBuffer.Apply(snapshot, mayBuffer)`; a pause closes the undo window.
+  - *Degraded is found when the engine starts, on its thread:* an enabled language whose pack facts or character model are missing. The lexicon is not looked up then: the engine's tests count lexicon look-ups as decisions (`WhileLookingUp`, `LookupThreads`), and a pack that failed to load gives none of its parts. So `State` reads `Active` until `Run` starts, then `Degraded` is raised. A fault while looking (a provider that throws, as the E2E fault test's) is counted as `InternalError` and leaves the engine `Degraded`: it runs on (ADR-0016). Found by the first Windows CI run, where that E2E test timed out waiting for the arming.
+- **Tests:** Core.Tests 1001 (+181: `EngineStateMachineTests` 87, `AppProfilesTests` 66, `EngineStatesTests` 18, `DecisionPolicyProfileTests` 9, `TokenBufferTests` +1); App tracer classes run on Linux with the in-process runner (46, green).
+- **Checked:** 9 mutations, each failing the tests meant for it, then reverted: arming ignoring the state (7 failures) or the profile's allow (1), the policy ignoring `Unknown` (3), deciding while not active (1), manual conversion in an excluded app (2), buffering where forbidden (`TokenBufferTests`), case-sensitive names (13), no field merge (23), no state counter (1).
+- **CI:** [run 47368785813](https://github.com/AlexLikholay/lang-switcher/actions/runs/47368785813) (push) on `a2dc33d`: both jobs green (Linux 95 s, Windows 173 s); on `ubuntu-latest` 1736 tests in 8 projects, on `windows-latest` 2168 in 11, none failed or skipped. The first run, on `412d286`, failed on Windows (the fault at the start, above).
+- **Known limitations** (each owned by the ticket named): a selection converts only to languages with packs (029's source detection needs their alphabets); the process names of remote and VM clients are not yet checked in real applications (098); the profile editor writes the overrides (095, stored by 061).

@@ -32,6 +32,7 @@
 - **From 029:** compose the engine with the constructor that takes `ISelectionReader` and `IClipboardBridge` (072's); the tracer host keeps the one that reads no selection.
 - **From 030:** the 13-argument `Engine` constructor takes an optional `EngineSettings` last (null: `EngineSettings.Default`, every optional rule off); pass the settings the store holds (061, 093). The engine reads them once, when it is created.
 - **From 026:** both `Engine` constructors take an `ITextVerifier` after the injector (null refused). The tracer host passes `TracerVerifier` (always `Unavailable`) and wraps the keyboard source in `TracerKeyboard`, which records the arming the engine publishes for `TracerHost.IsArmed`; the composition root replaces both with the platform verifier (071) and the plain source. The engine now arms and disarms the gate itself.
+- **From 031:** pass the app profiles in `EngineSettings.Profiles` (`AppProfiles.WithUserOverrides(overrides from 061, sink)`; the built-ins are embedded in Core, nothing to copy next to the app). The tray follows `Engine.State` and `Engine.StateChanged` (raised on the engine thread: marshal it to the UI thread) and calls `Engine.Pause()` / `Engine.Resume()`. `Degraded` comes from an enabled language without a pack, found when the engine starts; an invalid thresholds file is still 090's to treat as `Degraded`, as the engine cannot be created without thresholds.
 
 **Out:** tray and windows (091+).
 

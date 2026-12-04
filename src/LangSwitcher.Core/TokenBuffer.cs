@@ -82,11 +82,19 @@ internal sealed class TokenBuffer
     /// dropped them (decision of 2026-12-01). Another snapshot of the same focus that is still buffered changes nothing.
     /// </summary>
     /// <param name="snapshot">The snapshot; the default one for a focus that is not classified.</param>
-    internal void Apply(FocusSnapshot snapshot)
+    internal void Apply(FocusSnapshot snapshot) => Apply(snapshot, mayBuffer: true);
+
+    /// <summary>
+    /// Follows a focus snapshot, as <see cref="Apply(FocusSnapshot)"/> does, in a focus where the engine may forbid
+    /// buffering: an excluded application or an elevated window keeps nothing either (ticket 031).
+    /// </summary>
+    /// <param name="snapshot">The snapshot; the default one for a focus that is not classified.</param>
+    /// <param name="mayBuffer">Whether the engine allows buffering in that focus.</param>
+    internal void Apply(FocusSnapshot snapshot, bool mayBuffer)
     {
         bool focusChanged = snapshot.Id != _focus;
         _focus = snapshot.Id;
-        _buffering = snapshot.Id != default && snapshot.PasswordStatus != PasswordStatus.Password;
+        _buffering = mayBuffer && snapshot.Id != default && snapshot.PasswordStatus != PasswordStatus.Password;
         if (focusChanged || !_buffering)
         {
             Reset(incomplete: _count > 0 || _incomplete);

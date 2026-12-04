@@ -9,8 +9,11 @@ namespace LangSwitcher.Core;
 /// nothing to convert ends in its <see cref="NoActionReason"/>:
 /// <list type="number">
 /// <item>
-/// The preconditions: the current layout is installed, the token is complete and has no dead key there, the current
-/// language has a pack (lexicon, facts and character model), and the current layout types every key.
+/// The preconditions: the app profile does not disable the application and the focus is no password field
+/// (<c>NotActive</c>), the focus has positive evidence of no password field or its profile allows an unknown status
+/// (<c>PasswordUnknown</c>, ADR-0024, ticket 031), the current layout is installed, the token is complete and has no dead
+/// key there, the current language has a pack (lexicon, facts and character model), and the current layout types every
+/// key.
 /// </item>
 /// <item>The length rule (step 2) on the as-typed core: at most 2 characters is a short word.</item>
 /// <item>
@@ -100,7 +103,7 @@ internal sealed class DecisionPolicy(
     /// <param name="current">The active layout, under which the keys were typed.</param>
     /// <param name="installed">The installed layouts.</param>
     /// <param name="focus">The focus the token was typed in: whether its text before the caret can be read.</param>
-    /// <param name="profile">The app profile of the focused application.</param>
+    /// <param name="profile">The app profile of the focused application (ticket 031).</param>
     /// <param name="contextHistory">
     /// The languages of the labels of the context history of the focus the token was typed in, oldest first; none at
     /// session start or once it expired.
@@ -121,6 +124,19 @@ internal sealed class DecisionPolicy(
         Token previous = default)
     {
         ReadOnlySpan<Keystroke> keys = token.Keys;
+
+        // The preconditions (ADR-0010, ADR-0024, ticket 031): an application the profile disables, a password field, and a
+        // password status that is unknown where the profile does not allow it.
+        if (profile.IsDisabled || focus.PasswordStatus == PasswordStatus.Password)
+        {
+            return NoAction(NoActionReason.NotActive);
+        }
+
+        if (!profile.AllowsAutomaticCorrection(focus.PasswordStatus))
+        {
+            return NoAction(NoActionReason.PasswordUnknown);
+        }
+
         if (installed.FirstOrDefault(layout => layout.Id == current) is not { } currentLayout)
         {
             return NoAction(NoActionReason.UnknownLayout);
@@ -368,9 +384,10 @@ internal sealed class DecisionPolicy(
 
     /// <summary>
     /// The texts a manual conversion cycles through (ADR-0014, ADR-0025, ticket 028; decisions of 2026-12-04): for each other
-    /// installed layout of an enabled language with a pack that interprets the token and types other text than the text on
-    /// screen, its rendering, best score first; identical renderings are one text, in the layout that scores best (the first
-    /// installed of equal ones). Every automatic rule is bypassed: length, token filter, veto, exceptions, eligibility (OOV
+    /// installed layout of an enabled language that interprets the token and types other text than the text on screen, its
+    /// rendering, best score first; identical renderings are one text, in the layout that scores best (the first installed
+    /// of equal ones). A language without a pack cannot be scored: its texts come after the others, in installed order
+    /// (ticket 031, decision of 2026-12-04: manual conversion still works in <c>Degraded</c>). Every automatic rule is bypassed: length, token filter, veto, exceptions, eligibility (OOV
     /// texts allowed) and thresholds. A text scores as its core's rendering in its layout's language, with that language's
     /// context prior.
     /// </summary>
@@ -394,7 +411,6 @@ internal sealed class DecisionPolicy(
         {
             if (layout.Id == shown.Id
                 || !enabledLanguages.Contains(layout.Language)
-                || PackOf(layout.Language) is not { } pack
                 || Segmentation.Interpret(keys, layout.Map) is not { } reading)
             {
                 continue;
@@ -408,7 +424,11 @@ internal sealed class DecisionPolicy(
 
             ReadOnlySpan<Keystroke> core = keys[reading.Core];
             string word = Rendering.Render(core, layout.Map)!;
-            double score = Score(word, layout.Language, pack, context.PriorOf(layout.Language));
+
+            // A language without a pack cannot be scored: its texts come after every text that scores (ticket 031).
+            double score = PackOf(layout.Language) is { } pack
+                ? Score(word, layout.Language, pack, context.PriorOf(layout.Language))
+                : double.NegativeInfinity;
             int same = texts.FindIndex(text => text.Target.Text == rendering);
             if (same < 0)
             {
