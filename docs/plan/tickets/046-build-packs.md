@@ -22,6 +22,8 @@ Reproducible en, ru and uk packs produced in CI from pinned sources, validated, 
 - **From 042:** report the real character-model sections' sizes too: 557,923 synthetic forms with random stems give 9.74 MB (`CharModelBenchmarkTests`), more contexts than real words; flag R12 over 20 MB (pruning rare contexts would shrink it without a format change). Build on one OS (bytes are identical per runtime and OS).
 - **From 043:** `LangPackBuilder build --lang <l> --sources data/sources/<l>.json --out artifacts/packs/` (`--cache`, default `data/downloads/`, files under their SHA-256; `--offline` reads only the cache); the CI licence-policy step (`check --sources data/sources`) already runs on every push.
 
+- **From 045:** the three source manifests are committed and pinned (Hunspell en_US/ru_RU/uk_UA from the LibreOffice dictionaries repository at `79195b0`, two files each; the OpenSubtitles 2018 lists of hermitdave/FrequencyWords, pinned by SHA-256 on its `master` branch: an upstream change fails the build rather than changing the pack). The `ru` manifest lacks OpenCorpora (site down, see 045); add it when it is pinned. `build` prints the stats report (Markdown; `--spot` words' classes); CI's step "Language packs from the real sources (stats)" (Linux) builds the three packs and appends it to the job summary without keeping them: turn it into the producing job. Measured in the cloud container (Release): en 6 s, 2.75 MB; ru 15 s, 7.86 MB; uk 22 s, 10.34 MB (lexicon and character model together); en built twice byte-identical.
+
 **Out:** shipping packs inside the installer (100).
 
 ## References

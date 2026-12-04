@@ -7,7 +7,7 @@ namespace LangPackBuilder;
 public interface IFrequencyAdapter
 {
     /// <summary>The source's forms with their counts, in any order.</summary>
-    /// <param name="path">The verified file in the source cache.</param>
-    /// <exception cref="BuildException">The file is not in the adapter's format.</exception>
-    IEnumerable<(string Form, long Count)> ReadCounts(string path);
+    /// <param name="paths">The source's verified files in the source cache, in the order of its files.</param>
+    /// <exception cref="BuildException">The files are not in the adapter's format, or not as many as it reads.</exception>
+    IEnumerable<(string Form, long Count)> ReadCounts(IReadOnlyList<string> paths);
 }

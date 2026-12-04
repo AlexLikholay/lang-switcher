@@ -33,39 +33,48 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
 - `script`, `alphabet`, `inWordChars`, `minVetoFreq` go into the pack's manifest as they are (ARCHITECTURE §7.1).
 - `sources[]`, in this order, become the pack manifest's licence ledger: `sources[]` (name, version, licence,
   attribution) and `licenses[]` (the distinct SPDX ids). Source names are unique within a file.
-- `adapter` names the source adapter that reads the downloaded file: `word-list` (one form per line),
-  `frequency-list` (a form and its count per line), `hunspell` (ticket 044: an archive, `.zip` or `.oxt`, holding one
-  Hunspell dictionary, a `.aff` and the `.dic` of the same name, expanded into its word forms); the other
-  source-specific adapters come with ticket 045.
+- A source is one file (`url`, `sha256`) or several (`files`: a list of objects with `url` and `sha256`, ticket 045), not
+  both; each file is downloaded and verified on its own.
+- `adapter` names the source adapter that reads the downloaded files: `word-list` (one file, a form per line),
+  `frequency-list` (one file, a form and its count per line), `hunspell` (ticket 044: an archive, `.zip` or `.oxt`,
+  holding one Hunspell dictionary, a `.aff` and the `.dic` of the same name, or, ticket 045, the `.aff` and `.dic`
+  themselves as two files; expanded into its word forms), `opencorpora` (ticket 045: the OpenCorpora dictionary's XML,
+  plain or in a `.zip`).
+- Language facts of the committed manifests (ticket 045): `alphabet` holds the letters a form may consist of, and
+  `inWordChars` the characters it may have inside, never at its edges; any other form of a source is dropped by the
+  merge normalisation (CONTEXT). `minVetoFreq` is 0 for every language: every form of the lexicon vetoes, those in no
+  frequency list (class 0) included; ticket 052 may raise it on evidence.
 
 ## Licence policy (ADR-0018)
 
 A source passes only with a `license` that is a known SPDX id (the table in `tools/LangPackBuilder/LicensePolicy.cs`;
-a licence not listed there fails, so adding one is a reviewed change), carries no NC or ND terms, and with both
+a licence not listed there fails, so adding one is a reviewed change; a licence the SPDX list has no id for is listed
+there as a `LicenseRef-` id with its terms read and noted: `LicenseRef-SCOWL`, and `LicenseRef-Lebedev`, whose wording
+human task H5 checks before the ru pack ships), carries no NC or ND terms, and with both
 `nonCommercial` and `noDerivatives` declared `false`. Also required: an absolute `https://` URL, a lower-case SHA-256, a
 name, version, adapter and attribution. The policy is checked before anything is downloaded, and in CI on every push:
 
 ```
 dotnet run --project tools/LangPackBuilder -- check --sources data/sources
-dotnet run --project tools/LangPackBuilder -- build --lang uk --sources data/sources/uk.json --out artifacts/packs/ [--cache data/downloads] [--offline]
+dotnet run --project tools/LangPackBuilder -- build --lang uk --sources data/sources/uk.json --out artifacts/packs/ [--cache data/downloads] [--offline] [--spot привіт,дякую]
 ```
 
-`--offline` reads the source cache only. A downloaded or cached file whose SHA-256 differs from the pin fails the build.
+`--offline` reads the source cache only. `build` prints the stats report in Markdown (ticket 045), with the frequency
+class of each `--spot` word as the engine would look it up. A downloaded or cached file whose SHA-256 differs from the pin fails the build.
 
 ## Hosts (input for human task H3)
 
 Hosts the committed source manifests download from (a test keeps this list complete):
 
-- none yet: ticket 045 pins the first sources.
+- `raw.githubusercontent.com`: the Hunspell dictionaries en_US (SCOWL), ru_RU (Lebedev) and uk_UA (dict_uk) from the
+  LibreOffice dictionaries repository, pinned by commit, and the OpenSubtitles 2018 frequency lists
+  (hermitdave/FrequencyWords)
 
-Hosts expected for the sources of ARCHITECTURE §7.2, to be confirmed when 045 pins the URLs (downloads follow
-redirects, so a release asset's redirect host must be reachable too):
+Expected for a source not pinned yet (ticket 045):
 
-- `github.com`, `objects.githubusercontent.com`, `release-assets.githubusercontent.com`: SCOWL (en-wl/wordlist) and
-  Hunspell uk_UA (brown-uk/dict_uk) releases
-- `raw.githubusercontent.com`: OpenSubtitles frequency lists (hermitdave/FrequencyWords)
-- `opencorpora.org`: the OpenCorpora dictionary
-- the Lebedev Hunspell dictionary's host: to be chosen by 045 (it must serve HTTPS; human task H5 checks the licence)
+- `opencorpora.org`: the OpenCorpora dictionary for ru (ARCHITECTURE §7.2). In December 2026 the site served only a
+  default web-server page and its dictionary URLs answered 404; the `opencorpora` adapter exists and is pinned once
+  the dictionary can be had again (or from a mirror with stable bytes).
 
 Not a pack source: the CI reference check of ticket 044 (`tools/LangPackBuilder/HunspellReference/compare.sh`)
 downloads the LibreOffice uk_UA and ru_RU dictionaries, pinned by commit and SHA-256, from `raw.githubusercontent.com`.

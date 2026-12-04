@@ -1,0 +1,40 @@
+{
+  "language": "uk",
+  "packVersion": "0.1.0",
+  "script": "Cyrillic",
+  "alphabet": "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
+  "inWordChars": "'ʼ-",
+  "minVetoFreq": 0,
+  "sources": [
+    {
+      "name": "Hunspell uk_UA",
+      "adapter": "hunspell",
+      "version": "6.7.5 (LibreOffice/dictionaries 79195b0)",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/uk_UA/uk_UA.aff",
+          "sha256": "2219dd15e9802adebc45722c60943b1472640260491af38dd3e43b07e75585e6"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/LibreOffice/dictionaries/79195b017e6d70151337856c59e7d13d311d6630/uk_UA/uk_UA.dic",
+          "sha256": "2e5a9e67be63bdb089b3459addb5d71113319d13768e277bcae20f3cc1ad5a93"
+        }
+      ],
+      "license": "MPL-1.1",
+      "attribution": "Ukrainian Hunspell dictionary uk_UA from the dict_uk project (https://github.com/brown-uk/dict_uk), packaged by Andriy Rysin, MPL 1.1. Expanded into word forms.",
+      "nonCommercial": false,
+      "noDerivatives": false
+    },
+    {
+      "name": "OpenSubtitles 2018 frequency list (uk)",
+      "adapter": "frequency-list",
+      "version": "2018 (hermitdave/FrequencyWords, uk_full)",
+      "url": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/uk/uk_full.txt",
+      "sha256": "bfa15b3512a41771ac8ecf47f5ef8314badb76f867fb9a6afbb409265b41709f",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0, from the OpenSubtitles 2018 corpus (http://www.opensubtitles.org, via OPUS).",
+      "nonCommercial": false,
+      "noDerivatives": false
+    }
+  ]
+}

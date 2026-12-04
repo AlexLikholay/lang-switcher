@@ -36,6 +36,25 @@ public sealed class CliTests : IDisposable
     }
 
     [Fact]
+    public async Task Build_PrintsTheStatsReport_WithTheClassOfEachSpotWord()
+    {
+        string sources = WriteManifest("uk.json", Fixture.Manifest());
+
+        int exitCode = await RunAsync(Fixture.Handler(), "build", "--lang", "uk", "--sources", sources, "--out", Out, "--cache", Cache, "--spot", "дякую, пʼять,Привіт,щось");
+
+        Assert.Equal(0, exitCode);
+        string report = _output.ToString();
+        Assert.Contains("### uk", report, StringComparison.Ordinal);
+        Assert.Contains("| Word forms | 5 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Forms with a corpus count | 3 (60.0 %) |", report, StringComparison.Ordinal);
+        Assert.Contains("| Top 4 entries in the lexicon | 3 (75.0 %) |", report, StringComparison.Ordinal);
+        Assert.Contains("| дякую | 30 |", report, StringComparison.Ordinal);
+        Assert.Contains("| пʼять | 25 |", report, StringComparison.Ordinal);
+        Assert.Contains("| Привіт | 28 |", report, StringComparison.Ordinal);
+        Assert.Contains("| щось | absent |", report, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task BuildOffline_UsesTheCacheOnly()
     {
         string sources = WriteManifest("uk.json", Fixture.Manifest());

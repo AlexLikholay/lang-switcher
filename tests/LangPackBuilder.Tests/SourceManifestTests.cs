@@ -23,8 +23,7 @@ public sealed class SourceManifestTests
         SourceEntry words = manifest.Sources[0];
         Assert.Equal("word-list", words.Adapter);
         Assert.Equal("1.0", words.Version);
-        Assert.Equal(new Uri(Fixture.WordsUrl), words.Url);
-        Assert.Equal(Fixture.Sha256(Fixture.Words), words.Sha256);
+        Assert.Equal([new SourceFile(new Uri(Fixture.WordsUrl), Fixture.Sha256(Fixture.Words))], words.Files);
         Assert.Equal("MPL-1.1", words.License);
         Assert.Equal("Fixture words © Example authors", words.Attribution);
     }
@@ -143,6 +142,60 @@ public sealed class SourceManifestTests
 
         Assert.Contains("its SHA-256 is not 64 lower-case hex digits", Assert.Single(ProblemsOf(json)), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void ASourceOfSeveralFiles_ListsThemInOrder()
+    {
+        JsonObject json = Fixture.Manifest();
+        JsonObject source = json.FirstSource();
+        source.Remove("url");
+        source.Remove("sha256");
+        source["files"] = new JsonArray(File("https://example.org/uk_UA.aff", 'a'), File("https://example.org/uk_UA.dic", 'b'));
+
+        SourceEntry entry = SourceManifest.Parse(json.Text(), "uk.json").Sources[0];
+
+        Assert.Equal(
+            [new SourceFile(new Uri("https://example.org/uk_UA.aff"), new string('a', 64)), new SourceFile(new Uri("https://example.org/uk_UA.dic"), new string('b', 64))],
+            entry.Files);
+    }
+
+    [Fact]
+    public void ASourceWithFilesAndAUrl_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json.FirstSource()["files"] = new JsonArray(File("https://example.org/uk_UA.aff", 'a'));
+
+        Assert.Contains("it gives both 'files' and a 'url' or 'sha256'; give one or the other", Assert.Single(ProblemsOf(json)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ASourceWithEmptyFiles_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json.FirstSource().Remove("url");
+        json.FirstSource().Remove("sha256");
+        json.FirstSource()["files"] = new JsonArray();
+
+        Assert.Contains("its 'files' are empty", Assert.Single(ProblemsOf(json)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AMalformedFileOfASource_NamesTheFile()
+    {
+        JsonObject json = Fixture.Manifest();
+        json.FirstSource().Remove("url");
+        json.FirstSource().Remove("sha256");
+        json.FirstSource()["files"] = new JsonArray(File("https://example.org/uk_UA.aff", 'a'), new JsonObject { ["url"] = "http://example.org/uk_UA.dic", ["sha256"] = "x" });
+
+        Assert.Equal(
+            [
+                "uk.json: source 'Fixture words': its file #2: URL is not an absolute HTTPS URL.",
+                "uk.json: source 'Fixture words': its file #2: SHA-256 is not 64 lower-case hex digits.",
+            ],
+            ProblemsOf(json));
+    }
+
+    private static JsonObject File(string url, char digit) => new() { ["url"] = url, ["sha256"] = new string(digit, 64) };
 
     [Fact]
     public void EveryProblemOfEverySource_IsReported()

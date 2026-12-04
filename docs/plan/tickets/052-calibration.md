@@ -22,6 +22,8 @@ Calibrate scoring weights and every threshold set on the calibration split under
 - **From 025:** `contextPrior` (`w3`) now has a source: the share of the language's labels in the context history of the focus, 0 to 1, on the as-typed text too (the current language's). Its committed value, 1, is a guess; calibrate it with the others on replayed streams, where the history builds as in use.
 - **From 042:** the character-model term `logP(w)/(n+1)` (case-folded model, Witten–Bell) is about −2.0 to −2.4 nats for held-out real words and −3.9 to −4.3 for the same words shuffled on the fixtures (`CharModelQualityTests`): calibrate `w2` on the real packs.
 
+- **From 045:** the real scale (`RelativeFrequencyJoin`): class = `1 + ⌊log₂(count · 2³⁰ / corpus tokens)⌋`, 0 without a count; frequent words land at 19–22 (`hello` 20, `привет` 21, `привіт` and `дякую` 20, `люблю` 19), the most frequent at 25–26, one occurrence per million tokens at 11. The committed thresholds assumed a frequent word near 10 (`data/thresholds/README.md`): with weight 1, Evidence is now about 10 higher for a frequent candidate, so recalibrate `w1` and the `act` values on this scale before relying on them. `minVetoFreq` is 0 in every source manifest (every lexicon form vetoes); raising it to 1 would let forms without a corpus count (en 32 %, ru 68 %, uk 96 % of the lexicon) stop vetoing: measure before changing. "SCOWL size" is now the choice of the Hunspell dictionary (en_US = size 60, en_US-large = size 70).
+
 **Out:** CI enforcement (054).
 
 ## References

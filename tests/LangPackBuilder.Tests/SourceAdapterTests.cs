@@ -15,7 +15,7 @@ public sealed class SourceAdapterTests : IDisposable
     {
         string path = Write("привіт\r\n\nдякую\n  \nп’ять");
 
-        Assert.Equal(["привіт", "дякую", "п’ять"], new WordListAdapter().ReadForms(path));
+        Assert.Equal(["привіт", "дякую", "п’ять"], new WordListAdapter().ReadForms([path]));
     }
 
     [Fact]
@@ -23,7 +23,7 @@ public sealed class SourceAdapterTests : IDisposable
     {
         string path = Write("дякую 1000\nп'ять\t40\n\nщось 7\n");
 
-        Assert.Equal([("дякую", 1000L), ("п'ять", 40L), ("щось", 7L)], new FrequencyListAdapter().ReadCounts(path));
+        Assert.Equal([("дякую", 1000L), ("п'ять", 40L), ("щось", 7L)], new FrequencyListAdapter().ReadCounts([path]));
     }
 
     [Theory]
@@ -35,9 +35,22 @@ public sealed class SourceAdapterTests : IDisposable
     {
         string path = Write("привіт 3\n" + text);
 
-        BuildException exception = Assert.Throws<BuildException>(() => new FrequencyListAdapter().ReadCounts(path).ToList());
+        BuildException exception = Assert.Throws<BuildException>(() => new FrequencyListAdapter().ReadCounts([path]).ToList());
 
         Assert.Equal($"{path}, line 2: expected a form and a non-negative count.", Assert.Single(exception.Problems));
+    }
+
+    [Fact]
+    public void AnAdapterOfOneFile_FailsOnASourceOfTwo()
+    {
+        string first = Write("привіт\n");
+        string second = Write("дякую 3\n");
+
+        BuildException words = Assert.Throws<BuildException>(() => new WordListAdapter().ReadForms([first, second]).ToList());
+        BuildException counts = Assert.Throws<BuildException>(() => new FrequencyListAdapter().ReadCounts([first, second]).ToList());
+
+        Assert.Equal($"{first}, {second}: expected one file, got 2.", Assert.Single(words.Problems));
+        Assert.Equal($"{first}, {second}: expected one file, got 2.", Assert.Single(counts.Problems));
     }
 
     [Fact]
@@ -46,6 +59,7 @@ public sealed class SourceAdapterTests : IDisposable
         Assert.IsType<WordListAdapter>(SourceAdapters.Default.WordForms["word-list"]);
         Assert.IsType<FrequencyListAdapter>(SourceAdapters.Default.Frequencies["frequency-list"]);
         Assert.IsType<HunspellAdapter>(SourceAdapters.Default.WordForms["hunspell"]);
+        Assert.IsType<OpenCorporaAdapter>(SourceAdapters.Default.WordForms["opencorpora"]);
     }
 
     [Fact]

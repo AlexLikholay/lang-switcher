@@ -127,7 +127,7 @@ public sealed partial class SourceManifest
                 if (clauses.Count == 0)
                 {
                     sources.Add(new SourceEntry(
-                        source.Name!, source.Adapter!, source.Version!, new Uri(source.Url!), source.Sha256!, source.License!, source.Attribution!));
+                        source.Name!, source.Adapter!, source.Version!, FilesOf(source), source.License!, source.Attribution!));
                 }
             }
         }
@@ -152,14 +152,30 @@ public sealed partial class SourceManifest
             }
         }
 
-        if (!Uri.TryCreate(source.Url, UriKind.Absolute, out Uri? url) || url.Scheme != Uri.UriSchemeHttps)
+        if (source.Files is null)
         {
-            yield return "its URL is not an absolute HTTPS URL";
+            foreach (string problem in ProblemsOf(source.Url, source.Sha256, "its"))
+            {
+                yield return problem;
+            }
         }
-
-        if (source.Sha256 is null || !Sha256Hex().IsMatch(source.Sha256))
+        else if (source.Url is not null || source.Sha256 is not null)
         {
-            yield return "its SHA-256 is not 64 lower-case hex digits";
+            yield return "it gives both 'files' and a 'url' or 'sha256'; give one or the other";
+        }
+        else if (source.Files.Count == 0)
+        {
+            yield return "its 'files' are empty";
+        }
+        else
+        {
+            for (int i = 0; i < source.Files.Count; i++)
+            {
+                foreach (string problem in ProblemsOf(source.Files[i]?.Url, source.Files[i]?.Sha256, $"its file #{i + 1}:"))
+                {
+                    yield return problem;
+                }
+            }
         }
 
         foreach (string problem in LicensePolicy.Problems(source.License, source.NonCommercial, source.NoDerivatives))
@@ -167,6 +183,24 @@ public sealed partial class SourceManifest
             yield return problem;
         }
     }
+
+    /// <summary>A file's problems, each starting with <paramref name="owner"/> (<c>its</c>, or <c>its file #n:</c>).</summary>
+    private static IEnumerable<string> ProblemsOf(string? url, string? sha256, string owner)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out Uri? uri) || uri.Scheme != Uri.UriSchemeHttps)
+        {
+            yield return $"{owner} URL is not an absolute HTTPS URL";
+        }
+
+        if (sha256 is null || !Sha256Hex().IsMatch(sha256))
+        {
+            yield return $"{owner} SHA-256 is not 64 lower-case hex digits";
+        }
+    }
+
+    private static List<SourceFile> FilesOf(SourceJson source) => source.Files is null
+        ? [new SourceFile(new Uri(source.Url!), source.Sha256!)]
+        : [.. source.Files.Select(file => new SourceFile(new Uri(file!.Url!), file.Sha256!))];
 
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex Sha256Hex();
@@ -207,5 +241,14 @@ public sealed partial class SourceManifest
         public bool? NonCommercial { get; set; }
 
         public bool? NoDerivatives { get; set; }
+
+        public List<FileJson?>? Files { get; set; }
+    }
+
+    private sealed class FileJson
+    {
+        public string? Url { get; set; }
+
+        public string? Sha256 { get; set; }
     }
 }

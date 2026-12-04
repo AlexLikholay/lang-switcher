@@ -3,8 +3,9 @@ using LangPackBuilder.Tests.TestSupport;
 namespace LangPackBuilder.Tests;
 
 /// <summary>
-/// The committed <c>data/sources/</c> (ticket 043), copied next to the tests: every source manifest passes the licence
-/// policy with the builder's adapters, and README.md lists every host they download from (input for human task H3).
+/// The committed <c>data/sources/</c> (ticket 043), copied next to the tests: the manifests of en, ru and uk (ticket 045),
+/// every one passing the licence policy with the builder's adapters, and README.md listing every host they download
+/// from (input for human task H3).
 /// </summary>
 public sealed class RepositorySourcesTests
 {
@@ -12,6 +13,17 @@ public sealed class RepositorySourcesTests
 
     [Fact]
     public void TheReadme_IsCopied() => Assert.True(File.Exists(Path.Combine(_directory, "README.md")));
+
+    [Fact]
+    public void TheSourceManifestsOfEnRuAndUk_AreCommitted_EachForItsLanguage()
+    {
+        foreach (string language in (string[])["en", "ru", "uk"])
+        {
+            string path = Path.Combine(_directory, $"{language}.json");
+            Assert.True(File.Exists(path), path);
+            Assert.Equal(language, SourceManifest.Parse(File.ReadAllText(path), path).Language);
+        }
+    }
 
     [Fact]
     public void EveryCommittedSourceManifest_PassesThePolicy()
@@ -32,7 +44,10 @@ public sealed class RepositorySourcesTests
         {
             foreach (SourceEntry source in SourceManifest.Parse(File.ReadAllText(path), path).Sources)
             {
-                Assert.Contains($"`{source.Url.Host}`", readme, StringComparison.Ordinal);
+                foreach (SourceFile file in source.Files)
+                {
+                    Assert.Contains($"`{file.Url.Host}`", readme, StringComparison.Ordinal);
+                }
             }
         }
     }

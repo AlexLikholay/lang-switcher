@@ -7,12 +7,31 @@ namespace LangPackBuilder;
 /// holding one Hunspell dictionary, a <c>.aff</c> file and the <c>.dic</c> of the same name, expanded into every word form
 /// Hunspell accepts outside compounds (<see cref="HunspellAffixFile"/>). Other files in the archive (readme, hyphenation,
 /// thesaurus) are ignored; two dictionaries are ambiguous and fail, so a source never mixes languages unnoticed.
+/// Ticket 045: the source may instead be the two files themselves, a <c>.aff</c> and a <c>.dic</c>, each pinned.
 /// </summary>
 public sealed class HunspellAdapter : IWordFormAdapter
 {
-    public IEnumerable<string> ReadForms(string path)
+    public IEnumerable<string> ReadForms(IReadOnlyList<string> paths)
     {
-        ArgumentException.ThrowIfNullOrEmpty(path);
+        ArgumentNullException.ThrowIfNull(paths);
+        return paths.Count == 2 ? ReadPair(paths) : ReadArchive(SourceFiles.Single(paths));
+    }
+
+    private static IEnumerable<string> ReadPair(IReadOnlyList<string> paths)
+    {
+        string? aff = paths.SingleOrDefault(p => p.EndsWith(".aff", StringComparison.OrdinalIgnoreCase));
+        string? dic = paths.SingleOrDefault(p => p.EndsWith(".dic", StringComparison.OrdinalIgnoreCase));
+        if (aff is null || dic is null)
+        {
+            throw new BuildException($"{string.Join(", ", paths)}: expected a .aff file and a .dic file.");
+        }
+
+        HunspellAffixFile affixes = HunspellAffixFile.Parse(File.ReadAllBytes(aff), aff);
+        return affixes.Expand(() => File.OpenRead(dic), dic);
+    }
+
+    private static IEnumerable<string> ReadArchive(string path)
+    {
         using ZipArchive archive = Open(path);
         ZipArchiveEntry[] affixFiles = [.. archive.Entries.Where(e => e.FullName.EndsWith(".aff", StringComparison.OrdinalIgnoreCase))];
         if (affixFiles.Length != 1)

@@ -437,6 +437,29 @@ public sealed class HunspellExpansionTests
         Assert.Equal(["кіт", "кіти"], Sorted(affixes.Expand(() => new MemoryStream(Encoding.UTF8.GetBytes("1\nкіт/Ak\n")), "uk.dic")));
     }
 
+    [Fact]
+    public void TheCompoundRules_AreAccepted_AndNoCompoundIsMade()
+    {
+        // en_US (ticket 045): digits and ordinal suffixes that make 21st and the like only in compounds.
+        const string aff = """
+            SET UTF-8
+            COMPOUNDMIN 1
+            ONLYINCOMPOUND c
+            COMPOUNDRULE 2
+            COMPOUNDRULE n*1t
+            COMPOUNDRULE n*mp
+            SFX A Y 1
+            SFX A 0 s .
+            """;
+
+        HunspellAffixFile affixes = HunspellAffixFile.Parse(Encoding.UTF8.GetBytes(aff), "en_US.aff");
+
+        Assert.Equal(["COMPOUNDMIN", "COMPOUNDRULE"], affixes.FormNeutralDirectives);
+        Assert.Equal(
+            ["0", "1", "1st", "cat", "cats"],
+            Sorted(affixes.Expand(() => new MemoryStream(Encoding.UTF8.GetBytes("5\n0/nm\n1/n1\n1st/p\n1th/tc\ncat/A\n")), "en_US.dic")));
+    }
+
     [Theory]
     [InlineData("COMPOUNDFLAG X")]
     [InlineData("AF 1")]

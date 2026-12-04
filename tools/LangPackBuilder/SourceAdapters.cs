@@ -2,7 +2,7 @@ namespace LangPackBuilder;
 
 /// <summary>
 /// The source adapters the pipeline knows, by the name a source manifest gives them (CONTEXT: source adapter). Ticket 043
-/// has the generic ones, 044 the Hunspell expander; the other source-specific ones (SCOWL, OpenCorpora) come with 045.
+/// has the generic ones, 044 the Hunspell expander, 045 OpenCorpora (SCOWL comes as a Hunspell dictionary).
 /// </summary>
 public sealed class SourceAdapters
 {
@@ -19,9 +19,9 @@ public sealed class SourceAdapters
         Frequencies = frequencies;
     }
 
-    /// <summary>The builder's adapters: <c>word-list</c>, <c>frequency-list</c> (ticket 043) and <c>hunspell</c> (044).</summary>
+    /// <summary>The builder's adapters: <c>word-list</c>, <c>frequency-list</c> (ticket 043), <c>hunspell</c> (044) and <c>opencorpora</c> (045).</summary>
     public static SourceAdapters Default { get; } = new(
-        new Dictionary<string, IWordFormAdapter>(StringComparer.Ordinal) { ["word-list"] = new WordListAdapter(), ["hunspell"] = new HunspellAdapter() },
+        new Dictionary<string, IWordFormAdapter>(StringComparer.Ordinal) { ["word-list"] = new WordListAdapter(), ["hunspell"] = new HunspellAdapter(), ["opencorpora"] = new OpenCorporaAdapter() },
         new Dictionary<string, IFrequencyAdapter>(StringComparer.Ordinal) { ["frequency-list"] = new FrequencyListAdapter() });
 
     /// <summary>The word-form adapters (expand stage).</summary>
