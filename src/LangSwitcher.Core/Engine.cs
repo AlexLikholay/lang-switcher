@@ -23,7 +23,9 @@ namespace LangSwitcher.Core;
 /// correction in full (ARCHITECTURE §5.5): verification, injection, the layout switch and the opening, the correction
 /// journal, the gate arming it publishes from the focus it follows, content-free counters of every no action and every
 /// correction's outcome, and fail-open handling of a fault in any engine input; ticket 027 opens the undo window after a
-/// correction whose boundary was Space (ARCHITECTURE §5.6, ADR-0025). Engine states and app profiles come with ticket 031.
+/// correction whose boundary was Space (ARCHITECTURE §5.6, ADR-0025); ticket 028 adds manual conversion on double Right
+/// Ctrl, with its conversion cycle, implicit learning and the "add last word to dictionary" command (ADR-0014, ADR-0027).
+/// Engine states and app profiles come with ticket 031.
 /// </remarks>
 public sealed class Engine
 {
@@ -68,6 +70,18 @@ public sealed class Engine
 
     /// <summary>How many undo windows the engine opened: the last one's number.</summary>
     private long _undoWindows;
+
+    /// <summary>The detector of double Right Ctrl, the manual conversion hotkey (ADR-0014, ticket 028).</summary>
+    private readonly ManualConversionHotkey _hotkey = new(ManualConversionHotkey.DefaultInterval);
+
+    /// <summary>The counters of implicit learning from manual conversions, in memory only (ADR-0027).</summary>
+    private readonly LearningCounters _learning = new();
+
+    /// <summary>The conversion cycle of a manual conversion, while one is open (ticket 028).</summary>
+    private ConversionCycle? _cycle;
+
+    /// <summary>The last word (CONTEXT): the last finished token as it stands on screen; null where that is unknown.</summary>
+    private LastWord? _lastWord;
 
     /// <summary>The correction journal: the last 20 corrections, in memory only; the engine thread alone touches it.</summary>
     internal CorrectionJournal Journal { get; } = new();
@@ -157,6 +171,14 @@ public sealed class Engine
         _time = time;
         _contextHistories = new ContextHistories(time);
     }
+
+    /// <summary>
+    /// The "add last word to dictionary" command (ARCHITECTURE §5.6, ticket 028): adds the core of the last word, the last
+    /// finished token as it stands on screen, to the user lexicon of its language (source <c>manual</c>). Nothing happens
+    /// where that token was typed in a field with no positive evidence of no password field, or where its text or language
+    /// is unknown. Safe to call from any thread: the command is an engine input, handled in order on the engine thread.
+    /// </summary>
+    public void AddLastWordToDictionary() => _ = _inputs.Writer.TryWrite(new AddLastWordCommand());
 
     /// <summary>
     /// Runs the engine on the calling thread, which becomes the engine thread (CONTEXT), until the keyboard source's
@@ -259,13 +281,36 @@ public sealed class Engine
 
     private Task HandleAsync(EngineInput input)
     {
-        if (input is KeyboardInput { Event: var closing } && ClosesTheUndoWindow(closing))
+        if (input is KeyboardInput { Event: var keyboardEvent })
         {
-            CloseUndoWindow();
+            // What ends a conversion cycle: any non-modifier key-down, a held key and every buffer reset trigger (ticket 028).
+            if (ClosesTheUndoWindow(keyboardEvent) || keyboardEvent is UndoRequested)
+            {
+                EndCycle();
+            }
+
+            if (ClosesTheUndoWindow(keyboardEvent))
+            {
+                CloseUndoWindow();
+            }
+
+            if (keyboardEvent is KeystrokeEvent { Keystroke: { Kind: KeyKind.Backspace, Direction: KeyDirection.Down } })
+            {
+                ForgetTheLastWordIfDeleted();
+            }
+
+            if (_hotkey.Observe(keyboardEvent))
+            {
+                return ConvertManuallyAsync();
+            }
         }
 
         switch (input)
         {
+            case AddLastWordCommand:
+                AddLastWord();
+                return Task.CompletedTask;
+
             case FocusInput { Snapshot: var snapshot }:
                 Follow(snapshot);
                 return Task.CompletedTask;
@@ -293,12 +338,16 @@ public sealed class Engine
                 return Task.CompletedTask;
 
             case KeyboardInput { Event: LayoutChanged { IsUserInitiated: true } change }:
-                _buffer.Apply(change);
+                _ = _buffer.Apply(change);
                 FollowManualSwitch(change.Layout);
                 return Task.CompletedTask;
 
             case KeyboardInput { Event: var inputEvent }:
-                _buffer.Apply(inputEvent);
+                if (_buffer.Apply(inputEvent))
+                {
+                    FollowTokenEnded(_layouts.Current);
+                }
+
                 return Task.CompletedTask;
 
             default:
@@ -315,6 +364,8 @@ public sealed class Engine
     {
         _diagnostics.Count(NoActionReason.InternalError);
         _buffer.ResetAfterFault();
+        (_cycle, _lastWord) = (null, null);
+        _hotkey.Reset();
         switch (input)
         {
             case KeyboardInput { Event: BoundaryHeld boundary }:
@@ -338,6 +389,8 @@ public sealed class Engine
         if (snapshot.Id != _focusSnapshot.Id || snapshot.Id == default || snapshot.PasswordStatus == PasswordStatus.Password)
         {
             DisposeUndoWindow();
+            EndCycle();
+            _hotkey.Reset();
         }
 
         _focusSnapshot = snapshot;
@@ -390,9 +443,10 @@ public sealed class Engine
         long decisionStart = _time.GetTimestamp();
 
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
-        _buffer.Apply(boundary);
+        _ = _buffer.Apply(boundary);
         FocusSnapshot focus = _focusSnapshot;
         LayoutId current = _layouts.Current;
+        FollowTokenEnded(current);
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
             _buffer.Previous, current, installed, focus, AppProfile.Default, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts);
@@ -414,6 +468,7 @@ public sealed class Engine
                 {
                     // The policy vetoes a word of the current layout's language only where that layout is installed.
                     _contextHistories.Record(focus.Id, installed.First(layout => layout.Id == current).Language);
+                    _buffer.MarkLabelled(previous: true);
                 }
 
                 NoAction(reason, boundary.Epoch);
@@ -456,7 +511,10 @@ public sealed class Engine
                 if (conversion.TargetLanguage is { } targetLanguage)
                 {
                     _contextHistories.Record(focus.Id, targetLanguage);
+                    _buffer.MarkLabelled(previous: true);
                 }
+
+                _lastWord = ShownAfterCorrection(plan, conversion.TargetLanguage, focus);
 
                 bool switched = plan.TargetLayout is LayoutId target && await SwitchAsync(target);
                 if (plan.TargetLayout is not null && !switched)
@@ -495,6 +553,7 @@ public sealed class Engine
                 // The text before the caret is unknown (decision of 2026-12-04): nothing is recorded and the layout kept.
                 _diagnostics.Count(CorrectionOutcome.Partial);
                 _buffer.ForgetPrevious();
+                _lastWord = null;
                 OpenWithClosingKey(epoch);
                 return;
 
@@ -560,6 +619,12 @@ public sealed class Engine
                     _contextHistories.Record(focus.Id, correction.SourceLanguage!);
                 }
 
+                // The as-typed text is on screen again (ticket 028).
+                _buffer.MarkLabelled(previous: true);
+                _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == correction.SourceLayout) is { } sourceLayout
+                    ? new LastWord(_buffer.Previous.Keys.ToArray(), sourceLayout, correction.SourceLanguage, focus.PasswordStatus)
+                    : null;
+
                 Journal.Record(new CorrectionJournalEntry(
                     _time.GetUtcNow(),
                     focus.Id,
@@ -578,13 +643,15 @@ public sealed class Engine
 
             case InjectionStatus.GateTimeout:
                 // The watchdog replayed the Backspace already: it reached the target as typed.
-                _buffer.Apply(undo);
+                ForgetTheLastWordIfDeleted();
+                _ = _buffer.Apply(undo);
                 NoAction(NoActionReason.GateTimeout, undo.Epoch);
                 return;
 
             case InjectionStatus.Partial:
                 _diagnostics.Count(CorrectionOutcome.Partial);
                 _buffer.ForgetPrevious();
+                _lastWord = null;
                 OpenWithClosingKey(undo.Epoch);
                 return;
 
@@ -639,7 +706,8 @@ public sealed class Engine
     /// <summary>Releases a Backspace the gate held as an undo request as typed: it reaches the target, and the buffer follows it.</summary>
     private void ReleaseBackspace(UndoRequested undo)
     {
-        _buffer.Apply(undo);
+        ForgetTheLastWordIfDeleted();
+        _ = _buffer.Apply(undo);
         OpenWithClosingKey(undo.Epoch);
     }
 
@@ -670,6 +738,274 @@ public sealed class Engine
         return confirmed;
     }
 
+    /// <summary>
+    /// A manual conversion (ARCHITECTURE §5.6, ADR-0014, ADR-0025, ticket 028; decisions of 2026-12-04), on the second release
+    /// of double Right Ctrl: the first press opens a conversion cycle on the current token, or on the previous one when the
+    /// current one is empty and its boundary was Space; each press types the cycle's next text in place of the one on screen,
+    /// under no closing (the gate holds nothing of it), and switches the layout to the text's. It closes the undo window,
+    /// which a modifier-only press does not. Where the focus can read its text, verification that mismatches forgets the
+    /// token: the text is not what the buffer holds. A switch that is not confirmed ends the cycle and forgets the token,
+    /// whose keys no longer render as the text on screen; a plan the platform inserted in part forgets it too.
+    /// </summary>
+    private async Task ConvertManuallyAsync()
+    {
+        CloseUndoWindow();
+        if ((_cycle ?? StartCycle()) is not { } cycle)
+        {
+            return;
+        }
+
+        _cycle = cycle;
+        ManualTarget onScreen = cycle.Texts[cycle.OnScreen];
+        int nextIndex = (cycle.OnScreen + 1) % cycle.Texts.Count;
+        ManualTarget next = cycle.Texts[nextIndex];
+        string space = cycle.OfPrevious ? " " : string.Empty;
+        var plan = new ReplacementPlan(
+            onScreen.Text.Length + space.Length, next.Text, cycle.OfPrevious ? BoundaryKind.Space : BoundaryKind.None, next.Layout.Id, onScreen.Text + space);
+        if (_focusSnapshot.CanReadText && await VerifyAsync(plan.ExpectedText) == VerifyResult.Mismatch)
+        {
+            _diagnostics.Count(NoActionReason.VerifyMismatch);
+            _cycle = null;
+            Forget(cycle);
+            return;
+        }
+
+        long injectionStart = _time.GetTimestamp();
+        InjectionResult injection = await _injector.ApplyAsync(plan, heldGate: null);
+        _diagnostics.RecordDuration(EngineMetric.Injection, _time.GetElapsedTime(injectionStart));
+        switch (injection.Status)
+        {
+            case InjectionStatus.Applied:
+                _diagnostics.Count(CorrectionOutcome.ManuallyConverted);
+                cycle.OnScreen = nextIndex;
+                _buffer.MarkManual(cycle.OfPrevious);
+                if (cycle.OfPrevious)
+                {
+                    _lastWord = new LastWord(cycle.Keys, next.Layout, next.Layout.Language, cycle.PasswordStatus);
+                }
+
+                cycle.Switched = await SwitchAsync(next.Layout.Id);
+                if (!cycle.Switched)
+                {
+                    _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
+                    EndCycle();
+                    Forget(cycle);
+                }
+
+                return;
+
+            case InjectionStatus.Partial:
+                _diagnostics.Count(CorrectionOutcome.Partial);
+                _cycle = null;
+                Forget(cycle);
+                return;
+
+            default:
+                _diagnostics.Count(CorrectionOutcome.NotInserted);
+                EndCycle();
+                return;
+        }
+    }
+
+    /// <summary>
+    /// Opens a conversion cycle where there is a token to convert manually (ticket 028): the focus is classified and no
+    /// password field (an unknown password status is allowed); the current token is complete, and the one converted, or the
+    /// previous token, which must have ended at a Space and be the last word, so that what is on screen is known. Its texts
+    /// come from the decision policy, then the original in the layout active now. Null when there is nothing to convert.
+    /// </summary>
+    private ConversionCycle? StartCycle()
+    {
+        FocusSnapshot focus = _focusSnapshot;
+        IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
+        LayoutId currentId = _layouts.Current;
+        Token current = _buffer.Current;
+        if (focus.Id == default
+            || focus.PasswordStatus == PasswordStatus.Password
+            || current.IsIncomplete
+            || installed.FirstOrDefault(layout => layout.Id == currentId) is not { } original)
+        {
+            return null;
+        }
+
+        bool ofPrevious = current.Keys.IsEmpty;
+        Token token = ofPrevious ? _buffer.Previous : current;
+        LayoutInfo shown = original;
+        if (ofPrevious)
+        {
+            if (token.Boundary != BoundaryKind.Space || token.Keys.IsEmpty || _lastWord is not { } last || !token.Keys.SequenceEqual(last.Keys))
+            {
+                return null;
+            }
+
+            shown = last.Shown;
+        }
+
+        if (!token.IsAutoConvertibleIn(shown.Map) || Rendering.Render(token.Keys, shown.Map) is not { } onScreen)
+        {
+            return null;
+        }
+
+        IReadOnlyList<ManualTarget> texts = _policy.ManualTargetsFor(token, shown, installed, _contextHistories.LanguagesOf(focus.Id));
+        if (texts.Count == 0)
+        {
+            return null;
+        }
+
+        List<ManualTarget> steps = [.. texts, new ManualTarget(onScreen, original, [], string.Empty)];
+        return new ConversionCycle(ofPrevious, focus.Id, focus.PasswordStatus, token.Keys.ToArray(), steps) { OnScreen = steps.Count - 1 };
+    }
+
+    /// <summary>
+    /// Ends the conversion cycle, if one is open (ticket 028; decision of 2026-12-04): the text it ends on, unless it is the
+    /// original, counts once. Implicit learning counts the candidate's core keys to its language, and at the second count
+    /// adds its core's rendering to the user lexicon (source <c>learned</c>, ADR-0013); the correction journal records the
+    /// conversion; the context history of its focus gets the text's language, in place of the token's label where it had
+    /// one. Called before the input that ends the cycle changes the token buffer.
+    /// </summary>
+    private void EndCycle()
+    {
+        if (_cycle is not { } cycle)
+        {
+            return;
+        }
+
+        _cycle = null;
+        ManualTarget original = cycle.Texts[^1];
+        if (cycle.OnScreen == cycle.Texts.Count - 1)
+        {
+            return;
+        }
+
+        ManualTarget kept = cycle.Texts[cycle.OnScreen];
+        string language = kept.Layout.Language;
+        if (_learning.Count(kept.CoreKeys, language))
+        {
+            _userData.AddWord(language, kept.Word, UserLexiconSource.Learned);
+        }
+
+        Journal.Record(new CorrectionJournalEntry(
+            _time.GetUtcNow(),
+            cycle.Focus,
+            original.Layout.Id,
+            original.Layout.Language,
+            language,
+            kept.Layout.Id,
+            cycle.Switched,
+            original.Text,
+            kept.Text,
+            cycle.OfPrevious ? BoundaryKind.Space : BoundaryKind.None,
+            [],
+            IsUndo: false,
+            IsManual: true));
+        if (cycle.OfPrevious ? _buffer.Previous.IsLabelled : _buffer.Current.IsLabelled)
+        {
+            _contextHistories.ReplaceNewest(cycle.Focus, language);
+        }
+        else
+        {
+            _contextHistories.Record(cycle.Focus, language);
+        }
+
+        _buffer.MarkLabelled(cycle.OfPrevious);
+    }
+
+    /// <summary>A manual conversion left the token's text unknown to the buffer: it forgets the token (decision of 2026-12-04).</summary>
+    private void Forget(ConversionCycle cycle)
+    {
+        if (cycle.OfPrevious)
+        {
+            _buffer.ForgetPrevious();
+            _lastWord = null;
+        }
+        else
+        {
+            _buffer.ForgetCurrent();
+        }
+    }
+
+    /// <summary>
+    /// Follows a boundary that ended a token (ticket 028): the token the buffer now keeps as its previous token becomes the
+    /// last word, shown in the layout it was typed in. An empty token leaves the last word as it is; one whose text is
+    /// unknown (incomplete, with a dead key, or keys the layout does not type) leaves no last word.
+    /// </summary>
+    private void FollowTokenEnded(LayoutId current)
+    {
+        Token token = _buffer.Previous;
+        if (token.Keys.IsEmpty && !token.IsIncomplete)
+        {
+            return;
+        }
+
+        _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == current) is { } layout
+            && token.IsAutoConvertibleIn(layout.Map)
+            && Rendering.Render(token.Keys, layout.Map) is not null
+                ? new LastWord(token.Keys.ToArray(), layout, layout.Language, _focusSnapshot.PasswordStatus)
+                : null;
+    }
+
+    /// <summary>
+    /// The last word after a correction (ticket 028): the corrected token, shown in the layout the correction switched to,
+    /// else in a layout of its target language that types the text; where the text's layouts were of several languages, in
+    /// one of them, with no language.
+    /// </summary>
+    private LastWord? ShownAfterCorrection(ReplacementPlan plan, string? targetLanguage, FocusSnapshot focus)
+    {
+        Token token = _buffer.Previous;
+        foreach (LayoutInfo layout in _layouts.Installed)
+        {
+            if (plan.TargetLayout is LayoutId target
+                ? layout.Id == target
+                : (targetLanguage is null || layout.Language == targetLanguage) && Rendering.Render(token.Keys, layout.Map) == plan.Text)
+            {
+                return new LastWord(token.Keys.ToArray(), layout, targetLanguage, focus.PasswordStatus);
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>A Backspace with no key of the current token to take back deletes into the last word: it is no longer on screen.</summary>
+    private void ForgetTheLastWordIfDeleted()
+    {
+        if (_buffer.Current.Keys.IsEmpty)
+        {
+            _lastWord = null;
+        }
+    }
+
+    /// <summary>
+    /// The "add last word to dictionary" command (ticket 028): the last word's core, in the layout it is shown in, joins the
+    /// user lexicon of its language (source <c>manual</c>), where its focus had positive evidence of no password field.
+    /// </summary>
+    private void AddLastWord()
+    {
+        if (_lastWord is { PasswordStatus: PasswordStatus.NotPassword, Language: { } language, Shown: var shown } word
+            && Segmentation.Interpret(word.Keys, shown.Map) is { } reading
+            && Rendering.Render(word.Keys.AsSpan()[reading.Core], shown.Map) is { Length: > 0 } core)
+        {
+            _userData.AddWord(language, core, UserLexiconSource.Manual);
+        }
+    }
+
     /// <summary>An open undo window (ADR-0025): its number, the correction it may undo and the timer that closes it.</summary>
     private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, ITimer Timer);
+
+    /// <summary>
+    /// The last word (CONTEXT, ticket 028): the keys of the last finished token, the layout whose rendering of them is on
+    /// screen, the text's language (null where it is unknown), and the password status of the focus it was typed in. Holds
+    /// typed content: in memory only.
+    /// </summary>
+    private sealed record LastWord(Keystroke[] Keys, LayoutInfo Shown, string? Language, PasswordStatus PasswordStatus);
+
+    /// <summary>
+    /// A conversion cycle (CONTEXT, ticket 028): whether it converts the previous token, its focus and that focus's password
+    /// status, the token's keys, its texts with the original last, which of them is on screen, and whether the last switch
+    /// was confirmed.
+    /// </summary>
+    private sealed record ConversionCycle(bool OfPrevious, FocusContextId Focus, PasswordStatus PasswordStatus, Keystroke[] Keys, List<ManualTarget> Texts)
+    {
+        internal int OnScreen { get; set; }
+
+        internal bool Switched { get; set; }
+    }
 }

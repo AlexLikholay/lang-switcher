@@ -287,6 +287,66 @@ public sealed class TokenBufferTests
     }
 
     [Fact]
+    public void ATokenMarkedManual_StaysManualAtItsBoundary_TheTokenAfterItIsNot()
+    {
+        // A manual conversion of the token being typed (ticket 028): it is never decided automatically, at its boundary
+        // either; nor is a previous token converted manually.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        buffer.MarkManual(previous: false);
+        buffer.MarkLabelled(previous: false);
+        Assert.True(buffer.Current.IsManual);
+        Assert.True(buffer.Current.IsLabelled);
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "c"), Typing.Held(KeyKind.Space, epoch: 1), .. Typing.Stream(Layouts.Us, "d")]);
+
+        Assert.True(buffer.Previous.IsManual);
+        Assert.True(buffer.Previous.IsLabelled);
+        Assert.False(buffer.Current.IsManual);
+        Assert.False(buffer.Current.IsLabelled);
+        Apply(buffer, Typing.Tap(KeyKind.Space));
+        Assert.False(buffer.Previous.IsManual);
+        Assert.False(buffer.Previous.IsLabelled);
+
+        buffer.MarkManual(previous: true);
+        buffer.MarkLabelled(previous: true);
+        Assert.True(buffer.Previous.IsManual);
+        Assert.True(buffer.Previous.IsLabelled);
+        Assert.False(buffer.Current.IsManual);
+    }
+
+    [Fact]
+    public void AResetTrigger_DropsTheMarks()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+        buffer.MarkManual(previous: false);
+        buffer.MarkLabelled(previous: false);
+
+        buffer.Apply(new MouseDown());
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        Assert.False(buffer.Current.IsManual);
+        Assert.False(buffer.Current.IsLabelled);
+    }
+
+    [Fact]
+    public void AfterAManualConversionOfTheCurrentTokenIsForgotten_TheBufferHoldsNothing_AndTheTokenAfterItIsIncomplete()
+    {
+        // The layout switch of a manual conversion was not confirmed (ticket 028; decision of 2026-12-04): the keys no longer
+        // render as the text on screen, and no previous token may be reached across it.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), Typing.Held(KeyKind.Space, epoch: 1), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        buffer.ForgetCurrent();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ef"));
+
+        AssertKeys("ef", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
     public void AnIncompleteToken_EndsAtTheNextBoundary_TheTokenAfterItIsComplete()
     {
         TokenBuffer buffer = Focused();

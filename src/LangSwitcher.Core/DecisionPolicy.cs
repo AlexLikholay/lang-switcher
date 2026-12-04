@@ -115,6 +115,11 @@ internal sealed class DecisionPolicy(
             return NoAction(NoActionReason.Incomplete);
         }
 
+        if (token.IsManual)
+        {
+            return NoAction(NoActionReason.ManuallyConverted);
+        }
+
         if (!token.IsAutoConvertibleIn(currentLayout.Map))
         {
             return NoAction(NoActionReason.DeadKey);
@@ -246,6 +251,64 @@ internal sealed class DecisionPolicy(
         }
 
         return exceptions;
+    }
+
+    /// <summary>
+    /// The texts a manual conversion cycles through (ADR-0014, ADR-0025, ticket 028; decisions of 2026-12-04): for each other
+    /// installed layout of an enabled language with a pack that interprets the token and types other text than the text on
+    /// screen, its rendering, best score first; identical renderings are one text, in the layout that scores best (the first
+    /// installed of equal ones). Every automatic rule is bypassed: length, token filter, veto, exceptions, eligibility (OOV
+    /// texts allowed) and thresholds. A text scores as its core's rendering in its layout's language, with that language's
+    /// context prior.
+    /// </summary>
+    /// <param name="token">The token converted.</param>
+    /// <param name="shown">The layout whose rendering of the token is on screen.</param>
+    /// <param name="installed">The installed layouts.</param>
+    /// <param name="contextHistory">The languages of the labels of the context history of the token's focus, oldest first.</param>
+    /// <returns>The texts, best first; none when no layout types other text.</returns>
+    internal IReadOnlyList<ManualTarget> ManualTargetsFor(
+        Token token, LayoutInfo shown, IReadOnlyList<LayoutInfo> installed, IReadOnlyList<string> contextHistory)
+    {
+        ReadOnlySpan<Keystroke> keys = token.Keys;
+        if (Rendering.Render(keys, shown.Map) is not { } onScreen)
+        {
+            return [];
+        }
+
+        var context = new TieBreakContext(contextHistory, new Dictionary<string, LayoutId>());
+        List<(ManualTarget Target, double Score)> texts = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (layout.Id == shown.Id
+                || !enabledLanguages.Contains(layout.Language)
+                || PackOf(layout.Language) is not { } pack
+                || Segmentation.Interpret(keys, layout.Map) is not { } reading)
+            {
+                continue;
+            }
+
+            string rendering = Rendering.Render(keys, layout.Map)!;
+            if (rendering == onScreen)
+            {
+                continue;
+            }
+
+            ReadOnlySpan<Keystroke> core = keys[reading.Core];
+            string word = Rendering.Render(core, layout.Map)!;
+            double score = Score(word, layout.Language, pack, context.PriorOf(layout.Language));
+            int same = texts.FindIndex(text => text.Target.Text == rendering);
+            if (same < 0)
+            {
+                texts.Add((new ManualTarget(rendering, layout, core.ToArray(), word), score));
+            }
+            else if (score > texts[same].Score)
+            {
+                texts[same] = (new ManualTarget(rendering, layout, core.ToArray(), word), score);
+            }
+        }
+
+        // Stable: equal scores keep the installed order; a score that is not a number comes last.
+        return [.. texts.OrderByDescending(text => text.Score).Select(text => text.Target)];
     }
 
     /// <summary>Whether the exceptions hold one for a core to a language already.</summary>

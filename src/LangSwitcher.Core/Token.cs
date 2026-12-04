@@ -13,11 +13,15 @@ internal readonly ref struct Token
     /// <param name="keys">Its key sequence: its printable key-downs, oldest first.</param>
     /// <param name="boundary">The word boundary that ended it; <see cref="BoundaryKind.None"/> while it is typed.</param>
     /// <param name="isIncomplete">Whether the buffer missed some of it.</param>
-    internal Token(ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete)
+    /// <param name="isManual">Whether it was converted manually (ticket 028).</param>
+    /// <param name="isLabelled">Whether its language is the newest label of its focus's context history already (ticket 028).</param>
+    internal Token(ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete, bool isManual = false, bool isLabelled = false)
     {
         Keys = keys;
         Boundary = boundary;
         IsIncomplete = isIncomplete;
+        IsManual = isManual;
+        IsLabelled = isLabelled;
     }
 
     /// <summary>The key sequence: the token's printable key-downs that the buffer kept, oldest first.</summary>
@@ -28,6 +32,18 @@ internal readonly ref struct Token
 
     /// <summary>Whether the token is incomplete (CONTEXT): never converted automatically.</summary>
     internal bool IsIncomplete { get; }
+
+    /// <summary>
+    /// Whether the user converted the token manually (CONTEXT: manual conversion, ticket 028): the text is the user's
+    /// choice, so it is never decided automatically.
+    /// </summary>
+    internal bool IsManual { get; }
+
+    /// <summary>
+    /// Whether a conversion cycle of the token recorded its language in the context history of its focus already (ticket
+    /// 028), so that a later one replaces that label rather than adding one.
+    /// </summary>
+    internal bool IsLabelled { get; }
 
     /// <summary>
     /// Whether the token may be converted automatically, typed in a layout: it is complete, and none of its keys is a dead

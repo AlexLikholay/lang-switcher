@@ -20,6 +20,7 @@ The optional (off by default) pair rule of ADR-0006: when a long word is correct
 - **From 024:** `Thresholds.Pair` (Core) holds the committed `pair` set, required, positive and finite, but not ordered against the other sets (the validation rules of 024 do not name it); nothing reads it yet. `Scorer` scores a word in a language as the text candidates are scored.
 - **From 026:** only an applied correction updates the context history and the journal; a `Partial` injection makes the buffer forget its previous token, so a retroactive pair never reaches across it. `Decision.Convert` names the threshold set that decided (`ThresholdSet`); `Unavailable` verification aborts a conversion only where a verified set decided.
 - **From 027:** after an undo the buffer keeps the as-typed token as its previous token, with its Space (decision of 2026-12-04); the exceptions the undo recorded (every language of the text's layouts) make the policy refuse converting it again, so a retroactive step must go through the policy's exception check for it.
+- **From 028:** a token converted manually carries `Token.IsManual` (also once it is the previous token): the pair rule must leave it alone, as the policy does (`NoAction(ManuallyConverted)`). `Token.IsLabelled` says whether its language is already the newest label of the context history.
 
 **Out:** settings UI (093).
 

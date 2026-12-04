@@ -20,6 +20,7 @@ Manual conversion of a UIA-reported (or clipboard-obtained) selection, per ADR-0
 - A documented maximum selection length; longer selections are ignored (fail-safe).
 - Plan types over the selection; layout switches as in 028.
 - **From 020:** `FakeTextSurface.Select(start, length)` sets the selection that `FakeSelectionReader` and `FakeClipboardBridge` read (each with `Delay` and an availability switch); a plan typed over the selection replaces it.
+- **From 028:** `DecisionPolicy.ManualTargetsFor` gives the texts of a token's manual conversion (other installed layouts of enabled languages with a pack, other text than the text on screen, best score first, identical renderings as one text in its best layout); the engine's conversion cycle (`Engine.ConvertManuallyAsync`, `StartCycle`, `EndCycle`) types each press's text under no closing, closes the undo window and counts the text it ends on (learning, journal `IsManual`, context history). A selection cycles per press to the next target language (ADR-0025), so it needs its own texts, but the hotkey (`ManualConversionHotkey`), the cycle's end and its counting can be shared; decide whether a selection's conversion is learned (its words have no keys).
 
 **Out:** UIA/clipboard implementation (072).
 

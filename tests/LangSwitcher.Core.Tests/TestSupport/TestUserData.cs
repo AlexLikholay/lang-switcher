@@ -15,6 +15,9 @@ internal sealed class TestUserData : IUserStore
     /// <summary>The exceptions added, in order, each with its source (ticket 027).</summary>
     internal List<(Keystroke[] Keys, string From, string To, ExceptionSource Source)> Exceptions { get; } = [];
 
+    /// <summary>Every word added to the user lexicon, in order, with its source; the words a test gave it included.</summary>
+    internal List<(string Language, string Word, UserLexiconSource Source)> AddedWords { get; } = [];
+
     /// <summary>Adds a word to the user lexicon of a language, as the user would.</summary>
     /// <param name="language">A BCP-47 language.</param>
     /// <param name="word">The word, as rendered.</param>
@@ -51,7 +54,11 @@ internal sealed class TestUserData : IUserStore
         return false;
     }
 
-    public void AddWord(string language, string word, UserLexiconSource source) => _words.Add((language, word));
+    public void AddWord(string language, string word, UserLexiconSource source)
+    {
+        _words.Add((language, word));
+        AddedWords.Add((language, word, source));
+    }
 
     public void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source) =>
         Exceptions.Add((keySequence.ToArray(), fromLanguage, toLanguage, source));

@@ -24,3 +24,6 @@ internal sealed record FocusInput(FocusSnapshot Snapshot) : EngineInput;
 /// <summary>The undo window opened <paramref name="Window"/>-th has lasted its 3 s (ADR-0025, ticket 027).</summary>
 /// <param name="Window">Which undo window, by the order the engine opened them in.</param>
 internal sealed record UndoWindowTimeout(long Window) : EngineInput;
+
+/// <summary>The "add last word to dictionary" command (ARCHITECTURE §5.6, ticket 028), from the tray menu or a hotkey.</summary>
+internal sealed record AddLastWordCommand : EngineInput;

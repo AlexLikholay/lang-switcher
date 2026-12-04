@@ -14,6 +14,11 @@ internal enum NoActionReason
     /// <summary>The token is incomplete (CONTEXT): the buffer did not see it whole (ticket 021).</summary>
     Incomplete,
 
+    /// <summary>
+    /// The user converted the token manually (ticket 028; decision of 2026-12-04): the text on screen is the user's choice.
+    /// </summary>
+    ManuallyConverted,
+
     /// <summary>A key of the token is a dead key in the current layout (ADR-0003, ticket 021).</summary>
     DeadKey,
 
