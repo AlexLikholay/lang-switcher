@@ -49,7 +49,7 @@ Replayed streams with fake time on the fake platform; golden pairs above.
 - [x] Acceptance criteria restated, tests listed, task list created
 - [x] Tests written first and observed failing for the right reason (20 failing against stubs that compiled: no undo window, no label replacement)
 - [x] Smallest change that makes them pass
-- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1401 tests on Linux in 8 projects
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests): 1401 tests on Linux in 8 projects, 1833 on Windows in 11 (CI)
 - [x] EvalHarness gates: n/a (EvalHarness arrives in 050)
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [x] Docs updated (ARCHITECTURE §5.1, §5.6; CONTEXT: undo window, undo, exception, correction journal; tickets 028, 030, 032, 060, 074, 092; ROADMAP board); commit message references `#027`
@@ -69,4 +69,5 @@ Replayed streams with fake time on the fake platform; golden pairs above.
 - **Tests:** Core.Tests 675 (`UndoWindowTests` 28 cases, `ContextHistoriesTests` 2, `CorrectionJournalTests` 1; `CorrectionFlowTests`' arming test now also expects the undo pending of each Space correction; `TestUserData` keeps each exception's source).
 - **Checked:** 10 mutations, each failing the tests meant for it, then reverted (no undo pending, keys not closing the window, reset triggers not closing it, a focus change not closing it, modifiers closing it, a window after Enter/Tab, no timeout, the label appended instead of replaced, `Unavailable` stopping the undo, the exceptions limited to the target language). Keys not closing the window survived at first: the fake gate ends undo pending by itself, so `AKeyOrAResetTriggerBeforeTheBackspace_…` now asserts the engine's publications too.
 - **Known limitations** (each owned by the ticket named): a manual conversion must close an open undo window (028); the tracer drops the exceptions (`TracerUserData`, 060/090); journal Undo and "Never like this" (092).
+- **CI:** [run 47317578025](https://github.com/AlexLikholay/lang-switcher/actions/runs/47317578025) (push) on `dc720c2`: both jobs green (Linux 89 s, Windows 152 s); on `ubuntu-latest` 1401 tests in 8 projects, on `windows-latest` 1833 in 11, none failed or skipped.
 - **Open for later tickets** (also noted in those tickets): 028, 030, 032, 060, 074, 092.
