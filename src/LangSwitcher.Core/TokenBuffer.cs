@@ -18,11 +18,15 @@ internal sealed class TokenBuffer
     private Keystroke[] _keys = new Keystroke[16];
     private int _count;
     private bool _incomplete;
+    private bool _manual;
+    private bool _labelled;
 
     private Keystroke[] _previousKeys = new Keystroke[16];
     private int _previousCount;
     private BoundaryKind _previousBoundary;
     private bool _previousIncomplete;
+    private bool _previousManual;
+    private bool _previousLabelled;
 
     /// <summary>The focus context of the latest snapshot; the default value while the focus is not classified.</summary>
     private FocusContextId _focus;
@@ -31,43 +35,43 @@ internal sealed class TokenBuffer
     private bool _buffering;
 
     /// <summary>The token being typed; its boundary is <see cref="BoundaryKind.None"/>.</summary>
-    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete);
+    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete, _manual, _labelled);
 
     /// <summary>
     /// The previous token: the one the last word boundary ended, with that boundary's kind, while only keys of the current
     /// token came after it (CONTEXT). Without one, its boundary is <see cref="BoundaryKind.None"/> and it has no keys.
     /// </summary>
-    internal Token Previous => new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete);
+    internal Token Previous => new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled);
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
-    internal void Apply(InputEvent inputEvent)
+    /// <returns>Whether the event was a word boundary that ended the token, which is now the previous token.</returns>
+    internal bool Apply(InputEvent inputEvent)
     {
         switch (inputEvent)
         {
             case KeystrokeEvent keystroke:
-                Apply(keystroke.Keystroke);
-                break;
+                return Apply(keystroke.Keystroke);
 
             // A boundary the gate held ends the token as one it passed does.
             case BoundaryHeld held:
                 End(held.Keystroke.Kind.ToBoundaryKind());
-                break;
+                return true;
 
             // Applied only when the engine releases the Backspace to the target unchanged: no undo window was open, or the
             // undo did not happen. An undo restores the previous token's text, so the buffer is left as it is (ticket 027).
             case UndoRequested:
                 TakeBack();
-                break;
+                return false;
 
             // Buffer reset triggers (CONTEXT).
             case MouseDown or ForeignInput or LayoutChanged { IsUserInitiated: true }:
                 Reset(incomplete: false);
-                break;
+                return false;
 
             // The engine's own layout switch and a forced gate opening (which replays what the engine saw) change nothing.
             default:
-                break;
+                return false;
         }
     }
 
@@ -101,38 +105,77 @@ internal sealed class TokenBuffer
     /// </summary>
     internal void ResetAfterFault() => Reset(incomplete: true);
 
-    private void Apply(Keystroke keystroke)
+    /// <summary>
+    /// Marks the current token, or the previous one, converted manually (ticket 028): it is never decided automatically.
+    /// </summary>
+    /// <param name="previous">Whether the previous token is meant.</param>
+    internal void MarkManual(bool previous)
+    {
+        if (previous)
+        {
+            _previousManual = true;
+        }
+        else
+        {
+            _manual = true;
+        }
+    }
+
+    /// <summary>
+    /// Marks the current token, or the previous one, labelled (ticket 028): its language is the newest label of the context
+    /// history of its focus.
+    /// </summary>
+    /// <param name="previous">Whether the previous token is meant.</param>
+    internal void MarkLabelled(bool previous)
+    {
+        if (previous)
+        {
+            _previousLabelled = true;
+        }
+        else
+        {
+            _labelled = true;
+        }
+    }
+
+    /// <summary>
+    /// A manual conversion of the current token left its text unknown to the buffer (ticket 028; decision of 2026-12-04): the
+    /// buffer drops what it holds and the token after is incomplete, as after a fault.
+    /// </summary>
+    internal void ForgetCurrent() => Reset(incomplete: true);
+
+    private bool Apply(Keystroke keystroke)
     {
         if (keystroke.Direction == KeyDirection.Up || keystroke.Kind.IsModifier())
         {
-            return;
+            return false;
         }
 
         // A shortcut is a buffer reset trigger, never a word boundary or a Backspace (CONTEXT).
         if ((keystroke.Modifiers & ShortcutModifiers) != 0)
         {
             Reset(incomplete: false);
-            return;
+            return false;
         }
 
         switch (keystroke.Kind)
         {
             case KeyKind.Printable:
                 Append(keystroke);
-                break;
+                return false;
             case KeyKind.Backspace:
                 TakeBack();
-                break;
+                return false;
 
             // A boundary the gate did not hold.
             case KeyKind.Space or KeyKind.Enter or KeyKind.Tab:
                 End(keystroke.Kind.ToBoundaryKind());
-                break;
+                return true;
 
             // Navigation keys, Delete, Escape, function keys and the keys no layout map covers: buffer reset triggers.
             default:
                 Reset(incomplete: false);
-                break;
+                return false;
         }
     }
 
@@ -162,7 +205,12 @@ internal sealed class TokenBuffer
     {
         if (_count > 0)
         {
-            _count--;
+            // A token taken back to nothing is no token: what is typed next is not what was converted manually.
+            if (--_count == 0)
+            {
+                (_manual, _labelled) = (false, false);
+            }
+
             return;
         }
 
@@ -174,17 +222,18 @@ internal sealed class TokenBuffer
     private void End(BoundaryKind boundary)
     {
         (_keys, _previousKeys) = (_previousKeys, _keys);
-        (_previousCount, _previousBoundary, _previousIncomplete) = (_count, boundary, _incomplete);
-        (_count, _incomplete) = (0, false);
+        (_previousCount, _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (_count, boundary, _incomplete, _manual, _labelled);
+        (_count, _incomplete, _manual, _labelled) = (0, false, false, false);
     }
 
     /// <summary>Empties the token and drops the previous one.</summary>
     /// <param name="incomplete">Whether the token after the reset is incomplete.</param>
     private void Reset(bool incomplete)
     {
-        (_count, _incomplete) = (0, incomplete);
+        (_count, _incomplete, _manual, _labelled) = (0, incomplete, false, false);
         ClearPrevious();
     }
 
-    private void ClearPrevious() => (_previousCount, _previousBoundary, _previousIncomplete) = (0, BoundaryKind.None, false);
+    private void ClearPrevious() =>
+        (_previousCount, _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false, false);
 }

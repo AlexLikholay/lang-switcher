@@ -17,6 +17,7 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
 - Editor for: manual conversion (default double Right Ctrl; alternatives double Right Shift, Pause), convert selection, pause, add last word (unassigned by default).
 - Key capture via 074's raw capture mode; conflict detection via 074's helper and against our own assignments.
 - Reset to defaults.
+- **From 028:** the double-tap interval is `ManualConversionHotkey`'s constructor parameter (`DefaultInterval` 300 ms); the engine creates it with the default until the settings pass one.
 
 **Out:** onboarding (097).
 

@@ -32,4 +32,10 @@ internal enum CorrectionOutcome
     /// and its Space; the layout switch back is counted as <see cref="SwitchUnconfirmed"/> where it was not confirmed.
     /// </summary>
     Undone,
+
+    /// <summary>
+    /// The platform applied a plan of a manual conversion (ticket 028): one press of double Right Ctrl typed the next text of
+    /// its conversion cycle; a switch that was not confirmed is counted as <see cref="SwitchUnconfirmed"/>.
+    /// </summary>
+    ManuallyConverted,
 }
