@@ -19,6 +19,7 @@ Reproducible en, ru and uk packs produced in CI from pinned sources, validated, 
 - Validation report (`docs/packs/README.md`, regenerated): size, form count, load time, mapped memory after load, licences.
 - Generated licence/attribution text per pack, for About (096).
 - **From 041:** RISKS R12: the synthetic 5M-form lexicon is 8.4 MB (`LexiconBenchmarkTests`); report the real sections' sizes and flag R12 if a lexicon section is over 20 MB.
+- **From 042:** report the real character-model sections' sizes too: 557,923 synthetic forms with random stems give 9.74 MB (`CharModelBenchmarkTests`), more contexts than real words; flag R12 over 20 MB (pruning rare contexts would shrink it without a format change). Build on one OS (bytes are identical per runtime and OS).
 
 **Out:** shipping packs inside the installer (100).
 

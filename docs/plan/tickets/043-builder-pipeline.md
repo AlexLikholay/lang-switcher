@@ -23,6 +23,7 @@
 - List the source hosts in `data/sources/README.md` (input for human task H3).
 - **From 040:** the last stage calls `PackWriter.Write(stream, packVersion, manifest, sections)`; it is deterministic and checks the manifest's shape (every `PackSource` needs name, version, license, attribution), not the licence policy, which is this ticket's.
 - **From 041:** the lexicon stage calls `LexiconBuilder.Build(entries)`: forms in ascending ordinal order (`string.CompareOrdinal`), each once, not empty, without U+0000, apostrophes as stored. Canonicalise each form with `LexiconForms.Canonicalize` first (`ʼ` and `’` become `'`), merge the forms that become equal (their classes: decide, e.g. the higher), then sort; the builder throws `ArgumentException` otherwise. Deterministic. 5M forms take about 2 s and a few hundred MB.
+- **From 042:** the character-model stage calls `CharModelBuilder.Build(words)`: `(word, weight)` pairs in any order, weights positive and finite, a word may repeat (merged with its weights added in its lower-cased form); not empty, no U+0000, U+FFFF or character outside the BMP, else `ArgumentException`. Identical bytes for the same input on the same runtime and OS (`Math.Log` may differ in its last bit between platforms): build the packs on one OS.
 
 **Out:** affix expansion (044); concrete adapters (045).
 
