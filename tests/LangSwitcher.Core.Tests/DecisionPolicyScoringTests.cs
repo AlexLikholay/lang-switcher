@@ -35,15 +35,34 @@ public sealed class DecisionPolicyScoringTests
     {
         Decision decision = Decide(ScoringFixtures.Golden(), "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed, Focus(canReadText), Profile(mode));
 
-        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn")), decision);
+        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn"), SetOf(mode, canReadText)), decision);
+
+        static ThresholdSetId SetOf(string mode, bool verified) => (mode, verified) switch
+        {
+            ("Normal", true) => ThresholdSetId.NormalVerified,
+            ("Normal", false) => ThresholdSetId.NormalUnverified,
+            (_, true) => ThresholdSetId.StrictVerified,
+            _ => ThresholdSetId.StrictUnverified,
+        };
     }
+
+    [Theory]
+    [InlineData(nameof(ThresholdSetId.NormalVerified), true)]
+    [InlineData(nameof(ThresholdSetId.StrictVerified), true)]
+    [InlineData(nameof(ThresholdSetId.NormalUnverified), false)]
+    [InlineData(nameof(ThresholdSetId.StrictUnverified), false)]
+    public void AConversionNeedsVerification_WhereAVerifiedSetDecided(string set, bool needsVerification) =>
+        Assert.Equal(
+            needsVerification,
+            new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn"), Enum.Parse<ThresholdSetId>(set))
+                .NeedsVerification);
 
     [Fact]
     public void RuddshchTypedOnRussian_ConvertsToHello_WithTheCommittedThresholds()
     {
         Decision decision = Decide(ScoringFixtures.Golden(), "руддщ", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
 
-        Assert.Equal(new Decision.Convert("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, Layouts.Us.Id, "руддщ")), decision);
+        Assert.Equal(new Decision.Convert("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, Layouts.Us.Id, "руддщ"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -64,7 +83,7 @@ public sealed class DecisionPolicyScoringTests
         Decision decision = Decide(
             ScoringFixtures.Golden(("ru", "привыт", 2, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
 
-        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -79,7 +98,7 @@ public sealed class DecisionPolicyScoringTests
         Decision decision = Decide(lexicons, "her", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
 
         Decision expected = converts
-            ? new Decision.Convert("ru", new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"))
+            ? new Decision.Convert("ru", new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"), ThresholdSetId.NormalVerified)
             : new Decision.NoAction(NoActionReason.InsufficientEvidence);
         Assert.Equal(expected, decision);
     }
@@ -99,7 +118,7 @@ public sealed class DecisionPolicyScoringTests
         Decision decision = Decide(lexicons, "бкот", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Uniform(new ThresholdSet(act, double.Epsilon)));
 
         Decision expected = converts
-            ? new Decision.Convert("en", new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот"))
+            ? new Decision.Convert("en", new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот"), ThresholdSetId.NormalVerified)
             : new Decision.NoAction(NoActionReason.InsufficientEvidence);
         Assert.Equal(expected, decision);
     }
@@ -117,7 +136,7 @@ public sealed class DecisionPolicyScoringTests
         Decision decision = Decide(
             lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Uniform(new ThresholdSet(10, double.Epsilon)));
 
-        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
+        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -131,7 +150,7 @@ public sealed class DecisionPolicyScoringTests
 
         Decision decision = Decide(lexicons, "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Lowest);
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     // The thresholds: Evidence ≥ T_act and Margin ≥ T_margin.

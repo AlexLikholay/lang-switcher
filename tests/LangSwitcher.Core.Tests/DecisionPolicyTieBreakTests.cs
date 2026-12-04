@@ -38,7 +38,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(ScoringFixtures.Golden(), "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Committed);
 
-        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -65,7 +65,7 @@ public sealed class DecisionPolicyTieBreakTests
         Decision decision = Decide(
             lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Committed, lastManualLayouts: ManualLayouts.Of(LayoutWith(layout)));
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     // Step 6: the context prior.
@@ -100,7 +100,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(Tied, "ghbdsn", Layouts.Us, _usRussianUkrainian, _tieUnder4, history);
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public sealed class DecisionPolicyTieBreakTests
 
         Decision decision = Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, _tieUnder4, "uk");
 
-        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -119,7 +119,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(Tied, "ghbdsn", Layouts.Us, _usRussianUkrainian, _tieUnder4, "uk", ManualLayouts.Of(Layouts.Russian));
 
-        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -131,7 +131,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(Tied, "ghbdsn", Layouts.Us, _usRussianUkrainian, _tieUnder4, history, ManualLayouts.Of(LayoutWith(manual)));
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(manual), "ghbdsn")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(manual), "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -183,7 +183,7 @@ public sealed class DecisionPolicyTieBreakTests
 
         Decision expected = text is null
             ? _ambiguous
-            : new Decision.Convert("ru", new ReplacementPlan(7, text, BoundaryKind.Space, new LayoutId(manual), "ghbdsn/"));
+            : new Decision.Convert("ru", new ReplacementPlan(7, text, BoundaryKind.Space, new LayoutId(manual), "ghbdsn/"), ThresholdSetId.NormalVerified);
         Assert.Equal(expected, decision);
     }
 
@@ -198,7 +198,7 @@ public sealed class DecisionPolicyTieBreakTests
         Decision decision = Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Uniform(new ThresholdSet(act, 4)), "uk");
 
         Decision expected = converts
-            ? new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"))
+            ? new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified)
             : new Decision.NoAction(NoActionReason.InsufficientEvidence);
         Assert.Equal(expected, decision);
     }
@@ -214,7 +214,7 @@ public sealed class DecisionPolicyTieBreakTests
         Assert.Equal("привытё", Rendering.Render(Typing.Keys(Layouts.Us, "ghbdsn/"), Layouts.RussianTypewriter.Map));
         Assert.Equal(_ambiguous, Decide(lexicons, "ghbdsn/", Layouts.Us, installed, _tieUnder4, "uk"));
         Assert.Equal(
-            new Decision.Convert("uk", new ReplacementPlan(7, "привіт.", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn/")),
+            new Decision.Convert("uk", new ReplacementPlan(7, "привіт.", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn/"), ThresholdSetId.NormalVerified),
             Decide(lexicons, "ghbdsn/", Layouts.Us, _usRussianUkrainian, _tieUnder4, "uk"));
     }
 
@@ -236,7 +236,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(TakInBoth, "nfr", Layouts.Us, _usRussianUkrainian, TestThresholds.Lowest);
 
-        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
+        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -250,7 +250,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(TakInBoth, "nfr", Layouts.Us, _usRussianUkrainian, TestThresholds.Lowest, history, ManualLayoutsOf(manual));
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(layout), "nfr")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(layout), "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -260,7 +260,7 @@ public sealed class DecisionPolicyTieBreakTests
     {
         Decision decision = Decide(TakInBoth, "nfr", Layouts.Us, _usRussianUkrainian, TestThresholds.Lowest, history, ManualLayoutsOf(manual));
 
-        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
+        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -275,7 +275,7 @@ public sealed class DecisionPolicyTieBreakTests
         Decision decision = Decide(TakInBoth, "nfr", Layouts.Us, installed, TestThresholds.Lowest, "uk", ManualLayoutsOf(manual, installed));
 
         Assert.Equal(
-            new Decision.Convert("uk", new ReplacementPlan(3, "так", BoundaryKind.Space, layout is null ? null : new LayoutId(layout), "nfr")), decision);
+            new Decision.Convert("uk", new ReplacementPlan(3, "так", BoundaryKind.Space, layout is null ? null : new LayoutId(layout), "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -289,7 +289,7 @@ public sealed class DecisionPolicyTieBreakTests
         Assert.Equal(Hello(Layouts.UsCopy.Id), Decide(lexicons, "руддщ", Layouts.Russian, installed, TestThresholds.Lowest, "en en", ManualLayouts.Of(Layouts.UsCopy)));
         Assert.Equal(Hello(Layouts.Us.Id), Decide(lexicons, "руддщ", Layouts.Russian, installed, TestThresholds.Lowest, lastManualLayouts: ManualLayouts.Of(Layouts.Us)));
 
-        static Decision.Convert Hello(LayoutId? layout) => new("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, layout, "руддщ"));
+        static Decision.Convert Hello(LayoutId? layout) => new("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, layout, "руддщ"), ThresholdSetId.NormalVerified);
     }
 
     /// <summary>

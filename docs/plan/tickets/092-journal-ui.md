@@ -17,6 +17,7 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
 - Window listing the in-memory journal (as-typed → result, language direction, time); nothing is persisted.
 - **Never like this** → exception (source `manual`) via the engine.
 - **Undo** from the journal per ADR-0028: enabled only when UIA verification confirms the corrected text is still immediately before the caret in the same focus context; it then restores the as-typed text and records an exception. Otherwise disabled; only **Never like this** is offered.
+- **From 026:** `Engine.Journal` (internal `CorrectionJournal`, capacity 20, oldest first, in memory only) gives `CorrectionJournalEntry` records: time, focus context, source layout, target language and layout, whether the switch was confirmed, the as-typed text, the text, the boundary. Entries hold typed content: never log them (their `ToString` shows lengths only). There is no read model or event for a UI yet, and no undo or "never like this" entries (027).
 
 **Out:** tray (091).
 

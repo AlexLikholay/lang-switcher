@@ -5,7 +5,7 @@ namespace LangSwitcher.App.Tests.Tracer;
 
 /// <summary>
 /// The tracer host's focus (ticket 021, tracer-only): the focused input of a process on the allowlist is taken to be a
-/// classified field that is no password field, as the host arms the gate there; every other focus is not classified, so
+/// classified field that is no password field, for which the engine arms the gate (ticket 026); every other focus is not classified, so
 /// the engine buffers nothing for it.
 /// </summary>
 public sealed class TracerFocusTests

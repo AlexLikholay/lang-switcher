@@ -16,7 +16,7 @@ public sealed class EngineMetricsTests
     private static readonly TimeSpan _switch = TimeSpan.FromMilliseconds(2);
 
     [Fact]
-    public void ACorrection_RecordsItsDecision_Injection_AndLayoutSwitch_EachOverItsOwnSpan()
+    public void ACorrection_RecordsItsDecision_Verification_Injection_AndLayoutSwitch_EachOverItsOwnSpan()
     {
         var rig = new Rig([.. Typing.Stream(Layouts.Us, "ghbdtn"), Typing.Held(KeyKind.Space, 1)]);
 
@@ -27,7 +27,10 @@ public sealed class EngineMetricsTests
         Assert.Equal([_lookup * rig.Lexicons.LookupThreads.Count], rig.Diagnostics.DurationsOf(EngineMetric.Decision));
         Assert.Equal([_injection], rig.Diagnostics.DurationsOf(EngineMetric.Injection));
         Assert.Equal([_switch], rig.Diagnostics.DurationsOf(EngineMetric.LayoutSwitch));
-        Assert.Equal(3, rig.Diagnostics.DurationCount);
+
+        // The stub verifier answers at once (ticket 026).
+        Assert.Equal([TimeSpan.Zero], rig.Diagnostics.DurationsOf(EngineMetric.Verification));
+        Assert.Equal(4, rig.Diagnostics.DurationCount);
     }
 
     [Fact]
@@ -92,9 +95,9 @@ public sealed class EngineMetricsTests
         var userData = new TestUserData();
 
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, TestThresholds.Lowest, diagnostics: null!, TimeProvider.System));
+            () => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), lexicons, userData, TestLanguages.Enabled, TestThresholds.Lowest, diagnostics: null!, TimeProvider.System));
         Assert.Throws<ArgumentNullException>(
-            () => new Engine(keyboard, layouts, focus, injector, lexicons, userData, TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), time: null!));
+            () => new Engine(keyboard, layouts, focus, injector, new StubTextVerifier(), lexicons, userData, TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), time: null!));
     }
 
     /// <summary>
@@ -127,6 +130,7 @@ public sealed class EngineMetricsTests
                     _layouts,
                     new StubFocusContextProvider(FocusSnapshots.TextField),
                     _injector,
+                    new StubTextVerifier(),
                     Lexicons,
                     new TestUserData(),
                     TestLanguages.Enabled,

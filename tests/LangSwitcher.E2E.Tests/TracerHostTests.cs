@@ -155,26 +155,25 @@ public sealed class TracerHostTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task WhenAFaultEndsTheEngine_TheWatchdogLetsTheTypingThrough_AndNoKeyStaysDown()
+    public async Task WhenADecisionFaults_TheEngineOpensTheGate_AndGoesOn_AndNoKeyStaysDown()
     {
         await using TracerSession session = TracerSession.Start(lexicons: new ThrowingLexicons());
 
-        // The first decision throws and ends the engine's run, so nobody opens a closing but the watchdog. The second
-        // Space is a closing of its own only if the hook saw it before the host disarmed the gate; otherwise it is held
-        // as a key of the first closing. Either way every key reaches the window.
+        // Every decision that reads the lexicons throws (ticket 026: fail-open per input, ADR-0016). The engine opens each
+        // closing itself, at once, so the watchdog never has to; the token after a fault is incomplete and decided without
+        // a lexicon. The engine goes on running, and keeps the gate armed.
         session.Type("ghbdtn rfr ");
 
         Assert.Equal("ghbdtn rfr ", session.Window.WaitForEditText("ghbdtn rfr ", _timeout));
-        await Assert.ThrowsAsync<InvalidOperationException>(() => session.Host.EngineRun);
-        int forcedOpenings = session.Log.CountOf(KeyboardHookDiagnostic.GateForceOpened);
-        Assert.InRange(forcedOpenings, 1, 2);
-        Assert.Equal(forcedOpenings, session.WaitForDurations(KeyboardHookMetric.GateClosed, forcedOpenings).Count);
+        Assert.Equal(2, session.WaitForDurations(KeyboardHookMetric.GateClosed, 2).Count);
+        Assert.False(session.Host.EngineRun.IsCompleted);
+        Assert.True(session.Host.IsArmed);
 
-        // Without its engine the host disarms the gate: the next word passes at once, held by nobody (fail-open, ADR-0016).
-        Assert.False(session.Host.IsArmed);
         session.Type("ghbdtn ");
         Assert.Equal("ghbdtn rfr ghbdtn ", session.Window.WaitForEditText("ghbdtn rfr ghbdtn ", _timeout));
-        Assert.Equal(forcedOpenings, session.Log.DurationsOf(KeyboardHookMetric.GateClosed).Count);
+        Assert.Equal(3, session.WaitForDurations(KeyboardHookMetric.GateClosed, 3).Count);
+        Assert.Equal(0, session.Log.CountOf(KeyboardHookDiagnostic.GateForceOpened));
+        Assert.False(session.Host.EngineRun.IsCompleted);
         AssertNoKeyIsDown(0x20, 0x47, 0x48, 0x42, 0x44, 0x54, 0x4E, 0x52, 0x46); // Space, G, H, B, D, T, N, R, F
     }
 

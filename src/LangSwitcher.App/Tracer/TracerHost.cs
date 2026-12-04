@@ -8,17 +8,18 @@ namespace LangSwitcher.App.Tracer;
 /// <summary>
 /// Tracer-only (ticket 015; ticket 090 replaces it with the composition root): the minimal headless host of the tracer
 /// bullet. It composes the hook and gate, the engine, the injector and the layout switch of tickets 010–014, runs the
-/// engine on a thread of its own (ARCHITECTURE §4.1), and arms the gate while the foreground window belongs to a process
-/// on the allowlist; the engine of ticket 014 publishes no arming of its own. The engine learns the focus from the same
-/// foreground (<see cref="TracerFocus"/>, ticket 021): classified and no password field in such a process, not
-/// classified elsewhere, so it buffers keys only there. It decides with no user data (<see cref="TracerUserData"/>), with
+/// engine on a thread of its own (ARCHITECTURE §4.1), and reports the foreground to the engine as its focus
+/// (<see cref="TracerFocus"/>, ticket 021): classified and no password field while the foreground window belongs to a
+/// process on the allowlist, not classified elsewhere, so the engine buffers keys only there and arms the gate only there
+/// (ticket 026). It decides with no user data (<see cref="TracerUserData"/>), with
 /// the languages of the tracer lexicon enabled (ticket 023), and with the committed thresholds
 /// (<see cref="TracerThresholds"/>, ticket 024): its focus never lets the text be read, so the normal profile's unverified
 /// threshold set decides.
 /// </summary>
 /// <remarks>
-/// Without its engine the host disarms the gate (fail-open, ADR-0016): the closings held when the engine stopped are
-/// opened by the gate watchdog, every later key passes at once.
+/// The engine is fail-open per input (ADR-0016, ticket 026): a fault while it decides opens the gate and it goes on. When
+/// its run ends, the engine disarms the gate: the closings still held are opened by the gate watchdog, every later key
+/// passes at once.
 /// </remarks>
 internal sealed class TracerHost : IDisposable
 {
@@ -29,6 +30,7 @@ internal sealed class TracerHost : IDisposable
     private static readonly FrozenSet<string> _enabledLanguages = TracerLexicon.Words.Keys.ToFrozenSet(StringComparer.Ordinal);
 
     private readonly WindowsKeyboardSource _keyboard;
+    private readonly TracerKeyboard _engineKeyboard;
     private readonly TracerAllowlist _allowlist;
     private readonly Engine _engine;
     private readonly Thread _engineThread;
@@ -36,24 +38,24 @@ internal sealed class TracerHost : IDisposable
     private readonly TaskCompletionSource _engineRun = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TracerFocus _focus = new();
 
-    /// <summary>Taken to publish the arming, so that a late foreground change cannot arm the gate after the engine stopped.</summary>
-    private readonly Lock _arming = new();
+    /// <summary>Taken to follow the foreground, so that the engine gets the focus snapshots in the order they were read.</summary>
+    private readonly Lock _following = new();
 
     private ForegroundProcessWatcher? _foreground;
-    private bool _engineRunning = true;
-    private bool _isArmed;
     private int _disposed;
 
     private TracerHost(WindowsKeyboardSource keyboard, ILexiconProvider lexicons, Thresholds thresholds, TracerAllowlist allowlist, IDiagnosticsSink diagnostics)
     {
         _keyboard = keyboard;
+        _engineKeyboard = new TracerKeyboard(keyboard);
         _allowlist = allowlist;
         var injector = new AllowlistedInjector(new WindowsTextInjector(keyboard), allowlist, ForegroundProcessWatcher.ReadForegroundProcessName);
         _engine = new Engine(
-            keyboard,
+            _engineKeyboard,
             new WindowsLayoutService(),
             _focus,
             injector,
+            TracerVerifier.Instance,
             lexicons,
             TracerUserData.Instance,
             _enabledLanguages,
@@ -66,17 +68,8 @@ internal sealed class TracerHost : IDisposable
     /// <summary>The engine's run: completes when it returns, faulted with what it threw.</summary>
     internal Task EngineRun => _engineRun.Task;
 
-    /// <summary>Whether the host has the gate armed now.</summary>
-    internal bool IsArmed
-    {
-        get
-        {
-            lock (_arming)
-            {
-                return _isArmed;
-            }
-        }
-    }
+    /// <summary>Whether the engine has the gate armed now.</summary>
+    internal bool IsArmed => _engineKeyboard.IsArmed;
 
     /// <summary>
     /// Composes the tracer on a keyboard source, which the host owns from the call on, with the thresholds file next to the
@@ -147,31 +140,19 @@ internal sealed class TracerHost : IDisposable
     private void OnForegroundChanged(object? sender, EventArgs e) => FollowForeground();
 
     /// <summary>
-    /// Follows the foreground: reports its focus to the engine, and arms the gate while the engine runs and the foreground
-    /// window's process is on the allowlist; disarms it otherwise.
+    /// Follows the foreground: reports its focus to the engine, which arms the gate for it while the foreground window's
+    /// process is on the allowlist, and disarms it otherwise.
     /// </summary>
     private void FollowForeground()
     {
-        lock (_arming)
+        lock (_following)
         {
             string? processName = ForegroundProcessWatcher.ReadForegroundProcessName();
-            bool allowed = _allowlist.Allows(processName);
-            _focus.Follow(processName, allowed);
-            Publish(_engineRunning && allowed);
+            _focus.Follow(processName, _allowlist.Allows(processName));
         }
     }
 
-    /// <summary>Publishes the arming if it changed. Called with the lock held.</summary>
-    private void Publish(bool armed)
-    {
-        if (armed != _isArmed)
-        {
-            _isArmed = armed;
-            _keyboard.SetArming(new GateArming(armed, IsUndoPending: false));
-        }
-    }
-
-    /// <summary>The engine thread (ARCHITECTURE §4.1): runs the engine until it stops, then disarms the gate for good.</summary>
+    /// <summary>The engine thread (ARCHITECTURE §4.1): runs the engine until it stops; the engine then disarms the gate for good.</summary>
     private void RunEngine()
     {
         Exception? fault = null;
@@ -182,13 +163,6 @@ internal sealed class TracerHost : IDisposable
         catch (Exception exception)
         {
             fault = exception;
-        }
-
-        lock (_arming)
-        {
-            // Fail-open (ADR-0016): nothing decides on a held boundary any more, so the gate holds none.
-            _engineRunning = false;
-            Publish(armed: false);
         }
 
         if (fault is null)

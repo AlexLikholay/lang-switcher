@@ -382,6 +382,7 @@ public sealed class EngineOnTheFakePlatformTests
                 platform.Layouts,
                 platform.Focus,
                 platform.Injector,
+                platform.Verifier,
                 lexicons ?? Golden,
                 userData ?? new TestUserData(),
                 enabled ?? TestLanguages.Enabled,

@@ -22,6 +22,7 @@
   - **Deadline:** the 30 ms is the verifier's own deadline, since UIA's timeouts start at 50 ms (ADR-0032). A verification requested while the worker is busy is `Unavailable` at once.
   - **Results:** `S_OK` with no range (Firefox's page document) is `Unavailable`. VS Code's editor always mismatches.
   - **The last key** can be missing from the read for up to 79 ms (Discord). Open question: re-read within the deadline?
+- **From 026:** the engine asks `ITextVerifier.VerifyAsync(expectedText, 30 ms)` only where the focus snapshot says `CanReadText`; the expected text is the as-typed token (`ReplacementPlan.ExpectedText`), which must end the text before the caret. `Mismatch` aborts every conversion; `Unavailable` (including no answer within 30 ms) aborts one a verified set decided. An answer that comes after the gate's watchdog has replayed the boundary should mismatch.
 
 **Out:** focus (070); selection (072).
 

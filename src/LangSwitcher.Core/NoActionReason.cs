@@ -75,4 +75,28 @@ internal enum NoActionReason
     /// the two, or the one it tells scores less than <c>T_margin</c> over a third text: which text is meant cannot be told.
     /// </summary>
     Ambiguous,
+
+    /// <summary>
+    /// Verification (ARCHITECTURE §5.5 step 2, ADR-0008, ticket 026): the text before the caret does not end with the
+    /// as-typed text, e.g. the application corrected it itself. Nothing is replaced.
+    /// </summary>
+    VerifyMismatch,
+
+    /// <summary>
+    /// Verification could not tell (no text access, or no answer within 30 ms) where the verified threshold set decided
+    /// (ARCHITECTURE §5.5 step 2, ticket 026): only the stricter unverified set may decide without it.
+    /// </summary>
+    VerifyUnavailable,
+
+    /// <summary>
+    /// The gate watchdog force-opened the closing before the plan was injected (ADR-0021, ticket 026): the closing key and
+    /// the keys after it reached the target unchanged, so nothing is replaced.
+    /// </summary>
+    GateTimeout,
+
+    /// <summary>
+    /// A fault while the engine handled an engine input (ADR-0016, ticket 026): the gate was opened with what it held, and
+    /// the engine goes on with the next input.
+    /// </summary>
+    InternalError,
 }

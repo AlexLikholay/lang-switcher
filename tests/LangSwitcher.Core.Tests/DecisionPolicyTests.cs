@@ -317,7 +317,7 @@ public sealed class DecisionPolicyTests
 
         Decision expected = vetoes
             ? new Decision.NoAction(NoActionReason.Veto)
-            : new Decision.Convert("ru", new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"));
+            : new Decision.Convert("ru", new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"), ThresholdSetId.NormalVerified);
         Assert.Equal(expected, decision);
     }
 
@@ -352,7 +352,7 @@ public sealed class DecisionPolicyTests
         Assert.Equal("беру", Rendering.Render(Typing.Keys(Layouts.Us, ",the"), Layouts.Russian.Map));
         Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(vetoed, ",the", Layouts.Us, installed));
         Assert.Equal(
-            new Decision.Convert("ru", new ReplacementPlan(4, "беру", BoundaryKind.Space, Layouts.Russian.Id, ",the")),
+            new Decision.Convert("ru", new ReplacementPlan(4, "беру", BoundaryKind.Space, Layouts.Russian.Id, ",the"), ThresholdSetId.NormalVerified),
             Decide(notVetoed, ",the", Layouts.Us, installed));
     }
 
@@ -366,7 +366,7 @@ public sealed class DecisionPolicyTests
 
         Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(vetoed, "бкот", Layouts.Russian, installed));
         Assert.Equal(
-            new Decision.Convert("en", new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот")),
+            new Decision.Convert("en", new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот"), ThresholdSetId.NormalVerified),
             Decide(notVetoed, "бкот", Layouts.Russian, installed));
     }
 
@@ -404,7 +404,7 @@ public sealed class DecisionPolicyTests
 
         Decision decision = Decide(lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], enabled: enabled.Split(' '));
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(target), "nfr")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(target), "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -421,7 +421,7 @@ public sealed class DecisionPolicyTests
         // The settings choose the candidates: installed layouts ∩ enabled languages ∩ available packs (ADR-0007).
         Decision decision = Decide(_golden, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], enabled: ["ru"]);
 
-        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn")), decision);
+        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -460,7 +460,7 @@ public sealed class DecisionPolicyTests
 
         Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
 
-        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdtn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdtn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -504,7 +504,8 @@ public sealed class DecisionPolicyTests
 
         Assert.Equal(asTyped, Rendering.Render(keys, Layouts.Us.Map));
         Assert.Equal(
-            new Decision.Convert("ru", new ReplacementPlan(6, rendering, BoundaryKind.Space, Layouts.Russian.Id, asTyped)),
+            new Decision.Convert("ru", new ReplacementPlan(6, rendering, BoundaryKind.Space, Layouts.Russian.Id, asTyped),
+                modifier == ModifierState.CapsLock ? ThresholdSetId.NormalUnverified : ThresholdSetId.NormalVerified),
             Decide(Policy(lexicons, installed), Ended(keys), Layouts.Us.Id, installed));
         Assert.Equal(new Decision.NoAction(NoActionReason.Exception), Decide(Policy(lexicons, installed, userData), Ended(keys), Layouts.Us.Id, installed));
     }
@@ -518,7 +519,7 @@ public sealed class DecisionPolicyTests
 
         Decision decision = Decide(lexicons, "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], userData);
 
-        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdtn")), decision);
+        Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdtn"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -550,7 +551,7 @@ public sealed class DecisionPolicyTests
 
         Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), Decide(_golden, "rjn", Layouts.Us, installed));
         Assert.Equal(
-            new Decision.Convert("ru", new ReplacementPlan(3, "кот", BoundaryKind.Space, Layouts.Russian.Id, "rjn")),
+            new Decision.Convert("ru", new ReplacementPlan(3, "кот", BoundaryKind.Space, Layouts.Russian.Id, "rjn"), ThresholdSetId.NormalVerified),
             Decide(_golden, "rjn", Layouts.Us, installed, new TestUserData().WithWord("ru", "кот")));
         Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), Decide(_golden, "rjn", Layouts.Us, installed, new TestUserData().WithWord("uk", "кот")));
     }
@@ -562,7 +563,7 @@ public sealed class DecisionPolicyTests
         // whole token (ticket 021).
         Decision decision = Decide(_golden, "ghbdtn/", Layouts.Us, [Layouts.Us, Layouts.Russian]);
 
-        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(7, "привет.", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn/")), decision);
+        Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(7, "привет.", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn/"), ThresholdSetId.NormalVerified), decision);
     }
 
     // Step 5: text candidates (ADR-0026).
@@ -576,7 +577,7 @@ public sealed class DecisionPolicyTests
 
         Decision decision = Decide(lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
 
-        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr")), decision);
+        Assert.Equal(new Decision.Convert(TargetLanguage: null, new ReplacementPlan(3, "так", BoundaryKind.Space, targetLayout: null, "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Theory]
@@ -589,7 +590,7 @@ public sealed class DecisionPolicyTests
 
         Decision decision = Decide(lexicons, "nfr", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
 
-        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(target), "nfr")), decision);
+        Assert.Equal(new Decision.Convert(language, new ReplacementPlan(3, "так", BoundaryKind.Space, new LayoutId(target), "nfr"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -599,7 +600,7 @@ public sealed class DecisionPolicyTests
         // text is English, and at session start nothing tells which of the two layouts to switch to (ticket 025).
         Decision decision = Decide(_golden, "руддщ", Layouts.Russian, [Layouts.Us, Layouts.UsCopy, Layouts.Russian]);
 
-        Assert.Equal(new Decision.Convert("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, targetLayout: null, "руддщ")), decision);
+        Assert.Equal(new Decision.Convert("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, targetLayout: null, "руддщ"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
@@ -627,7 +628,7 @@ public sealed class DecisionPolicyTests
 
         Assert.Equal(new Decision.NoAction(NoActionReason.Ambiguous), Decide(both, "ghbdsn", Layouts.Us, installed));
         Assert.Equal(
-            new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn")),
+            new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified),
             Decide(ukrainianOnly, "ghbdsn", Layouts.Us, installed));
     }
 

@@ -12,6 +12,12 @@ public enum EngineMetric
     /// </summary>
     Decision,
 
+    /// <summary>
+    /// Verifying the text before the caret before a correction: <c>ITextVerifier.TextBeforeCaretEndsWithAsync</c>, from the
+    /// call to its result on the engine thread (ARCHITECTURE §11.2: at most 30 ms; ticket 026).
+    /// </summary>
+    Verification,
+
     /// <summary>Applying a correction's plan: <c>ITextInjector.ApplyAsync</c>, from the call to its result on the engine thread.</summary>
     Injection,
 

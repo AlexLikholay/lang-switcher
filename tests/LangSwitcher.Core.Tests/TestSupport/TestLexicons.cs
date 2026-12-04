@@ -28,6 +28,12 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <summary>Runs inside every <see cref="LexiconFor"/> call (ticket 015: lets time pass during a decision).</summary>
     internal Action? WhileLookingUp { get; init; }
 
+    /// <summary>
+    /// How many more calls of a character model's log-probability throw (ticket 026: a fault while scoring); 0, the
+    /// default, throws none.
+    /// </summary>
+    internal int FaultsWhileScoring { get; set; }
+
     /// <summary>The frequency class of every word without a class of its own (ticket 023).</summary>
     internal byte FrequencyClass { get; init; } = 1;
 
@@ -77,7 +83,9 @@ internal sealed class TestLexicons : ILexiconProvider
 
     public ICharModel? CharModelFor(string language) =>
         _lexicons.ContainsKey(language) && !_withoutCharModel.Contains(language)
-            ? new CharModel(word => _logProbs.GetValueOrDefault((language, word)))
+            ? new CharModel(word => FaultsWhileScoring > 0 && FaultsWhileScoring-- > 0
+                ? throw new InvalidOperationException("A fault while scoring (test).")
+                : _logProbs.GetValueOrDefault((language, word)))
             : null;
 
     private byte ClassOf(string language, string word) => _classes.TryGetValue((language, word), out byte frequencyClass) ? frequencyClass : FrequencyClass;

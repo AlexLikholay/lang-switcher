@@ -253,6 +253,40 @@ public sealed class TokenBufferTests
     }
 
     [Fact]
+    public void AfterAPartlyInsertedPlan_ThePreviousTokenIsForgotten_AndTheTokenBeingTypedKept()
+    {
+        // The plan of ab's boundary reached the target in part (ticket 026): the text before the caret is unknown.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), Typing.Held(KeyKind.Space, epoch: 1)]);
+
+        buffer.ForgetPrevious();
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertNoPreviousToken(buffer);
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void AfterAFault_TheBufferHoldsNothing_AndTheTokenAfterItIsIncomplete()
+    {
+        // The buffer may not reflect the text after a fault (decision of 2026-12-04); the token after the next boundary
+        // is complete again.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), Typing.Held(KeyKind.Space, epoch: 1), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        buffer.ResetAfterFault();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ef"));
+
+        AssertKeys("ef", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+        Apply(buffer, [.. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "gh")]);
+        Assert.True(buffer.Previous.IsIncomplete);
+        Assert.False(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
     public void AnIncompleteToken_EndsAtTheNextBoundary_TheTokenAfterItIsComplete()
     {
         TokenBuffer buffer = Focused();

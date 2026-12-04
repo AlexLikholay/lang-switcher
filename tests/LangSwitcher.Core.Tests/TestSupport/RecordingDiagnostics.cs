@@ -18,6 +18,16 @@ internal sealed class RecordingDiagnostics : IDiagnosticsSink
     /// <summary>Every duration recorded, of any metric.</summary>
     internal int DurationCount => _durations.Count;
 
+    /// <summary>How many times an event was counted.</summary>
+    /// <typeparam name="TEvent">The component's enum of events.</typeparam>
+    /// <param name="diagnostic">The event.</param>
+    /// <returns>The count; 0 for an event never counted.</returns>
+    internal int CountOf<TEvent>(TEvent diagnostic)
+        where TEvent : struct, Enum => _counts.GetValueOrDefault(diagnostic);
+
+    /// <summary>Every event counted, with its count.</summary>
+    internal IReadOnlyDictionary<Enum, int> Counts => _counts;
+
     /// <summary>The durations recorded for <paramref name="metric"/>, in order.</summary>
     internal TimeSpan[] DurationsOf<TMetric>(TMetric metric)
         where TMetric : struct, Enum => [.. _durations.Where(entry => entry.Metric.Equals(metric)).Select(entry => entry.Duration)];
