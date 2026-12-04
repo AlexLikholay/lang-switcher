@@ -34,29 +34,40 @@ public sealed class SourceCache
         return new SourceCache(directory, null);
     }
 
-    /// <summary>The path of the source's verified file in the cache, downloaded first where needed.</summary>
-    /// <exception cref="BuildException">The source cannot be had with its checksum.</exception>
-    public async Task<string> FetchAsync(SourceEntry source, CancellationToken cancellationToken)
+    /// <summary>The paths of the source's verified files in the cache, in the order of its files, downloaded first where needed.</summary>
+    /// <exception cref="BuildException">A file of the source cannot be had with its checksum.</exception>
+    public async Task<IReadOnlyList<string>> FetchAsync(SourceEntry source, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
-        if (source.Url.Scheme != Uri.UriSchemeHttps)
+        List<string> paths = [];
+        foreach (SourceFile file in source.Files)
+        {
+            paths.Add(await FetchAsync(source, file, cancellationToken).ConfigureAwait(false));
+        }
+
+        return paths;
+    }
+
+    private async Task<string> FetchAsync(SourceEntry source, SourceFile file, CancellationToken cancellationToken)
+    {
+        if (file.Url.Scheme != Uri.UriSchemeHttps)
         {
             throw Problem(source, "its URL is not HTTPS; sources are downloaded over HTTPS only.");
         }
 
-        string folder = Path.Combine(_directory, source.Sha256);
-        string path = Path.Combine(folder, FileName(source.Url));
+        string folder = Path.Combine(_directory, file.Sha256);
+        string path = Path.Combine(folder, FileName(file.Url));
         if (File.Exists(path))
         {
             string cached = await HashAsync(path, cancellationToken).ConfigureAwait(false);
-            if (cached == source.Sha256)
+            if (cached == file.Sha256)
             {
                 return path;
             }
 
             if (_http is null)
             {
-                throw Mismatch(source, cached);
+                throw Mismatch(source, file, cached);
             }
         }
         else if (_http is null)
@@ -68,10 +79,10 @@ public sealed class SourceCache
         string part = path + ".part";
         try
         {
-            string downloaded = await DownloadAsync(_http, source, part, cancellationToken).ConfigureAwait(false);
-            if (downloaded != source.Sha256)
+            string downloaded = await DownloadAsync(_http, source, file.Url, part, cancellationToken).ConfigureAwait(false);
+            if (downloaded != file.Sha256)
             {
-                throw Mismatch(source, downloaded);
+                throw Mismatch(source, file, downloaded);
             }
 
             File.Move(part, path, overwrite: true);
@@ -87,21 +98,21 @@ public sealed class SourceCache
         }
     }
 
-    private static async Task<string> DownloadAsync(HttpClient http, SourceEntry source, string part, CancellationToken cancellationToken)
+    private static async Task<string> DownloadAsync(HttpClient http, SourceEntry source, Uri url, string part, CancellationToken cancellationToken)
     {
         try
         {
             using HttpResponseMessage response = await http
-                .GetAsync(source.Url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+                .GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
                 .ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
-                throw Problem(source, $"downloading {source.Url.AbsoluteUri} failed: {(int)response.StatusCode} {response.StatusCode}.");
+                throw Problem(source, $"downloading {url.AbsoluteUri} failed: {(int)response.StatusCode} {response.StatusCode}.");
             }
 
             if (response.RequestMessage?.RequestUri?.Scheme is not "https")
             {
-                throw Problem(source, $"downloading {source.Url.AbsoluteUri} was redirected away from HTTPS.");
+                throw Problem(source, $"downloading {url.AbsoluteUri} was redirected away from HTTPS.");
             }
 
             using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -125,7 +136,7 @@ public sealed class SourceCache
         }
         catch (HttpRequestException exception)
         {
-            throw Problem(source, $"downloading {source.Url.AbsoluteUri} failed: {exception.Message}", exception);
+            throw Problem(source, $"downloading {url.AbsoluteUri} failed: {exception.Message}", exception);
         }
     }
 
@@ -150,8 +161,8 @@ public sealed class SourceCache
         return name is "" or "." or ".." ? "source" : name;
     }
 
-    private static BuildException Mismatch(SourceEntry source, string actual) =>
-        Problem(source, $"checksum mismatch: expected {source.Sha256}, got {actual}.");
+    private static BuildException Mismatch(SourceEntry source, SourceFile file, string actual) =>
+        Problem(source, $"checksum mismatch: expected {file.Sha256}, got {actual}.");
 
     private static BuildException Problem(SourceEntry source, string problem, Exception? innerException = null) =>
         new($"source '{source.Name}': {problem}", innerException);

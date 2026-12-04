@@ -7,7 +7,7 @@ namespace LangPackBuilder;
 public interface IWordFormAdapter
 {
     /// <summary>The source's word forms, in any order, repeats allowed.</summary>
-    /// <param name="path">The verified file in the source cache.</param>
-    /// <exception cref="BuildException">The file is not in the adapter's format.</exception>
-    IEnumerable<string> ReadForms(string path);
+    /// <param name="paths">The source's verified files in the source cache, in the order of its files.</param>
+    /// <exception cref="BuildException">The files are not in the adapter's format, or not as many as it reads.</exception>
+    IEnumerable<string> ReadForms(IReadOnlyList<string> paths);
 }

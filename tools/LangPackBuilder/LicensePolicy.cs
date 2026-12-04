@@ -15,9 +15,21 @@ internal static class LicensePolicy
         NoDerivatives = 2,
     }
 
-    /// <summary>SPDX ids (exact, as the SPDX licence list spells them) with the NC and ND terms they carry.</summary>
+    /// <summary>
+    /// SPDX ids (exact, as the SPDX licence list spells them) with the NC and ND terms they carry, and (ticket 045) the
+    /// <c>LicenseRef-</c> ids of sources whose licence the SPDX list has no id for, each with its terms read here.
+    /// </summary>
     private static readonly Dictionary<string, Terms> _licenses = new(StringComparer.Ordinal)
     {
+        // The Lebedev Russian Hunspell dictionary: BSD-3-Clause wording plus "Modified versions must be clearly marked as
+        // such" (the pack's attribution marks it as expanded). Human task H5 checks the wording before the ru pack ships.
+        ["LicenseRef-Lebedev"] = Terms.None,
+
+        // SCOWL and the en_US Hunspell dictionary made from it: Kevin Atkinson's permission notice ("Permission to use,
+        // copy, modify, distribute and sell ... for any purpose ... without fee", notice kept), public-domain sources, and
+        // the Ispell affix file under its BSD licence (README_en_US.txt).
+        ["LicenseRef-SCOWL"] = Terms.None,
+
         ["0BSD"] = Terms.None,
         ["Apache-2.0"] = Terms.None,
         ["BSD-2-Clause"] = Terms.None,

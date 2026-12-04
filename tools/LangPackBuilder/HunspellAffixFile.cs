@@ -17,12 +17,19 @@ namespace LangPackBuilder;
 /// </remarks>
 public sealed class HunspellAffixFile
 {
-    /// <summary>Directives without effect on the word forms: suggestions, tokenisation, the checker's input and case.</summary>
+    /// <summary>
+    /// Directives without effect on the word forms outside compounds: suggestions, tokenisation, the checker's input and
+    /// case, and the compound rules (compounds are never made).
+    /// </summary>
     private static readonly HashSet<string> FormNeutral = new(StringComparer.Ordinal)
     {
         "TRY", "KEY", "REP", "MAP", "PHONE", "BREAK", "WORDCHARS", "ICONV", "OCONV", "KEEPCASE", "NOSUGGEST", "WARN",
         "CHECKSHARPS", "MAXNGRAMSUGS", "MAXCPDSUGS", "MAXDIFF", "ONLYMAXDIFF", "NOSPLITSUGS", "SUGSWITHDOTS", "LANG", "NAME",
         "VERSION", "HOME",
+
+        // Ticket 045 (en_US): these only define compound words, which the expander never makes (ordinals such as 21st
+        // there); the forms outside compounds are the same with or without them. COMPOUNDFLAG and the others still fail.
+        "COMPOUNDRULE", "COMPOUNDMIN",
     };
 
     private readonly Dictionary<int, AffixClass> _prefixes = [];

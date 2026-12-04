@@ -46,14 +46,15 @@ public sealed class PackPipelineTests : IDisposable
         using PackReader reader = PackReader.Open(path);
         Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
         ILexicon lexicon = LexiconSection.Read(section);
-        Assert.Equal(10, ClassOf(lexicon, "дякую"));
-        Assert.Equal(9, ClassOf(lexicon, "привіт"));
-        Assert.Equal(6, ClassOf(lexicon, "п'ять"));
+        // 1,347 corpus tokens: 1000 of them are 1000·2³⁰/1347 ≈ 2^29.6 per 2³⁰ (ticket 045's scale).
+        Assert.Equal(30, ClassOf(lexicon, "дякую"));
+        Assert.Equal(28, ClassOf(lexicon, "привіт"));
+        Assert.Equal(25, ClassOf(lexicon, "п'ять"));
         Assert.Equal(0, ClassOf(lexicon, "люблю"));
         Assert.Equal(0, ClassOf(lexicon, "Київ"));
         Assert.False(lexicon.TryGetFrequency("щось", out _));
-        Assert.Equal(6, ClassOf(lexicon, "п’ять"));
-        Assert.Equal(6, ClassOf(lexicon, "пʼять"));
+        Assert.Equal(25, ClassOf(lexicon, "п’ять"));
+        Assert.Equal(25, ClassOf(lexicon, "пʼять"));
     }
 
     [Fact]
@@ -96,12 +97,12 @@ public sealed class PackPipelineTests : IDisposable
     public async Task ASourceWithAnUnknownAdapter_StopsTheBuildBeforeAnythingIsDownloaded()
     {
         JsonObject json = Fixture.Manifest();
-        json.FirstSource()["adapter"] = "opencorpora";
+        json.FirstSource()["adapter"] = "vesum";
         FakeHttpHandler handler = Fixture.Handler();
 
         BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, handler, "a"));
 
-        Assert.Contains("no adapter is named 'opencorpora'", Assert.Single(exception.Problems), StringComparison.Ordinal);
+        Assert.Contains("no adapter is named 'vesum'", Assert.Single(exception.Problems), StringComparison.Ordinal);
         Assert.Empty(handler.Requests);
     }
 
@@ -120,13 +121,64 @@ public sealed class PackPipelineTests : IDisposable
     [Fact]
     public async Task AFormTheLexiconRejects_StopsTheBuildWithTheSourcesMessage()
     {
+        // The merge normalisation drops every form outside the alphabet, so only an alphabet that allows U+0000 lets one through.
         FakeHttpHandler handler = Fixture.Handler().Serve(Fixture.MoreWordsUrl, "дякую\n\u0000\n"u8.ToArray());
         JsonObject json = Fixture.Manifest();
+        json["alphabet"] = json["alphabet"]!.GetValue<string>() + "\u0000";
         ((JsonObject)json["sources"]![1]!)["sha256"] = Fixture.Sha256("дякую\n\u0000\n"u8.ToArray());
 
         BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, handler, "a"));
 
         Assert.StartsWith("the lexicon cannot be built: ", Assert.Single(exception.Problems), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task TheFixtureBuild_ReportsItsStats()
+    {
+        string output = _directory.Combine("a", "out", "uk.lspack");
+        SourceManifest manifest = SourceManifest.Parse(Fixture.Manifest().Text(), "uk.json");
+        SourceCache cache = SourceCache.Online(_directory.Combine("a", "cache"), new HttpClient(Fixture.Handler()));
+
+        PackStats stats = await PackPipeline.Default.BuildAsync(manifest, "uk.json", cache, output, TestContext.Current.CancellationToken);
+
+        // Forms привіт, дякую, п'ять, люблю, Київ; corpus дякую 1000, привіт 300, п'ять 40, щось 7.
+        Assert.Equal(new PackStats(5, 0, 0, 3, 1347, 4, 4, 3, 1340), stats);
+    }
+
+    [Fact]
+    public async Task ARussianBuild_DropsFormsOutsideTheAlphabet_AddsYeSpellings_AndJoinsOnTheKey()
+    {
+        byte[] words = "ещё\nМосква\nсоц.-дем.\nкое-что\n"u8.ToArray();
+        byte[] frequency = "еще 30\nещё 10\nмосква 5\nxyz 55\n"u8.ToArray();
+        FakeHttpHandler handler = new FakeHttpHandler().Serve("https://example.org/ru/words.txt", words).Serve("https://example.org/ru/frequency.txt", frequency);
+        JsonObject json = new()
+        {
+            ["language"] = "ru",
+            ["packVersion"] = "0.1.0",
+            ["script"] = "Cyrillic",
+            ["alphabet"] = "абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
+            ["inWordChars"] = "-",
+            ["minVetoFreq"] = 0,
+            ["sources"] = new JsonArray(
+                Fixture.Source("Words", "word-list", "1", "https://example.org/ru/words.txt", Fixture.Sha256(words), "BSD-3-Clause", "Words"),
+                Fixture.Source("Frequency", "frequency-list", "1", "https://example.org/ru/frequency.txt", Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency")),
+        };
+        string output = _directory.Combine("ru", "out", "ru.lspack");
+        SourceCache cache = SourceCache.Online(_directory.Combine("ru", "cache"), new HttpClient(handler));
+
+        PackStats stats = await PackPipeline.Default.BuildAsync(SourceManifest.Parse(json.Text(), "ru.json"), "ru.json", cache, output, TestContext.Current.CancellationToken);
+
+        Assert.Equal(new PackStats(4, 1, 1, 3, 100, 3, 3, 2, 45), stats);
+        using PackReader reader = PackReader.Open(output);
+        Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
+        ILexicon lexicon = LexiconSection.Read(section);
+        Assert.Equal(29, ClassOf(lexicon, "ещё"));
+        Assert.Equal(29, ClassOf(lexicon, "еще"));
+        Assert.Equal(26, ClassOf(lexicon, "Москва"));
+        Assert.False(lexicon.TryGetFrequency("москва", out _));
+        Assert.False(lexicon.TryGetFrequency("МОСКВА", out _));
+        Assert.Equal(0, ClassOf(lexicon, "кое-что"));
+        Assert.False(lexicon.TryGetFrequency("соц.-дем.", out _));
     }
 
     private static byte ClassOf(ILexicon lexicon, string word)

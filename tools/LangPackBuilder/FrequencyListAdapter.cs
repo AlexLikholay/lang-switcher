@@ -11,7 +11,13 @@ public sealed class FrequencyListAdapter : IFrequencyAdapter
 {
     private static readonly char[] _separators = [' ', '\t'];
 
-    public IEnumerable<(string Form, long Count)> ReadCounts(string path)
+    public IEnumerable<(string Form, long Count)> ReadCounts(IReadOnlyList<string> paths)
+    {
+        string path = SourceFiles.Single(paths);
+        return ReadCounts(path);
+    }
+
+    private static IEnumerable<(string Form, long Count)> ReadCounts(string path)
     {
         int number = 0;
         foreach (string line in File.ReadLines(path, Encoding.UTF8))
