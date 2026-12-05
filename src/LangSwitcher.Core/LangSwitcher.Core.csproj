@@ -18,4 +18,10 @@
     <InternalsVisibleTo Include="LangSwitcher.Core.Tests" />
   </ItemGroup>
 
+  <!-- Ticket 050: EvalHarness counts the no-action reasons and classifies correctable tokens with the engine's own stages
+       (segmentation, rendering, token filter), and runs the golden suite, which reads the engine's internal outcomes. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvalHarness" />
+  </ItemGroup>
+
 </Project>

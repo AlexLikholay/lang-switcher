@@ -189,6 +189,18 @@ public sealed class KeystrokeScriptTests
         Assert.Equal(TimeSpan.FromMilliseconds(10), platform.Time.GetUtcNow() - start);
     }
 
+    [Fact]
+    public async Task Keystrokes_AreTheKeysTheScriptPlays_InOrder()
+    {
+        KeystrokeScript script = new KeystrokeScript().Type("Ab", Snapshots.Us).Click().Press(KeyKind.Space);
+
+        Keystroke[] played = await PlayAsync(script);
+
+        Assert.Equal(
+            played.Select(key => (key.Code, key.Kind, key.Modifiers, key.Direction)),
+            script.Keystrokes.Select(key => (key.Code, key.Kind, key.Modifiers, key.Direction)));
+    }
+
     private static FakePlatform Unarmed(KeystrokeScript script) => new([Snapshots.Us, Snapshots.Ukrainian], Snapshots.Us.Id, script);
 
     /// <summary>Plays a script on a platform whose active layout is US (or the one given) and returns its keystrokes.</summary>

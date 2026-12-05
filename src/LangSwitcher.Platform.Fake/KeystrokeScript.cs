@@ -29,6 +29,12 @@ public sealed class KeystrokeScript
     internal IReadOnlyList<ScriptStep> Steps => _steps;
 
     /// <summary>
+    /// The keystrokes of the script's key steps, in order, as the keyboard source reports them but stamped 0: what a tool
+    /// that classifies typed text needs to know of the keys (ticket 050).
+    /// </summary>
+    public IEnumerable<Keystroke> Keystrokes => _steps.OfType<KeyStep>().Select(step => step.Keystroke);
+
+    /// <summary>
     /// Types a text as the keys that type it in a layout: each character's key with the fewest modifiers (none, Shift,
     /// AltGr, Shift and AltGr), pressed and released; a space, a line feed and a tab as Space, Enter and Tab.
     /// </summary>

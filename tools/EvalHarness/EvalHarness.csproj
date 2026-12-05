@@ -11,4 +11,19 @@
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 050: the golden runner and its test support, shared with Core.Tests (tests/Shared/Golden), run the golden
+       suite and the regression set on the real packs. -->
+  <ItemGroup>
+    <Compile Include="..\..\tests\Shared\Golden\*.cs" LinkBase="Shared\Golden" />
+  </ItemGroup>
+
+  <!-- The committed layout-map snapshots (ticket 010): the layouts the harness types in, read from layouts/ next to it. -->
+  <ItemGroup>
+    <None Include="..\..\data\layouts\*.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvalHarness.Tests" />
+  </ItemGroup>
+
 </Project>

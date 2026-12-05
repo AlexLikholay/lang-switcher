@@ -1,0 +1,140 @@
+using EvalHarness.Tests.Support;
+
+namespace EvalHarness.Tests;
+
+/// <summary>
+/// The metrics of the fixture corpus, computed by hand (scores: a fixture word its class − 2, any other string −4.5, plus
+/// the context prior; the committed <c>normal.verified</c> set: Evidence ≥ 8, Margin ≥ 3).
+/// </summary>
+public sealed class EvaluationTests
+{
+    private static readonly Lazy<CorpusResult> _result = new(() => Evaluation.Run(Fixture.Documents, Fixture.Setup()));
+
+    [Fact]
+    public void CleanEnglish_ChangesOnlyRfr_WhichIsNoEnglishWordButRussianKak()
+    {
+        // hello, Hello: vetoed. world: class 0, under the veto's minimum 1, and no other layout renders a word: not
+        // eligible. it: 2 keys, the gate holds no boundary. rfr: как. naïve: ï cannot be typed on US.
+        CleanMetrics en = Clean("en");
+
+        Assert.Equal((1, 5, 1, 1, 1, 0), (en.Documents, en.Words, en.Skipped, en.FalsePositives, en.CapitalisedWords, en.CapitalisedFalsePositives));
+        Assert.Equal(Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2), ("Outcome.Applied", 1)), en.Counters.Counts);
+    }
+
+    [Theory]
+    [InlineData("ru", 4)]
+    [InlineData("uk", 3)]
+    public void CleanRussianAndUkrainian_AreLeftAlone_EveryWordVetoed(string language, int words)
+    {
+        CleanMetrics clean = Clean(language);
+
+        Assert.Equal((1, words, 0, 0, 0, 0), (clean.Documents, clean.Words, clean.Skipped, clean.FalsePositives, clean.CapitalisedWords, clean.CapitalisedFalsePositives));
+        Assert.Equal(Counts(("NoAction.Veto", words)), clean.Counters.Counts);
+    }
+
+    [Theory]
+    [InlineData("ru", "NoAction.Veto")] // rfr types как, a Russian word
+    [InlineData("uk", "NoAction.NotEligible")] // как is no Ukrainian word, rfr no English one
+    public void EnglishTypedInACyrillicLayout_CorrectsHelloTwice_WorldLacksTheEvidence(string from, string rfr)
+    {
+        // руддщ, Руддщ → hello, Hello; цщкдв → world has Evidence 0 − 2 + 1 − (−4.5) = 3.5 < 8; ше: short; rfr: not correctable.
+        BrokenMetrics broken = Broken(from, "en");
+
+        Assert.Equal((5, 5, 2, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
+        Assert.Equal((3, 2, 1, 1, 1, 0, 0), Recall(broken));
+        Assert.Equal(
+            [(Correctability.ShortWord, 1), (rfr == "NoAction.Veto" ? Correctability.Veto : Correctability.NotEligible, 1)],
+            broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
+        Assert.Equal(Counts(("NoAction.InsufficientEvidence", 1), (rfr, 1), ("Outcome.Applied", 2)), broken.Counters.Counts);
+    }
+
+    [Fact]
+    public void RussianTypedOnUs_CorrectsThreeWords_AndEtoCostsTheLengthRule()
+    {
+        // ghbdtn, rfr, vbh → привет, как, мир; 'nj: the as-typed core nj is short.
+        BrokenMetrics broken = Broken("en", "ru");
+
+        Assert.Equal((4, 4, 3, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
+        Assert.Equal((3, 3, 0, 0, 0, 0, 1), Recall(broken));
+        Assert.Equal([(Correctability.ShortWord, 1)], broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
+        Assert.Equal(Counts(("NoAction.ShortWord", 1), ("Outcome.Applied", 3)), broken.Counters.Counts);
+    }
+
+    [Fact]
+    public void RussianTypedInUkrainian_BreaksOnlyEto()
+    {
+        // привет, как, мир: the same text in Ukrainian, no Ukrainian words, the others' renderings no candidates. єто → это.
+        BrokenMetrics broken = Broken("uk", "ru");
+
+        Assert.Equal((4, 1, 1, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
+        Assert.Equal((1, 1, 0, 0, 0, 0, 0), Recall(broken));
+        Assert.Empty(broken.NotCorrectable);
+        Assert.Equal(Counts(("NoAction.NotEligible", 3), ("Outcome.Applied", 1)), broken.Counters.Counts);
+    }
+
+    [Fact]
+    public void UkrainianTypedOnUs_TurnsVinIntoTheRussianVyn_TheWrongLanguage()
+    {
+        // ghbdsn, cdsn → привіт, світ; dsy: вын scores 20 − 2 = 18, він 15 − 2 + 1 (two uk labels) = 14, a Margin of 4 ≥ 3.
+        BrokenMetrics broken = Broken("en", "uk");
+
+        Assert.Equal((3, 3, 2, 1), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
+        Assert.Equal((3, 2, 0, 0, 0, 0, 0), Recall(broken));
+        Assert.Equal(Counts(("Outcome.Applied", 3)), broken.Counters.Counts);
+    }
+
+    [Fact]
+    public void UkrainianTypedInRussian_LeavesVynAsAVetoedRussianWord()
+    {
+        // привыт, свыт → привіт, світ; він types вын in Russian, a Russian word.
+        BrokenMetrics broken = Broken("ru", "uk");
+
+        Assert.Equal((3, 3, 2, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
+        Assert.Equal((2, 2, 0, 0, 0, 0, 0), Recall(broken));
+        Assert.Equal([(Correctability.Veto, 1)], broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
+        Assert.Equal(Counts(("NoAction.Veto", 1), ("Outcome.Applied", 2)), broken.Counters.Counts);
+    }
+
+    [Fact]
+    public void TheDirections_AreInTheOrderOfTheTargetLanguageThenTheInstalledLayouts()
+    {
+        Assert.Equal(["en", "ru", "uk"], _result.Value.Clean.Select(clean => clean.Language));
+        Assert.Equal(
+            [("ru", "en"), ("uk", "en"), ("en", "ru"), ("uk", "ru"), ("en", "uk"), ("ru", "uk")],
+            _result.Value.Broken.Select(broken => (broken.From, broken.To)));
+    }
+
+    [Fact]
+    public void Timing_CountsEveryTokenTypedAndEveryDecision()
+    {
+        EvalTiming timing = _result.Value.Timing;
+
+        Assert.Equal([("en", 15L), ("ru", 12L), ("uk", 9L)], timing.ByLanguage.Select(pair => (pair.Key, pair.Value.Words)));
+        Assert.Equal(TotalDecisions(), timing.Decisions.Count);
+        Assert.All(timing.Decisions, duration => Assert.True(duration >= TimeSpan.Zero));
+    }
+
+    [Fact]
+    public void ADocumentWhoseLanguageHasNoLayout_Fails() =>
+        Assert.Throws<InvalidOperationException>(() => Evaluation.Run([new CorpusDocument("de", "hallo")], Fixture.Setup()));
+
+    private static int TotalDecisions() =>
+        _result.Value.Clean.Sum(clean => clean.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value))
+        + _result.Value.Broken.Sum(broken => broken.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value));
+
+    private static CleanMetrics Clean(string language) => _result.Value.Clean.Single(clean => clean.Language == language);
+
+    private static BrokenMetrics Broken(string from, string to) => _result.Value.Broken.Single(broken => broken.From == from && broken.To == to);
+
+    private static (int, int, int, int, int, int, int) Recall(BrokenMetrics broken) => (
+        broken.Correctable,
+        broken.CorrectableCorrected,
+        broken.CapitalisedCorrectable,
+        broken.CapitalisedCorrected,
+        broken.ClassZeroCorrectable,
+        broken.ClassZeroCorrected,
+        broken.LengthRuleCost);
+
+    private static SortedDictionary<string, int> Counts(params (string Name, int Count)[] counts) =>
+        new(counts.ToDictionary(count => count.Name, count => count.Count), StringComparer.Ordinal);
+}
