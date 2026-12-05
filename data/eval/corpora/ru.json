@@ -1,0 +1,356 @@
+{
+  "language": "ru",
+  "sources": [
+    {
+      "name": "Wikipedia (ru)",
+      "adapter": "wikitext",
+      "version": "70 featured articles, revisions current on 2026-12-05",
+      "files": [
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=153851045&action=raw",
+          "sha256": "b44e0f7c84cbc382e68d0c09db6121b4421638f6daddbec6c65df25cf018ab4a"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154759822&action=raw",
+          "sha256": "dc911dd9a358f094be55fecd644da96d276208281ae206345196fc6787e22948"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155620682&action=raw",
+          "sha256": "3545c460369dcc8f547d16fed8d367507915071836fc01772fae547fedcc8640"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156063038&action=raw",
+          "sha256": "a4a0377e60edd01a3121bf0069e0e7ccd6df5295bee56fc047b696310e3da544"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156118176&action=raw",
+          "sha256": "6d7b3633775a59c8539b6f2af653596cf782fc99121f8fbb9473b32a592cc3be"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155511893&action=raw",
+          "sha256": "abd083e3542439b69e977103601e0f787ec30b049795c4d20c528e6ca47ac454"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156435880&action=raw",
+          "sha256": "e98ab6f7ec5ce82719f0fcf6e8f2ba6e72471dd042f4aecd960282ee1d80095e"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155442459&action=raw",
+          "sha256": "54c9afcf281fe3a274bc7caccd9d5a486937b13a489d282cfca92229fe24843c"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156334054&action=raw",
+          "sha256": "53ea18e5435e27b4e1d0819a4af9bae984c7aa3b1891b0e3d8c47f2cbf684dbb"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155798259&action=raw",
+          "sha256": "3611fde15394846e43726b5383c80c9ecf1817dffb34353b0400c7bb6e5707d6"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=148694309&action=raw",
+          "sha256": "8023ebf1a763f44d877d5de4ea42765273701638b0cec7df95a0d02f850f0953"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155662100&action=raw",
+          "sha256": "53078fb81a9cd4b87c40139a5e1a0b427a974ba9e85870e011c1d21660c58d41"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155625939&action=raw",
+          "sha256": "82774c753cce5c7f4810c27f5676514b6a66480df87b55e06dcf164434c0274d"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=152423299&action=raw",
+          "sha256": "c6f8fe3aa4dff92503120e9a57488effb193b7feba0a0f257f5c50340a145189"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156157485&action=raw",
+          "sha256": "58f2373a08f08d591737946e0bfa6dfaa2d3bae71f275694cd7532257d85f195"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156062899&action=raw",
+          "sha256": "ce3042cc6bb5e7ab98252be7b2219c52001e41a61cfd76f6a29af65bebd3bb1c"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156279344&action=raw",
+          "sha256": "47a9ddbb5e0d1696ad486255e0aee157f9cf4be36881bc97536ad09f4df0a2b2"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156361545&action=raw",
+          "sha256": "c9f4933237b5aeccd1e918d8c262e893136ea7421b39b8cb3302a3388cad19c3"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156422404&action=raw",
+          "sha256": "24689beef2c902651f64243a7bb9d87e63cb367a42fb8c97fae87ddfa38c61fa"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155041565&action=raw",
+          "sha256": "fc14963c6c51ffce9c17452cdbf1c7790871ceb36c8b23f7b8fb3e5f0b084da8"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=149581785&action=raw",
+          "sha256": "a20950e569a37f92b9f690be0dd534695ccab40a17b4271643e36764bbcedd83"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156135720&action=raw",
+          "sha256": "6442578b515c9d412bf6766c68712c0aa0287cf82e65af90efe1a0be6a496d8a"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154853168&action=raw",
+          "sha256": "ff69ce467870750489793ed646a2f62a14d18c8090e27f3dab03f69b6378e79a"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=146177202&action=raw",
+          "sha256": "db0f821332c67b48cc119563e7ab588c6548c458efae59a9505199d8b66b29df"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155527020&action=raw",
+          "sha256": "a32f5f7b960c215f4747dfdf9601aa18c22f7970b34a6990d155283a4f0c7e30"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154654187&action=raw",
+          "sha256": "02a61eee48fb87d0854e9eb8efbfe01f6ebeec2c09d048c2756d891bb24d7716"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155525813&action=raw",
+          "sha256": "18c8700a2084e5bd7bc29e4f59b637de69f947661c6fe6143cae383c3409c983"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156262885&action=raw",
+          "sha256": "994153d6fad296ee9b04c35a43c0308bef01f22247b99d30b5ea5b90e5be3e8d"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=153734569&action=raw",
+          "sha256": "f752bd2db0311f2339f4f4ff4996799d544af8e3ec4b1ac5ace5ea2052ca2078"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154945539&action=raw",
+          "sha256": "a5f84a9715ec55701b730bd9c92077d65fc8478aeca9cf5ad8ad33287ce0c091"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155699954&action=raw",
+          "sha256": "29d71f8af104cea7e689215ee22f14f930ba05ff9c20cee09a5add369b2db7a9"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155268196&action=raw",
+          "sha256": "588322dd41333e45ea7361d65e43f48c67dc5858b5c61d3ace43005add88c649"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=152023498&action=raw",
+          "sha256": "b6c9737276d291381427af80b310e6dcb0211dcdc8761e583287c50f0d065ec7"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155275153&action=raw",
+          "sha256": "f74e46fd04519053aca564424f7582b994c0461c6873e4567ac088ed0882320b"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155521822&action=raw",
+          "sha256": "bf226d1599ad2ed48c2bd3dee5526a119904fcec776ba458484e70bde4ef6514"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154094368&action=raw",
+          "sha256": "a3935739f0f17a8154284b0dc9969b8935b4d12a4e5201d5cbf5c2e854d9f410"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155405072&action=raw",
+          "sha256": "4e4cbc7b2e03df230e4284cd3b4eeff99a4cef82a3f8ea12826e9a623fe32748"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155033788&action=raw",
+          "sha256": "4ee0e6f2fd9066b49a93aec96194c0374d9ad69df68a8e64d0afea6be517add3"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154087633&action=raw",
+          "sha256": "f0efc32684543de4bc81c85ffb741cd29bd43a38d9198129da1479399ba39e48"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156143820&action=raw",
+          "sha256": "3fb4ce1ffc2e4ff0d8e41f86b60344e30df658c7586f07a95d07a287de0b78a8"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156244573&action=raw",
+          "sha256": "46ddf2cec68a52cf1f9d74f0b3f9fb3ebac4b1392a3687ee4d3e7996583078e3"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=149044903&action=raw",
+          "sha256": "0c1453609b429a975af3611c20cb937fdef9b38cdc907bd10e623eb92df7b5c7"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154974541&action=raw",
+          "sha256": "2db04d746e6fb79583a3780b137408f984a70e1712d0e7c65fa6f13ab805b526"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154023322&action=raw",
+          "sha256": "49d5f1f08305d11e33e4558e69ccf2ea91d9716230e6ac04fae0151788c7d8f1"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=153114245&action=raw",
+          "sha256": "133e9d4c2e4a15e88e25497b358108f320c72745479b863f83ca8ecb317a7009"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155903108&action=raw",
+          "sha256": "99d4d847e86d2fbe3d49af591d88b885b4fb158cb1dbf94bf596dc2854424509"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=149517321&action=raw",
+          "sha256": "faa8715164ba63a2499ac5fd02ed6e40dbfe4400e844c18e67b2f90b41c7a335"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156158468&action=raw",
+          "sha256": "a7c298d465b881a7d4f10fa0fae249525d84218afb5ce7aeed90500efcb95b73"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156436720&action=raw",
+          "sha256": "6ad843a2d22d92c699266ce08b8bfc3df1e2aca0c25187ea40008a1618198a13"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=153969186&action=raw",
+          "sha256": "70fea5ccb5f4ce0def235619c093a88d65522f3782e4100a36fa0d83194ac960"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=152001456&action=raw",
+          "sha256": "e644b48bc2261a40a2f4effa5c6c57f2fbcad43b3596325df66484d20b8b88d1"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=151556739&action=raw",
+          "sha256": "d0411aad2a8b31fc5c1d74c550e80fcc08f2a171d36a8385318cc50fc3c9a258"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155020383&action=raw",
+          "sha256": "9818303175555afa43622f6acfaf216a455a8907cc3644e031100a97033a321a"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155736190&action=raw",
+          "sha256": "ebe115fa90cc617aa5e5a4630a5d335a029f99203bd68cea406df2940bce36e5"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156348936&action=raw",
+          "sha256": "fd9294372039f0687f9abab44305fffea294e1c7a3a2483b343040488c7df4ee"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155969012&action=raw",
+          "sha256": "6bf97b37bfea346430e6d8c7e5ca87d0e907e385e11810c3b6bff5086e2ce063"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=152022619&action=raw",
+          "sha256": "51a50e49f568d569e237aa30f1790737281e38e5606f56b0b0b1bbd9afc71c6f"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155935701&action=raw",
+          "sha256": "985425c8041be12722c34c3e41d263ff74fa02264a116d9fbda029ecdf140910"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156372912&action=raw",
+          "sha256": "0adec77110eed9a18fb971282f5ec1f886f342bcc97585e9a53ec1ee604aa807"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=144613230&action=raw",
+          "sha256": "15ffe0b1c4719f4ad9390fcdb83c513077e4694d8aa425a20fc86551c3c68943"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=150022364&action=raw",
+          "sha256": "f710460d62ddcf60b2ad5f8db093437607dde0242c2b7369a38d73e92f9006f5"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=149591720&action=raw",
+          "sha256": "c9cc290046a7451a17dba1aa3de3b34a7a82e2deb79e2b2208b56f5cdc66fbe7"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=152978398&action=raw",
+          "sha256": "20ef770bff266ac1bf958cc7d795b0f790ae35398ad1269c31a5b64d62cc5d80"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156475800&action=raw",
+          "sha256": "d2d9e44841779b57256f176aa44afb5c91c0a10efb0782aea2873c99ebb00f08"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156225630&action=raw",
+          "sha256": "dce02c70a06202e5a14b646ae8306f79aa52e7d8ad2cb750bf34717919b1243c"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=154427524&action=raw",
+          "sha256": "ab62abcbeb99e98597865684d5a6b0bfbe458b47751d3b4707d054824d592ddd"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=156099723&action=raw",
+          "sha256": "26496cf76e04c37b0869f787a74969e5fd24e185d93ee2b1d6acd7b70302f119"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155334720&action=raw",
+          "sha256": "ebd3d377124a68777c65520c10c059f7fe2c30ab4e6d5fbf2b9f4143913f996c"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155276981&action=raw",
+          "sha256": "15ab44737953aa5333872cca2a89988efc62724b2a0b7f5597236ecf7c0ac7c4"
+        },
+        {
+          "url": "https://ru.wikipedia.org/w/index.php?oldid=155187436&action=raw",
+          "sha256": "d3726cf9d97e25fb43b10493a2317a32c17f5f40c955a68c2785044d49a82fde"
+        }
+      ],
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Text of ru.wikipedia.org articles by Wikipedia contributors (each revision at its URL), CC BY-SA 4.0; prose paragraphs extracted and normalised, a sample.",
+      "nonCommercial": false,
+      "noDerivatives": false,
+      "maxWords": 250000
+    },
+    {
+      "name": "UD Russian-GSD",
+      "adapter": "conllu",
+      "version": "UD r2.19",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Russian-GSD/r2.19/ru_gsd-ud-train.conllu",
+          "sha256": "f434e52cdc24a154df0de850b86ea0fc829d51f11d33211fa09753d3e3a35584"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Russian-GSD/r2.19/ru_gsd-ud-dev.conllu",
+          "sha256": "c83c6910d30e285adc3981693b03b360059367f18377fe0b95734a12b0a4f904"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Russian-GSD/r2.19/ru_gsd-ud-test.conllu",
+          "sha256": "f0154fdc5a057de719bee82ae753bce2aba9ec99873d2aff4ae6c55310374c13"
+        }
+      ],
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Universal Dependencies Russian GSD treebank (UD_Russian-GSD, https://github.com/UniversalDependencies/UD_Russian-GSD), CC BY-SA 4.0; sentence text.",
+      "nonCommercial": false,
+      "noDerivatives": false
+    },
+    {
+      "name": "UD Russian-Taiga",
+      "adapter": "conllu",
+      "version": "UD r2.19",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Russian-Taiga/r2.19/ru_taiga-ud-train-a.conllu",
+          "sha256": "48205ec38c2d6c530415dc27f1277e37db296b8ed37b0acfbed7586ce7d0351f"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Russian-Taiga/r2.19/ru_taiga-ud-dev.conllu",
+          "sha256": "b7200a90860ea0b1ef61cafa77e24ad195bf7ac91b1402e8aa48673124a67603"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Russian-Taiga/r2.19/ru_taiga-ud-test.conllu",
+          "sha256": "1f31210b17369074d526d1ccae6d41c0f1c34ddb4868dba4c52b74bb153bd48e"
+        }
+      ],
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Universal Dependencies Russian Taiga treebank (UD_Russian-Taiga, https://github.com/UniversalDependencies/UD_Russian-Taiga), CC BY-SA 4.0; sentence text joined by paragraph, a sample.",
+      "nonCommercial": false,
+      "noDerivatives": false,
+      "maxWords": 120000
+    },
+    {
+      "name": "Tatoeba (ru)",
+      "adapter": "lines",
+      "version": "OPUS Tatoeba v2023-04-12, monolingual",
+      "url": "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/mono/ru.txt.gz",
+      "sha256": "c4128c01ad0746fd83699545f166c3645afa4593233a6335f7dbb5d296579c79",
+      "license": "LicenseRef-CC-BY-2.0-FR",
+      "attribution": "Sentences from Tatoeba (https://tatoeba.org), CC BY 2.0 FR, as distributed by OPUS (Tiedemann 2012, https://opus.nlpl.eu/Tatoeba); a sample, normalised.",
+      "nonCommercial": false,
+      "noDerivatives": false,
+      "maxWords": 100000
+    }
+  ]
+}

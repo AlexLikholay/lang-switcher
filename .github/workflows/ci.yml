@@ -55,6 +55,11 @@ jobs:
       - name: Licence policy of the pack sources
         run: dotnet run --project tools/LangPackBuilder --no-build -- check --sources data/sources
 
+      # Ticket 051 (ADR-0023): every evaluation corpus manifest in data/eval/corpora passes the same licence policy (no NC
+      # or ND source even for evaluation) and names a known corpus adapter. Downloads nothing.
+      - name: Licence policy of the evaluation corpora
+        run: dotnet run --project tools/EvalHarness --no-build -- check --manifests data/eval/corpora
+
       # ADR-0020: on Linux the Windows-only test projects (net10.0-windows) are not test projects, so dotnet test does
       # not run them; on Windows every test project runs.
       # RequiresDesktop (ADR-0020, trait Category=RequiresDesktop): tests with this trait install global hooks, inject

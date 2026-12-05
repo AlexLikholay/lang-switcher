@@ -14,12 +14,20 @@ namespace EvalHarness;
 /// <param name="Thresholds">The weights and threshold sets.</param>
 internal sealed record EvalSetup(IReadOnlyList<LayoutInfo> Installed, ILexiconProvider Lexicons, Thresholds Thresholds);
 
+/// <summary>A token as the harness types it: its text, the printable key-downs that type it, and the layout they type it in.</summary>
+/// <param name="Text">The token.</param>
+/// <param name="Keys">Its keys.</param>
+/// <param name="Layout">The layout whose keys they are.</param>
+internal sealed record TypedToken(string Text, Keystroke[] Keys, LayoutInfo Layout);
+
 /// <summary>
 /// Replays a corpus through the real engine on the fake platform (ARCHITECTURE §11.1, ticket 050). Each document is typed
 /// into a field of its own from session start, a classified text field that is no password field and whose text can be
 /// read (the <c>normal.verified</c> set, the gated one), once in each mode: clean, in its language's layout, and broken,
-/// with that layout's keys in each other installed layout. The layout does not change during a document: the platform
-/// refuses the engine's switches, so every token is typed in the mode's layout while the context history builds as in use.
+/// with that layout's keys in each other installed layout. The platform refuses the engine's switches, so every token is
+/// typed in the mode's layout while the context history builds as in use; only in clean mode, a token its language's
+/// layout cannot type is typed in another installed layout that types it, after the user's own switch (ticket 051:
+/// mixed-language text), and left out of the broken modes.
 /// One thread, fake time: the results are deterministic; only the timing differs between runs.
 /// </summary>
 internal static class Evaluation
@@ -47,12 +55,13 @@ internal static class Evaluation
             }
 
             cleanMetrics.Documents++;
-            List<(string Text, Keystroke[] Keys)> tokens = [];
+            List<TypedToken> cleanTokens = [];
             foreach (string token in Corpus.Tokens(document.Text))
             {
-                if (KeysOf(token, own) is { } keys)
+                if (TypedIn(token, own, setup.Installed) is { } typedToken)
                 {
-                    tokens.Add((token, keys));
+                    cleanTokens.Add(typedToken);
+                    cleanMetrics.Switched += typedToken.Layout == own ? 0 : 1;
                 }
                 else
                 {
@@ -60,7 +69,8 @@ internal static class Evaluation
                 }
             }
 
-            if (tokens.Count == 0)
+            List<TypedToken> tokens = [.. cleanTokens.Where(token => token.Layout == own)];
+            if (cleanTokens.Count == 0)
             {
                 continue;
             }
@@ -69,15 +79,17 @@ internal static class Evaluation
             int typed = 0;
             foreach (LayoutInfo current in setup.Installed)
             {
-                (string[] surface, Counters counters) = Play(tokens, own, current, setup, timing);
-                typed += tokens.Count;
                 if (current == own)
                 {
-                    Score(cleanMetrics, tokens, surface);
+                    (string[] surface, Counters counters) = Play(cleanTokens, own, clean: true, setup, timing);
+                    typed += cleanTokens.Count;
+                    Score(cleanMetrics, cleanTokens, surface);
                     cleanMetrics.Counters.Add(counters);
                 }
-                else
+                else if (tokens.Count > 0)
                 {
+                    (string[] surface, Counters counters) = Play(tokens, current, clean: false, setup, timing);
+                    typed += tokens.Count;
                     if (!broken.TryGetValue((current.Language, own.Language), out BrokenMetrics? brokenMetrics))
                     {
                         broken[(current.Language, own.Language)] = brokenMetrics = new BrokenMetrics(current.Language, own.Language);
@@ -103,6 +115,32 @@ internal static class Evaluation
         return new CorpusResult([.. clean.Values], directions, timing);
     }
 
+    /// <summary>
+    /// How a token is typed in clean text of a language: with its own layout's keys, or else (ticket 051: mixed-language
+    /// text) with those of the first other installed layout that types it, after the user's own switch; none when no
+    /// installed layout types it.
+    /// </summary>
+    /// <param name="token">The token.</param>
+    /// <param name="own">The layout of the document's language.</param>
+    /// <param name="installed">The installed layouts, in order.</param>
+    internal static TypedToken? TypedIn(string token, LayoutInfo own, IReadOnlyList<LayoutInfo> installed)
+    {
+        if (KeysOf(token, own) is { } keys)
+        {
+            return new TypedToken(token, keys, own);
+        }
+
+        foreach (LayoutInfo layout in installed)
+        {
+            if (layout != own && KeysOf(token, layout) is { } other)
+            {
+                return new TypedToken(token, other, layout);
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The printable key-downs that type a token in a layout; none when a character of it cannot be typed there.</summary>
     private static Keystroke[]? KeysOf(string token, LayoutInfo layout)
     {
@@ -117,17 +155,26 @@ internal static class Evaluation
     }
 
     /// <summary>
-    /// Types a document's tokens with its own layout's keys, each followed by a Space, while another (or the same) layout is
-    /// current, and returns the tokens on the surface afterwards with the engine's diagnostics.
+    /// Types a document's tokens, each followed by a Space, starting with <paramref name="current"/> current, and returns the
+    /// tokens on the surface afterwards with the engine's diagnostics. Each token is typed with the keys of its layout;
+    /// before a token of another layout than the current one, the user switches to it by themselves (clean mixed text). In
+    /// broken mode every token is of the document's own layout and typed while another is current: no switch is scripted.
     /// </summary>
-    private static (string[] Surface, Counters Counters) Play(
-        List<(string Text, Keystroke[] Keys)> tokens,
-        LayoutInfo own,
-        LayoutInfo current,
-        EvalSetup setup,
-        EvalTiming timing)
+    private static (string[] Surface, Counters Counters) Play(List<TypedToken> tokens, LayoutInfo current, bool clean, EvalSetup setup, EvalTiming timing)
     {
-        KeystrokeScript script = new KeystrokeScript().Type(string.Join(' ', tokens.Select(token => token.Text)) + " ", own);
+        var script = new KeystrokeScript();
+        LayoutInfo active = current;
+        foreach (TypedToken token in tokens)
+        {
+            if (clean && token.Layout != active)
+            {
+                script.SwitchLayout(token.Layout.Id);
+                active = token.Layout;
+            }
+
+            script.Type(token.Text + " ", token.Layout);
+        }
+
         var platform = new FakePlatform(setup.Installed, current.Id, script);
         platform.Layouts.RefusesSwitches = true;
         platform.Focus.Publish(new FocusSnapshot(
@@ -161,7 +208,7 @@ internal static class Evaluation
             : throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
     }
 
-    private static void Score(CleanMetrics metrics, List<(string Text, Keystroke[] Keys)> tokens, string[] surface)
+    private static void Score(CleanMetrics metrics, List<TypedToken> tokens, string[] surface)
     {
         for (int i = 0; i < tokens.Count; i++)
         {
@@ -174,11 +221,11 @@ internal static class Evaluation
         }
     }
 
-    private static void Score(BrokenMetrics metrics, List<(string Text, Keystroke[] Keys)> tokens, string[] surface, LayoutInfo current, LayoutInfo own, EvalSetup setup)
+    private static void Score(BrokenMetrics metrics, List<TypedToken> tokens, string[] surface, LayoutInfo current, LayoutInfo own, EvalSetup setup)
     {
         for (int i = 0; i < tokens.Count; i++)
         {
-            (string truth, Keystroke[] keys) = tokens[i];
+            (string truth, Keystroke[] keys, _) = tokens[i];
             string asTyped = AsTyped(keys, current.Map);
             metrics.Words++;
             if (surface[i] != asTyped && surface[i] != truth)

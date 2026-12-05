@@ -1,0 +1,292 @@
+{
+  "language": "en",
+  "sources": [
+    {
+      "name": "Wikipedia (en)",
+      "adapter": "wikitext",
+      "version": "60 featured articles, revisions current on 2026-12-05",
+      "files": [
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1388984745&action=raw",
+          "sha256": "fc5692d3009ff0b96cb963671d8c2b874afcb2cea9900a231d4c8b1736f5911b"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1374711574&action=raw",
+          "sha256": "f6e21e5235c1556a82a3d7d542bc26060e8d7be99fc56d361827785c8c699b92"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387439423&action=raw",
+          "sha256": "6c0ad1f18a2e87ab690cabbce941bc1c80cb5507b023ebc72b42141567db402f"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1385988557&action=raw",
+          "sha256": "d1fccdafdb077cae1a02208e24c6039b275d19cd4868ee3648bdf7b0c2b67a8b"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1379872617&action=raw",
+          "sha256": "69c1796c2e262178ce89083c2f602710a27915bc36e76bbda16f60450f641666"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1302674824&action=raw",
+          "sha256": "e0beb2084f01389f2d7829d8ba9d15c0c8709cb2c644f804262a63f8d31a4fb6"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1388800565&action=raw",
+          "sha256": "eba846bd944cc62cd85695a949b0f7d42759b74a3ad17d706b16a8fe7beef637"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1354657453&action=raw",
+          "sha256": "f63bd5b0dbe485d93bef5bf38ac8765155391dd9c284c915676b89c32792d8c1"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1379606400&action=raw",
+          "sha256": "62f4ba4ccd58bc4da8d6942414a100009cad5140b1fccc66bdd952eef9321975"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1377123321&action=raw",
+          "sha256": "fcc512669e2bbec67d28e13fa727474a514595245367fe9192e8132d6e75df86"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1362701788&action=raw",
+          "sha256": "0ae0a35ef7a4af31e2e7acad1f2b8b47bfe8fce39c308260ca21171019d846be"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386292219&action=raw",
+          "sha256": "08f7660ea4f53d2d7615c64884697ac175de87e30687d74e49916c229e66b0b0"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1388695339&action=raw",
+          "sha256": "79f3ff35acfaf740e814e83bf74e7dda8a6955120addb3a06d3c7b2bf0a97bca"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389543447&action=raw",
+          "sha256": "0b19186c1222a85d62b48a0814d624b9d9c95a3e28d8bd1a8b31eb92c41ab905"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386941857&action=raw",
+          "sha256": "96dfc8b6315c8e1908ff924d55f126973fe642d4d449efe627742c30280042a3"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1385777546&action=raw",
+          "sha256": "bf8b7d389224961757455fae95a781e297a6b4f43b1e896bc12f983b96c6340c"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386572154&action=raw",
+          "sha256": "b566d264c995f8a97c136f273291c81834a62060ca84082e763c97baa8225cfc"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389523652&action=raw",
+          "sha256": "76158bebfd399ad0773879d54e439b19d124017b54c5b8c28256c9f659e43cad"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1382801606&action=raw",
+          "sha256": "58248a18740164e3894f918877200492d147c9e599b1746614507eda2330a2c9"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387509592&action=raw",
+          "sha256": "61c7dce4dff75eb3dc212e22ceb489f2479712f0e3293c4f9373f40d6e63baca"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1372495993&action=raw",
+          "sha256": "edd7ced56838f76f9e14ac9565b0b777ce22858cb720781319e33eea476a5a0e"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389115806&action=raw",
+          "sha256": "4c902ae687b0e47441117a9ce53470933fb83aad03846d2910c59d11ce3075ec"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389154225&action=raw",
+          "sha256": "8c53e4209cdfa0c112ed270906290a6867e2e77744aadfbd0b33c87c7ecf9deb"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386194303&action=raw",
+          "sha256": "aabdef55df7ed2cfa0bcac47ef2cb814fa4b66649ce8f381b009235e0cf88298"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387893360&action=raw",
+          "sha256": "d248ef7399f1fc0e8c7518c289aad4357de6f37e44b074fdeb3c9d2fa1e4dc52"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1379511509&action=raw",
+          "sha256": "de3b7e93f55ff9fc8bd47f3a16ff6a684c1ddb5001251ffac3ccd389da0967b1"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1381839732&action=raw",
+          "sha256": "6d83aec32384248cd6583ed10d3dc0ec5e956e3c482edc504ff61dfd00c71bf7"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1369995764&action=raw",
+          "sha256": "45ef4639c026c4a089acd015a39b762911898fa745ccef7036a282c08fe61221"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386595313&action=raw",
+          "sha256": "1d87111738bcdb99e50ec98dcb51b579cb1f77e371abae0030c281a4fdf27857"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1379844101&action=raw",
+          "sha256": "f25625363cdf340635c36d58fd979cbdf25b33f23fd844f1a0e809e6833c1915"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1388634927&action=raw",
+          "sha256": "7f51b63cbe7a98f852dcaa38cf4876db4547f5dfa560738e47ad52d747201562"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1388151265&action=raw",
+          "sha256": "c59b34b4dc56727dcfe599a090fa24c80a53dea7f8cc2510d284cd5003e03ddc"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386481580&action=raw",
+          "sha256": "2aed1ab8e3ae484d73260213945c1bd36fec70ff1875ad43461b0d13b55311e7"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389596887&action=raw",
+          "sha256": "d9a9c4a2863c6403078db6ce08c7d7bb0992f4680fc6bd281b3fecf9edb97e9d"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389654884&action=raw",
+          "sha256": "c57f4a9df063fe176d3761a54ab99083dec530e52adb3e96bbcc8acab687c3e5"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1361096811&action=raw",
+          "sha256": "813eced32a2633e91d36b93c98ae2dc2ee1ebcf957b7d6389026f8c97165e9f1"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1368983099&action=raw",
+          "sha256": "31f7db9adc66371ee3a7874b9cd6aacfc749e5b09352ea902c5aeb9b179c4ef2"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389513347&action=raw",
+          "sha256": "7079b16d0bd9787e8ac37eb8fbbbb1c4cce031d6ec888dfa62375eff32076f5c"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389688312&action=raw",
+          "sha256": "1e0632c2a3c1e45b51bcf37c823d79c4b27aefe2a7e2739f9a990ef57e095829"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389457921&action=raw",
+          "sha256": "b0529475b352ed4b629a4a7d13ad800e884991b715ebc5b974e2bc1e2f42baac"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1322616062&action=raw",
+          "sha256": "5d888bb3727d337a812e378cdbc0e5849d96f9085fc7b86ea5af1fa7339f7a33"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386614849&action=raw",
+          "sha256": "24f797fbdf59523cb0d7650653a77107e0567ea03738972c1600d4fcb506f1a8"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387426653&action=raw",
+          "sha256": "c0943225f502ce097f3a8ae6a8807e604846bdb9fe7ef5c50204bcd7d6fa2637"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1384227272&action=raw",
+          "sha256": "5505078013c326c4a84d16d992fbb36a924c5f1f3b6859f520d594e6cd50d712"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387418186&action=raw",
+          "sha256": "f5a1e276038de07ce5459bf88c9b0342b3590273afbccb243d1851ac51eca2d2"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387140255&action=raw",
+          "sha256": "9857605092e3367b014fe591cdebd9bed7d3db3a93756183eac30acaed7d10b0"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386774254&action=raw",
+          "sha256": "00ff25e1cc8ee4107f5e8176ad76ee92fbb9c89ec8c566c0266ad96ca937aaa3"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1372402440&action=raw",
+          "sha256": "f3a0e7ee3c244464c181faba184577c612d72c56870148e2167327d6f5b9fe5e"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1386540030&action=raw",
+          "sha256": "fcd70dbc2d06c3d6744447f14080061788de5ce1fa75a377ffbb6f5b0bc4236a"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387423990&action=raw",
+          "sha256": "c007b24a4d2e60340ea88b91b8fcde23aa5c48420241123f66796c2ac4cd235f"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1389684075&action=raw",
+          "sha256": "70bf440cceb1cd4b8b0695f9130b998c9aff5313c660bae4163238bc7a63dc80"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1365706924&action=raw",
+          "sha256": "f833c6b79c7e827e18d0ff5dd2325def8fb99b9cc7df7c9c67421554524c5219"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1384606248&action=raw",
+          "sha256": "75e66d9d6001566b2f04be8d8de39099dd597a4eba2471bac0ba7278cf45fc5c"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1387337555&action=raw",
+          "sha256": "fdc7315d8578ff6ab8f61ea711f4f0d2decf89e0f321abbf7be66d34391b66c2"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1377915536&action=raw",
+          "sha256": "d5abcc4d55c841f17c26c37b556f3d2765d5b81cdc072bf819acc2f6c91f692b"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1381724056&action=raw",
+          "sha256": "bc33805eb8baccd828703e9230419d7c18172ce76d35882b0d731f432d711ae4"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1385139915&action=raw",
+          "sha256": "b677d4dc0549c55c2c7218aa9bcf69ad503046b0a41dc6d6eb6d4fe15f8a91ca"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1388432359&action=raw",
+          "sha256": "b0a8ea84a22d36d765537af25961af2b9c00379cf4557d38d26478dff1f73f70"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1384384482&action=raw",
+          "sha256": "aaed6f1681c3018182033a4a37439587d3f3b5581866b6100a5baed32522aced"
+        },
+        {
+          "url": "https://en.wikipedia.org/w/index.php?oldid=1356884122&action=raw",
+          "sha256": "3693d08c6d94ced30122760c1cab6fb77fd7720c6fefcbe941be3e389a5039a9"
+        }
+      ],
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Text of en.wikipedia.org articles by Wikipedia contributors (each revision at its URL), CC BY-SA 4.0; prose paragraphs extracted and normalised, a sample.",
+      "nonCommercial": false,
+      "noDerivatives": false,
+      "maxWords": 250000
+    },
+    {
+      "name": "UD English-EWT",
+      "adapter": "conllu",
+      "version": "UD r2.19",
+      "files": [
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.19/en_ewt-ud-train.conllu",
+          "sha256": "fa6b2c9fc048273ee52f9609bcdc5880df366b6b72847e01a353259ea78c2a37"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.19/en_ewt-ud-dev.conllu",
+          "sha256": "ebd876f58675824910a380e1c28145739856a0d595fc44851d577d0e7047f356"
+        },
+        {
+          "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_English-EWT/r2.19/en_ewt-ud-test.conllu",
+          "sha256": "5b5df91ca23677345b941dc58d81617753e0d2d8bee12094e2a25cead3c18973"
+        }
+      ],
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Universal Dependencies English Web Treebank (UD_English-EWT, https://github.com/UniversalDependencies/UD_English-EWT), CC BY-SA 4.0; sentence text joined by paragraph.",
+      "nonCommercial": false,
+      "noDerivatives": false
+    },
+    {
+      "name": "Tatoeba (en)",
+      "adapter": "lines",
+      "version": "OPUS Tatoeba v2023-04-12, monolingual",
+      "url": "https://object.pouta.csc.fi/OPUS-Tatoeba/v2023-04-12/mono/en.txt.gz",
+      "sha256": "a32c5500cd76b9479859764fb78537a4b9b53fab8fa3bdc0fc04dd70f28bf29b",
+      "license": "LicenseRef-CC-BY-2.0-FR",
+      "attribution": "Sentences from Tatoeba (https://tatoeba.org), CC BY 2.0 FR, as distributed by OPUS (Tiedemann 2012, https://opus.nlpl.eu/Tatoeba); a sample, normalised.",
+      "nonCommercial": false,
+      "noDerivatives": false,
+      "maxWords": 100000
+    }
+  ]
+}

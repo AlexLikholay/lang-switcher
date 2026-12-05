@@ -115,6 +115,21 @@ public sealed class EvaluationTests
     }
 
     [Fact]
+    public void CleanMixedText_TypesAForeignToken_InALayoutThatTypesIt_AfterTheUsersOwnSwitch()
+    {
+        // Ticket 051: zoom cannot be typed in Russian; the user switches to US for it and back for мир. It is no fixture
+        // word and its renderings are none either: not eligible. привет, мир: vetoed. Broken, zoom is left out.
+        CorpusResult result = Evaluation.Run([new CorpusDocument("ru", "привет zoom мир naïve")], Fixture.Setup());
+        CleanMetrics ru = result.Clean.Single();
+        BrokenMetrics onUs = result.Broken.Single(broken => broken.From == "en");
+
+        Assert.Equal((1, 3, 1, 1, 0), (ru.Documents, ru.Words, ru.Switched, ru.Skipped, ru.FalsePositives));
+        Assert.Equal(Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2)), ru.Counters.Counts);
+        Assert.Equal((2, 2, 2), (onUs.Words, onUs.Broken, onUs.Corrected));
+        Assert.Equal(7L, result.Timing.ByLanguage["ru"].Words);
+    }
+
+    [Fact]
     public void ADocumentWhoseLanguageHasNoLayout_Fails() =>
         Assert.Throws<InvalidOperationException>(() => Evaluation.Run([new CorpusDocument("de", "hallo")], Fixture.Setup()));
 

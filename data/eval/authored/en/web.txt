@@ -1,0 +1,230 @@
+https://github.com/docs/index.html#install
+https://news.ycombinator.com/login
+https://en.wikipedia.org/docs/index.html#install
+https://news.ycombinator.com/wiki/Kyiv
+https://api.example.org/repo/issues?state=open
+https://docs.microsoft.com/login
+https://api.example.org/search?q=keyboard+layout
+https://mail.google.com/api/v1/users/42
+https://github.com/search?q=keyboard+layout
+https://192.168.1.10/docs/index.html#install
+https://github.com/questions/123456/how-to-fix
+https://192.168.1.10/
+https://example.com/login
+https://192.168.1.10/u/0/#inbox
+https://news.ycombinator.com/repo/issues?state=open
+https://192.168.1.10/repo/issues?state=open
+https://en.wikipedia.org/api/v1/users/42
+https://docs.microsoft.com/repo/issues?state=open
+https://mail.google.com/repo/issues?state=open
+https://example.com/
+https://stackoverflow.com/login
+https://mail.google.com/login
+https://news.ycombinator.com/static/app.min.js
+https://192.168.1.10/api/v1/users/42
+https://stackoverflow.com/repo/issues?state=open
+https://example.com/api/v1/users/42
+https://example.com/questions/123456/how-to-fix
+https://192.168.1.10/login
+https://en.wikipedia.org/u/0/#inbox
+https://api.example.org/docs/index.html#install
+https://github.com/repo/issues?state=open
+https://example.com/static/app.min.js
+https://en.wikipedia.org/static/app.min.js
+https://mail.google.com/docs/index.html#install
+https://en.wikipedia.org/questions/123456/how-to-fix
+https://news.ycombinator.com/docs/index.html#install
+https://example.com/repo/issues?state=open
+https://localhost:3000/wiki/Kyiv
+https://mail.google.com/questions/123456/how-to-fix
+https://github.com/
+https://api.example.org/questions/123456/how-to-fix
+https://192.168.1.10/search?q=keyboard+layout
+https://en.wikipedia.org/
+https://api.example.org/api/v1/users/42
+https://localhost:3000/questions/123456/how-to-fix
+https://news.ycombinator.com/search?q=keyboard+layout
+https://news.ycombinator.com/api/v1/users/42
+https://en.wikipedia.org/wiki/Kyiv
+https://api.example.org/
+https://docs.microsoft.com/
+https://github.com/login
+https://mail.google.com/wiki/Kyiv
+https://stackoverflow.com/search?q=keyboard+layout
+https://api.example.org/login
+https://localhost:3000/search?q=keyboard+layout
+https://stackoverflow.com/u/0/#inbox
+https://news.ycombinator.com/questions/123456/how-to-fix
+https://api.example.org/wiki/Kyiv
+https://news.ycombinator.com/
+https://localhost:3000/repo/issues?state=open
+https://mail.google.com/
+https://api.example.org/static/app.min.js
+https://example.com/docs/index.html#install
+https://stackoverflow.com/
+https://localhost:3000/u/0/#inbox
+https://stackoverflow.com/api/v1/users/42
+https://docs.microsoft.com/questions/123456/how-to-fix
+https://192.168.1.10/questions/123456/how-to-fix
+https://stackoverflow.com/questions/123456/how-to-fix
+https://192.168.1.10/static/app.min.js
+https://github.com/api/v1/users/42
+https://docs.microsoft.com/api/v1/users/42
+https://en.wikipedia.org/login
+https://stackoverflow.com/wiki/Kyiv
+https://docs.microsoft.com/wiki/Kyiv
+https://stackoverflow.com/docs/index.html#install
+https://localhost:3000/
+https://example.com/search?q=keyboard+layout
+https://github.com/static/app.min.js
+https://localhost:3000/docs/index.html#install
+https://docs.microsoft.com/static/app.min.js
+https://192.168.1.10/wiki/Kyiv
+https://localhost:3000/static/app.min.js
+https://mail.google.com/search?q=keyboard+layout
+https://localhost:3000/login
+https://mail.google.com/u/0/#inbox
+https://stackoverflow.com/static/app.min.js
+https://api.example.org/u/0/#inbox
+https://localhost:3000/api/v1/users/42
+https://en.wikipedia.org/repo/issues?state=open
+https://github.com/u/0/#inbox
+https://github.com/wiki/Kyiv
+https://docs.microsoft.com/u/0/#inbox
+https://docs.microsoft.com/search?q=keyboard+layout
+https://news.ycombinator.com/u/0/#inbox
+https://example.com/wiki/Kyiv
+https://mail.google.com/static/app.min.js
+https://example.com/u/0/#inbox
+https://en.wikipedia.org/search?q=keyboard+layout
+https://docs.microsoft.com/docs/index.html#install
+Write to dev.team@mail.ru if anything breaks
+Write to no-reply@ukr.net if anything breaks
+Write to support@outlook.com if anything breaks
+Write to info@company.org if anything breaks
+Write to dev.team@outlook.com if anything breaks
+Write to olena@gmail.com if anything breaks
+Write to ivan.petrov@gmail.com if anything breaks
+Write to j.smith@gmail.com if anything breaks
+Write to olena@example.com if anything breaks
+Write to admin@outlook.com if anything breaks
+Write to alex@example.com if anything breaks
+Write to alex@outlook.com if anything breaks
+Write to admin@mail.ru if anything breaks
+Write to maria_k@gmail.com if anything breaks
+Write to info@example.com if anything breaks
+Write to info@ukr.net if anything breaks
+Write to maria_k@mail.ru if anything breaks
+Write to ivan.petrov@mail.ru if anything breaks
+Write to info@gmail.com if anything breaks
+Write to maria_k@example.com if anything breaks
+Write to ivan.petrov@ukr.net if anything breaks
+Write to olena@ukr.net if anything breaks
+Write to dev.team@example.com if anything breaks
+Write to j.smith@ukr.net if anything breaks
+Write to ivan.petrov@outlook.com if anything breaks
+Write to alex@mail.ru if anything breaks
+Write to j.smith@example.com if anything breaks
+Write to dev.team@gmail.com if anything breaks
+Write to ivan.petrov@example.com if anything breaks
+Write to alex@gmail.com if anything breaks
+Write to alex@company.org if anything breaks
+Write to maria_k@company.org if anything breaks
+Write to no-reply@gmail.com if anything breaks
+Write to j.smith@outlook.com if anything breaks
+Write to ivan.petrov@company.org if anything breaks
+Write to maria_k@ukr.net if anything breaks
+Write to olena@company.org if anything breaks
+Write to no-reply@mail.ru if anything breaks
+Write to j.smith@company.org if anything breaks
+Write to support@ukr.net if anything breaks
+Write to support@example.com if anything breaks
+Write to admin@example.com if anything breaks
+Write to admin@gmail.com if anything breaks
+Write to info@mail.ru if anything breaks
+Write to admin@ukr.net if anything breaks
+Write to no-reply@outlook.com if anything breaks
+Write to j.smith@mail.ru if anything breaks
+Write to olena@outlook.com if anything breaks
+Write to support@gmail.com if anything breaks
+Write to admin@company.org if anything breaks
+Copy it to /home/user/projects/app/src/main.ts
+Moved to %APPDATA%\LangSwitcher\settings.json
+Open C:\Program Files\App\app.exe
+Open C:\Users\alex\Documents\report.docx
+Saved to ./scripts/deploy.sh
+The file is at /var/log/syslog
+Delete ./scripts/deploy.sh
+Saved to %APPDATA%\LangSwitcher\settings.json
+Moved to C:\Users\alex\Documents\report.docx
+See /home/user/projects/app/src/main.ts
+See /var/log/syslog
+Saved to ~/.ssh/id_ed25519.pub
+Check D:\backup\2026-11-30.zip
+The file is at ./scripts/deploy.sh
+Open ~/.ssh/id_ed25519.pub
+Moved to D:\backup\2026-11-30.zip
+Check ./scripts/deploy.sh
+Open ./scripts/deploy.sh
+Check ~/.ssh/id_ed25519.pub
+Moved to ../data/eval/regression/README.md
+The file is at /etc/nginx/nginx.conf
+Check /home/user/projects/app/src/main.ts
+Check ../data/eval/regression/README.md
+Moved to /etc/nginx/nginx.conf
+The file is at /home/user/projects/app/src/main.ts
+Open D:\backup\2026-11-30.zip
+Delete ../data/eval/regression/README.md
+Copy it to C:\Program Files\App\app.exe
+Delete %APPDATA%\LangSwitcher\settings.json
+Saved to C:\Program Files\App\app.exe
+See %APPDATA%\LangSwitcher\settings.json
+Delete /etc/nginx/nginx.conf
+Saved to /home/user/projects/app/src/main.ts
+Check C:\Program Files\App\app.exe
+See C:\Users\alex\Documents\report.docx
+Saved to /var/log/syslog
+The file is at D:\backup\2026-11-30.zip
+Moved to ./scripts/deploy.sh
+Open /etc/nginx/nginx.conf
+Check C:\Users\alex\Documents\report.docx
+Check /var/log/syslog
+Saved to D:\backup\2026-11-30.zip
+The file is at C:\Program Files\App\app.exe
+Open /var/log/syslog
+Copy it to %APPDATA%\LangSwitcher\settings.json
+Moved to C:\Program Files\App\app.exe
+Check /etc/nginx/nginx.conf
+Open /home/user/projects/app/src/main.ts
+Moved to /var/log/syslog
+See /etc/nginx/nginx.conf
+The file is at ../data/eval/regression/README.md
+See ../data/eval/regression/README.md
+Delete D:\backup\2026-11-30.zip
+Saved to C:\Users\alex\Documents\report.docx
+Moved to ~/.ssh/id_ed25519.pub
+Copy it to /etc/nginx/nginx.conf
+Copy it to ~/.ssh/id_ed25519.pub
+Copy it to ../data/eval/regression/README.md
+Copy it to C:\Users\alex\Documents\report.docx
+Open ../data/eval/regression/README.md
+See C:\Program Files\App\app.exe
+Delete ~/.ssh/id_ed25519.pub
+Saved to /etc/nginx/nginx.conf
+Copy it to D:\backup\2026-11-30.zip
+Delete /home/user/projects/app/src/main.ts
+Check %APPDATA%\LangSwitcher\settings.json
+The file is at %APPDATA%\LangSwitcher\settings.json
+Delete /var/log/syslog
+See D:\backup\2026-11-30.zip
+Open %APPDATA%\LangSwitcher\settings.json
+Delete C:\Users\alex\Documents\report.docx
+Copy it to /var/log/syslog
+The file is at ~/.ssh/id_ed25519.pub
+See ./scripts/deploy.sh
+Copy it to ./scripts/deploy.sh
+Moved to /home/user/projects/app/src/main.ts
+Delete C:\Program Files\App\app.exe
+See ~/.ssh/id_ed25519.pub
+Saved to ../data/eval/regression/README.md
+The file is at C:\Users\alex\Documents\report.docx

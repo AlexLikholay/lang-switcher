@@ -1,0 +1,260 @@
+2026-11-01T08:00:00.000Z [DEBUG] HttpServer: user 1834 logged in from 10.0.0.12
+2026-11-02T09:07:13.037Z [INFO] HttpServer: listening on port 8080
+2026-11-03T10:14:26.074Z [DEBUG] kafka.consumer: job 77 finished with exit code 0
+2026-11-04T11:21:39.111Z [INFO] nginx: cache miss for key session:9f8a
+2026-11-05T12:28:52.148Z [INFO] kafka.consumer: GET /api/v2/orders 200 12ms
+2026-11-06T13:35:05.185Z [TRACE] HttpServer: queue depth 1024 exceeds limit 1000
+2026-11-07T14:42:18.222Z [ERROR] scheduler: listening on port 8080
+2026-11-08T15:49:31.259Z [INFO] KeyboardHook: cache miss for key session:9f8a
+2026-11-09T16:56:44.296Z [DEBUG] scheduler: connection refused, retrying in 5s
+2026-11-10T17:03:57.333Z [DEBUG] LayoutService: failed to parse header Content-Length
+2026-11-11T18:10:10.370Z [WARN] worker-3: queue depth 1024 exceeds limit 1000
+2026-11-12T19:17:23.407Z [TRACE] cache: timeout after 30000 ms
+2026-11-13T08:24:36.444Z [TRACE] scheduler: queue depth 1024 exceeds limit 1000
+2026-11-14T09:31:49.481Z [ERROR] KeyboardHook: connection refused, retrying in 5s
+2026-11-15T10:38:02.518Z [TRACE] LayoutService: hook installed in 1.2 ms
+2026-11-16T11:45:15.555Z [ERROR] scheduler: cache miss for key session:9f8a
+2026-11-17T12:52:28.592Z [DEBUG] db.pool: disk usage at 91%
+2026-11-18T13:59:41.629Z [TRACE] scheduler: job 77 finished with exit code 0
+2026-11-19T14:06:54.666Z [TRACE] HttpServer: disk usage at 91%
+2026-11-20T15:13:07.703Z [ERROR] db.pool: retry 3/5 for task sync-users
+2026-11-21T16:20:20.740Z [WARN] nginx: failed to parse header Content-Length
+2026-11-22T17:27:33.777Z [TRACE] kafka.consumer: job 77 finished with exit code 0
+2026-11-23T18:34:46.814Z [DEBUG] cache: listening on port 8080
+2026-11-24T19:41:59.851Z [ERROR] HttpServer: POST /login 401 3ms
+2026-11-25T08:48:12.888Z [DEBUG] worker-3: request completed in 42 ms
+2026-11-26T09:55:25.925Z [ERROR] cache: GET /api/v2/orders 200 12ms
+2026-11-27T10:02:38.962Z [INFO] AuthService: user 1834 logged in from 10.0.0.12
+2026-11-28T11:09:51.999Z [ERROR] LayoutService: retry 3/5 for task sync-users
+2026-11-01T12:16:04.036Z [DEBUG] nginx: request completed in 42 ms
+2026-11-02T13:23:17.073Z [INFO] kafka.consumer: job 77 finished with exit code 0
+2026-11-03T14:30:30.110Z [TRACE] kafka.consumer: queue depth 1024 exceeds limit 1000
+2026-11-04T15:37:43.147Z [TRACE] cache: cache miss for key session:9f8a
+2026-11-05T16:44:56.184Z [WARN] cache: failed to parse header Content-Length
+2026-11-06T17:51:09.221Z [TRACE] nginx: queue depth 1024 exceeds limit 1000
+2026-11-07T18:58:22.258Z [WARN] scheduler: heap size 512MB, gc pause 18ms
+2026-11-08T19:05:35.295Z [WARN] AuthService: connection refused, retrying in 5s
+2026-11-09T08:12:48.332Z [TRACE] LayoutService: listening on port 8080
+2026-11-10T09:19:01.369Z [WARN] KeyboardHook: user 1834 logged in from 10.0.0.12
+2026-11-11T10:26:14.406Z [DEBUG] KeyboardHook: hook installed in 1.2 ms
+2026-11-12T11:33:27.443Z [ERROR] kafka.consumer: POST /login 401 3ms
+2026-11-13T12:40:40.480Z [INFO] nginx: GET /api/v2/orders 200 12ms
+2026-11-14T13:47:53.517Z [WARN] nginx: GET /api/v2/orders 200 12ms
+2026-11-15T14:54:06.554Z [WARN] kafka.consumer: GET /api/v2/orders 200 12ms
+2026-11-16T15:01:19.591Z [INFO] KeyboardHook: heap size 512MB, gc pause 18ms
+2026-11-17T16:08:32.628Z [DEBUG] cache: failed to parse header Content-Length
+2026-11-18T17:15:45.665Z [DEBUG] HttpServer: GET /api/v2/orders 200 12ms
+2026-11-19T18:22:58.702Z [DEBUG] db.pool: request completed in 42 ms
+2026-11-20T19:29:11.739Z [WARN] scheduler: GET /api/v2/orders 200 12ms
+2026-11-21T08:36:24.776Z [WARN] cache: listening on port 8080
+2026-11-22T09:43:37.813Z [ERROR] scheduler: connection refused, retrying in 5s
+2026-11-23T10:50:50.850Z [TRACE] worker-3: POST /login 401 3ms
+2026-11-24T11:57:03.887Z [INFO] kafka.consumer: queue depth 1024 exceeds limit 1000
+2026-11-25T12:04:16.924Z [TRACE] cache: queue depth 1024 exceeds limit 1000
+2026-11-26T13:11:29.961Z [ERROR] worker-3: POST /login 401 3ms
+2026-11-27T14:18:42.998Z [TRACE] nginx: GET /api/v2/orders 200 12ms
+2026-11-28T15:25:55.035Z [ERROR] LayoutService: timeout after 30000 ms
+2026-11-01T16:32:08.072Z [ERROR] db.pool: listening on port 8080
+2026-11-02T17:39:21.109Z [TRACE] KeyboardHook: listening on port 8080
+2026-11-03T18:46:34.146Z [WARN] cache: queue depth 1024 exceeds limit 1000
+2026-11-04T19:53:47.183Z [DEBUG] HttpServer: retry 3/5 for task sync-users
+2026-11-05T08:00:00.220Z [TRACE] db.pool: retry 3/5 for task sync-users
+2026-11-06T09:07:13.257Z [INFO] db.pool: listening on port 8080
+2026-11-07T10:14:26.294Z [INFO] kafka.consumer: disk usage at 91%
+2026-11-08T11:21:39.331Z [WARN] nginx: queue depth 1024 exceeds limit 1000
+2026-11-09T12:28:52.368Z [DEBUG] nginx: timeout after 30000 ms
+2026-11-10T13:35:05.405Z [DEBUG] AuthService: retry 3/5 for task sync-users
+2026-11-11T14:42:18.442Z [ERROR] AuthService: hook installed in 1.2 ms
+2026-11-12T15:49:31.479Z [ERROR] KeyboardHook: request completed in 42 ms
+2026-11-13T16:56:44.516Z [DEBUG] LayoutService: retry 3/5 for task sync-users
+2026-11-14T17:03:57.553Z [DEBUG] nginx: hook installed in 1.2 ms
+2026-11-15T18:10:10.590Z [TRACE] worker-3: connection refused, retrying in 5s
+2026-11-16T19:17:23.627Z [ERROR] AuthService: job 77 finished with exit code 0
+2026-11-17T08:24:36.664Z [DEBUG] AuthService: request completed in 42 ms
+2026-11-18T09:31:49.701Z [WARN] scheduler: job 77 finished with exit code 0
+2026-11-19T10:38:02.738Z [DEBUG] AuthService: GET /api/v2/orders 200 12ms
+2026-11-20T11:45:15.775Z [TRACE] cache: hook installed in 1.2 ms
+2026-11-21T12:52:28.812Z [DEBUG] db.pool: user 1834 logged in from 10.0.0.12
+2026-11-22T13:59:41.849Z [WARN] KeyboardHook: retry 3/5 for task sync-users
+2026-11-23T14:06:54.886Z [WARN] worker-3: failed to parse header Content-Length
+2026-11-24T15:13:07.923Z [ERROR] cache: job 77 finished with exit code 0
+2026-11-25T16:20:20.960Z [TRACE] HttpServer: cache miss for key session:9f8a
+2026-11-26T17:27:33.997Z [INFO] LayoutService: hook installed in 1.2 ms
+2026-11-27T18:34:46.034Z [ERROR] worker-3: disk usage at 91%
+2026-11-28T19:41:59.071Z [TRACE] AuthService: request completed in 42 ms
+2026-11-01T08:48:12.108Z [INFO] cache: POST /login 401 3ms
+2026-11-02T09:55:25.145Z [INFO] KeyboardHook: hook installed in 1.2 ms
+2026-11-03T10:02:38.182Z [ERROR] kafka.consumer: job 77 finished with exit code 0
+2026-11-04T11:09:51.219Z [WARN] LayoutService: GET /api/v2/orders 200 12ms
+2026-11-05T12:16:04.256Z [ERROR] nginx: cache miss for key session:9f8a
+2026-11-06T13:23:17.293Z [WARN] LayoutService: request completed in 42 ms
+2026-11-07T14:30:30.330Z [INFO] LayoutService: failed to parse header Content-Length
+2026-11-08T15:37:43.367Z [TRACE] LayoutService: user 1834 logged in from 10.0.0.12
+2026-11-09T16:44:56.404Z [WARN] LayoutService: connection refused, retrying in 5s
+2026-11-10T17:51:09.441Z [TRACE] LayoutService: retry 3/5 for task sync-users
+2026-11-11T18:58:22.478Z [TRACE] scheduler: disk usage at 91%
+2026-11-12T19:05:35.515Z [TRACE] scheduler: retry 3/5 for task sync-users
+2026-11-13T08:12:48.552Z [INFO] worker-3: job 77 finished with exit code 0
+2026-11-14T09:19:01.589Z [ERROR] nginx: request completed in 42 ms
+2026-11-15T10:26:14.626Z [TRACE] scheduler: connection refused, retrying in 5s
+2026-11-16T11:33:27.663Z [ERROR] nginx: queue depth 1024 exceeds limit 1000
+2026-11-17T12:40:40.700Z [TRACE] kafka.consumer: timeout after 30000 ms
+2026-11-18T13:47:53.737Z [TRACE] db.pool: request completed in 42 ms
+2026-11-19T14:54:06.774Z [DEBUG] worker-3: failed to parse header Content-Length
+2026-11-20T15:01:19.811Z [ERROR] KeyboardHook: user 1834 logged in from 10.0.0.12
+2026-11-21T16:08:32.848Z [WARN] kafka.consumer: disk usage at 91%
+2026-11-22T17:15:45.885Z [WARN] scheduler: request completed in 42 ms
+2026-11-23T18:22:58.922Z [INFO] KeyboardHook: disk usage at 91%
+2026-11-24T19:29:11.959Z [TRACE] AuthService: disk usage at 91%
+2026-11-25T08:36:24.996Z [INFO] HttpServer: user 1834 logged in from 10.0.0.12
+2026-11-26T09:43:37.033Z [ERROR] worker-3: user 1834 logged in from 10.0.0.12
+2026-11-27T10:50:50.070Z [DEBUG] cache: user 1834 logged in from 10.0.0.12
+2026-11-28T11:57:03.107Z [TRACE] db.pool: GET /api/v2/orders 200 12ms
+2026-11-01T12:04:16.144Z [ERROR] LayoutService: user 1834 logged in from 10.0.0.12
+2026-11-02T13:11:29.181Z [ERROR] worker-3: retry 3/5 for task sync-users
+2026-11-03T14:18:42.218Z [DEBUG] LayoutService: heap size 512MB, gc pause 18ms
+2026-11-04T15:25:55.255Z [DEBUG] db.pool: cache miss for key session:9f8a
+2026-11-05T16:32:08.292Z [ERROR] AuthService: POST /login 401 3ms
+2026-11-06T17:39:21.329Z [WARN] cache: retry 3/5 for task sync-users
+2026-11-07T18:46:34.366Z [TRACE] kafka.consumer: disk usage at 91%
+2026-11-08T19:53:47.403Z [TRACE] scheduler: hook installed in 1.2 ms
+2026-11-09T08:00:00.440Z [ERROR] LayoutService: request completed in 42 ms
+2026-11-10T09:07:13.477Z [TRACE] AuthService: retry 3/5 for task sync-users
+2026-11-11T10:14:26.514Z [WARN] worker-3: listening on port 8080
+2026-11-12T11:21:39.551Z [WARN] kafka.consumer: heap size 512MB, gc pause 18ms
+2026-11-13T12:28:52.588Z [DEBUG] KeyboardHook: heap size 512MB, gc pause 18ms
+2026-11-14T13:35:05.625Z [DEBUG] KeyboardHook: failed to parse header Content-Length
+2026-11-15T14:42:18.662Z [DEBUG] cache: job 77 finished with exit code 0
+2026-11-16T15:49:31.699Z [DEBUG] kafka.consumer: queue depth 1024 exceeds limit 1000
+2026-11-17T16:56:44.736Z [TRACE] nginx: request completed in 42 ms
+2026-11-18T17:03:57.773Z [DEBUG] cache: disk usage at 91%
+2026-11-19T18:10:10.810Z [WARN] AuthService: retry 3/5 for task sync-users
+2026-11-20T19:17:23.847Z [DEBUG] HttpServer: timeout after 30000 ms
+2026-11-21T08:24:36.884Z [INFO] scheduler: listening on port 8080
+2026-11-22T09:31:49.921Z [INFO] LayoutService: timeout after 30000 ms
+2026-11-23T10:38:02.958Z [INFO] AuthService: connection refused, retrying in 5s
+2026-11-24T11:45:15.995Z [DEBUG] scheduler: POST /login 401 3ms
+2026-11-25T12:52:28.032Z [DEBUG] db.pool: connection refused, retrying in 5s
+2026-11-26T13:59:41.069Z [INFO] LayoutService: disk usage at 91%
+2026-11-27T14:06:54.106Z [WARN] cache: timeout after 30000 ms
+2026-11-28T15:13:07.143Z [TRACE] LayoutService: timeout after 30000 ms
+2026-11-01T16:20:20.180Z [DEBUG] AuthService: user 1834 logged in from 10.0.0.12
+2026-11-02T17:27:33.217Z [INFO] KeyboardHook: retry 3/5 for task sync-users
+2026-11-03T18:34:46.254Z [INFO] AuthService: queue depth 1024 exceeds limit 1000
+2026-11-04T19:41:59.291Z [WARN] AuthService: POST /login 401 3ms
+2026-11-05T08:48:12.328Z [WARN] AuthService: queue depth 1024 exceeds limit 1000
+2026-11-06T09:55:25.365Z [WARN] kafka.consumer: retry 3/5 for task sync-users
+2026-11-07T10:02:38.402Z [WARN] KeyboardHook: request completed in 42 ms
+2026-11-08T11:09:51.439Z [ERROR] KeyboardHook: job 77 finished with exit code 0
+2026-11-09T12:16:04.476Z [TRACE] worker-3: disk usage at 91%
+2026-11-10T13:23:17.513Z [DEBUG] cache: request completed in 42 ms
+2026-11-11T14:30:30.550Z [WARN] cache: GET /api/v2/orders 200 12ms
+2026-11-12T15:37:43.587Z [INFO] KeyboardHook: queue depth 1024 exceeds limit 1000
+2026-11-13T16:44:56.624Z [WARN] LayoutService: retry 3/5 for task sync-users
+2026-11-14T17:51:09.661Z [INFO] cache: job 77 finished with exit code 0
+2026-11-15T18:58:22.698Z [TRACE] scheduler: listening on port 8080
+2026-11-16T19:05:35.735Z [INFO] cache: user 1834 logged in from 10.0.0.12
+2026-11-17T08:12:48.772Z [ERROR] nginx: connection refused, retrying in 5s
+2026-11-18T09:19:01.809Z [INFO] HttpServer: cache miss for key session:9f8a
+2026-11-19T10:26:14.846Z [TRACE] worker-3: queue depth 1024 exceeds limit 1000
+2026-11-20T11:33:27.883Z [DEBUG] kafka.consumer: request completed in 42 ms
+2026-11-21T12:40:40.920Z [ERROR] cache: disk usage at 91%
+2026-11-22T13:47:53.957Z [TRACE] HttpServer: request completed in 42 ms
+2026-11-23T14:54:06.994Z [ERROR] scheduler: queue depth 1024 exceeds limit 1000
+2026-11-24T15:01:19.031Z [TRACE] LayoutService: queue depth 1024 exceeds limit 1000
+2026-11-25T16:08:32.068Z [TRACE] HttpServer: retry 3/5 for task sync-users
+2026-11-26T17:15:45.105Z [WARN] LayoutService: timeout after 30000 ms
+2026-11-27T18:22:58.142Z [DEBUG] AuthService: listening on port 8080
+2026-11-28T19:29:11.179Z [TRACE] nginx: hook installed in 1.2 ms
+2026-11-01T08:36:24.216Z [TRACE] scheduler: user 1834 logged in from 10.0.0.12
+2026-11-02T09:43:37.253Z [WARN] LayoutService: listening on port 8080
+2026-11-03T10:50:50.290Z [DEBUG] cache: hook installed in 1.2 ms
+2026-11-04T11:57:03.327Z [ERROR] scheduler: heap size 512MB, gc pause 18ms
+2026-11-05T12:04:16.364Z [INFO] kafka.consumer: connection refused, retrying in 5s
+2026-11-06T13:11:29.401Z [WARN] db.pool: connection refused, retrying in 5s
+2026-11-07T14:18:42.438Z [DEBUG] HttpServer: queue depth 1024 exceeds limit 1000
+2026-11-08T15:25:55.475Z [ERROR] cache: timeout after 30000 ms
+2026-11-09T16:32:08.512Z [INFO] kafka.consumer: timeout after 30000 ms
+2026-11-10T17:39:21.549Z [WARN] HttpServer: GET /api/v2/orders 200 12ms
+2026-11-11T18:46:34.586Z [INFO] scheduler: POST /login 401 3ms
+2026-11-12T19:53:47.623Z [INFO] scheduler: retry 3/5 for task sync-users
+2026-11-13T08:00:00.660Z [WARN] db.pool: hook installed in 1.2 ms
+2026-11-14T09:07:13.697Z [WARN] LayoutService: failed to parse header Content-Length
+2026-11-15T10:14:26.734Z [DEBUG] nginx: queue depth 1024 exceeds limit 1000
+2026-11-16T11:21:39.771Z [WARN] worker-3: POST /login 401 3ms
+2026-11-17T12:28:52.808Z [INFO] LayoutService: GET /api/v2/orders 200 12ms
+2026-11-18T13:35:05.845Z [ERROR] HttpServer: disk usage at 91%
+2026-11-19T14:42:18.882Z [ERROR] worker-3: request completed in 42 ms
+2026-11-20T15:49:31.919Z [WARN] kafka.consumer: request completed in 42 ms
+2026-11-21T16:56:44.956Z [TRACE] cache: job 77 finished with exit code 0
+2026-11-22T17:03:57.993Z [ERROR] AuthService: timeout after 30000 ms
+2026-11-23T18:10:10.030Z [TRACE] HttpServer: heap size 512MB, gc pause 18ms
+2026-11-24T19:17:23.067Z [WARN] KeyboardHook: heap size 512MB, gc pause 18ms
+2026-11-25T08:24:36.104Z [ERROR] worker-3: GET /api/v2/orders 200 12ms
+2026-11-26T09:31:49.141Z [INFO] worker-3: request completed in 42 ms
+2026-11-27T10:38:02.178Z [INFO] db.pool: request completed in 42 ms
+2026-11-28T11:45:15.215Z [ERROR] scheduler: job 77 finished with exit code 0
+2026-11-01T12:52:28.252Z [TRACE] cache: failed to parse header Content-Length
+2026-11-02T13:59:41.289Z [DEBUG] kafka.consumer: GET /api/v2/orders 200 12ms
+2026-11-03T14:06:54.326Z [TRACE] cache: disk usage at 91%
+2026-11-04T15:13:07.363Z [TRACE] db.pool: queue depth 1024 exceeds limit 1000
+2026-11-05T16:20:20.400Z [ERROR] nginx: POST /login 401 3ms
+2026-11-06T17:27:33.437Z [INFO] db.pool: retry 3/5 for task sync-users
+2026-11-07T18:34:46.474Z [WARN] HttpServer: listening on port 8080
+2026-11-08T19:41:59.511Z [TRACE] worker-3: failed to parse header Content-Length
+2026-11-09T08:48:12.548Z [WARN] scheduler: disk usage at 91%
+2026-11-10T09:55:25.585Z [WARN] db.pool: request completed in 42 ms
+2026-11-11T10:02:38.622Z [INFO] AuthService: failed to parse header Content-Length
+2026-11-12T11:09:51.659Z [DEBUG] LayoutService: disk usage at 91%
+2026-11-13T12:16:04.696Z [INFO] worker-3: user 1834 logged in from 10.0.0.12
+2026-11-14T13:23:17.733Z [TRACE] db.pool: failed to parse header Content-Length
+2026-11-15T14:30:30.770Z [WARN] KeyboardHook: failed to parse header Content-Length
+2026-11-16T15:37:43.807Z [DEBUG] kafka.consumer: user 1834 logged in from 10.0.0.12
+2026-11-17T16:44:56.844Z [INFO] LayoutService: user 1834 logged in from 10.0.0.12
+2026-11-18T17:51:09.881Z [WARN] nginx: connection refused, retrying in 5s
+2026-11-19T18:58:22.918Z [TRACE] worker-3: job 77 finished with exit code 0
+2026-11-20T19:05:35.955Z [INFO] AuthService: heap size 512MB, gc pause 18ms
+2026-11-21T08:12:48.992Z [TRACE] LayoutService: request completed in 42 ms
+2026-11-22T09:19:01.029Z [INFO] KeyboardHook: connection refused, retrying in 5s
+2026-11-23T10:26:14.066Z [TRACE] cache: listening on port 8080
+2026-11-24T11:33:27.103Z [INFO] KeyboardHook: request completed in 42 ms
+2026-11-25T12:40:40.140Z [WARN] scheduler: failed to parse header Content-Length
+2026-11-26T13:47:53.177Z [DEBUG] HttpServer: failed to parse header Content-Length
+2026-11-27T14:54:06.214Z [DEBUG] kafka.consumer: hook installed in 1.2 ms
+2026-11-28T15:01:19.251Z [TRACE] HttpServer: failed to parse header Content-Length
+2026-11-01T16:08:32.288Z [TRACE] worker-3: hook installed in 1.2 ms
+2026-11-02T17:15:45.325Z [WARN] db.pool: user 1834 logged in from 10.0.0.12
+2026-11-03T18:22:58.362Z [INFO] KeyboardHook: user 1834 logged in from 10.0.0.12
+2026-11-04T19:29:11.399Z [WARN] db.pool: POST /login 401 3ms
+2026-11-05T08:36:24.436Z [WARN] HttpServer: connection refused, retrying in 5s
+2026-11-06T09:43:37.473Z [WARN] HttpServer: retry 3/5 for task sync-users
+2026-11-07T10:50:50.510Z [ERROR] KeyboardHook: disk usage at 91%
+2026-11-08T11:57:03.547Z [TRACE] KeyboardHook: hook installed in 1.2 ms
+2026-11-09T12:04:16.584Z [INFO] scheduler: user 1834 logged in from 10.0.0.12
+2026-11-10T13:11:29.621Z [WARN] kafka.consumer: connection refused, retrying in 5s
+2026-11-11T14:18:42.658Z [INFO] scheduler: timeout after 30000 ms
+2026-11-12T15:25:55.695Z [ERROR] AuthService: request completed in 42 ms
+2026-11-13T16:32:08.732Z [INFO] cache: disk usage at 91%
+2026-11-14T17:39:21.769Z [INFO] db.pool: timeout after 30000 ms
+2026-11-15T18:46:34.806Z [INFO] AuthService: POST /login 401 3ms
+2026-11-16T19:53:47.843Z [TRACE] db.pool: hook installed in 1.2 ms
+2026-11-17T08:00:00.880Z [INFO] LayoutService: cache miss for key session:9f8a
+2026-11-18T09:07:13.917Z [TRACE] LayoutService: job 77 finished with exit code 0
+2026-11-19T10:14:26.954Z [DEBUG] worker-3: retry 3/5 for task sync-users
+2026-11-20T11:21:39.991Z [WARN] db.pool: cache miss for key session:9f8a
+2026-11-21T12:28:52.028Z [ERROR] scheduler: disk usage at 91%
+2026-11-22T13:35:05.065Z [DEBUG] db.pool: GET /api/v2/orders 200 12ms
+2026-11-23T14:42:18.102Z [WARN] nginx: user 1834 logged in from 10.0.0.12
+2026-11-24T15:49:31.139Z [ERROR] nginx: failed to parse header Content-Length
+2026-11-25T16:56:44.176Z [ERROR] HttpServer: failed to parse header Content-Length
+2026-11-26T17:03:57.213Z [DEBUG] worker-3: connection refused, retrying in 5s
+2026-11-27T18:10:10.250Z [TRACE] KeyboardHook: POST /login 401 3ms
+2026-11-28T19:17:23.287Z [TRACE] AuthService: failed to parse header Content-Length
+2026-11-01T08:24:36.324Z [DEBUG] db.pool: failed to parse header Content-Length
+2026-11-02T09:31:49.361Z [TRACE] KeyboardHook: connection refused, retrying in 5s
+2026-11-03T10:38:02.398Z [WARN] worker-3: GET /api/v2/orders 200 12ms
+2026-11-04T11:45:15.435Z [WARN] kafka.consumer: user 1834 logged in from 10.0.0.12
+2026-11-05T12:52:28.472Z [TRACE] kafka.consumer: GET /api/v2/orders 200 12ms
+2026-11-06T13:59:41.509Z [DEBUG] nginx: user 1834 logged in from 10.0.0.12
+2026-11-07T14:06:54.546Z [INFO] nginx: disk usage at 91%
+2026-11-08T15:13:07.583Z [ERROR] nginx: job 77 finished with exit code 0

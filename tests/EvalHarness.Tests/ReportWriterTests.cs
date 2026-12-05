@@ -18,6 +18,7 @@ public sealed class ReportWriterTests
         JsonElement en = root.GetProperty("clean")[0];
         Assert.Equal((5, 1, 2000.0), (en.GetProperty("words").GetInt32(), en.GetProperty("falsePositives").GetInt32(), en.GetProperty("falsePositivesPer10k").GetDouble()));
         Assert.Equal(0.0, en.GetProperty("capitalisedFalsePositivesPer10k").GetDouble());
+        Assert.Equal((1, 0), (en.GetProperty("skipped").GetInt32(), en.GetProperty("switched").GetInt32()));
         JsonElement enUk = root.GetProperty("broken").EnumerateArray().Single(direction => direction.GetProperty("from").GetString() == "en" && direction.GetProperty("to").GetString() == "uk");
         Assert.Equal(1, enUk.GetProperty("wrong").GetInt32());
         Assert.Equal(3333.3333, enUk.GetProperty("wrongPer10k").GetDouble());
@@ -38,7 +39,7 @@ public sealed class ReportWriterTests
     {
         string md = ReportWriter.Markdown(Report());
 
-        Assert.Contains("| en | 1 | 5 | 1 | 1 | 2000 | 1 | 0 | 0 |", md, StringComparison.Ordinal);
+        Assert.Contains("| en | 1 | 5 | 1 | 0 | 1 | 2000 | 1 | 0 | 0 |", md, StringComparison.Ordinal);
         Assert.Contains("| en→uk | 3 | 3 | 2 | 66.6667 | 3 | 2 | 66.6667 | 1 | 3333.3333 | – (0/0) | – (0/0) | 0 |", md, StringComparison.Ordinal);
         Assert.Contains("| en→ru | 0 | 0 | 1 | 0 | 0 | 0 |", md, StringComparison.Ordinal); // not correctable: ShortWord 1
         Assert.Contains("| `x/y` | r.tsv:7 | text \"a\" | text \"b\\|c\" |", md, StringComparison.Ordinal);

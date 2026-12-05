@@ -43,8 +43,14 @@ internal sealed class CleanMetrics(string language)
     /// <summary>The tokens typed.</summary>
     internal int Words { get; set; }
 
-    /// <summary>The tokens left out: a character of theirs cannot be typed in the language's layout.</summary>
+    /// <summary>The tokens left out: a character of theirs cannot be typed in any installed layout.</summary>
     internal int Skipped { get; set; }
+
+    /// <summary>
+    /// The tokens typed in another installed layout, after the user's own switch, since the language's layout cannot type
+    /// them (ticket 051: mixed-language text); they count among <see cref="Words"/>.
+    /// </summary>
+    internal int Switched { get; set; }
 
     /// <summary>The tokens the engine changed.</summary>
     internal int FalsePositives { get; set; }

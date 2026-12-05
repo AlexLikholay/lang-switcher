@@ -9,7 +9,9 @@ namespace EvalHarness;
 /// <summary>
 /// The command line (ticket 050):
 /// <c>eval run --corpus &lt;dir&gt; --packs &lt;dir&gt; --thresholds &lt;file&gt; --split calibration|gate --out &lt;dir&gt;
-/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;]</c>. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;]</c>; and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
+/// <c>check --manifests &lt;dir&gt;</c>, <c>fetch --manifests &lt;dir&gt; --out &lt;dir&gt; [--cache &lt;dir&gt;] [--offline]</c>,
+/// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
 /// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
 /// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
 /// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error. No metric fails a run yet: the
@@ -18,7 +20,12 @@ namespace EvalHarness;
 internal static class Cli
 {
     internal const string Usage =
-        "Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--golden <file>] [--regression <dir>]";
+        """
+        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--golden <file>] [--regression <dir>]
+               eval check --manifests <dir>
+               eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
+               eval stats --corpus <dir> --out <file.md>
+        """;
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
 
@@ -28,9 +35,22 @@ internal static class Cli
     /// <param name="args">The arguments.</param>
     /// <param name="output">Where progress goes.</param>
     /// <param name="error">Where errors go.</param>
+    /// <param name="handler">The HTTP handler of <c>fetch</c>'s downloads; a new one when null.</param>
     /// <returns>The exit code.</returns>
-    internal static int Run(IReadOnlyList<string> args, TextWriter output, TextWriter error)
+    internal static int Run(IReadOnlyList<string> args, TextWriter output, TextWriter error, HttpMessageHandler? handler = null)
     {
+        switch (args.Count > 0 ? args[0] : null)
+        {
+            case "check":
+                return Options(args, ["--manifests"], []) is { } check ? CorpusCommands.Check(check["--manifests"]!, output, error) : UsageError(error);
+            case "fetch":
+                return Options(args, ["--manifests", "--out"], ["--cache"], ["--offline"]) is { } fetch
+                    ? CorpusCommands.Fetch(fetch["--manifests"]!, fetch["--out"]!, fetch.GetValueOrDefault("--cache") ?? CorpusCommands.DefaultCache, fetch.ContainsKey("--offline"), handler, output, error)
+                    : UsageError(error);
+            case "stats":
+                return Options(args, ["--corpus", "--out"], []) is { } stats ? CorpusCommands.Stats(stats["--corpus"]!, stats["--out"]!, output, error) : UsageError(error);
+        }
+
         if (Parse(args) is not { } options)
         {
             error.WriteLine(Usage);
@@ -106,6 +126,42 @@ internal static class Cli
         }
 
         return _required.All(options.ContainsKey) && options["--split"] is "calibration" or "gate" ? options : null;
+    }
+
+    /// <summary>
+    /// The options of a corpus command: each required one and each optional one given once with a value, each flag given
+    /// once without; <see langword="null"/> for a usage error.
+    /// </summary>
+    private static Dictionary<string, string?>? Options(IReadOnlyList<string> args, string[] required, string[] optional, string[]? flags = null)
+    {
+        flags ??= [];
+        var options = new Dictionary<string, string?>(StringComparer.Ordinal);
+        for (int i = 1; i < args.Count; i++)
+        {
+            if (flags.Contains(args[i]))
+            {
+                if (!options.TryAdd(args[i], null))
+                {
+                    return null;
+                }
+            }
+            else if ((required.Contains(args[i]) || optional.Contains(args[i])) && i + 1 < args.Count && options.TryAdd(args[i], args[i + 1]))
+            {
+                i++;
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        return required.All(options.ContainsKey) ? options : null;
+    }
+
+    private static int UsageError(TextWriter error)
+    {
+        error.WriteLine(Usage);
+        return 2;
     }
 
     private static string Sha256(string file)
