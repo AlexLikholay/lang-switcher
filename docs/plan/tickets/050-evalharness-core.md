@@ -71,5 +71,6 @@ Unit tests of metric computation and correctable-token classification; fixture-c
   - `forbidden/ghbdsn-session-start`, `forbidden/ghbdsn-history-expired`, `forbidden/ghbdsn-other-focus`: for the same reason there is no ru/uk ambiguity: `привіт` is converted instead of `NoAction(Ambiguous)`.
   - `forbidden/oeg-rare-word`: `щуп` scores higher in the real pack than the fixture's class 1: `oeg` becomes `щуп` (`Applied`, expected `InsufficientEvidence`).
   - `pair/ds-with-ukrainian-vi`: same text `ds␣буду␣`, but the layout stays US (`00000409`) where the fixture switched to Russian.
+- **CI:** [run 47506579674](https://github.com/AlexLikholay/lang-switcher/actions/runs/47506579674) (push) on `65eccfd`: both jobs green (Linux 4.7 min, Windows 3.3 min); on `ubuntu-latest` 2315 tests in 8 projects, on `windows-latest` 2750 in 11, none failed or skipped.
 - **Open for later tickets:** 051 (corpus format and normalisation of characters the layouts cannot type; notes there), 052 (other threshold sets need runs with another focus or profile; the class-0 uk words; the character-model weight choice of 042/045, which needs corpora), 053 (timing numbers above), 054 (the JSON fields to gate; exit 0 whatever the metrics).
 
