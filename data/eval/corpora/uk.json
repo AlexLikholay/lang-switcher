@@ -407,17 +407,6 @@
       "nonCommercial": false,
       "noDerivatives": false,
       "maxWords": 150000
-    },
-    {
-      "name": "UD Ukrainian-IU",
-      "adapter": "conllu",
-      "version": "UD r2.19",
-      "url": "https://raw.githubusercontent.com/UniversalDependencies/UD_Ukrainian-IU/r2.19/uk_iu-ud-test.conllu",
-      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
-      "license": "CC-BY-NC-SA-4.0",
-      "attribution": "UD_Ukrainian-IU, CC BY-NC-SA 4.0 (deliberately added to show that the licence policy refuses it; reverted).",
-      "nonCommercial": false,
-      "noDerivatives": false
     }
   ]
 }
