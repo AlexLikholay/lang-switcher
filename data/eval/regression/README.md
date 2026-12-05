@@ -5,5 +5,9 @@ there. One `*.tsv` file per topic, in the format of the golden suite (`tests/gol
 the report, never copied from user text, and decide on the real packs.
 
 EvalHarness runs every file of this directory on the real packs (`eval run … --regression data/eval/regression`) and
-lists each case that ends otherwise than it expects in its report. The set is empty so far; ticket 051 adds the
-forbidden cases of the authored evaluation sets.
+lists each case that ends otherwise than it expects in its report.
+
+- `authored.tsv` (ticket 051): the forbidden cases of the authored evaluation sets (`data/eval/authored/`): code, logs,
+  URLs, e-mails and paths the token filter blocks, abbreviations in ALL CAPS, names, words typed after the user's own
+  switch in mixed-language chat, and words shared by Russian and Ukrainian. Each expectation follows from the rules of
+  ARCHITECTURE §5.4 and the word's presence in its language's dictionary, not from a run.

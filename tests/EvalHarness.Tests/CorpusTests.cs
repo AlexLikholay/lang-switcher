@@ -12,6 +12,25 @@ public sealed class CorpusTests : IDisposable
         Assert.Equal(split, Corpus.SplitOf(text));
 
     [Fact]
+    public void Split_IsDeterministic_TheSameLineInTheSameSplit_WhateverItsFileOrNeighbours()
+    {
+        string[] lines = [.. Enumerable.Range(0, 64).Select(i => $"Документ номер {i}.")];
+        Write("uk/a.txt", string.Join('\n', lines));
+        Write("en/z.txt", string.Join('\n', lines.Reverse()) + "\nextra line\n");
+
+        Dictionary<string, CorpusSplit> uk = Assignment("uk");
+        Dictionary<string, CorpusSplit> again = Assignment("uk");
+        Dictionary<string, CorpusSplit> en = Assignment("en");
+
+        Assert.Equal(64, uk.Count);
+        Assert.Equal(uk, again);
+        Assert.All(lines, line => Assert.Equal(uk[line], en[line]));
+        Assert.All(lines, line => Assert.Equal(Corpus.SplitOf(line), uk[line]));
+        Assert.Contains(CorpusSplit.Calibration, uk.Values);
+        Assert.Contains(CorpusSplit.Gate, uk.Values);
+    }
+
+    [Fact]
     public void Tokens_AreTheRunsWithoutWhiteSpace()
     {
         Assert.Equal(["привет,", "мир", "ok"], Corpus.Tokens("  привет,  мир\tok "));
@@ -39,6 +58,11 @@ public sealed class CorpusTests : IDisposable
         Assert.Throws<DirectoryNotFoundException>(() => Corpus.Read(Path.Combine(_directory, "missing"), CorpusSplit.Gate));
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
+
+    private Dictionary<string, CorpusSplit> Assignment(string language) =>
+        new[] { CorpusSplit.Calibration, CorpusSplit.Gate }
+            .SelectMany(split => Corpus.Read(_directory, split).Where(document => document.Language == language).Select(document => (document.Text, split)))
+            .ToDictionary(pair => pair.Text, pair => pair.split, StringComparer.Ordinal);
 
     private void Write(string path, string text)
     {

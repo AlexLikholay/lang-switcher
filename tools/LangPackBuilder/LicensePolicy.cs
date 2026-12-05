@@ -5,7 +5,7 @@ namespace LangPackBuilder;
 /// id, carries no NC or ND terms, and with both its NC and ND flags declared false. "Known" means listed here: a licence
 /// that is not is refused, so adding one is a reviewed change to this table.
 /// </summary>
-internal static class LicensePolicy
+public static class LicensePolicy
 {
     [Flags]
     private enum Terms
@@ -29,6 +29,10 @@ internal static class LicensePolicy
         // copy, modify, distribute and sell ... for any purpose ... without fee", notice kept), public-domain sources, and
         // the Ispell affix file under its BSD licence (README_en_US.txt).
         ["LicenseRef-SCOWL"] = Terms.None,
+
+        // Tatoeba's sentences (ticket 051, an evaluation corpus): Creative Commons Attribution 2.0 France, which the SPDX
+        // list has no id for; attribution only, no NC or ND terms (https://creativecommons.org/licenses/by/2.0/fr/).
+        ["LicenseRef-CC-BY-2.0-FR"] = Terms.None,
 
         ["0BSD"] = Terms.None,
         ["Apache-2.0"] = Terms.None,

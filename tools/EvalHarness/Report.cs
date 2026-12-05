@@ -59,6 +59,7 @@ internal static class ReportWriter
                 json.WriteNumber("documents", clean.Documents);
                 json.WriteNumber("words", clean.Words);
                 json.WriteNumber("skipped", clean.Skipped);
+                json.WriteNumber("switched", clean.Switched);
                 json.WriteNumber("falsePositives", clean.FalsePositives);
                 Rate(json, "falsePositivesPer10k", PerTenThousand(clean.FalsePositives, clean.Words));
                 json.WriteNumber("capitalisedWords", clean.CapitalisedWords);
@@ -120,15 +121,15 @@ internal static class ReportWriter
         Line(md);
         Line(md, $"Split: {Name(report.Inputs.Split)}. Thresholds: `{report.Inputs.ThresholdsSha256}`. Packs: {string.Join(", ", report.Inputs.Packs.Select(pack => $"{pack.Language} `{pack.Sha256}`"))}.");
         Line(md);
-        Line(md, "Every document is typed into a field of its own from session start (verified path, `normal` profile), once in its own layout (clean) and once with its layout's keys in each other installed layout (broken); the layout is never switched. Rates per 10,000 words; recall over correctable tokens (ADR-0023), raw recall over broken tokens.");
+        Line(md, "Every document is typed into a field of its own from session start (verified path, `normal` profile), once in its own layout (clean) and once with its layout's keys in each other installed layout (broken); the engine's switches are refused. In clean text a token its layout cannot type is typed in another installed layout after the user's own switch (Switched); one no installed layout types is skipped. Rates per 10,000 words; recall over correctable tokens (ADR-0023), raw recall over broken tokens.");
         Line(md);
         Line(md, "## Clean text");
         Line(md);
-        Line(md, "| Language | Documents | Words | Skipped | False positives | FP / 10k | Capitalised words | Capitalised FP | Capitalised FP / 10k |");
-        Line(md, "|---|---|---|---|---|---|---|---|---|");
+        Line(md, "| Language | Documents | Words | Skipped | Switched | False positives | FP / 10k | Capitalised words | Capitalised FP | Capitalised FP / 10k |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|");
         foreach (CleanMetrics clean in report.Corpus.Clean)
         {
-            Line(md, $"| {clean.Language} | {N(clean.Documents)} | {N(clean.Words)} | {N(clean.Skipped)} | {N(clean.FalsePositives)} | {R(PerTenThousand(clean.FalsePositives, clean.Words))} | {N(clean.CapitalisedWords)} | {N(clean.CapitalisedFalsePositives)} | {R(PerTenThousand(clean.CapitalisedFalsePositives, clean.CapitalisedWords))} |");
+            Line(md, $"| {clean.Language} | {N(clean.Documents)} | {N(clean.Words)} | {N(clean.Skipped)} | {N(clean.Switched)} | {N(clean.FalsePositives)} | {R(PerTenThousand(clean.FalsePositives, clean.Words))} | {N(clean.CapitalisedWords)} | {N(clean.CapitalisedFalsePositives)} | {R(PerTenThousand(clean.CapitalisedFalsePositives, clean.CapitalisedWords))} |");
         }
 
         Line(md);

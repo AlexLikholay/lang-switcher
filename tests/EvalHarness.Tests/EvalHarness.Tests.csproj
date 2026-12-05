@@ -22,4 +22,12 @@
     <None Include="Fixtures\**\*.txt;Fixtures\**\*.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Ticket 051: the committed corpus manifests, their ledger, the authored sets and the regression set. -->
+  <ItemGroup>
+    <None Include="..\..\data\eval\corpora\*.json" LinkBase="corpora" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\docs\eval\CORPORA.md" Link="CORPORA.md" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\eval\authored\**\*.txt" LinkBase="authored" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\eval\regression\*.tsv" LinkBase="regression" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

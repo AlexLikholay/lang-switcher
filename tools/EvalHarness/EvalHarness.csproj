@@ -9,6 +9,8 @@
     <ProjectReference Include="..\..\src\LangSwitcher.Core\LangSwitcher.Core.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.LanguagePacks\LangSwitcher.LanguagePacks.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
+    <!-- Ticket 051: the corpus manifests pass the packs' licence policy and are downloaded through its source cache. -->
+    <ProjectReference Include="..\..\tools\LangPackBuilder\LangPackBuilder.csproj" />
   </ItemGroup>
 
   <!-- Ticket 050: the golden runner and its test support, shared with Core.Tests (tests/Shared/Golden), run the golden

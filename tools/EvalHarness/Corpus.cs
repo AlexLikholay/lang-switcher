@@ -30,21 +30,29 @@ internal static class Corpus
     /// <param name="split">The split to read.</param>
     /// <returns>The documents.</returns>
     /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
-    internal static IReadOnlyList<CorpusDocument> Read(string directory, CorpusSplit split)
+    internal static IReadOnlyList<CorpusDocument> Read(string directory, CorpusSplit split) =>
+        [.. ReadFiles(directory, split).Select(document => document.Document)];
+
+    /// <summary>Reads the documents of one split with the name of the file each is in (ticket 051: the stats report).</summary>
+    /// <param name="directory">The corpus directory.</param>
+    /// <param name="split">The split to read.</param>
+    /// <returns>The documents and their files, by language (ordinal), file name (ordinal) and line.</returns>
+    /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
+    internal static IReadOnlyList<(string Language, string File, CorpusDocument Document)> ReadFiles(string directory, CorpusSplit split)
     {
         if (!Directory.Exists(directory))
         {
             throw new DirectoryNotFoundException($"The corpus directory {directory} does not exist.");
         }
 
-        List<CorpusDocument> documents = [];
+        List<(string Language, string File, CorpusDocument Document)> documents = [];
         foreach (string language in Directory.GetDirectories(directory).Order(StringComparer.Ordinal))
         {
             foreach (string file in Directory.GetFiles(language, "*.txt").Order(StringComparer.Ordinal))
             {
                 documents.AddRange(File.ReadLines(file, Encoding.UTF8)
                     .Where(line => line.Length > 0 && SplitOf(line) == split)
-                    .Select(line => new CorpusDocument(Path.GetFileName(language), line)));
+                    .Select(line => (Path.GetFileName(language), Path.GetFileName(file), new CorpusDocument(Path.GetFileName(language), line))));
             }
         }
 

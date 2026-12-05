@@ -123,7 +123,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [045](tickets/045-source-adapters.md) | Source adapters + frequency join | M3 | cloud | M | 043, 044 | Done |
 | [046](tickets/046-build-packs.md) | Build en/ru/uk packs in CI | M3 | cloud | M | 003, 041, 042, 045 | Done |
 | [050](tickets/050-evalharness-core.md) | EvalHarness core | M4 | cloud | M | 020, 032, 046 | Done |
-| [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | Todo |
+| [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | In progress |
 | [052](tickets/052-calibration.md) | Threshold calibration | M4 | cloud | M | 024, 050, 051 | Todo |
 | [053](tickets/053-perf-baseline.md) | Performance benchmarks + baseline | M4 | cloud | S | 050 | Todo |
 | [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053 | Todo |
@@ -226,7 +226,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 |---|---|---|
 | H1 | Install the .NET 10 SDK on the dev machine (`winget install Microsoft.DotNet.SDK.10`) | 001 |
 | H2 | Push `master` to GitHub; keep Actions enabled | 003 |
-| H3 | Cloud environment for `[cloud]` sessions: a setup script that installs the .NET 10 SDK; network access to NuGet and to the data-source hosts pinned in `data/sources/` and the corpus scripts (hosts are listed by 043 and 051) | 002 (SDK); 046, 051 (data hosts) |
+| H3 | Cloud environment for `[cloud]` sessions: a setup script that installs the .NET 10 SDK; network access to NuGet and to the data-source hosts pinned in `data/sources/` and `data/eval/corpora/` (hosts listed in `data/sources/README.md` and `docs/eval/CORPORA.md`) | 002 (SDK); 046, 051 (data hosts) |
 | H4 | Keyboard layouts on the dev machine: English (US), Russian, Ukrainian; Ukrainian (Enhanced) and Russian (Typewriter) optional | 010, 015 |
 | H5 | Legal check of the Lebedev dictionary licence wording (ARCHITECTURE §16) | shipping the ru pack (104) |
 | H6 | Optional: ask the dict_uk authors about VESUM | never blocking |

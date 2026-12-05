@@ -23,18 +23,37 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 
+The evaluation corpora (ticket 051; sources, licences, normalisation and stats in `docs/eval/CORPORA.md`):
+
+```
+dotnet run --project tools/EvalHarness -c Release -- check --manifests data/eval/corpora
+dotnet run --project tools/EvalHarness -c Release -- fetch --manifests data/eval/corpora --out eval/corpora [--cache data/downloads] [--offline]
+dotnet run --project tools/EvalHarness -c Release -- stats --corpus eval/corpora --out artifacts/eval/corpus-stats.md
+```
+
+- `check`: every corpus manifest of the directory passes the packs' licence policy and names a known adapter (a CI step).
+- `fetch`: downloads every source through the source cache (pinned SHA-256, HTTPS only; `--offline` reads the cache
+  only) and writes `<out>/<language>/<source>.txt`, normalised, deduplicated and sampled; nothing is written unless every
+  source could be had.
+- `stats`: documents, words and clean words per language, file and split, and whether each language has 300,000 clean
+  words with both splits non-empty (ADR-0023).
+- The authored sets are a corpus of their own: `run --corpus data/eval/authored …`.
+
 Exit codes: 0 done, 1 the inputs cannot be used (a missing directory, a rejected pack, an invalid thresholds file),
 2 a usage error. No metric fails a run yet (ticket 054).
 
 ## What a run does
 
 - Each token (a run of characters that are no white space) is typed with its language's layout's keys
-  (`KeystrokeScript.Type`), each followed by a Space; a token with a character that layout cannot type is skipped and
-  counted. The focus is a text field with no password field, whose text can be read (the verified path), of an
+  (`KeystrokeScript.Type`), each followed by a Space. In clean mode a token that layout cannot type is typed with the keys
+  of the first other installed layout that types it, after the user's own switch (`KeystrokeScript.SwitchLayout`;
+  ticket 051: mixed-language text), and counted as *switched*; the broken modes leave it out. A token no installed layout
+  types is skipped and counted. The focus is a text field with no password field, whose text can be read (the verified path), of an
   application with the default profile (`normal`): the decisions use `normal.verified`, the set the CI gate gates.
 - Every document is typed once per installed layout: in its own (clean) and in each other (broken, direction
   `<that layout's language>→<the document's>`). The fake layout service refuses the engine's switches, so every token of
-  the document is typed in the mode's layout, while the context history builds as in use.
+  the document is typed in the mode's layout (but for the user's own switches in clean mode), while the context history
+  builds as in use.
 - Clean: every token the engine changed is a false positive. Broken: a token whose keys type other text in the layout
   typed in is *broken*; it is *corrected* when the surface shows its own text again, *wrong* when it shows a third text.
   Each broken token is classified (`CorrectableClassifier`): correctable, or the first hard rule of the policy that rules
