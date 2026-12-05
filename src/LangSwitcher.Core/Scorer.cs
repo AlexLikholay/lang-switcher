@@ -32,16 +32,21 @@ internal sealed class Scorer(ScoringWeights weights, IUserStore userData)
     /// <param name="charModel">The language's character model.</param>
     /// <param name="prior">The language's context prior, from 0 to 1.</param>
     /// <returns>The score: the higher, the likelier the word is what was meant; not a number for a word without one.</returns>
-    internal double Score(string word, string language, ILexicon lexicon, ICharModel charModel, double prior)
+    internal double Score(string word, string language, ILexicon lexicon, ICharModel charModel, double prior) =>
+        Terms(word, language, lexicon, charModel).ScoreWith(weights, prior);
+
+    /// <summary>The terms of a word's score that do not depend on its context (ticket 052).</summary>
+    /// <param name="word">The word: a core rendered in a layout of <paramref name="language"/>.</param>
+    /// <param name="language">The word's language.</param>
+    /// <param name="lexicon">The language's lexicon.</param>
+    /// <param name="charModel">The language's character model.</param>
+    /// <returns>Its frequency class, log-probability per symbol (not a number outside the model's contract) and user-lexicon membership.</returns>
+    internal ScoreTerms Terms(string word, string language, ILexicon lexicon, ICharModel charModel)
     {
         byte frequencyClass = lexicon.TryGetFrequency(word, out byte found) ? found : (byte)0;
         double logProb = charModel.LogProb(word);
         double logProbPerSymbol = double.IsFinite(logProb) && logProb <= 0 ? logProb / (CharactersOf(word) + 1) : double.NaN;
-        double userLexiconBoost = userData.ContainsWord(language, word) ? 1 : 0;
-        return (weights.LexiconFrequency * frequencyClass)
-            + (weights.CharModel * logProbPerSymbol)
-            + (weights.ContextPrior * prior)
-            + (weights.UserLexicon * userLexiconBoost);
+        return new ScoreTerms(frequencyClass, logProbPerSymbol, userData.ContainsWord(language, word));
     }
 
     /// <summary>The characters of a word, counted as the length rule counts them (Unicode scalars).</summary>

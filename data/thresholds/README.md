@@ -1,6 +1,6 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora and commits them here; until then the file holds conservative initial values (below).
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes format 2: format 1 with the provenance of the values.
 
 ## Format (version 1)
 
@@ -36,9 +36,28 @@ The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.
 - The text candidates score as the best of their layouts, the as-typed text as the best of its readings in the current language: its own core and each eligible candidate's core keys rendered there (ticket 024).
 - Files are UTF-8 without a byte order mark, indented by two spaces, with LF line ends and a final line end.
 
+## Format 2 (ticket 052)
+
+Format 1 with one more member, `provenance`, required, after `pair`: where calibrated values come from.
+
+```json
+  "provenance": {
+    "harness": "052.1",
+    "split": "calibration",
+    "packs": { "en": "<sha-256>", "ru": "<sha-256>", "uk": "<sha-256>" },
+    "corpora": { "authored": "<sha-256>", "corpus": "<sha-256>" }
+  }
+```
+
+- `harness`: the calibrator's version (`EvalHarness`'s `CalibrationCommand.Version`).
+- `split`: the corpus split calibrated on.
+- `packs`: the SHA-256 of each pack file, by language.
+- `corpora`: the SHA-256 of each corpus directory read: of its `<language>/<file>.txt` paths, each with its file's SHA-256, one per line in ordinal order (`CalibrationCommand.DirectoryHash`).
+- Names are not blank, maps not empty, hashes SHA-256s in lowercase hex. A format 1 document has no provenance; a format 2 document must have one. `Thresholds.ToJson` writes either format as laid out here, the maps in ordinal order, numbers in their shortest form that reads back the same.
+
 The reader is strict. It rejects, with an `InvalidDataException` that names the member at fault:
 
-- another format version; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
+- a format version other than 1 and 2, a format 1 document with a provenance; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
 - a weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
 - an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each. Equal values are valid.
 

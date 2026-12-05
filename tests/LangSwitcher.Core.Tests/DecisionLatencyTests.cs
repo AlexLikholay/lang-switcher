@@ -28,7 +28,7 @@ public sealed class DecisionLatencyTests(ITestOutputHelper output)
         {
             FrequencyClass = 14,
         };
-        var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Committed);
+        var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Fixture);
         (Keystroke[] Keys, LayoutInfo Current)[] tokens =
         [
             Typed("ghbdtn", Layouts.Us), // привет: converts.

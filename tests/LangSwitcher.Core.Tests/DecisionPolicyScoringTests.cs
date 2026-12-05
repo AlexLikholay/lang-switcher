@@ -10,7 +10,7 @@ namespace LangSwitcher.Core.Tests;
 /// (+∞ with one text). The as-typed text scores as the best of its readings in the current language, its own core and
 /// each eligible candidate's core keys rendered there; a text candidate as the best of its layouts. The threshold set is
 /// the app profile's for the focus (verified where the text before the caret can be read) and for the case of the
-/// as-typed core (ALL CAPS: unverified). Golden cases run on fixture data with the committed thresholds; the others author
+/// as-typed core (ALL CAPS: unverified). Golden cases run on fixture data with the fixture thresholds; the others author
 /// their thresholds, with weights of 1 and character models that tell no word from another unless a test says otherwise.
 /// </summary>
 public sealed class DecisionPolicyScoringTests
@@ -24,16 +24,16 @@ public sealed class DecisionPolicyScoringTests
         strictVerified: new ThresholdSet(2, double.Epsilon),
         strictUnverified: new ThresholdSet(2, double.Epsilon));
 
-    // Golden cases with the committed thresholds.
+    // Golden cases with the fixture thresholds.
 
     [Theory]
     [InlineData("Normal", true)]
     [InlineData("Normal", false)]
     [InlineData("Strict", true)]
     [InlineData("Strict", false)]
-    public void GhbdtnTypedOnUs_ConvertsToPrivet_WithTheCommittedThresholds_InEverySet(string mode, bool canReadText)
+    public void GhbdtnTypedOnUs_ConvertsToPrivet_WithTheFixtureThresholds_InEverySet(string mode, bool canReadText)
     {
-        Decision decision = Decide(ScoringFixtures.Golden(), "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed, Focus(canReadText), Profile(mode));
+        Decision decision = Decide(ScoringFixtures.Golden(), "ghbdtn", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Fixture, Focus(canReadText), Profile(mode));
 
         Assert.Equal(new Decision.Convert("ru", new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn"), SetOf(mode, canReadText)), decision);
 
@@ -58,30 +58,30 @@ public sealed class DecisionPolicyScoringTests
                 .NeedsVerification);
 
     [Fact]
-    public void RuddshchTypedOnRussian_ConvertsToHello_WithTheCommittedThresholds()
+    public void RuddshchTypedOnRussian_ConvertsToHello_WithTheFixtureThresholds()
     {
-        Decision decision = Decide(ScoringFixtures.Golden(), "руддщ", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
+        Decision decision = Decide(ScoringFixtures.Golden(), "руддщ", Layouts.Russian, [Layouts.Us, Layouts.Russian], TestThresholds.Fixture);
 
         Assert.Equal(new Decision.Convert("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, Layouts.Us.Id, "руддщ"), ThresholdSetId.NormalVerified), decision);
     }
 
     [Fact]
-    public void TwoTextsThatScoreAlmostAlike_AreAmbiguous_WithTheCommittedThresholds()
+    public void TwoTextsThatScoreAlmostAlike_AreAmbiguous_WithTheFixtureThresholds()
     {
         // ghbdsn types привыт in Russian (a made-up word here, class 14) and привіт in Ukrainian (class 15): their scores
         // are 1.3 apart, under the margin threshold.
         Decision decision = Decide(
-            ScoringFixtures.Golden(("ru", "привыт", 14, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
+            ScoringFixtures.Golden(("ru", "привыт", 14, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Fixture);
 
         Assert.Equal(new Decision.NoAction(NoActionReason.Ambiguous), decision);
     }
 
     [Fact]
-    public void OfTwoTexts_TheOneThatScoresClearlyHigher_Converts_WithTheCommittedThresholds()
+    public void OfTwoTexts_TheOneThatScoresClearlyHigher_Converts_WithTheFixtureThresholds()
     {
         // привыт is a rare word here (class 2): привіт scores 13.3 higher.
         Decision decision = Decide(
-            ScoringFixtures.Golden(("ru", "привыт", 2, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Committed);
+            ScoringFixtures.Golden(("ru", "привыт", 2, -2.3)), "ghbdsn", Layouts.Us, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], TestThresholds.Fixture);
 
         Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
@@ -95,7 +95,7 @@ public sealed class DecisionPolicyScoringTests
         // so Evidence is the difference of their classes, 6 or 10, against 8 in the committed set.
         TestLexicons lexicons = ScoringFixtures.Words(minVetoFreq: 6, ("en", "her", 4, -2), ("ru", "рук", candidateClass, -2));
 
-        Decision decision = Decide(lexicons, "her", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Committed);
+        Decision decision = Decide(lexicons, "her", Layouts.Us, [Layouts.Us, Layouts.Russian], TestThresholds.Fixture);
 
         Decision expected = converts
             ? new Decision.Convert("ru", new ReplacementPlan(3, "рук", BoundaryKind.Space, Layouts.Russian.Id, "her"), ThresholdSetId.NormalVerified)

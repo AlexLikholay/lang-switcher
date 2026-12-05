@@ -50,8 +50,57 @@ public sealed class CliTests : IDisposable
     }
 
     [Theory]
+    [InlineData("normal.unverified")]
+    [InlineData("strict.verified")]
+    [InlineData("pair")]
+    public void Run_MeasuresTheSetItIsGiven(string set)
+    {
+        (int code, _, _) = Run("out", "--set", set);
+
+        Assert.Equal(0, code);
+        using JsonDocument report = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "out", "report.json")));
+        Assert.Equal(set, report.RootElement.GetProperty("inputs").GetProperty("set").GetString());
+        Assert.Contains($"Set: `{set}`.", File.ReadAllText(Path.Combine(_directory, "out", "report.md")), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Run_MeasuresNormalVerified_ByDefault()
+    {
+        Assert.Equal(0, Run("out").Code);
+
+        using JsonDocument report = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "out", "report.json")));
+        Assert.Equal("normal.verified", report.RootElement.GetProperty("inputs").GetProperty("set").GetString());
+    }
+
+    [Fact]
+    public void Calibrate_WritesValidThresholdsWithTheirProvenance_IdenticallyTwice()
+    {
+        // The fixture corpus is both the corpus and the authored sets; every document is in either split, so some are
+        // in the calibration split.
+        string corpus = Path.Combine(_directory, "corpus");
+        Assert.NotEmpty(Corpus.Read(corpus, CorpusSplit.Calibration));
+
+        (int first, string output, _) = Calibrate("cal1");
+        (int second, _, _) = Calibrate("cal2");
+
+        Assert.Equal((0, 0), (first, second));
+        Assert.Contains("the replay decides each as the engine did", output, StringComparison.Ordinal);
+        foreach (string file in new[] { "thresholds.json", "calibration.md" })
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Combine(_directory, "cal1", file)), File.ReadAllBytes(Path.Combine(_directory, "cal2", file)));
+        }
+
+        LangSwitcher.Core.Thresholds thresholds = LangSwitcher.Core.Thresholds.Parse(File.ReadAllText(Path.Combine(_directory, "cal1", "thresholds.json")));
+        Assert.NotNull(thresholds.Provenance);
+        Assert.Equal(["en", "ru", "uk"], thresholds.Provenance.Packs.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(CalibrationCommand.DirectoryHash(corpus), thresholds.Provenance.Corpora["corpus"]);
+    }
+
+    [Theory]
     [InlineData]
     [InlineData("check")]
+    [InlineData("calibrate", "--corpus", "c", "--packs", "p", "--out", "o")]
+    [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate", "--out", "o", "--set", "strict")]
     [InlineData("run", "--corpus")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "all", "--out", "o")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate")]
@@ -88,7 +137,7 @@ public sealed class CliTests : IDisposable
 
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
-    private (int Code, string Output, string Error) Run(string outDirectory)
+    private (int Code, string Output, string Error) Run(string outDirectory, params string[] more)
     {
         using var output = new StringWriter();
         using var error = new StringWriter();
@@ -101,6 +150,24 @@ public sealed class CliTests : IDisposable
                 "--split", "gate",
                 "--out", Path.Combine(_directory, outDirectory),
                 "--regression", Path.Combine(AppContext.BaseDirectory, "Fixtures", "regression"),
+                .. more,
+            ],
+            output,
+            error);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    private (int Code, string Output, string Error) Calibrate(string outDirectory)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int code = Cli.Run(
+            [
+                "calibrate",
+                "--corpus", Path.Combine(_directory, "corpus"),
+                "--authored", Path.Combine(_directory, "corpus"),
+                "--packs", Path.Combine(_directory, "packs"),
+                "--out", Path.Combine(_directory, outDirectory),
             ],
             output,
             error);

@@ -1,0 +1,221 @@
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
+
+namespace EvalHarness;
+
+/// <summary>What the engine decided of a decision it made while a corpus was recorded: compared with its replay (ticket 052).</summary>
+/// <param name="Converted">Whether it converted.</param>
+/// <param name="Reason">Its reason where it did not.</param>
+/// <param name="TargetLanguage">The language converted to, where the decision names one.</param>
+/// <param name="TargetLayout">The layout switched to, where the decision switches.</param>
+/// <param name="PairConverted">Whether the retroactive pair extended the conversion.</param>
+internal readonly record struct RecordedChoice(bool Converted, NoActionReason? Reason, string? TargetLanguage, LayoutId? TargetLayout, bool PairConverted);
+
+/// <summary>
+/// One decision of a recorded run, in order (ticket 052), content-free: what the context history records whatever the
+/// thresholds (a veto's label), or the token as the scores saw it and the retroactive pair as its thresholds saw it, with
+/// what the replay needs to score it.
+/// </summary>
+/// <param name="VetoLanguage">The language a veto labels the context history with; none for any other decision.</param>
+/// <param name="Scored">The token as the scores saw it; none where a rule before them decided.</param>
+/// <param name="Pair">The retroactive pair as its thresholds saw it, where the engine judged one.</param>
+/// <param name="Correctable">Whether the token is a correctable token (broken runs only).</param>
+/// <param name="OwnTexts">
+/// Which of the scored token's texts are its own text, bit <c>i</c> for text <c>i</c> (broken runs only): a conversion to
+/// one corrects it, whatever its layout (a text another layout types alike is the same text, ticket 050).
+/// </param>
+/// <param name="PairOwn">Whether the retroactive pair's text is the short word's own (broken runs only).</param>
+/// <param name="LastManualLayouts">The last manual layout of each script the decision read.</param>
+/// <param name="Recorded">What the engine decided.</param>
+internal readonly record struct RecordedDecision(
+    string? VetoLanguage,
+    ScoredToken? Scored,
+    ScoredPair? Pair,
+    bool Correctable,
+    ulong OwnTexts,
+    bool PairOwn,
+    IReadOnlyDictionary<string, LayoutId> LastManualLayouts,
+    RecordedChoice Recorded);
+
+/// <summary>A document typed in one mode, recorded (ticket 052).</summary>
+/// <param name="Clean">Whether it is clean text, typed in its own layout.</param>
+/// <param name="Group">
+/// The index of its language among <see cref="RecordedCorpus.Languages"/> (clean), or of its direction among
+/// <see cref="RecordedCorpus.Directions"/> (broken).
+/// </param>
+/// <param name="Decisions">The engine's decisions, in order.</param>
+internal sealed record RecordedRun(bool Clean, int Group, RecordedDecision[] Decisions);
+
+/// <summary>
+/// A corpus recorded once through the real engine (ticket 052): every decision of every run, with the scores' terms where
+/// a token reached them, and the counts the rates are taken over. What the scores, thresholds and tie-break decide of each
+/// token depends only on the weights, the threshold sets and the context history, which <see cref="Replay"/> rebuilds,
+/// so the corpus is decided again under any thresholds without the engine.
+/// </summary>
+/// <param name="Languages">The languages of the clean text, in ordinal order.</param>
+/// <param name="Directions">The directions of the broken text (source, target), as <see cref="Evaluation.Run"/> orders them.</param>
+/// <param name="CleanWords">The clean words of each language.</param>
+/// <param name="BrokenWords">The words of each direction.</param>
+/// <param name="Correctable">The correctable tokens of each direction.</param>
+/// <param name="Runs">The runs.</param>
+internal sealed record RecordedCorpus(
+    string[] Languages, (string From, string To)[] Directions, long[] CleanWords, long[] BrokenWords, long[] Correctable, IReadOnlyList<RecordedRun> Runs)
+{
+    /// <summary>The decisions that reached the scores.</summary>
+    internal long ScoredDecisions => Runs.Sum(run => run.Decisions.LongCount(decision => decision.Scored is not null));
+}
+
+/// <summary>
+/// Records corpora through the real engine (ticket 052): the documents are typed as <see cref="Evaluation.Run"/> types
+/// them, in a readable field of the normal profile with the retroactive pair correction on (the <c>pair</c> set's run), and
+/// an observer keeps every decision with the scores' terms. The thresholds it records with change no term; they decide
+/// which conversions the retroactive pair is judged after.
+/// </summary>
+internal static class Recording
+{
+    /// <summary>The weights and thresholds of a recording: every weight 1, every threshold the smallest positive number, so that the pair is judged after every conversion a text could make.</summary>
+    internal static Thresholds Thresholds { get; } = Lowest();
+
+    /// <summary>Records documents.</summary>
+    /// <param name="documents">The corpus documents: clean and broken runs.</param>
+    /// <param name="cleanOnly">More documents typed in clean mode only: the authored sets, pooled with the clean text.</param>
+    /// <param name="installed">The installed layouts; each language of the documents has one.</param>
+    /// <param name="lexicons">The packs.</param>
+    /// <param name="thresholds">The thresholds to record with; <see cref="Thresholds"/> by default.</param>
+    /// <returns>The recorded corpus.</returns>
+    internal static RecordedCorpus Record(
+        IReadOnlyList<CorpusDocument> documents,
+        IReadOnlyList<CorpusDocument> cleanOnly,
+        IReadOnlyList<LayoutInfo> installed,
+        ILexiconProvider lexicons,
+        Thresholds? thresholds = null)
+    {
+        var setup = new EvalSetup(installed, lexicons, thresholds ?? Thresholds, EvalSet.Pair);
+        string[] languages = [.. documents.Concat(cleanOnly).Select(document => document.Language).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
+        (string From, string To)[] directions =
+            [.. languages.SelectMany(to => installed.Where(layout => layout.Language != to && documents.Any(document => document.Language == to)).Select(layout => (layout.Language, to)))];
+        long[] cleanWords = new long[languages.Length];
+        long[] brokenWords = new long[directions.Length];
+        long[] correctable = new long[directions.Length];
+        List<RecordedRun> runs = [];
+        var timing = new EvalTiming();
+        foreach ((CorpusDocument document, bool brokenToo) in documents.Select(document => (document, true)).Concat(cleanOnly.Select(document => (document, false))))
+        {
+            LayoutInfo own = installed.FirstOrDefault(layout => layout.Language == document.Language)
+                ?? throw new InvalidOperationException($"No installed layout is of the corpus language {document.Language}.");
+            List<TypedToken> cleanTokens = [.. Corpus.Tokens(document.Text).Select(token => Evaluation.TypedIn(token, own, installed)).OfType<TypedToken>()];
+            if (cleanTokens.Count == 0)
+            {
+                continue;
+            }
+
+            int language = Array.IndexOf(languages, document.Language);
+            cleanWords[language] += cleanTokens.Count;
+            runs.Add(Run(cleanTokens, own, own, clean: true, language, setup, timing, correctable: null));
+
+            List<TypedToken> tokens = [.. cleanTokens.Where(token => token.Layout == own)];
+            if (!brokenToo || tokens.Count == 0)
+            {
+                continue;
+            }
+
+            foreach (LayoutInfo current in installed.Where(layout => layout != own))
+            {
+                int direction = Array.IndexOf(directions, (current.Language, own.Language));
+                bool[] correctableTokens = [.. tokens.Select(token => CorrectableClassifier.Classify(token.Keys, current, own, installed, lexicons).Result == Correctability.Correctable)];
+                brokenWords[direction] += tokens.Count;
+                correctable[direction] += correctableTokens.Count(flag => flag);
+                runs.Add(Run(tokens, current, own, clean: false, direction, setup, timing, correctableTokens));
+            }
+        }
+
+        return new RecordedCorpus(languages, directions, cleanWords, brokenWords, correctable, runs);
+    }
+
+    /// <summary>
+    /// Types the tokens as <see cref="Evaluation.Run"/> does and keeps the engine's decisions. A decision is made at each
+    /// boundary the gate held: after each token of 3 printable keys or more.
+    /// </summary>
+    private static RecordedRun Run(
+        List<TypedToken> tokens, LayoutInfo current, LayoutInfo own, bool clean, int group, EvalSetup setup, EvalTiming timing, bool[]? correctable)
+    {
+        var observer = new Observer();
+        _ = Evaluation.Play(tokens, current, clean, setup, timing, observer);
+        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= 3)];
+        if (decided.Length != observer.Decisions.Count)
+        {
+            throw new InvalidOperationException($"The engine made {observer.Decisions.Count} decisions on {decided.Length} tokens of 3 keys or more.");
+        }
+
+        RecordedDecision[] decisions = new RecordedDecision[decided.Length];
+        for (int i = 0; i < decided.Length; i++)
+        {
+            // A veto labels the history with the language of the layout the token was typed in: its own in clean text (that
+            // of the user's switch for a token typed after one), the current layout's in broken text.
+            RecordedDecision decision = observer.Decisions[i];
+            int token = decided[i];
+            decisions[i] = decision with
+            {
+                VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? (clean ? tokens[token].Layout : current).Language : null,
+                Correctable = correctable?[token] ?? false,
+                OwnTexts = !clean && decision.Scored is { } scored ? OwnTextsOf(scored, tokens[token], setup.Installed) : 0,
+                PairOwn = !clean && decision.Pair is { } pair && token > 0 && TypesItsText(tokens[token - 1], pair.PairLayouts, setup.Installed),
+            };
+        }
+
+        return new RecordedRun(clean, group, decisions);
+    }
+
+    /// <summary>Which texts of a scored token are its own text: those of a layout whose rendering of its keys is its text.</summary>
+    private static ulong OwnTextsOf(ScoredToken scored, TypedToken token, IReadOnlyList<LayoutInfo> installed)
+    {
+        if (scored.Texts.Length > 64)
+        {
+            throw new InvalidOperationException("A token with more than 64 texts.");
+        }
+
+        ulong own = 0;
+        for (int i = 0; i < scored.Texts.Length; i++)
+        {
+            if (TypesItsText(token, [.. scored.Texts[i].Select(layout => layout.Layout)], installed))
+            {
+                own |= 1UL << i;
+            }
+        }
+
+        return own;
+    }
+
+    /// <summary>Whether one of the layouts given types a token's keys as its text.</summary>
+    private static bool TypesItsText(TypedToken token, LayoutId[] layouts, IReadOnlyList<LayoutInfo> installed) =>
+        installed.Any(layout => Array.IndexOf(layouts, layout.Id) >= 0 && Evaluation.AsTyped(token.Keys, layout.Map) == token.Text);
+
+    private static Thresholds Lowest()
+    {
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        return new Thresholds(new ScoringWeights(1, 1, 1, 1), lowest, lowest, lowest, lowest, lowest);
+    }
+
+    /// <summary>Keeps each decision, content-free.</summary>
+    private sealed class Observer : IDecisionObserver
+    {
+        private static readonly IReadOnlyDictionary<string, LayoutId> _none = new Dictionary<string, LayoutId>(StringComparer.Ordinal);
+
+        internal List<RecordedDecision> Decisions { get; } = [];
+
+        public void Decided(
+            Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        {
+            RecordedChoice recorded = decision switch
+            {
+                Decision.Convert convert => new RecordedChoice(true, null, convert.TargetLanguage, convert.Plan.TargetLayout, convert.Pair is not null),
+                Decision.NoAction noAction => new RecordedChoice(false, noAction.Reason, null, null, false),
+                _ => throw new InvalidOperationException("An unknown decision."),
+            };
+
+            // The engine keeps its last manual layouts in a dictionary it changes: a copy, where there is one.
+            IReadOnlyDictionary<string, LayoutId> manual = lastManualLayouts.Count == 0 ? _none : new Dictionary<string, LayoutId>(lastManualLayouts, StringComparer.Ordinal);
+            Decisions.Add(new RecordedDecision(VetoLanguage: null, scored, pair, Correctable: false, OwnTexts: 0, PairOwn: false, manual, recorded));
+        }
+    }
+}

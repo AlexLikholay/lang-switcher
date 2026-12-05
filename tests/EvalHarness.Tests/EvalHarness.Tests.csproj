@@ -18,7 +18,7 @@
   <!-- The committed thresholds and golden suite, and the fixture corpora and regression file of these tests. -->
   <ItemGroup>
     <None Include="..\..\data\thresholds\thresholds.json" LinkBase="thresholds" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="..\golden\*.tsv" LinkBase="golden" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\golden\*.tsv;..\golden\thresholds.json" LinkBase="golden" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Fixtures\**\*.txt;Fixtures\**\*.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
