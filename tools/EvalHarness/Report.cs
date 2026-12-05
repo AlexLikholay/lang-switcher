@@ -9,7 +9,9 @@ namespace EvalHarness;
 /// <param name="Split">The corpus split.</param>
 /// <param name="Packs">Each pack's language and the SHA-256 of its file, by language (ordinal).</param>
 /// <param name="ThresholdsSha256">The SHA-256 of the thresholds file.</param>
-internal sealed record EvalInputs(CorpusSplit Split, IReadOnlyList<(string Language, string Sha256)> Packs, string ThresholdsSha256);
+/// <param name="Set">The threshold set measured (ticket 052).</param>
+internal sealed record EvalInputs(
+    CorpusSplit Split, IReadOnlyList<(string Language, string Sha256)> Packs, string ThresholdsSha256, EvalSet Set = EvalSet.NormalVerified);
 
 /// <summary>The deterministic report of a run (ADR-0023 metrics).</summary>
 /// <param name="Inputs">What it read.</param>
@@ -31,6 +33,27 @@ internal static class ReportWriter
 
     private static readonly JsonWriterOptions _json = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>A threshold set's name as the thresholds file writes it (ticket 052).</summary>
+    internal static string SetName(EvalSet set) => set switch
+    {
+        EvalSet.NormalVerified => "normal.verified",
+        EvalSet.NormalUnverified => "normal.unverified",
+        EvalSet.StrictVerified => "strict.verified",
+        EvalSet.StrictUnverified => "strict.unverified",
+        EvalSet.Pair => "pair",
+        _ => throw new ArgumentOutOfRangeException(nameof(set), set, "An unknown set."),
+    };
+
+    /// <summary>What a set's run types the documents into.</summary>
+    private static string SetDescription(EvalSet set) => set switch
+    {
+        EvalSet.NormalVerified => "A field whose text can be read, `normal` profile; an as-typed core in ALL CAPS decides with `normal.unverified`.",
+        EvalSet.NormalUnverified => "A field whose text cannot be read, `normal` profile.",
+        EvalSet.StrictVerified => "A field whose text can be read, `strict` profile; an as-typed core in ALL CAPS decides with `strict.unverified`.",
+        EvalSet.StrictUnverified => "A field whose text cannot be read, `strict` profile.",
+        _ => "A field whose text can be read, `normal` profile, the retroactive pair correction on: `Pair.Converted` counts the conversions it extended to the short word before (in clean text, each is a false positive of `pair`).",
+    };
+
     /// <summary>The report as JSON.</summary>
     internal static string Json(EvalReport report)
     {
@@ -49,6 +72,7 @@ internal static class ReportWriter
 
             json.WriteEndObject();
             json.WriteString("thresholdsSha256", report.Inputs.ThresholdsSha256);
+            json.WriteString("set", SetName(report.Inputs.Set));
             json.WriteEndObject();
 
             json.WriteStartArray("clean");
@@ -121,7 +145,9 @@ internal static class ReportWriter
         Line(md);
         Line(md, $"Split: {Name(report.Inputs.Split)}. Thresholds: `{report.Inputs.ThresholdsSha256}`. Packs: {string.Join(", ", report.Inputs.Packs.Select(pack => $"{pack.Language} `{pack.Sha256}`"))}.");
         Line(md);
-        Line(md, "Every document is typed into a field of its own from session start (verified path, `normal` profile), once in its own layout (clean) and once with its layout's keys in each other installed layout (broken); the engine's switches are refused. In clean text a token its layout cannot type is typed in another installed layout after the user's own switch (Switched); one no installed layout types is skipped. Rates per 10,000 words; recall over correctable tokens (ADR-0023), raw recall over broken tokens.");
+        Line(md, $"Set: `{SetName(report.Inputs.Set)}`. {SetDescription(report.Inputs.Set)}");
+        Line(md);
+        Line(md, "Every document is typed into a field of its own from session start, once in its own layout (clean) and once with its layout's keys in each other installed layout (broken); the engine's switches are refused. In clean text a token its layout cannot type is typed in another installed layout after the user's own switch (Switched); one no installed layout types is skipped. Rates per 10,000 words; recall over correctable tokens (ADR-0023), raw recall over broken tokens.");
         Line(md);
         Line(md, "## Clean text");
         Line(md);

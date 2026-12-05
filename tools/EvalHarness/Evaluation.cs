@@ -7,12 +7,38 @@ using Microsoft.Extensions.Time.Testing;
 namespace EvalHarness;
 
 /// <summary>
-/// What a corpus run decides with: the installed layouts (one of each language, all enabled), the packs and the thresholds.
+/// What a corpus run decides with: the installed layouts (one of each language, all enabled), the packs, the thresholds and
+/// the threshold set measured.
 /// </summary>
 /// <param name="Installed">The installed layouts; each language of the corpus has one.</param>
 /// <param name="Lexicons">The packs of the layouts' languages.</param>
 /// <param name="Thresholds">The weights and threshold sets.</param>
-internal sealed record EvalSetup(IReadOnlyList<LayoutInfo> Installed, ILexiconProvider Lexicons, Thresholds Thresholds);
+/// <param name="Set">The threshold set measured (ticket 052): the focus and profile the documents are typed in.</param>
+internal sealed record EvalSetup(IReadOnlyList<LayoutInfo> Installed, ILexiconProvider Lexicons, Thresholds Thresholds, EvalSet Set = EvalSet.NormalVerified);
+
+/// <summary>
+/// The threshold set a run measures (ticket 052), by the field the documents are typed in: one whose text can be read
+/// (the verified sets) or not (the unverified ones), of an application with the normal or the strict profile. An as-typed
+/// core in ALL CAPS takes the profile's unverified set wherever it is typed (ARCHITECTURE §5.4 step 10). <c>pair</c> is
+/// <c>normal.verified</c> with the retroactive pair correction on (§5.4 step 9).
+/// </summary>
+internal enum EvalSet
+{
+    /// <summary><c>normal.verified</c>, the gated set (ADR-0023).</summary>
+    NormalVerified,
+
+    /// <summary><c>normal.unverified</c>.</summary>
+    NormalUnverified,
+
+    /// <summary><c>strict.verified</c>.</summary>
+    StrictVerified,
+
+    /// <summary><c>strict.unverified</c>.</summary>
+    StrictUnverified,
+
+    /// <summary><c>normal.verified</c> with the retroactive pair correction on, which decides with <c>pair</c>.</summary>
+    Pair,
+}
 
 /// <summary>A token as the harness types it: its text, the printable key-downs that type it, and the layout they type it in.</summary>
 /// <param name="Text">The token.</param>
@@ -160,7 +186,8 @@ internal static class Evaluation
     /// before a token of another layout than the current one, the user switches to it by themselves (clean mixed text). In
     /// broken mode every token is of the document's own layout and typed while another is current: no switch is scripted.
     /// </summary>
-    private static (string[] Surface, Counters Counters) Play(List<TypedToken> tokens, LayoutInfo current, bool clean, EvalSetup setup, EvalTiming timing)
+    internal static (string[] Surface, Counters Counters) Play(
+        List<TypedToken> tokens, LayoutInfo current, bool clean, EvalSetup setup, EvalTiming timing, IDecisionObserver? observer = null)
     {
         var script = new KeystrokeScript();
         LayoutInfo active = current;
@@ -179,12 +206,13 @@ internal static class Evaluation
         platform.Layouts.RefusesSwitches = true;
         platform.Focus.Publish(new FocusSnapshot(
             new FocusContextId("document"),
-            "editor.exe",
+            Editor,
             PasswordStatus.NotPassword,
             IsElevated: false,
-            CanReadText: true,
+            CanReadText: setup.Set is EvalSet.NormalVerified or EvalSet.StrictVerified or EvalSet.Pair,
             CanReadSelection: true));
         var sink = new EvalSink(timing.Decisions);
+        var pairs = new PairCounter();
         var engine = new Engine(
             platform.Keyboard,
             platform.Layouts,
@@ -198,14 +226,44 @@ internal static class Evaluation
             new HashSet<string>(setup.Installed.Select(layout => layout.Language), StringComparer.Ordinal),
             setup.Thresholds,
             sink,
-            new LatencyClock(platform.Time));
+            new LatencyClock(platform.Time),
+            SettingsFor(setup.Set, observer ?? pairs));
         engine.Run();
+
+        if (pairs.Count > 0)
+        {
+            sink.Counters.Add("Pair.Converted", pairs.Count);
+        }
 
         string text = platform.Surface.Text;
         string[] surface = text.EndsWith(' ') ? text[..^1].Split(' ') : [];
         return surface.Length == tokens.Count
             ? (surface, sink.Counters)
             : throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
+    }
+
+    /// <summary>The process name of the application the documents are typed in.</summary>
+    private const string Editor = "editor.exe";
+
+    /// <summary>The strict profile for the editor, for the strict sets.</summary>
+    private static readonly AppProfiles _strict = AppProfiles.Parse($$"""{ "format": 1, "profiles": [{ "processes": ["{{Editor}}"], "mode": "strict" }] }""");
+
+    /// <summary>The engine settings of a set's run: the strict profile for the strict sets, the pair rule on for <c>pair</c>.</summary>
+    internal static EngineSettings SettingsFor(EvalSet set, IDecisionObserver? observer) => new()
+    {
+        Profiles = set is EvalSet.StrictVerified or EvalSet.StrictUnverified ? _strict : AppProfiles.BuiltIn,
+        RetroactivePairCorrection = set == EvalSet.Pair,
+        Observer = observer,
+    };
+
+    /// <summary>Counts the conversions the retroactive pair extended (ticket 052): every one in clean text is a false positive.</summary>
+    private sealed class PairCounter : IDecisionObserver
+    {
+        internal int Count { get; private set; }
+
+        public void Decided(
+            Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
+            Count += decision is Decision.Convert { Pair: not null } ? 1 : 0;
     }
 
     private static void Score(CleanMetrics metrics, List<TypedToken> tokens, string[] surface)

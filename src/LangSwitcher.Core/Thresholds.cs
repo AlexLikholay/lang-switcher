@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -13,8 +14,14 @@ namespace LangSwitcher.Core;
 /// </summary>
 public sealed class Thresholds
 {
-    /// <summary>The version of the format <see cref="Parse"/> reads.</summary>
-    public const int FormatVersion = 1;
+    /// <summary>
+    /// The version of the format of calibrated thresholds (ticket 052): format 1 with their provenance. <see cref="Parse"/>
+    /// reads it and format 1.
+    /// </summary>
+    public const int FormatVersion = 2;
+
+    /// <summary>The format of thresholds without a provenance, the conservative values before calibration (ticket 024).</summary>
+    private const int UncalibratedFormatVersion = 1;
 
     private static readonly ThresholdsJsonContext _json = new(new JsonSerializerOptions
     {
@@ -32,6 +39,7 @@ public sealed class Thresholds
     /// <param name="strictVerified"><c>strict.verified</c>.</param>
     /// <param name="strictUnverified"><c>strict.unverified</c>.</param>
     /// <param name="pair"><c>pair</c>: the set of the retroactive pair (ARCHITECTURE §5.4 step 9).</param>
+    /// <param name="provenance">Where calibrated values come from (format 2, ticket 052); none for values not calibrated.</param>
     /// <exception cref="ArgumentException">A weight or threshold breaks a rule; the message names it by its path in the file.</exception>
     internal Thresholds(
         ScoringWeights weights,
@@ -39,9 +47,10 @@ public sealed class Thresholds
         ThresholdSet normalUnverified,
         ThresholdSet strictVerified,
         ThresholdSet strictUnverified,
-        ThresholdSet pair)
+        ThresholdSet pair,
+        ThresholdsProvenance? provenance = null)
     {
-        if (RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair) is { } error)
+        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair) ?? RuleBrokenBy(provenance)) is { } error)
         {
             throw new ArgumentException(error);
         }
@@ -52,6 +61,7 @@ public sealed class Thresholds
         StrictVerified = strictVerified;
         StrictUnverified = strictUnverified;
         Pair = pair;
+        Provenance = provenance;
     }
 
     /// <summary>The weights of the score's terms.</summary>
@@ -71,6 +81,63 @@ public sealed class Thresholds
 
     /// <summary><c>pair</c>: the set of the retroactive pair (ARCHITECTURE §5.4 step 9), which no ticket uses yet.</summary>
     internal ThresholdSet Pair { get; }
+
+    /// <summary>Where calibrated values come from (format 2, ticket 052); <see langword="null"/> for a format 1 document.</summary>
+    internal ThresholdsProvenance? Provenance { get; }
+
+    /// <summary>
+    /// The thresholds as a document of the format data/thresholds/README.md describes: format 2 with their provenance, else
+    /// format 1. Deterministic: members in the order of the format, the provenance's maps in ordinal order, two-space
+    /// indents, LF line ends and a final line end; numbers in their shortest form that reads back the same.
+    /// </summary>
+    /// <returns>The document.</returns>
+    internal string ToJson()
+    {
+        var json = new StringBuilder();
+        json.Append("{\n");
+        json.Append(Invariant($"  \"format\": {(Provenance is null ? UncalibratedFormatVersion : FormatVersion)},\n"));
+        json.Append("  \"weights\": {\n");
+        json.Append(Invariant($"    \"lexiconFrequency\": {Number(Weights.LexiconFrequency)},\n"));
+        json.Append(Invariant($"    \"charModel\": {Number(Weights.CharModel)},\n"));
+        json.Append(Invariant($"    \"contextPrior\": {Number(Weights.ContextPrior)},\n"));
+        json.Append(Invariant($"    \"userLexicon\": {Number(Weights.UserLexicon)}\n"));
+        json.Append("  },\n");
+        foreach ((string mode, ThresholdSet verified, ThresholdSet unverified) in (ReadOnlySpan<(string, ThresholdSet, ThresholdSet)>)
+            [("normal", NormalVerified, NormalUnverified), ("strict", StrictVerified, StrictUnverified)])
+        {
+            json.Append(Invariant($"  \"{mode}\": {{\n"));
+            json.Append(Invariant($"    \"verified\": {SetJson(verified)},\n"));
+            json.Append(Invariant($"    \"unverified\": {SetJson(unverified)}\n"));
+            json.Append("  },\n");
+        }
+
+        json.Append(Invariant($"  \"pair\": {SetJson(Pair)}"));
+        if (Provenance is { } provenance)
+        {
+            json.Append(",\n  \"provenance\": {\n");
+            json.Append(Invariant($"    \"harness\": {Text(provenance.Harness)},\n"));
+            json.Append(Invariant($"    \"split\": {Text(provenance.Split)},\n"));
+            AppendHashes(json, "packs", provenance.Packs);
+            json.Append(",\n");
+            AppendHashes(json, "corpora", provenance.Corpora);
+            json.Append("\n  }");
+        }
+
+        return json.Append("\n}\n").ToString();
+
+        static string SetJson(ThresholdSet set) => Invariant($"{{ \"act\": {Number(set.Act)}, \"margin\": {Number(set.Margin)} }}");
+
+        static string Number(double value) => value.ToString("R", CultureInfo.InvariantCulture);
+
+        static string Text(string value) => "\"" + JsonEncodedText.Encode(value).ToString() + "\"";
+
+        static void AppendHashes(StringBuilder json, string name, IReadOnlyDictionary<string, string> hashes)
+        {
+            json.Append(Invariant($"    \"{name}\": {{\n"));
+            json.AppendJoin(",\n", hashes.OrderBy(hash => hash.Key, StringComparer.Ordinal).Select(hash => $"      {Text(hash.Key)}: {Text(hash.Value)}"));
+            json.Append("\n    }");
+        }
+    }
 
     /// <summary>A threshold set a decision picks (<see cref="AppProfile.ThresholdSetFor"/>).</summary>
     /// <param name="id">The set.</param>
@@ -111,9 +178,15 @@ public sealed class Thresholds
         }
 
         int format = Required(document.Format, "format");
-        if (format != FormatVersion)
+        if (format is not (UncalibratedFormatVersion or FormatVersion))
         {
-            throw new InvalidDataException(Invariant($"Thresholds format {format} is not supported; this reader reads format {FormatVersion}."));
+            throw new InvalidDataException(Invariant(
+                $"Thresholds format {format} is not supported; this reader reads formats {UncalibratedFormatVersion} and {FormatVersion}."));
+        }
+
+        if (format == UncalibratedFormatVersion && document.Provenance is not null)
+        {
+            throw new InvalidDataException("Not a thresholds document: provenance is not part of format 1; calibrated thresholds are format 2.");
         }
 
         // In the order of the document, so that the first member missing is the one reported.
@@ -130,9 +203,10 @@ public sealed class Thresholds
         ThresholdSet strictVerified = SetOf(strict.Verified, "strict.verified");
         ThresholdSet strictUnverified = SetOf(strict.Unverified, "strict.unverified");
         ThresholdSet pair = SetOf(document.Pair, "pair");
+        ThresholdsProvenance? provenance = format == FormatVersion ? ProvenanceOf(Required(document.Provenance, "provenance")) : null;
         try
         {
-            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair);
+            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, provenance);
         }
         catch (ArgumentException e)
         {
@@ -196,6 +270,63 @@ public sealed class Thresholds
 
         return null;
     }
+
+    /// <summary>
+    /// The first rule a provenance breaks (ticket 052), as a message that names the member at fault; <see langword="null"/>
+    /// when it keeps every rule or there is none: names that are not blank, maps that are not empty, keys that are not
+    /// blank and hashes that are SHA-256s in lowercase hex.
+    /// </summary>
+    private static string? RuleBrokenBy(ThresholdsProvenance? provenance)
+    {
+        if (provenance is null)
+        {
+            return null;
+        }
+
+        if (string.IsNullOrWhiteSpace(provenance.Harness))
+        {
+            return "provenance.harness is blank.";
+        }
+
+        if (string.IsNullOrWhiteSpace(provenance.Split))
+        {
+            return "provenance.split is blank.";
+        }
+
+        foreach ((string path, IReadOnlyDictionary<string, string> hashes) in (ReadOnlySpan<(string, IReadOnlyDictionary<string, string>)>)
+            [("provenance.packs", provenance.Packs), ("provenance.corpora", provenance.Corpora)])
+        {
+            if (hashes.Count == 0)
+            {
+                return $"{path} is empty.";
+            }
+
+            foreach ((string name, string hash) in hashes)
+            {
+                if (string.IsNullOrWhiteSpace(name))
+                {
+                    return $"{path} has a blank name.";
+                }
+
+                if (hash is not { Length: 64 } || !hash.All(c => char.IsAsciiDigit(c) || c is >= 'a' and <= 'f'))
+                {
+                    return $"{path}.{name} is no SHA-256 in lowercase hex.";
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static ThresholdsProvenance ProvenanceOf(ProvenanceDocument provenance) =>
+        new(
+            Required(provenance.Harness, "provenance.harness"),
+            Required(provenance.Split, "provenance.split"),
+            HashesOf(Required(provenance.Packs, "provenance.packs"), "provenance.packs"),
+            HashesOf(Required(provenance.Corpora, "provenance.corpora"), "provenance.corpora"));
+
+    private static Dictionary<string, string> HashesOf(Dictionary<string, string?> hashes, string path) =>
+        hashes.ToDictionary(hash => hash.Key, hash => Required(hash.Value, $"{path}.{hash.Key}"), StringComparer.Ordinal);
 
     private static (string Path, double Value)[] Numbers(string path, ThresholdSet set) =>
         [($"{path}.act", set.Act), ($"{path}.margin", set.Margin)];

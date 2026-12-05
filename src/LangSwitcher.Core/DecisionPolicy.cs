@@ -70,13 +70,15 @@ namespace LangSwitcher.Core;
 /// ticket 026).
 /// </param>
 /// <param name="retroactivePair">Whether the retroactive pair correction is on (step 9, ticket 030); off by default.</param>
+/// <param name="observer">Sees each decision with the terms of its scores (ticket 052); none by default.</param>
 internal sealed class DecisionPolicy(
     ILexiconProvider lexicons,
     IUserStore userData,
     IReadOnlySet<string> enabledLanguages,
     Thresholds thresholds,
     IDiagnosticsSink diagnostics,
-    bool retroactivePair = false)
+    bool retroactivePair = false,
+    IDecisionObserver? observer = null)
 {
     /// <summary>Creates the policy; it counts nothing.</summary>
     /// <param name="lexicons">The packs of the languages that have one: lexicons, facts and character models.</param>
@@ -90,6 +92,13 @@ internal sealed class DecisionPolicy(
 
     private readonly IDiagnosticsSink _diagnostics = diagnostics;
     private readonly bool _retroactivePair = retroactivePair;
+    private readonly IDecisionObserver? _observer = observer;
+
+    /// <summary>The token of the decision being made as the scores saw it, for the observer; the policy decides on one thread.</summary>
+    private ScoredToken? _scored;
+
+    /// <summary>The retroactive pair of the decision being made as its thresholds saw it, for the observer.</summary>
+    private ScoredPair? _pair;
 
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
@@ -122,6 +131,27 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
         Token previous = default)
+    {
+        _scored = null;
+        _pair = null;
+        Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous);
+        _observer?.Decided(decision, _scored, _pair, contextHistory, lastManualLayouts);
+        return decision;
+    }
+
+    /// <summary>
+    /// <see cref="Decide"/>, but for the observer: it leaves the token as the scores saw it in <see cref="_scored"/>, and the
+    /// retroactive pair as its thresholds saw it in <see cref="_pair"/>, where they were reached.
+    /// </summary>
+    private Decision DecideOnce(
+        Token token,
+        LayoutId current,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        Token previous)
     {
         ReadOnlySpan<Keystroke> keys = token.Keys;
 
@@ -242,11 +272,16 @@ internal sealed class DecisionPolicy(
             return NoAction(NoActionReason.VerificationRequired);
         }
 
-        var context = new TieBreakContext(contextHistory, lastManualLayouts);
-        Decision decision = Choose(texts, ScoreOfAsTyped(asTypedCore, source, texts, context), set, context, asTyped, token.Boundary);
-        return decision is Decision.Convert conversion && _retroactivePair
-            ? WithPair(conversion, texts.First(text => text.Text == conversion.Plan.Text), previous, source, installed, context)
-            : decision;
+        // Steps 6 to 8 on the scores' terms, which the observer sees too (ticket 052).
+        _scored = ScoredTokenOf(asTypedCore, source, texts, set);
+        ScoreChoice scoreChoice = _scored.Choose(_thresholds.Weights, _thresholds[set], contextHistory, lastManualLayouts);
+        if (scoreChoice is not ScoreChoice.Convert choice)
+        {
+            return NoAction(((ScoreChoice.NoAction)scoreChoice).Reason);
+        }
+
+        Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
+        return _retroactivePair ? WithPair(conversion, texts[choice.Text], previous, source, installed, contextHistory) : conversion;
     }
 
     /// <summary>
@@ -262,7 +297,7 @@ internal sealed class DecisionPolicy(
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
-        Decision.Convert conversion, TextCandidate converted, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, TieBreakContext context)
+        Decision.Convert conversion, TextCandidate converted, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, IReadOnlyList<string> contextHistory)
     {
         ReadOnlySpan<Keystroke> keys = previous.Keys;
         if (conversion.TargetLanguage is not { } target
@@ -303,24 +338,15 @@ internal sealed class DecisionPolicy(
             return conversion;
         }
 
-        ThresholdSet set = _thresholds.Pair;
-        double score = double.NegativeInfinity;
-        foreach (Candidate candidate in pair.Candidates.FindAll(candidate => candidate.Layout.Language == target))
-        {
-            score = Math.Max(score, Score(candidate.Word, target, candidate.Pack, context.PriorOf(target)));
-        }
-
-        // As MarginOf: +∞ with no other text, and Math.Min keeps a NaN.
-        double margin = double.PositiveInfinity;
-        foreach (TextCandidate other in texts)
-        {
-            if (!ReferenceEquals(other, pair))
-            {
-                margin = Math.Min(margin, score - ScoreOf(other, context));
-            }
-        }
-
-        if (!(score - ScoreOfAsTyped(asTypedCore, source, texts, context) >= set.Act) || !(margin >= set.Margin))
+        // Its Evidence and Margin on the scores' terms, which the observer sees too (ticket 052).
+        _pair = new ScoredPair(
+            source.Layout.Language,
+            target,
+            AsTypedTermsOf(asTypedCore, source, texts),
+            [.. pair.Candidates.FindAll(candidate => candidate.Layout.Language == target).Select(candidate => TermsOf(candidate.Word, target, candidate.Pack))],
+            [.. pair.Candidates.Select(candidate => candidate.Layout.Id)],
+            [.. texts.Where(other => !ReferenceEquals(other, pair)).Select(ScoredLayoutsOf)]);
+        if (!_pair.Passes(_thresholds.Weights, _thresholds.Pair, contextHistory))
         {
             return conversion;
         }
@@ -405,7 +431,7 @@ internal sealed class DecisionPolicy(
             return [];
         }
 
-        var context = new TieBreakContext(contextHistory, new Dictionary<string, LayoutId>());
+        var context = new ScoreContext(_thresholds.Weights, contextHistory);
         List<(ManualTarget Target, double Score)> texts = [];
         foreach (LayoutInfo layout in installed)
         {
@@ -487,7 +513,7 @@ internal sealed class DecisionPolicy(
             }
         }
 
-        var context = new TieBreakContext(contextHistory, lastManualLayouts);
+        var context = new ScoreContext(_thresholds.Weights, contextHistory);
         List<(SelectionTarget Target, double Score)> texts = [];
         foreach (string language in installed.Select(layout => layout.Language).Distinct(StringComparer.Ordinal))
         {
@@ -716,192 +742,38 @@ internal sealed class DecisionPolicy(
     }
 
     /// <summary>
-    /// Steps 6 to 8: scores the text candidates, and converts to the best when its Evidence over the as-typed text reaches
-    /// the set's <c>T_act</c> and its Margin over every other text the set's <c>T_margin</c>. Otherwise the same-script
-    /// tie-break may pick the best text or the second, when the two share a script; the text it picks must then reach
-    /// <c>T_act</c> itself and score at least <c>T_margin</c> over every text but the one it tied with. The comparisons
-    /// are written so that a score that is not a number fails them, and a Margin that is not a number is no tie to break.
+    /// A token as the scores see it (steps 6 to 8, ticket 052): the terms of the as-typed text's readings in the current
+    /// language, its own core first, and of each text candidate's layouts.
     /// </summary>
-    private Decision Choose(List<TextCandidate> texts, double asTypedScore, ThresholdSetId setId, TieBreakContext context, string asTyped, BoundaryKind boundary)
-    {
-        ThresholdSet set = _thresholds[setId];
-        double[] scores = [.. texts.Select(text => ScoreOf(text, context))];
-        int best = IndexOfBest(scores);
-        if (!(scores[best] - asTypedScore >= set.Act))
-        {
-            return NoAction(NoActionReason.InsufficientEvidence);
-        }
-
-        double margin = MarginOf(scores, best, besides: best);
-        if (margin >= set.Margin)
-        {
-            return ConvertTo(texts[best], context, asTyped, boundary, setId);
-        }
-
-        if (double.IsNaN(margin))
-        {
-            return NoAction(NoActionReason.Ambiguous);
-        }
-
-        int second = IndexOfBest(scores, besides: best);
-        if (Pick(texts[best], texts[second], context) is not { } pickedBest)
-        {
-            return NoAction(NoActionReason.Ambiguous);
-        }
-
-        (int picked, int tiedWith) = pickedBest ? (best, second) : (second, best);
-        if (!(scores[picked] - asTypedScore >= set.Act))
-        {
-            return NoAction(NoActionReason.InsufficientEvidence);
-        }
-
-        return MarginOf(scores, picked, besides: tiedWith) >= set.Margin
-            ? ConvertTo(texts[picked], context, asTyped, boundary, setId)
-            : NoAction(NoActionReason.Ambiguous);
-    }
+    private ScoredToken ScoredTokenOf(string asTypedCore, Source source, List<TextCandidate> texts, ThresholdSetId set) =>
+        new(source.Layout.Language, AsTypedTermsOf(asTypedCore, source, texts), [.. texts.Select(ScoredLayoutsOf)], set);
 
     /// <summary>
-    /// The index of the highest score, the first of equal ones, leaving out the index given (none by default); a score that
-    /// is not a number is never higher.
+    /// The terms of the as-typed text's readings in the current language (step 6): its own as-typed core, and each eligible
+    /// candidate's, so that a reading that is a word of the current language weighs against every text candidate.
     /// </summary>
-    private static int IndexOfBest(double[] scores, int besides = -1)
-    {
-        int best = besides == 0 ? 1 : 0;
-        for (int i = best + 1; i < scores.Length; i++)
-        {
-            if (i != besides && scores[i] > scores[best])
-            {
-                best = i;
-            }
-        }
+    private ScoreTerms[] AsTypedTermsOf(string asTypedCore, Source source, List<TextCandidate> texts) =>
+        [
+            TermsOf(asTypedCore, source.Layout.Language, source.Pack),
+            .. texts.SelectMany(text => text.Candidates).Select(candidate => TermsOf(candidate.AsTypedCore, source.Layout.Language, source.Pack)),
+        ];
 
-        return best;
-    }
+    /// <summary>A text candidate's layouts as the scores see them: each with the terms of its core's rendering in its language.</summary>
+    private ScoredLayout[] ScoredLayoutsOf(TextCandidate text) =>
+        [.. text.Candidates.Select(candidate => new ScoredLayout(
+            candidate.Layout.Id, candidate.Layout.Language, candidate.Pack.Facts.Script, TermsOf(candidate.Word, candidate.Layout.Language, candidate.Pack)))];
 
     /// <summary>
-    /// How much higher a text scores than every other text but the one given: +∞ with none. Math.Min keeps a NaN, so that a
-    /// score that is not a number leaves the Margin unknown.
+    /// Converts to a text candidate (ADR-0026): the whole token is replaced with its text. The layout is switched where the
+    /// choice left one of its layouts; the decision names the language converted to where those left share one.
     /// </summary>
-    private static double MarginOf(double[] scores, int text, int besides)
-    {
-        double margin = double.PositiveInfinity;
-        for (int i = 0; i < scores.Length; i++)
-        {
-            if (i != text && i != besides)
-            {
-                margin = Math.Min(margin, scores[text] - scores[i]);
-            }
-        }
-
-        return margin;
-    }
-
-    /// <summary>
-    /// Step 8, the same-script tie-break (ADR-0007, ADR-0026; decisions of 2026-12-03): of two texts whose layouts are of
-    /// one script, the one with a layout of the language with more labels in the context history, where the other has no
-    /// layout of it; else the one with the last manual layout of their script. Texts of different scripts are no tie it
-    /// breaks.
-    /// </summary>
-    /// <returns>Whether it picks the first text, the second; <see langword="null"/> when it cannot tell.</returns>
-    private static bool? Pick(TextCandidate first, TextCandidate second, TieBreakContext context)
-    {
-        if (ScriptOf(first) is not { } script || ScriptOf(second) != script)
-        {
-            return null;
-        }
-
-        if (context.PreferredAmong([.. first.Candidates, .. second.Candidates]) is { } language)
-        {
-            bool inFirst = first.Candidates.Exists(candidate => candidate.Layout.Language == language);
-            if (inFirst != second.Candidates.Exists(candidate => candidate.Layout.Language == language))
-            {
-                return inFirst;
-            }
-        }
-
-        if (context.LastManualLayouts.TryGetValue(script, out LayoutId manual))
-        {
-            if (first.Candidates.Exists(candidate => candidate.Layout.Id == manual))
-            {
-                return true;
-            }
-
-            if (second.Candidates.Exists(candidate => candidate.Layout.Id == manual))
-            {
-                return false;
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>The script of a text candidate's layouts' languages; <see langword="null"/> when they are of several.</summary>
-    private static string? ScriptOf(TextCandidate text)
-    {
-        string script = text.Candidates[0].Pack.Facts.Script;
-        return text.Candidates.TrueForAll(candidate => candidate.Pack.Facts.Script == script) ? script : null;
-    }
-
-    /// <summary>
-    /// Converts to a text candidate (ADR-0026): the whole token is replaced with its text. The layout is switched where it
-    /// has one layout, or where the tie-break tells which of its layouts: those of the language with more labels in the
-    /// context history, if one has more, and of those the last manual layout of its script, if it is one of them. The
-    /// decision names the language converted to where the layouts left share one.
-    /// </summary>
-    private static Decision.Convert ConvertTo(TextCandidate text, TieBreakContext context, string asTyped, BoundaryKind boundary, ThresholdSetId set)
-    {
-        List<Candidate> layouts = text.Candidates;
-        if (context.PreferredAmong(layouts) is { } language)
-        {
-            layouts = layouts.FindAll(candidate => candidate.Layout.Language == language);
-        }
-
-        if (layouts.FindAll(context.IsLastManualLayout) is [var manual])
-        {
-            layouts = [manual];
-        }
-
-        string targetLanguage = layouts[0].Layout.Language;
-        return new Decision.Convert(
-            layouts.TrueForAll(candidate => candidate.Layout.Language == targetLanguage) ? targetLanguage : null,
-            new ReplacementPlan(asTyped.Length, text.Text, boundary, layouts is [var only] ? only.Layout.Id : null, expectedText: asTyped),
+    private static Decision.Convert ConvertTo(TextCandidate text, ScoreChoice.Convert choice, string asTyped, BoundaryKind boundary, ThresholdSetId set) =>
+        new(
+            choice.TargetLanguage,
+            new ReplacementPlan(asTyped.Length, text.Text, boundary, choice.Layouts is [var only] ? only.Layout : null, expectedText: asTyped),
             set);
-    }
 
-    /// <summary>
-    /// The as-typed text's score (step 6): the best of its readings in the current language, its own as-typed core and
-    /// each eligible candidate's, so that a reading that is a word of the current language weighs against every text
-    /// candidate; each with the current language's context prior. Math.Max keeps a NaN.
-    /// </summary>
-    private double ScoreOfAsTyped(string asTypedCore, Source source, List<TextCandidate> texts, TieBreakContext context)
-    {
-        double prior = context.PriorOf(source.Layout.Language);
-        double score = Score(asTypedCore, source.Layout.Language, source.Pack, prior);
-        foreach (TextCandidate text in texts)
-        {
-            foreach (Candidate candidate in text.Candidates)
-            {
-                score = Math.Max(score, Score(candidate.AsTypedCore, source.Layout.Language, source.Pack, prior));
-            }
-        }
-
-        return score;
-    }
-
-    /// <summary>
-    /// A text candidate's score (step 6): the best of its layouts, its core's rendering in each one's language, with that
-    /// language's context prior. Math.Max keeps a NaN.
-    /// </summary>
-    private double ScoreOf(TextCandidate text, TieBreakContext context)
-    {
-        double score = double.NegativeInfinity;
-        foreach (Candidate candidate in text.Candidates)
-        {
-            score = Math.Max(score, Score(candidate.Word, candidate.Layout.Language, candidate.Pack, context.PriorOf(candidate.Layout.Language)));
-        }
-
-        return score;
-    }
+    private ScoreTerms TermsOf(string word, string language, Pack pack) => _scorer.Terms(word, language, pack.Lexicon, pack.CharModel);
 
     private double Score(string word, string language, Pack pack, double prior) => _scorer.Score(word, language, pack.Lexicon, pack.CharModel, prior);
 
@@ -1004,53 +876,4 @@ internal sealed class DecisionPolicy(
 
     /// <summary>The rendering of one or more eligible candidates (ADR-0026: text candidate).</summary>
     private sealed record TextCandidate(string Text, List<Candidate> Candidates);
-
-    /// <summary>
-    /// What the context prior and the same-script tie-break read (ticket 025): the languages of the labels of the context
-    /// history of the focus the token was typed in, and the last manual layout of each script, by the script's name.
-    /// </summary>
-    private readonly record struct TieBreakContext(IReadOnlyList<string> History, IReadOnlyDictionary<string, LayoutId> LastManualLayouts)
-    {
-        /// <summary>A language's context prior: the share of its labels among the history's, from 0 to 1; 0 without a history.</summary>
-        internal double PriorOf(string language) => History.Count == 0 ? 0 : (double)LabelsOf(language) / History.Count;
-
-        /// <summary>
-        /// Of the languages of the candidates given, the one with more labels in the history than each other one;
-        /// <see langword="null"/> when none has (none has a label, or the most labels are two languages' alike).
-        /// </summary>
-        internal string? PreferredAmong(List<Candidate> candidates)
-        {
-            string? preferred = null;
-            int most = 0;
-            foreach (string language in candidates.Select(candidate => candidate.Layout.Language).Distinct(StringComparer.Ordinal))
-            {
-                int labels = LabelsOf(language);
-                if (labels > most)
-                {
-                    (preferred, most) = (language, labels);
-                }
-                else if (labels == most)
-                {
-                    preferred = null;
-                }
-            }
-
-            return preferred;
-        }
-
-        /// <summary>Whether a candidate's layout is the last manual layout of its language's script.</summary>
-        internal bool IsLastManualLayout(Candidate candidate) =>
-            LastManualLayouts.TryGetValue(candidate.Pack.Facts.Script, out LayoutId manual) && manual == candidate.Layout.Id;
-
-        private int LabelsOf(string language)
-        {
-            int labels = 0;
-            foreach (string label in History)
-            {
-                labels += label == language ? 1 : 0;
-            }
-
-            return labels;
-        }
-    }
 }

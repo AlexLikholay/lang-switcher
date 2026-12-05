@@ -20,4 +20,10 @@ public sealed record EngineSettings
     /// (<see cref="AppProfiles.WithUserOverrides"/>); the built-in ones alone by default.
     /// </summary>
     public AppProfiles Profiles { get; init; } = AppProfiles.BuiltIn;
+
+    /// <summary>
+    /// Sees every decision of the policy with the terms of its scores (ticket 052): EvalHarness's calibration, in process;
+    /// none by default.
+    /// </summary>
+    internal IDecisionObserver? Observer { get; init; }
 }

@@ -258,7 +258,7 @@ public sealed class Engine
         _retroactivePair = settings.RetroactivePairCorrection;
         _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
         _policy = new DecisionPolicy(
-            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair);
+            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair, settings.Observer);
         _enabledLanguages = [.. enabledLanguages];
 
         // Whether a language has a pack is read on the engine thread, when the engine starts (ports are the engine thread's).

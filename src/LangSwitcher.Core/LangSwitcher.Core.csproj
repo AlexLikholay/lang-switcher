@@ -24,4 +24,9 @@
     <InternalsVisibleTo Include="EvalHarness" />
   </ItemGroup>
 
+  <!-- Ticket 052: the calibrator's tests build scored tokens, weights and threshold sets of their own. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="EvalHarness.Tests" />
+  </ItemGroup>
+
 </Project>

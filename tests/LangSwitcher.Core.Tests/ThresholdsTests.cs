@@ -206,9 +206,169 @@ public sealed class ThresholdsTests
     [Fact]
     public void AnotherFormatVersion_IsRejected()
     {
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", 2)));
+        // Format 2 is read since ticket 052; the next one is not.
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", 3)));
 
-        Assert.Contains("format 2 is not supported", error.Message, StringComparison.Ordinal);
+        Assert.Contains("format 3 is not supported", error.Message, StringComparison.Ordinal);
+    }
+
+    // Format 2 (ticket 052): format 1 with the provenance of calibrated values.
+
+    private const string Hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    /// <summary><see cref="Valid"/> in format 2, with a provenance.</summary>
+    private static string ValidFormat2 => With(Valid, document =>
+    {
+        document["format"] = 2;
+        document["provenance"] = new JsonObject
+        {
+            ["harness"] = "052.1",
+            ["split"] = "calibration",
+            ["packs"] = new JsonObject { ["ru"] = Hash.Replace('0', 'f'), ["en"] = Hash },
+            ["corpora"] = new JsonObject { ["corpus"] = Hash.Replace('1', 'e') },
+        };
+    });
+
+    [Fact]
+    public void AFormat2Document_IsRead_WithItsProvenance()
+    {
+        Thresholds thresholds = Thresholds.Parse(ValidFormat2);
+
+        Assert.Equal(new ThresholdSet(14, 6), thresholds.Pair);
+        ThresholdsProvenance provenance = Assert.IsType<ThresholdsProvenance>(thresholds.Provenance);
+        Assert.Equal(("052.1", "calibration"), (provenance.Harness, provenance.Split));
+        Assert.Equal(["en", "ru"], provenance.Packs.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(Hash.Replace('0', 'f'), provenance.Packs["ru"]);
+        Assert.Equal(Hash.Replace('1', 'e'), provenance.Corpora["corpus"]);
+    }
+
+    [Fact]
+    public void AFormat1Document_HasNoProvenance() => Assert.Null(Thresholds.Parse(Valid).Provenance);
+
+    [Fact]
+    public void Format2WithoutAProvenance_IsRejected()
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(ValidFormat2, "provenance")));
+
+        Assert.Contains("provenance is missing", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Format1WithAProvenance_IsRejected()
+    {
+        // Format 1 has no provenance: a document that has one says it is format 2.
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidFormat2, "format", 1)));
+
+        Assert.Contains("provenance", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("provenance.harness")]
+    [InlineData("provenance.split")]
+    [InlineData("provenance.packs")]
+    [InlineData("provenance.corpora")]
+    public void AMissingProvenanceMember_IsRejected_ByItsPath(string path)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(ValidFormat2, path)));
+
+        Assert.Contains($"{path} is missing", error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("provenance.harness", "")]
+    [InlineData("provenance.split", " ")]
+    [InlineData("provenance.packs.en", "0123")]
+    [InlineData("provenance.packs.en", "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef")]
+    [InlineData("provenance.corpora.corpus", "g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
+    public void AProvenanceValueThatBreaksItsRule_IsRejected_ByItsPath(string path, string value)
+    {
+        // Names are not blank; a hash is a SHA-256 in lowercase hex.
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidFormat2, path, value)));
+
+        Assert.Contains(path, error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("provenance.packs")]
+    [InlineData("provenance.corpora")]
+    public void AnEmptyProvenanceMap_IsRejected(string path)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidFormat2, path, new JsonObject())));
+
+        Assert.Contains(path, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void AnUnknownProvenanceMember_IsRejected()
+    {
+        string json = With(ValidFormat2, document => document["provenance"]!["date"] = "2026-12-05");
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(json));
+
+        Assert.Contains("date", error.Message, StringComparison.Ordinal);
+    }
+
+    // The writer.
+
+    [Fact]
+    public void ThresholdsWritten_AreReadBackTheSame_InTheirFormat()
+    {
+        foreach (string json in (string[])[Valid, ValidFormat2])
+        {
+            Thresholds thresholds = Thresholds.Parse(json);
+
+            string written = thresholds.ToJson();
+            Thresholds read = Thresholds.Parse(written);
+
+            Assert.Equal(thresholds.Weights, read.Weights);
+            Assert.Equal(
+                [thresholds.NormalVerified, thresholds.NormalUnverified, thresholds.StrictVerified, thresholds.StrictUnverified, thresholds.Pair],
+                [read.NormalVerified, read.NormalUnverified, read.StrictVerified, read.StrictUnverified, read.Pair]);
+            Assert.Equal(JsonNode.Parse(json)!["format"]!.GetValue<int>(), JsonNode.Parse(written)!["format"]!.GetValue<int>());
+            Assert.Equal(thresholds.Provenance?.Packs.Count, read.Provenance?.Packs.Count);
+            Assert.Equal(written, read.ToJson());
+        }
+    }
+
+    [Fact]
+    public void ThresholdsAreWritten_AsTheReadmeLaysThemOut()
+    {
+        string written = Thresholds.Parse(With(ValidFormat2, document => document["weights"]!["charModel"] = 0.1 + 0.2)).ToJson();
+
+        Assert.Equal(
+            """
+            {
+              "format": 2,
+              "weights": {
+                "lexiconFrequency": 1.5,
+                "charModel": 0.30000000000000004,
+                "contextPrior": 3.5,
+                "userLexicon": 4.5
+              },
+              "normal": {
+                "verified": { "act": 10, "margin": 2 },
+                "unverified": { "act": 11, "margin": 3 }
+              },
+              "strict": {
+                "verified": { "act": 12, "margin": 4 },
+                "unverified": { "act": 13, "margin": 5 }
+              },
+              "pair": { "act": 14, "margin": 6 },
+              "provenance": {
+                "harness": "052.1",
+                "split": "calibration",
+                "packs": {
+                  "en": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
+                  "ru": "f123456789abcdeff123456789abcdeff123456789abcdeff123456789abcdef"
+                },
+                "corpora": {
+                  "corpus": "0e23456789abcdef0e23456789abcdef0e23456789abcdef0e23456789abcdef"
+                }
+              }
+            }
+
+            """.ReplaceLineEndings("\n"),
+            written);
     }
 
     [Theory]

@@ -21,7 +21,8 @@ internal static class Cli
 {
     internal const string Usage =
         """
-        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--golden <file>] [--regression <dir>]
+        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>]
+               eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir>
                eval check --manifests <dir>
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
                eval stats --corpus <dir> --out <file.md>
@@ -29,7 +30,10 @@ internal static class Cli
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
 
-    private static readonly string[] _optional = ["--golden", "--regression"];
+    private static readonly string[] _optional = ["--golden", "--regression", "--set"];
+
+    /// <summary>The sets <c>--set</c> names, as the thresholds file writes them (ticket 052).</summary>
+    private static readonly Dictionary<string, EvalSet> _sets = Enum.GetValues<EvalSet>().ToDictionary(ReportWriter.SetName, StringComparer.Ordinal);
 
     /// <summary>Runs a command.</summary>
     /// <param name="args">The arguments.</param>
@@ -47,6 +51,10 @@ internal static class Cli
                 return Options(args, ["--manifests", "--out"], ["--cache"], ["--offline"]) is { } fetch
                     ? CorpusCommands.Fetch(fetch["--manifests"]!, fetch["--out"]!, fetch.GetValueOrDefault("--cache") ?? CorpusCommands.DefaultCache, fetch.ContainsKey("--offline"), handler, output, error)
                     : UsageError(error);
+            case "calibrate":
+                return Options(args, ["--corpus", "--authored", "--packs", "--out"], []) is { } calibrate
+                    ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, output, error)
+                    : UsageError(error);
             case "stats":
                 return Options(args, ["--corpus", "--out"], []) is { } stats ? CorpusCommands.Stats(stats["--corpus"]!, stats["--out"]!, output, error) : UsageError(error);
         }
@@ -62,6 +70,7 @@ internal static class Cli
             EvalReport report;
             EvalTiming timing;
             CorpusSplit split = options["--split"] == "calibration" ? CorpusSplit.Calibration : CorpusSplit.Gate;
+            EvalSet set = options.TryGetValue("--set", out string? setName) ? _sets[setName] : EvalSet.NormalVerified;
             string thresholdsFile = options["--thresholds"];
             Thresholds thresholds = Thresholds.Parse(File.ReadAllText(thresholdsFile));
             Dictionary<string, string> packFiles = Directory.GetFiles(options["--packs"], "*.lspack")
@@ -77,7 +86,7 @@ internal static class Cli
                 LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
                 IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"], split);
                 output.WriteLine($"{documents.Count} documents of the {options["--split"]} split.");
-                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds));
+                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds, set));
                 GoldenResult? golden = options.TryGetValue("--golden", out string? goldenFile)
                     ? GoldenRegression.Run(GoldenRegression.ReadFile(goldenFile), GoldenRegression.OnPacks(packs, thresholds))
                     : null;
@@ -85,7 +94,7 @@ internal static class Cli
                     ? GoldenRegression.Run(GoldenRegression.ReadDirectory(regressionDirectory), GoldenRegression.OnPacks(packs, thresholds))
                     : null;
                 report = new EvalReport(
-                    new EvalInputs(split, [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))], Sha256(thresholdsFile)),
+                    new EvalInputs(split, [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))], Sha256(thresholdsFile), set),
                     corpus,
                     golden,
                     regression);
@@ -125,7 +134,11 @@ internal static class Cli
             }
         }
 
-        return _required.All(options.ContainsKey) && options["--split"] is "calibration" or "gate" ? options : null;
+        return _required.All(options.ContainsKey)
+            && options["--split"] is "calibration" or "gate"
+            && (!options.TryGetValue("--set", out string? set) || _sets.ContainsKey(set))
+                ? options
+                : null;
     }
 
     /// <summary>
@@ -164,7 +177,7 @@ internal static class Cli
         return 2;
     }
 
-    private static string Sha256(string file)
+    internal static string Sha256(string file)
     {
         using FileStream stream = File.OpenRead(file);
         return Convert.ToHexStringLower(SHA256.HashData(stream));

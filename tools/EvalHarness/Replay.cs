@@ -1,0 +1,211 @@
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
+
+namespace EvalHarness;
+
+/// <summary>
+/// What a replay decides with (ticket 052): the weights; the set of tokens the recording decided with
+/// <c>normal.verified</c> (<see cref="Main"/>) and of those in ALL CAPS, which it decided with <c>normal.unverified</c>
+/// (<see cref="Caps"/>); and the <c>pair</c> set, none where the retroactive pair correction is off.
+/// </summary>
+/// <param name="Weights">The weights of the terms.</param>
+/// <param name="Main">The set of every token but those in ALL CAPS.</param>
+/// <param name="Caps">The set of the tokens in ALL CAPS.</param>
+/// <param name="Pair">The <c>pair</c> set; none where the retroactive pair correction is off.</param>
+internal sealed record ReplayParams(ScoringWeights Weights, ThresholdSet Main, ThresholdSet Caps, ThresholdSet? Pair = null);
+
+/// <summary>What a replay counted, by the recorded corpus's languages and directions (ticket 052).</summary>
+internal sealed class ReplayMetrics(RecordedCorpus corpus)
+{
+    /// <summary>The corpus counted.</summary>
+    internal RecordedCorpus Corpus { get; } = corpus;
+
+    /// <summary>The conversions in the clean text of each language: false positives.</summary>
+    internal long[] FalsePositives { get; } = new long[corpus.Languages.Length];
+
+    /// <summary>The conversions the retroactive pair extended in the clean text of each language: false positives of <c>pair</c>.</summary>
+    internal long[] PairFalsePositives { get; } = new long[corpus.Languages.Length];
+
+    /// <summary>The correctable tokens of each direction converted to their own text.</summary>
+    internal long[] Corrected { get; } = new long[corpus.Directions.Length];
+
+    /// <summary>The conversions of each direction to a text that is not the token's own: the wrong language.</summary>
+    internal long[] Wrong { get; } = new long[corpus.Directions.Length];
+
+    /// <summary>The short words of each direction the retroactive pair converted to their own text.</summary>
+    internal long[] PairCorrected { get; } = new long[corpus.Directions.Length];
+
+    /// <summary>The short words of each direction the retroactive pair converted to another text.</summary>
+    internal long[] PairWrong { get; } = new long[corpus.Directions.Length];
+
+    /// <summary>Recall over the correctable tokens of a direction, from 0 to 1; 1 where it has none.</summary>
+    internal double Recall(int direction) => Corpus.Correctable[direction] == 0 ? 1 : (double)Corrected[direction] / Corpus.Correctable[direction];
+
+    /// <summary>The lowest recall of the directions.</summary>
+    internal double MinimumRecall => Enumerable.Range(0, Corpus.Directions.Length).Select(Recall).DefaultIfEmpty(1).Min();
+}
+
+/// <summary>
+/// Sees each scored decision of a replay before it is made, with the context it is made in (ticket 052): the search reads
+/// what every threshold set would decide of it.
+/// </summary>
+internal interface IReplayProbe
+{
+    /// <summary>A token that reached the scores.</summary>
+    /// <param name="run">Its run.</param>
+    /// <param name="decision">The recorded decision.</param>
+    /// <param name="caps">Whether it was decided with the set of tokens in ALL CAPS.</param>
+    /// <param name="history">The context history it is decided in.</param>
+    void Scored(RecordedRun run, in RecordedDecision decision, bool caps, IReadOnlyList<string> history);
+
+    /// <summary>A retroactive pair judged after a conversion of the replay.</summary>
+    /// <param name="run">Its run.</param>
+    /// <param name="pair">The pair.</param>
+    /// <param name="history">The context history it is judged in.</param>
+    void Pair(RecordedRun run, ScoredPair pair, IReadOnlyList<string> history);
+}
+
+/// <summary>
+/// Decides a recorded corpus again under other weights and thresholds (ticket 052), as the engine would: each run from
+/// session start, its context history rebuilt as the engine builds it (a veto labels it with the language typed in, a
+/// conversion that names its language with that language; the last <see cref="ContextHistories.Capacity"/> labels), each
+/// scored token decided by <see cref="ScoredToken.Choose"/>, and the retroactive pair judged after each conversion to the
+/// language it was recorded for. Exact for the scores, thresholds and tie-break: the engine runs the same code.
+/// </summary>
+internal static class Replay
+{
+    /// <summary>Replays a corpus.</summary>
+    /// <param name="corpus">The corpus.</param>
+    /// <param name="parameters">The weights and sets.</param>
+    /// <param name="probe">Sees each scored decision and pair; none by default.</param>
+    /// <returns>What it counted.</returns>
+    internal static ReplayMetrics Run(RecordedCorpus corpus, ReplayParams parameters, IReplayProbe? probe = null)
+    {
+        var metrics = new ReplayMetrics(corpus);
+        foreach (RecordedRun run in corpus.Runs)
+        {
+            Run(run, parameters, metrics, probe, mismatches: null);
+        }
+
+        return metrics;
+    }
+
+    /// <summary>
+    /// The decisions a replay under the thresholds the corpus was recorded with makes otherwise than the engine made them:
+    /// none, unless the replay and the engine differ.
+    /// </summary>
+    /// <param name="corpus">The corpus.</param>
+    /// <param name="recordedWith">The thresholds it was recorded with.</param>
+    /// <returns>The number of decisions that differ.</returns>
+    internal static long Mismatches(RecordedCorpus corpus, Thresholds recordedWith)
+    {
+        var parameters = new ReplayParams(recordedWith.Weights, recordedWith.NormalVerified, recordedWith.NormalUnverified, recordedWith.Pair);
+        var metrics = new ReplayMetrics(corpus);
+        long[] mismatches = [0];
+        foreach (RecordedRun run in corpus.Runs)
+        {
+            Run(run, parameters, metrics, probe: null, mismatches);
+        }
+
+        return mismatches[0];
+    }
+
+    private static void Run(RecordedRun run, ReplayParams parameters, ReplayMetrics metrics, IReplayProbe? probe, long[]? mismatches)
+    {
+        List<string> history = new(ContextHistories.Capacity);
+        foreach (ref readonly RecordedDecision decision in run.Decisions.AsSpan())
+        {
+            if (decision.VetoLanguage is { } vetoLanguage)
+            {
+                Label(history, vetoLanguage);
+                continue;
+            }
+
+            if (decision.Scored is not { } scored)
+            {
+                continue;
+            }
+
+            bool caps = scored.Set == ThresholdSetId.NormalUnverified;
+            probe?.Scored(run, decision, caps, history);
+            ScoreChoice choice = scored.Choose(parameters.Weights, caps ? parameters.Caps : parameters.Main, history, decision.LastManualLayouts);
+            bool pairConverted = false;
+            if (choice is ScoreChoice.Convert convert)
+            {
+                Count(metrics, run, decision, Array.Exists(scored.Texts[convert.Text], layout => layout.Layout == run.Own));
+                if (parameters.Pair is { } pairSet && decision.Pair is { } pair && pair.TargetLanguage == convert.TargetLanguage)
+                {
+                    probe?.Pair(run, pair, history);
+                    if (pair.Passes(parameters.Weights, pairSet, history))
+                    {
+                        pairConverted = true;
+                        CountPair(metrics, run, Array.IndexOf(pair.PairLayouts, run.Own) >= 0);
+                    }
+                }
+
+                if (convert.TargetLanguage is { } target)
+                {
+                    Label(history, target);
+                }
+            }
+
+            if (mismatches is not null && !Matches(decision.Recorded, choice, pairConverted))
+            {
+                mismatches[0]++;
+            }
+        }
+    }
+
+    private static void Count(ReplayMetrics metrics, RecordedRun run, in RecordedDecision decision, bool ownText)
+    {
+        if (run.Clean)
+        {
+            metrics.FalsePositives[run.Group]++;
+        }
+        else if (!ownText)
+        {
+            metrics.Wrong[run.Group]++;
+        }
+        else if (decision.Correctable)
+        {
+            metrics.Corrected[run.Group]++;
+        }
+    }
+
+    private static void CountPair(ReplayMetrics metrics, RecordedRun run, bool ownText)
+    {
+        if (run.Clean)
+        {
+            metrics.PairFalsePositives[run.Group]++;
+        }
+        else if (ownText)
+        {
+            metrics.PairCorrected[run.Group]++;
+        }
+        else
+        {
+            metrics.PairWrong[run.Group]++;
+        }
+    }
+
+    private static bool Matches(RecordedChoice recorded, ScoreChoice choice, bool pairConverted) => choice switch
+    {
+        ScoreChoice.Convert convert => recorded.Converted
+            && recorded.TargetLanguage == convert.TargetLanguage
+            && recorded.TargetLayout == (convert.Layouts is [var only] ? only.Layout : null)
+            && recorded.PairConverted == pairConverted,
+        ScoreChoice.NoAction noAction => !recorded.Converted && recorded.Reason == noAction.Reason,
+        _ => false,
+    };
+
+    /// <summary>Records a label as the engine's context history does: the newest of at most <see cref="ContextHistories.Capacity"/>.</summary>
+    private static void Label(List<string> history, string language)
+    {
+        if (history.Count == ContextHistories.Capacity)
+        {
+            history.RemoveAt(0);
+        }
+
+        history.Add(language);
+    }
+}
