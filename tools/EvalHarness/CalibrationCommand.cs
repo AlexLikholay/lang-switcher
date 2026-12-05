@@ -21,6 +21,14 @@ internal static class CalibrationCommand
     /// <summary>The calibrator's version, in the provenance: the ticket and a revision of its method.</summary>
     internal const string Version = "052.1";
 
+    /// <summary>The most recordings of the corpus.</summary>
+    internal const int MaxRecordings = 4;
+
+    /// <summary>Whether two thresholds have the same weights and sets.</summary>
+    internal static bool SameValues(Thresholds a, Thresholds b) =>
+        a.Weights == b.Weights && a.NormalVerified == b.NormalVerified && a.NormalUnverified == b.NormalUnverified
+        && a.StrictVerified == b.StrictVerified && a.StrictUnverified == b.StrictUnverified && a.Pair == b.Pair;
+
     /// <summary>Runs the command.</summary>
     internal static int Run(string corpusDirectory, string authoredDirectory, string packDirectory, string outDirectory, TextWriter output, TextWriter error)
     {
@@ -38,27 +46,45 @@ internal static class CalibrationCommand
             LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
             IReadOnlyList<CorpusDocument> documents = Corpus.Read(corpusDirectory, CorpusSplit.Calibration);
             IReadOnlyList<CorpusDocument> authored = Corpus.Read(authoredDirectory, CorpusSplit.Calibration);
-            output.WriteLine($"Recording {documents.Count} corpus and {authored.Count} authored documents of the calibration split.");
-            RecordedCorpus corpus = Recording.Record(documents, authored, installed, packs);
-            long mismatches = Replay.Mismatches(corpus, Recording.Thresholds);
-            if (mismatches > 0)
-            {
-                error.WriteLine($"The replay decides {mismatches} decisions otherwise than the engine: no calibration.");
-                return 1;
-            }
-
-            output.WriteLine($"{corpus.Runs.Sum(run => run.Decisions.Length)} decisions recorded, {corpus.ScoredDecisions} scored; the replay decides each as the engine did. Calibrating.");
-            CalibrationResult result = Calibrator.Calibrate(corpus, ThresholdGrid.Default);
             var provenance = new ThresholdsProvenance(
                 Version,
                 "calibration",
                 packFiles.ToDictionary(pack => pack.Key, pack => Cli.Sha256(pack.Value), StringComparer.Ordinal),
                 new Dictionary<string, string>(StringComparer.Ordinal) { ["corpus"] = DirectoryHash(corpusDirectory), ["authored"] = DirectoryHash(authoredDirectory) });
-            Thresholds thresholds = result.ThresholdsWith(provenance);
+
+            // The engine's own conversions change what it sees after them in mixed text (a switched token converted), so
+            // the corpus is recorded again with the thresholds calibrated on it, until they repeat.
+            Thresholds recordWith = Recording.Thresholds;
+            List<Thresholds> recordings = [];
+            RecordedCorpus corpus;
+            CalibrationResult result;
+            Thresholds thresholds;
+            while (true)
+            {
+                output.WriteLine($"Recording {documents.Count} corpus and {authored.Count} authored documents of the calibration split ({recordings.Count + 1}).");
+                corpus = Recording.Record(documents, authored, installed, packs, recordWith);
+                recordings.Add(recordWith);
+                long mismatches = Replay.Mismatches(corpus, recordWith);
+                if (mismatches > 0)
+                {
+                    error.WriteLine($"The replay decides {mismatches} decisions otherwise than the engine: no calibration.");
+                    return 1;
+                }
+
+                output.WriteLine($"{corpus.Runs.Sum(run => run.Decisions.Length)} decisions recorded, {corpus.ScoredDecisions} scored; the replay decides each as the engine did. Calibrating.");
+                result = Calibrator.Calibrate(corpus, ThresholdGrid.Default);
+                thresholds = result.ThresholdsWith(provenance);
+                if (recordings.Count == MaxRecordings || SameValues(thresholds, recordWith))
+                {
+                    break;
+                }
+
+                recordWith = thresholds;
+            }
 
             Directory.CreateDirectory(outDirectory);
             File.WriteAllText(Path.Combine(outDirectory, "thresholds.json"), thresholds.ToJson());
-            File.WriteAllText(Path.Combine(outDirectory, "calibration.md"), Report(corpus, result, thresholds));
+            File.WriteAllText(Path.Combine(outDirectory, "calibration.md"), Report(corpus, result, thresholds, recordings));
             output.WriteLine($"Calibrated thresholds written to {outDirectory}.");
             return 0;
         }
@@ -87,12 +113,14 @@ internal static class CalibrationCommand
     }
 
     /// <summary>The calibration report: what was searched, what was chosen, and its metrics on the calibration split.</summary>
-    internal static string Report(RecordedCorpus corpus, CalibrationResult result, Thresholds thresholds)
+    internal static string Report(RecordedCorpus corpus, CalibrationResult result, Thresholds thresholds, IReadOnlyList<Thresholds> recordings)
     {
         var md = new StringBuilder();
         Line(md, "# Calibration report");
         Line(md);
         Line(md, $"Calibrator {Version}, calibration split. Packs: {string.Join(", ", thresholds.Provenance!.Packs.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => $"{pack.Key} `{pack.Value}`"))}. Corpora: {string.Join(", ", thresholds.Provenance.Corpora.OrderBy(hash => hash.Key, StringComparer.Ordinal).Select(hash => $"{hash.Key} `{hash.Value}`"))}.");
+        Line(md);
+        Line(md, $"Recordings: {recordings.Count} (at most {MaxRecordings}). The first with every weight 1 and the lowest thresholds, each later one with the thresholds calibrated on the one before; the last calibration is the result{(SameValues(thresholds, recordings[^1]) ? ", the same thresholds as its recording's" : ", which differs from its recording's thresholds: the recordings did not settle")}.");
         Line(md);
         Line(md, $"Recorded: {corpus.Runs.Sum(run => run.Decisions.Length):N0} decisions, {corpus.ScoredDecisions:N0} of them scored; replayed under the recording's thresholds, every one is decided as the engine decided it.");
         Line(md);
