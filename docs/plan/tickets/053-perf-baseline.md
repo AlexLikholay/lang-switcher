@@ -21,6 +21,7 @@ Repeatable performance measurements for the engine-side budgets and a committed 
 - **From 015:** the engine already times its decisions through `IDiagnosticsSink` (`EngineMetric.Decision`, from taking a held boundary to the decision; also `Injection` and `LayoutSwitch`). In the real pipeline with the tracer's 14-word lexicon: p95 0.10–0.14 ms once warm; the first decision of a process took 5.8–8.7 ms (JIT), above the 5 ms budget once.
 - **From 024:** `DecisionLatencyTests` (Core.Tests) reports, not gated, the decision's p50, p99 and maximum over 20,000 decisions of 12 tokens on fixture data with the committed thresholds: p99 59 to 104 µs in the Linux container of ticket 024.
 - **From 046:** `CharModelBenchmarkTests.AQuery_TakesAtMost20MicrosecondsAtP99` (p99 ≤ 20 µs on a synthetic model) failed in 2 of 7 whole `dotnet test` runs in the 4-vCPU cloud container while the other test projects ran beside it, and passed alone (045 saw it once too); decide how the benchmarks run apart from the unit tests (RISKS R22). Real-pack numbers to baseline: `docs/packs/README.md` (load through the provider 4–16 ms, Release).
+- **From 050:** `timing.json` of `eval run` gives the decision latency (`EngineMetric.Decision` on the system's clock; p50, p99, max, a histogram with bounds 25 µs … 5 ms) and throughput per language; the first decision of a process is a JIT outlier (12 ms in the first run). Values are in ticket 050's notes.
 
 **Out:** Windows-only budgets (hook, UIA, cold start: 075, 090); CI wiring (054).
 

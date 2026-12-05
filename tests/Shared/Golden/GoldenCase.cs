@@ -13,6 +13,9 @@ namespace LangSwitcher.Core.Tests.Golden;
 /// <param name="Expected">The outcome the case expects.</param>
 internal sealed record GoldenCase(int Line, string Id, string Typed, string Layout, IReadOnlyDictionary<string, string> Setup, string Action, GoldenOutcome Expected)
 {
+    /// <summary>The name of the file the case was read from; <c>golden-pairs.tsv</c> unless the reader named another (ticket 050).</summary>
+    internal string File { get; init; } = "golden-pairs.tsv";
+
     /// <summary>The file's header row.</summary>
     internal const string Header = "id\ttyped\tlayout\tsetup\taction\texpected\texpected_layout\treason";
 
@@ -21,7 +24,7 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
         ["installed", "focus", "process", "profile", "paused", "armed", "thresholds", "enabled", "packs", "word", "userword", "exception", "retro", "surface", "autocorrect", "verifier", "slow", "fault"],
         StringComparer.Ordinal);
 
-    private static readonly Lazy<IReadOnlyList<GoldenCase>> _all = new(() => Parse(File.ReadAllLines(PathOf("golden-pairs.tsv"))));
+    private static readonly Lazy<IReadOnlyList<GoldenCase>> _all = new(() => Parse(System.IO.File.ReadAllLines(PathOf("golden-pairs.tsv"))));
 
     /// <summary>Every case of the suite, in the file's order.</summary>
     internal static IReadOnlyList<GoldenCase> All => _all.Value;
@@ -32,9 +35,10 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
 
     /// <summary>Reads the cases of a golden file: comment lines (<c>#</c>) and empty lines are skipped, the header is required.</summary>
     /// <param name="lines">The file's lines.</param>
+    /// <param name="file">The file's name, for the messages of failing cases.</param>
     /// <returns>The cases.</returns>
     /// <exception cref="FormatException">The file is not well formed; the message names the line.</exception>
-    internal static IReadOnlyList<GoldenCase> Parse(IReadOnlyList<string> lines)
+    internal static IReadOnlyList<GoldenCase> Parse(IReadOnlyList<string> lines, string file = "golden-pairs.tsv")
     {
         var cases = new List<GoldenCase>();
         var ids = new HashSet<string>(StringComparer.Ordinal);
@@ -71,7 +75,10 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
                 columns[2],
                 ParseSetup(columns[3], i + 1),
                 columns[4],
-                new GoldenOutcome(GoldenText.Decode(columns[5]), columns[6], columns[7])));
+                new GoldenOutcome(GoldenText.Decode(columns[5]), columns[6], columns[7]))
+            {
+                File = file,
+            });
         }
 
         return cases;

@@ -13,7 +13,15 @@ namespace LangSwitcher.Core.Tests.Golden;
 internal static class GoldenRunner
 {
     /// <summary>The watchdog's timeout: the <c>slow</c> setup makes the first lexicon look-up take this long.</summary>
-    private static readonly TimeSpan _watchdog = TimeSpan.FromMilliseconds(150);
+    internal static readonly TimeSpan Watchdog = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>
+    /// The thresholds of <c>thresholds=lowest</c>: every set at the smallest positive value, so that a text converts when it
+    /// scores higher than the as-typed text and every other text.
+    /// </summary>
+    private static readonly ThresholdSet _lowestSet = new(double.Epsilon, double.Epsilon);
+
+    private static readonly Thresholds Lowest = new(new ScoringWeights(1, 1, 1, 1), _lowestSet, _lowestSet, _lowestSet, _lowestSet, pair: _lowestSet);
 
     /// <summary>The layouts installed when the setup names none.</summary>
     private static readonly string[] _defaultInstalled = ["00000409", "00000419"];
@@ -21,11 +29,18 @@ internal static class GoldenRunner
     /// <summary>The process of the focus when the setup names none.</summary>
     private const string DefaultProcess = "editor.exe";
 
+    /// <summary>How long a case's engine may run before the runner gives up on it.</summary>
+    private static readonly TimeSpan _stopTimeout = TimeSpan.FromSeconds(10);
+
     /// <summary>Runs a case.</summary>
     /// <param name="golden">The case.</param>
+    /// <param name="data">
+    /// What the case decides with: the fixture lexicon in Core.Tests, the real packs in EvalHarness (ticket 050).
+    /// </param>
     /// <returns>What it ended with.</returns>
-    internal static GoldenOutcome Run(GoldenCase golden)
+    internal static GoldenOutcome Run(GoldenCase golden, GoldenData data)
     {
+        ArgumentNullException.ThrowIfNull(data);
         Validate(golden);
         IReadOnlyDictionary<string, string> setup = golden.Setup;
         var diagnostics = new RecordingDiagnostics();
@@ -61,13 +76,13 @@ internal static class GoldenRunner
             platform.Verifier,
             platform.Selection,
             platform.Clipboard,
-            Lexicons(setup, platform),
+            data.Lexicons(setup, platform),
             UserData(setup),
             new HashSet<string>(List(setup, "enabled", ["en", "ru", "uk"]), StringComparer.Ordinal),
             setup.GetValueOrDefault("thresholds", "committed") switch
             {
-                "committed" => TestThresholds.Committed,
-                "lowest" => TestThresholds.Lowest,
+                "committed" => data.Committed,
+                "lowest" => Lowest,
                 string other => throw Unknown("thresholds", other),
             },
             diagnostics,
@@ -82,7 +97,7 @@ internal static class GoldenRunner
             engine.Pause();
         }
 
-        EngineThread.RunUntilStopped(engine);
+        RunUntilStopped(engine);
 
         return new GoldenOutcome(platform.Surface.Text, platform.Layouts.Current.Value, ReasonOf(diagnostics.Events));
     }
@@ -109,7 +124,7 @@ internal static class GoldenRunner
     /// <param name="actual">What it ended with.</param>
     internal static string FailureMessage(GoldenCase golden, GoldenOutcome actual) =>
         $"""
-        Golden case {golden.Id} (golden-pairs.tsv, line {golden.Line}):
+        Golden case {golden.Id} ({golden.File}, line {golden.Line}):
           expected: {golden.Expected}
           actual:   {actual}
         """;
@@ -242,46 +257,6 @@ internal static class GoldenRunner
             : throw Unknown("profile", profile);
     }
 
-    /// <summary>
-    /// The fixture lexicon (<c>tests/golden/lexicon.tsv</c>) of the languages with packs, with the setup's words (class
-    /// 15, −2 per character and word end); every other string scores −4.5 per character and word end.
-    /// </summary>
-    private static TestLexicons Lexicons(IReadOnlyDictionary<string, string> setup, FakePlatform platform)
-    {
-        HashSet<string> packs = [.. List(setup, "packs", ["en", "ru", "uk"])];
-        (string Language, string Word, byte Class, double PerSymbol)[] words =
-        [
-            .. GoldenLexicon.Words,
-            .. List(setup, "word", []).Select(LanguageAndText).Select(word => (word.Language, word.Text, (byte)15, -2.0)),
-        ];
-        words = [.. words.Where(word => packs.Contains(word.Language))];
-
-        bool slowed = !setup.ContainsKey("slow");
-        var lexicons = new TestLexicons([.. words.GroupBy(word => word.Language).Select(language => (language.Key, language.Select(word => word.Word).ToArray()))])
-        {
-            UnlistedPerSymbol = GoldenLexicon.UnlistedPerSymbol,
-            WhileLookingUp = () =>
-            {
-                if (!slowed)
-                {
-                    slowed = true;
-                    platform.Time.Advance(_watchdog);
-                }
-            },
-        };
-        foreach ((string language, string word, byte frequencyClass, double perSymbol) in words)
-        {
-            _ = lexicons.WithClass(language, word, frequencyClass).WithLogProb(language, word, perSymbol * (word.Length + 1));
-        }
-
-        if (setup.TryGetValue("fault", out string? fault))
-        {
-            lexicons.FaultsWhileScoring = fault == "scoring" ? 1 : throw Unknown("fault", fault);
-        }
-
-        return lexicons;
-    }
-
     /// <summary>The user data of the setup: <c>userword=ru:кот</c>, <c>exception=00000409:ghbdtn:en>ru</c>.</summary>
     private static TestUserData UserData(IReadOnlyDictionary<string, string> setup)
     {
@@ -301,10 +276,10 @@ internal static class GoldenRunner
         return userData;
     }
 
-    private static (string Language, string Text) LanguageAndText(string entry) =>
+    internal static (string Language, string Text) LanguageAndText(string entry) =>
         entry.Split(':') is [string language, string text] ? (language, text) : throw new FormatException($"\"{entry}\" is no <language>:<text>.");
 
-    private static string[] List(IReadOnlyDictionary<string, string> setup, string key, string[] defaults) =>
+    internal static string[] List(IReadOnlyDictionary<string, string> setup, string key, string[] defaults) =>
         setup.TryGetValue(key, out string? value) ? value.Split(',') : defaults;
 
     private static LayoutInfo Layout(string id) =>
@@ -314,5 +289,48 @@ internal static class GoldenRunner
     private static string Layout(string id, GoldenCase golden) =>
         Layouts.ById.ContainsKey(id) || id == golden.Layout ? id : throw new FormatException($"Unknown layout {id}.");
 
-    private static FormatException Unknown(string key, string value) => new($"Unknown value \"{value}\" of the setup key {key}.");
+    /// <summary>Runs an engine on a thread of its own until its keyboard source's events end.</summary>
+    /// <exception cref="TimeoutException">The engine did not stop in time.</exception>
+    private static void RunUntilStopped(Engine engine)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                engine.Run();
+            }
+#pragma warning disable CA1031 // The engine's failure is rethrown on the caller's thread.
+            catch (Exception e)
+#pragma warning restore CA1031
+            {
+                failure = e;
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Engine (golden case)",
+        };
+        thread.Start();
+        if (!thread.Join(_stopTimeout))
+        {
+            throw new TimeoutException($"The engine did not stop within {_stopTimeout}.");
+        }
+
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+
+    /// <summary>The error of a setup value the runner does not know.</summary>
+    internal static FormatException Unknown(string key, string value) => new($"Unknown value \"{value}\" of the setup key {key}.");
 }
+
+/// <summary>
+/// What golden cases decide with (ticket 050): the committed thresholds, and the lexicons of a case's setup (the keys
+/// <c>packs</c>, <c>word</c>, <c>slow</c> and <c>fault</c>) on its platform.
+/// </summary>
+/// <param name="Committed">The thresholds of <c>thresholds=committed</c>, the default.</param>
+/// <param name="Lexicons">The lexicons of a case, from its setup, on its platform (whose clock <c>slow</c> moves).</param>
+internal sealed record GoldenData(Thresholds Committed, Func<IReadOnlyDictionary<string, string>, FakePlatform, ILexiconProvider> Lexicons);

@@ -30,4 +30,9 @@
     <Compile Include="..\Shared\PrintableKeyCountSpec.cs" Link="Shared\PrintableKeyCountSpec.cs" />
   </ItemGroup>
 
+  <!-- Ticket 050: the golden runner and the test support it needs, shared with EvalHarness, which runs the cases on the real packs. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Golden\*.cs" LinkBase="Shared\Golden" />
+  </ItemGroup>
+
 </Project>

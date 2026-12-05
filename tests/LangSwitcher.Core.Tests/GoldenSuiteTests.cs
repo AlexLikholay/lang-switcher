@@ -28,7 +28,7 @@ public sealed class GoldenSuiteTests
     {
         GoldenCase golden = GoldenCase.All.Single(candidate => candidate.Id == id);
 
-        GoldenOutcome actual = GoldenRunner.Run(golden);
+        GoldenOutcome actual = GoldenRunner.Run(golden, GoldenFixture.Data);
 
         if (actual != golden.Expected)
         {

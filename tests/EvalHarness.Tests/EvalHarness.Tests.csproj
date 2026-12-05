@@ -8,4 +8,18 @@
     <ProjectReference Include="..\..\tools\EvalHarness\EvalHarness.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 050: the fixture lexicons of Core.Tests (classes and log-probabilities set per word), so that the metrics of
+       the fixture corpora can be computed by hand. -->
+  <ItemGroup>
+    <Compile Include="..\LangSwitcher.Core.Tests\TestSupport\TestLexicons.cs" Link="Fixtures\TestLexicons.cs" />
+    <Compile Include="..\LangSwitcher.Core.Tests\TestSupport\TestLanguages.cs" Link="Fixtures\TestLanguages.cs" />
+  </ItemGroup>
+
+  <!-- The committed thresholds and golden suite, and the fixture corpora and regression file of these tests. -->
+  <ItemGroup>
+    <None Include="..\..\data\thresholds\thresholds.json" LinkBase="thresholds" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\golden\*.tsv" LinkBase="golden" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Fixtures\**\*.txt;Fixtures\**\*.tsv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

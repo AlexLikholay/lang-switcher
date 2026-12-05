@@ -1,0 +1,130 @@
+using System.Security.Cryptography;
+using LangSwitcher.Core;
+using LangSwitcher.Core.Tests.TestSupport;
+using LangSwitcher.LanguagePacks;
+using LangSwitcher.Platform.Abstractions;
+
+namespace EvalHarness;
+
+/// <summary>
+/// The command line (ticket 050):
+/// <c>eval run --corpus &lt;dir&gt; --packs &lt;dir&gt; --thresholds &lt;file&gt; --split calibration|gate --out &lt;dir&gt;
+/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;]</c>. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
+/// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
+/// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error. No metric fails a run yet: the
+/// gate is ticket 054's.
+/// </summary>
+internal static class Cli
+{
+    internal const string Usage =
+        "Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--golden <file>] [--regression <dir>]";
+
+    private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
+
+    private static readonly string[] _optional = ["--golden", "--regression"];
+
+    /// <summary>Runs a command.</summary>
+    /// <param name="args">The arguments.</param>
+    /// <param name="output">Where progress goes.</param>
+    /// <param name="error">Where errors go.</param>
+    /// <returns>The exit code.</returns>
+    internal static int Run(IReadOnlyList<string> args, TextWriter output, TextWriter error)
+    {
+        if (Parse(args) is not { } options)
+        {
+            error.WriteLine(Usage);
+            return 2;
+        }
+
+        try
+        {
+            EvalReport report;
+            EvalTiming timing;
+            CorpusSplit split = options["--split"] == "calibration" ? CorpusSplit.Calibration : CorpusSplit.Gate;
+            string thresholdsFile = options["--thresholds"];
+            Thresholds thresholds = Thresholds.Parse(File.ReadAllText(thresholdsFile));
+            Dictionary<string, string> packFiles = Directory.GetFiles(options["--packs"], "*.lspack")
+                .ToDictionary(file => Path.GetFileNameWithoutExtension(file), StringComparer.Ordinal);
+            using (PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), new NoDiagnostics()))
+            {
+                if (packs.LoadFailures.Count > 0)
+                {
+                    error.WriteLine($"Packs rejected: {string.Join(", ", packs.LoadFailures.OrderBy(failure => failure.Key, StringComparer.Ordinal).Select(failure => $"{failure.Key} ({failure.Value})"))}.");
+                    return 1;
+                }
+
+                LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
+                IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"], split);
+                output.WriteLine($"{documents.Count} documents of the {options["--split"]} split.");
+                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds));
+                GoldenResult? golden = options.TryGetValue("--golden", out string? goldenFile)
+                    ? GoldenRegression.Run(GoldenRegression.ReadFile(goldenFile), GoldenRegression.OnPacks(packs, thresholds))
+                    : null;
+                GoldenResult? regression = options.TryGetValue("--regression", out string? regressionDirectory)
+                    ? GoldenRegression.Run(GoldenRegression.ReadDirectory(regressionDirectory), GoldenRegression.OnPacks(packs, thresholds))
+                    : null;
+                report = new EvalReport(
+                    new EvalInputs(split, [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))], Sha256(thresholdsFile)),
+                    corpus,
+                    golden,
+                    regression);
+                timing = corpus.Timing;
+            }
+
+            string outDirectory = options["--out"];
+            Directory.CreateDirectory(outDirectory);
+            File.WriteAllText(Path.Combine(outDirectory, "report.json"), ReportWriter.Json(report));
+            File.WriteAllText(Path.Combine(outDirectory, "report.md"), ReportWriter.Markdown(report));
+            File.WriteAllText(Path.Combine(outDirectory, "timing.json"), ReportWriter.TimingJson(timing));
+            File.WriteAllText(Path.Combine(outDirectory, "timing.md"), ReportWriter.TimingMarkdown(timing));
+            output.WriteLine($"Reports written to {outDirectory}.");
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>The options of <c>run</c>, each given once; <see langword="null"/> for a usage error.</summary>
+    private static Dictionary<string, string>? Parse(IReadOnlyList<string> args)
+    {
+        if (args.Count == 0 || args[0] != "run" || args.Count % 2 == 0)
+        {
+            return null;
+        }
+
+        var options = new Dictionary<string, string>(StringComparer.Ordinal);
+        for (int i = 1; i < args.Count; i += 2)
+        {
+            if ((!_required.Contains(args[i]) && !_optional.Contains(args[i])) || !options.TryAdd(args[i], args[i + 1]))
+            {
+                return null;
+            }
+        }
+
+        return _required.All(options.ContainsKey) && options["--split"] is "calibration" or "gate" ? options : null;
+    }
+
+    private static string Sha256(string file)
+    {
+        using FileStream stream = File.OpenRead(file);
+        return Convert.ToHexStringLower(SHA256.HashData(stream));
+    }
+
+    /// <summary>Pack load failures are listed by the provider; nothing else is counted.</summary>
+    private sealed class NoDiagnostics : IDiagnosticsSink
+    {
+        public void Count<TEvent>(TEvent diagnostic)
+            where TEvent : struct, Enum
+        {
+        }
+
+        public void RecordDuration<TMetric>(TMetric metric, TimeSpan duration)
+            where TMetric : struct, Enum
+        {
+        }
+    }
+}

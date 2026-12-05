@@ -20,6 +20,7 @@ Clean evaluation text for en, ru and uk that satisfies ADR-0023: no NC/ND source
 - Normalisation/tokenisation consistent with the harness; deterministic split by document hash into calibration and gate.
 - List the corpus hosts (input for human task H3).
 - The frequency source (OpenSubtitles) is excluded.
+- **From 050:** the harness reads `<corpus>/<language>/*.txt` (UTF-8); each non-empty line is one *evaluation document*, a paragraph typed into a field of its own from session start (its context history builds over its tokens), so write a corpus as one paragraph or sentence per line. The split is the first byte of the SHA-256 of the line's UTF-8 text (below 128 calibration, else gate): `Corpus.SplitOf`; identical lines fall into one split, so deduplicate. Tokens are runs of non-white-space characters, typed with the language's layout's keys; a token with a character that layout cannot type (`«`, `—`, `…`, `’`, accented letters) is skipped and counted (`skipped` in the report): normalise such characters where the text keeps its meaning. Forbidden cases of the authored sets go to `data/eval/regression/*.tsv` in the golden suite's format (`tests/golden/README.md`). Measuring the character-model weight choice (ticket 042/045's open item) needs these corpora: done in 052.
 
 **Out:** calibration (052).
 

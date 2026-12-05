@@ -1,0 +1,6 @@
+# Fixture regression set (ticket 050): one case the fixture packs pass, one they fail.
+id	typed	layout	setup	action	expected	expected_layout	reason
+report/ghbdtn	ghbdtn	00000409	-	space	привет␣	00000419	Applied
+report/hello-wrong	hello	00000409	-	space	руддщ␣	00000419	Applied
+report/word	lhepm	00000409	word=ru:друзь	space	друзь␣	00000419	Applied
+report/packs	ghbdtn	00000409	packs=en	space	ghbdtn␣	00000409	NoAction(NoCandidate)

@@ -18,6 +18,7 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 - Fail conditions exactly as ADR-0023.
 - Document in the workflow that the job should be required for merging (human task H8).
 - **From 046:** the packs are built in the Linux job of `ci.yml` (steps "Cache the pack sources" … "Upload the language packs"): the source cache `data/downloads/` is keyed by the source manifests, the builder runs in Release (about 6 s, 17 s and 29 s for en, ru, uk in the cloud container), a second build is compared by SHA-256, and `report` validates them. Reuse those steps (or the `language-packs` artifact) rather than building the packs again.
+- **From 050:** `eval run --corpus <dir> --packs <dir> --thresholds data/thresholds/thresholds.json --split gate --out <dir> --golden tests/golden/golden-pairs.tsv --regression data/eval/regression` (`tools/EvalHarness/README.md`) writes `report.json` (the gate's input: per language `falsePositivesPer10k`, per direction `wrongPer10k` and `recallPercent`, `null` where nothing was counted) and `report.md` (for the job summary); it exits 0 whatever the metrics, so the gate reads the JSON. The golden suite's differences on the real packs are a review list, not a failure; the regression set's are failures. Throughput is in ticket 050's notes.
 
 **Out:** changing thresholds (052).
 

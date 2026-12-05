@@ -1,0 +1,371 @@
+using System.Globalization;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
+namespace EvalHarness;
+
+/// <summary>What a run read: content-free, so that two runs on the same inputs can be compared.</summary>
+/// <param name="Split">The corpus split.</param>
+/// <param name="Packs">Each pack's language and the SHA-256 of its file, by language (ordinal).</param>
+/// <param name="ThresholdsSha256">The SHA-256 of the thresholds file.</param>
+internal sealed record EvalInputs(CorpusSplit Split, IReadOnlyList<(string Language, string Sha256)> Packs, string ThresholdsSha256);
+
+/// <summary>The deterministic report of a run (ADR-0023 metrics).</summary>
+/// <param name="Inputs">What it read.</param>
+/// <param name="Corpus">The corpus metrics.</param>
+/// <param name="Golden">The golden suite on the real packs, where it ran.</param>
+/// <param name="Regression">The regression set on the real packs, where it ran.</param>
+internal sealed record EvalReport(EvalInputs Inputs, CorpusResult Corpus, GoldenResult? Golden, GoldenResult? Regression);
+
+/// <summary>
+/// Writes a run's reports (ticket 050): <c>report.json</c> (machine) and <c>report.md</c> (human), identical for identical
+/// inputs, and <c>timing.json</c> and <c>timing.md</c>, the measured side (throughput, decision latency), which is not.
+/// Rates are given with their counts: false positives and wrong-language conversions per 10,000 words, recall in percent,
+/// each rounded to 4 decimals; <c>null</c> (Markdown: –) where nothing was counted.
+/// </summary>
+internal static class ReportWriter
+{
+    /// <summary>The upper bounds of the decision-latency histogram's buckets, in microseconds; the last bucket is open.</summary>
+    internal static IReadOnlyList<int> LatencyBucketsUs { get; } = [25, 50, 100, 250, 500, 1000, 2500, 5000];
+
+    private static readonly JsonWriterOptions _json = new() { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    /// <summary>The report as JSON.</summary>
+    internal static string Json(EvalReport report)
+    {
+        using var stream = new MemoryStream();
+        using (var json = new Utf8JsonWriter(stream, _json))
+        {
+            json.WriteStartObject();
+            json.WriteNumber("format", 1);
+            json.WriteStartObject("inputs");
+            json.WriteString("split", Name(report.Inputs.Split));
+            json.WriteStartObject("packs");
+            foreach ((string language, string sha256) in report.Inputs.Packs)
+            {
+                json.WriteString(language, sha256);
+            }
+
+            json.WriteEndObject();
+            json.WriteString("thresholdsSha256", report.Inputs.ThresholdsSha256);
+            json.WriteEndObject();
+
+            json.WriteStartArray("clean");
+            foreach (CleanMetrics clean in report.Corpus.Clean)
+            {
+                json.WriteStartObject();
+                json.WriteString("language", clean.Language);
+                json.WriteNumber("documents", clean.Documents);
+                json.WriteNumber("words", clean.Words);
+                json.WriteNumber("skipped", clean.Skipped);
+                json.WriteNumber("falsePositives", clean.FalsePositives);
+                Rate(json, "falsePositivesPer10k", PerTenThousand(clean.FalsePositives, clean.Words));
+                json.WriteNumber("capitalisedWords", clean.CapitalisedWords);
+                json.WriteNumber("capitalisedFalsePositives", clean.CapitalisedFalsePositives);
+                Rate(json, "capitalisedFalsePositivesPer10k", PerTenThousand(clean.CapitalisedFalsePositives, clean.CapitalisedWords));
+                Counts(json, clean.Counters);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+
+            json.WriteStartArray("broken");
+            foreach (BrokenMetrics broken in report.Corpus.Broken)
+            {
+                json.WriteStartObject();
+                json.WriteString("from", broken.From);
+                json.WriteString("to", broken.To);
+                json.WriteNumber("words", broken.Words);
+                json.WriteNumber("broken", broken.Broken);
+                json.WriteNumber("corrected", broken.Corrected);
+                json.WriteNumber("wrong", broken.Wrong);
+                Rate(json, "wrongPer10k", PerTenThousand(broken.Wrong, broken.Words));
+                json.WriteNumber("correctable", broken.Correctable);
+                json.WriteNumber("correctableCorrected", broken.CorrectableCorrected);
+                Rate(json, "recallPercent", Percent(broken.CorrectableCorrected, broken.Correctable));
+                Rate(json, "rawRecallPercent", Percent(broken.Corrected, broken.Broken));
+                json.WriteNumber("capitalisedCorrectable", broken.CapitalisedCorrectable);
+                json.WriteNumber("capitalisedCorrected", broken.CapitalisedCorrected);
+                Rate(json, "capitalisedRecallPercent", Percent(broken.CapitalisedCorrected, broken.CapitalisedCorrectable));
+                json.WriteNumber("classZeroCorrectable", broken.ClassZeroCorrectable);
+                json.WriteNumber("classZeroCorrected", broken.ClassZeroCorrected);
+                Rate(json, "classZeroRecallPercent", Percent(broken.ClassZeroCorrected, broken.ClassZeroCorrectable));
+                json.WriteNumber("lengthRuleCost", broken.LengthRuleCost);
+                json.WriteStartObject("notCorrectable");
+                foreach ((Correctability reason, int count) in broken.NotCorrectable)
+                {
+                    json.WriteNumber(reason.ToString(), count);
+                }
+
+                json.WriteEndObject();
+                Counts(json, broken.Counters);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            Golden(json, "golden", report.Golden);
+            Golden(json, "regression", report.Regression);
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    /// <summary>The report as Markdown.</summary>
+    internal static string Markdown(EvalReport report)
+    {
+        var md = new StringBuilder();
+        Line(md, "# EvalHarness report");
+        Line(md);
+        Line(md, $"Split: {Name(report.Inputs.Split)}. Thresholds: `{report.Inputs.ThresholdsSha256}`. Packs: {string.Join(", ", report.Inputs.Packs.Select(pack => $"{pack.Language} `{pack.Sha256}`"))}.");
+        Line(md);
+        Line(md, "Every document is typed into a field of its own from session start (verified path, `normal` profile), once in its own layout (clean) and once with its layout's keys in each other installed layout (broken); the layout is never switched. Rates per 10,000 words; recall over correctable tokens (ADR-0023), raw recall over broken tokens.");
+        Line(md);
+        Line(md, "## Clean text");
+        Line(md);
+        Line(md, "| Language | Documents | Words | Skipped | False positives | FP / 10k | Capitalised words | Capitalised FP | Capitalised FP / 10k |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|");
+        foreach (CleanMetrics clean in report.Corpus.Clean)
+        {
+            Line(md, $"| {clean.Language} | {N(clean.Documents)} | {N(clean.Words)} | {N(clean.Skipped)} | {N(clean.FalsePositives)} | {R(PerTenThousand(clean.FalsePositives, clean.Words))} | {N(clean.CapitalisedWords)} | {N(clean.CapitalisedFalsePositives)} | {R(PerTenThousand(clean.CapitalisedFalsePositives, clean.CapitalisedWords))} |");
+        }
+
+        Line(md);
+        Line(md, "## Broken text");
+        Line(md);
+        Line(md, "| Direction | Words | Broken | Corrected | Raw recall % | Correctable | Corrected | Recall % | Wrong | Wrong / 10k | Capitalised recall % | Class-0 recall % | Length-rule cost |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (BrokenMetrics broken in report.Corpus.Broken)
+        {
+            Line(md, $"| {broken.From}→{broken.To} | {N(broken.Words)} | {N(broken.Broken)} | {N(broken.Corrected)} | {R(Percent(broken.Corrected, broken.Broken))} | {N(broken.Correctable)} | {N(broken.CorrectableCorrected)} | {R(Percent(broken.CorrectableCorrected, broken.Correctable))} | {N(broken.Wrong)} | {R(PerTenThousand(broken.Wrong, broken.Words))} | {R(Percent(broken.CapitalisedCorrected, broken.CapitalisedCorrectable))} ({N(broken.CapitalisedCorrected)}/{N(broken.CapitalisedCorrectable)}) | {R(Percent(broken.ClassZeroCorrected, broken.ClassZeroCorrectable))} ({N(broken.ClassZeroCorrected)}/{N(broken.ClassZeroCorrectable)}) | {N(broken.LengthRuleCost)} |");
+        }
+
+        Line(md);
+        Line(md, "### Broken tokens that are not correctable");
+        Line(md);
+        Correctability[] reasons = [.. Enum.GetValues<Correctability>().Where(reason => reason is not Correctability.Correctable and not Correctability.NotBroken)];
+        Line(md, $"| Direction | {string.Join(" | ", reasons)} |");
+        Line(md, $"|---|{string.Concat(reasons.Select(_ => "---|"))}");
+        foreach (BrokenMetrics broken in report.Corpus.Broken)
+        {
+            Line(md, $"| {broken.From}→{broken.To} | {string.Join(" | ", reasons.Select(reason => N(broken.NotCorrectable.GetValueOrDefault(reason))))} |");
+        }
+
+        Line(md);
+        Line(md, "## Engine counters");
+        Line(md);
+        (string Name, Counters Counters)[] runs =
+        [
+            .. report.Corpus.Clean.Select(clean => ($"{clean.Language} clean", clean.Counters)),
+            .. report.Corpus.Broken.Select(broken => ($"{broken.From}→{broken.To}", broken.Counters)),
+        ];
+        string[] names = [.. runs.SelectMany(run => run.Counters.Counts.Keys).Distinct().Order(StringComparer.Ordinal)];
+        Line(md, $"| Counter | {string.Join(" | ", runs.Select(run => run.Name))} |");
+        Line(md, $"|---|{string.Concat(runs.Select(_ => "---|"))}");
+        foreach (string name in names)
+        {
+            Line(md, $"| {name} | {string.Join(" | ", runs.Select(run => N(run.Counters.Counts.GetValueOrDefault(name))))} |");
+        }
+
+        Golden(md, "Golden suite on the real packs", "differences from the fixture lexicon's outcomes, for review", report.Golden);
+        Golden(md, "Regression set", "failures", report.Regression);
+        return md.ToString();
+    }
+
+    /// <summary>The timing as JSON.</summary>
+    internal static string TimingJson(EvalTiming timing)
+    {
+        using var stream = new MemoryStream();
+        using (var json = new Utf8JsonWriter(stream, _json))
+        {
+            json.WriteStartObject();
+            json.WriteNumber("format", 1);
+            json.WriteStartArray("throughput");
+            foreach ((string language, (long words, TimeSpan elapsed)) in timing.ByLanguage)
+            {
+                json.WriteStartObject();
+                json.WriteString("language", language);
+                json.WriteNumber("words", words);
+                json.WriteNumber("seconds", Math.Round(elapsed.TotalSeconds, 3));
+                Rate(json, "wordsPerSecond", WordsPerSecond(words, elapsed));
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            json.WriteStartObject("decisionLatency");
+            json.WriteNumber("decisions", timing.Decisions.Count);
+            Rate(json, "p50Us", Quantile(timing.Decisions, 0.50));
+            Rate(json, "p99Us", Quantile(timing.Decisions, 0.99));
+            Rate(json, "maxUs", timing.Decisions.Count == 0 ? null : Math.Round(timing.Decisions.Max().TotalMicroseconds, 1));
+            json.WriteStartArray("histogram");
+            foreach ((string bucket, int count) in Histogram(timing.Decisions))
+            {
+                json.WriteStartObject();
+                json.WriteString("bucketUs", bucket);
+                json.WriteNumber("count", count);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            json.WriteEndObject();
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    /// <summary>The timing as Markdown.</summary>
+    internal static string TimingMarkdown(EvalTiming timing)
+    {
+        var md = new StringBuilder();
+        Line(md, "# EvalHarness timing");
+        Line(md);
+        Line(md, "Measured, so it differs between runs. Words: the tokens typed in every mode (clean and each broken direction); the time includes the fake platform's simulation.");
+        Line(md);
+        Line(md, "| Language | Words | Seconds | Words / second |");
+        Line(md, "|---|---|---|---|");
+        foreach ((string language, (long words, TimeSpan elapsed)) in timing.ByLanguage)
+        {
+            Line(md, $"| {language} | {N(words)} | {elapsed.TotalSeconds.ToString("0.000", CultureInfo.InvariantCulture)} | {R(WordsPerSecond(words, elapsed))} |");
+        }
+
+        Line(md);
+        Line(md, $"Decision latency (`EngineMetric.Decision`, {N(timing.Decisions.Count)} decisions): p50 {R(Quantile(timing.Decisions, 0.50))} µs, p99 {R(Quantile(timing.Decisions, 0.99))} µs, max {R(timing.Decisions.Count == 0 ? null : Math.Round(timing.Decisions.Max().TotalMicroseconds, 1))} µs.");
+        Line(md);
+        Line(md, "| Bucket (µs) | Decisions |");
+        Line(md, "|---|---|");
+        foreach ((string bucket, int count) in Histogram(timing.Decisions))
+        {
+            Line(md, $"| {bucket} | {N(count)} |");
+        }
+
+        return md.ToString();
+    }
+
+    /// <summary>The histogram's buckets: <c>&lt; 25</c>, <c>&lt; 50</c>, …, <c>≥ 5000</c>, with their counts.</summary>
+    internal static IReadOnlyList<(string Bucket, int Count)> Histogram(IReadOnlyList<TimeSpan> durations)
+    {
+        int[] counts = new int[LatencyBucketsUs.Count + 1];
+        foreach (TimeSpan duration in durations)
+        {
+            int bucket = 0;
+            while (bucket < LatencyBucketsUs.Count && duration.TotalMicroseconds >= LatencyBucketsUs[bucket])
+            {
+                bucket++;
+            }
+
+            counts[bucket]++;
+        }
+
+        return
+        [
+            .. LatencyBucketsUs.Select((bound, i) => ($"< {bound}", counts[i])),
+            ($"≥ {LatencyBucketsUs[^1]}", counts[^1]),
+        ];
+    }
+
+    /// <summary>A quantile of durations in microseconds (nearest rank), rounded to 0.1; <c>null</c> for none.</summary>
+    internal static double? Quantile(IReadOnlyList<TimeSpan> durations, double q)
+    {
+        if (durations.Count == 0)
+        {
+            return null;
+        }
+
+        TimeSpan[] sorted = [.. durations.Order()];
+        int rank = (int)Math.Ceiling(q * sorted.Length);
+        return Math.Round(sorted[Math.Clamp(rank, 1, sorted.Length) - 1].TotalMicroseconds, 1);
+    }
+
+    private static double? PerTenThousand(int count, int words) => words == 0 ? null : Math.Round(count * 10_000.0 / words, 4);
+
+    private static double? Percent(int count, int of) => of == 0 ? null : Math.Round(count * 100.0 / of, 4);
+
+    private static double? WordsPerSecond(long words, TimeSpan elapsed) => elapsed <= TimeSpan.Zero ? null : Math.Round(words / elapsed.TotalSeconds, 0);
+
+    private static string Name(CorpusSplit split) => split == CorpusSplit.Calibration ? "calibration" : "gate";
+
+    private static void Rate(Utf8JsonWriter json, string name, double? value)
+    {
+        if (value is { } number)
+        {
+            json.WriteNumber(name, number);
+        }
+        else
+        {
+            json.WriteNull(name);
+        }
+    }
+
+    private static void Counts(Utf8JsonWriter json, Counters counters)
+    {
+        json.WriteStartObject("counters");
+        foreach ((string name, int count) in counters.Counts)
+        {
+            json.WriteNumber(name, count);
+        }
+
+        json.WriteEndObject();
+    }
+
+    private static void Golden(Utf8JsonWriter json, string name, GoldenResult? result)
+    {
+        if (result is null)
+        {
+            json.WriteNull(name);
+            return;
+        }
+
+        json.WriteStartObject(name);
+        json.WriteNumber("cases", result.Cases);
+        json.WriteStartArray("differences");
+        foreach (GoldenDifference difference in result.Differences)
+        {
+            json.WriteStartObject();
+            json.WriteString("id", difference.Id);
+            json.WriteString("file", difference.File);
+            json.WriteNumber("line", difference.Line);
+            json.WriteString("expected", difference.Expected);
+            json.WriteString("actual", difference.Actual);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+    }
+
+    private static void Golden(StringBuilder md, string title, string what, GoldenResult? result)
+    {
+        Line(md);
+        Line(md, $"## {title}");
+        Line(md);
+        if (result is null)
+        {
+            Line(md, "Not run.");
+            return;
+        }
+
+        Line(md, $"{N(result.Cases)} cases, {N(result.Differences.Count)} {what}.");
+        if (result.Differences.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "| Case | Line | Expected | Actual |");
+        Line(md, "|---|---|---|---|");
+        foreach (GoldenDifference difference in result.Differences)
+        {
+            Line(md, $"| `{difference.Id}` | {difference.File}:{difference.Line} | {Cell(difference.Expected)} | {Cell(difference.Actual)} |");
+        }
+    }
+
+    private static string Cell(string text) => text.Replace("|", "\\|", StringComparison.Ordinal);
+
+    private static string N(long value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+    private static string R(double? value) => value?.ToString("0.####", CultureInfo.InvariantCulture) ?? "–";
+
+    private static void Line(StringBuilder md, string text = "") => md.Append(text).Append('\n');
+}
