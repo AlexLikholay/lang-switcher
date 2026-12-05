@@ -7,7 +7,7 @@ CI gate (054) build on it.
 ```
 dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
-  --split gate --out artifacts/eval \
+  --split gate --out artifacts/eval [--set normal.verified] \
   --golden tests/golden/golden-pairs.tsv --regression data/eval/regression
 ```
 
@@ -20,6 +20,11 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--thresholds`: a `thresholds.json` (format in `data/thresholds/README.md`).
 - `--golden`, `--regression` (optional): golden cases (`tests/golden/README.md`) run on the real packs; the report lists
   every case that ends otherwise than it expects.
+- `--set` (ticket 052; `normal.verified` by default): the threshold set measured, by the field the documents are typed in:
+  `normal.verified` and `strict.verified` a field whose text can be read, `normal.unverified` and `strict.unverified` one
+  whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
+  profile's unverified set wherever it is typed); `pair` is `normal.verified` with the retroactive pair correction on, and
+  the counter `Pair.Converted` counts the conversions it extended (in clean text, each a false positive of `pair`).
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 
@@ -38,6 +43,41 @@ dotnet run --project tools/EvalHarness -c Release -- stats --corpus eval/corpora
 - `stats`: documents, words and clean words per language, file and split, and whether each language has 300,000 clean
   words with both splits non-empty (ADR-0023).
 - The authored sets are a corpus of their own: `run --corpus data/eval/authored …`.
+
+## Calibration (ticket 052)
+
+```
+dotnet run --project tools/EvalHarness -c Release -- calibrate \
+  --corpus eval/corpora --authored data/eval/authored --packs artifacts/packs --out artifacts/calibration
+```
+
+Writes `thresholds.json` (format 2 with its provenance, `data/thresholds/README.md`) and `calibration.md`, identical for
+identical inputs; exit 0 whether or not the targets were met (the report says), 1 when the inputs cannot be used or a replay
+decides a token otherwise than the engine did. About 5 minutes a recording on 4 vCPUs.
+
+- **Recording.** The calibration split of the corpus (clean and broken) and of the authored sets (clean only, pooled with
+  the clean text of their language) is typed as `run` types it (`normal.verified`'s field, the retroactive pair on), and an
+  observer of the decision policy (`EngineSettings.Observer`) keeps every decision, content-free: a veto's label, or the
+  token as the scores see it (`ScoredToken`: the frequency class, log-probability per symbol and user-lexicon membership of
+  the as-typed readings and of each text candidate's layouts) and the retroactive pair as its thresholds see it
+  (`ScoredPair`), with which texts are the token's own and whether it is correctable.
+- **Replay.** What the scores, thresholds and tie-break decide of a recorded token is `ScoredToken.Choose`, the code the
+  engine runs, given the weights, a set and the context history, which the replay rebuilds as the engine does (a veto's
+  label, a conversion's target language, the last 8). Replayed under the thresholds of its recording, every decision must
+  be the engine's, or the command fails. The engine's own conversions change what it sees after them in mixed text (a
+  token typed after the user's switch, converted), so the corpus is recorded again with the thresholds calibrated on it
+  until they repeat (at most 4 recordings); the first recording uses every weight 1 and the lowest thresholds.
+- **Search.** The lexicon-frequency weight is 1 (the scale); the user-lexicon weight stays 10, as no corpus has user data;
+  the character-model and context-prior weights are searched on a grid. At each point: the stricter set
+  (`normal.unverified`, `strict.*`, every token decided with it; FP ≤ 1/30,000 clean words of each language), then
+  `normal.verified`, at most the stricter set (ALL CAPS with the stricter set; FP ≤ 1/10,000); each with wrong-language
+  conversions ≤ 1/10,000 words of each direction and the highest lowest recall over the directions' correctable tokens
+  (then the most corrected, then the highest `act`, then the highest `margin`). `act` and `margin` are searched on a grid
+  of 0.25 steps (to 60 and 30): a replay under one set reads, for every token, which cells of the grid convert it in the
+  context history that replay builds (`ScoredToken.Analyse`); the best cell is replayed in turn until it repeats, and the
+  best exactly replayed set wins. The point whose sets both meet their targets with the highest lowest recall wins. Then
+  `pair`, at least the stricter set: its false positives ≤ 1/100,000, wrong-language conversions (the token's and the
+  pair's) ≤ 1/10,000, the most short words corrected.
 
 Exit codes: 0 done, 1 the inputs cannot be used (a missing directory, a rejected pack, an invalid thresholds file),
 2 a usage error. No metric fails a run yet (ticket 054).
