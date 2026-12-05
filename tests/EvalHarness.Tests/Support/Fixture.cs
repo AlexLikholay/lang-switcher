@@ -5,13 +5,16 @@ namespace EvalHarness.Tests.Support;
 
 /// <summary>
 /// The fixture of the hand-computed metrics (ticket 050): the en, ru and uk layouts, a lexicon whose words score their class
-/// and −2 per character and word end (every other string −4.5, as the golden suite's fixture), and the committed thresholds.
+/// and −2 per character and word end (every other string −4.5, as the golden suite's fixture), and the fixture thresholds.
 /// </summary>
 internal static class Fixture
 {
-    /// <summary>The committed thresholds, copied next to the tests.</summary>
-    internal static Thresholds Committed { get; } =
-        Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json")));
+    /// <summary>
+    /// The fixture thresholds (tests/golden/thresholds.json, copied next to the tests): the conservative values of ticket
+    /// 024, which the hand-computed metrics were written for (ticket 052 keeps them for these tests).
+    /// </summary>
+    internal static Thresholds Thresholds { get; } =
+        LangSwitcher.Core.Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden", "thresholds.json")));
 
     /// <summary>The fixture's words: language, word, class.</summary>
     internal static IReadOnlyList<(string Language, string Word, byte Class)> Words { get; } =
@@ -45,8 +48,8 @@ internal static class Fixture
         return lexicons;
     }
 
-    /// <summary>The setup: US, Russian and Ukrainian installed, the fixture lexicon, the committed thresholds.</summary>
-    internal static EvalSetup Setup() => new([Layouts.Us, Layouts.Russian, Layouts.Ukrainian], Lexicons(), Committed);
+    /// <summary>The setup: US, Russian and Ukrainian installed, the fixture lexicon, the fixture thresholds.</summary>
+    internal static EvalSetup Setup() => new([Layouts.Us, Layouts.Russian, Layouts.Ukrainian], Lexicons(), Thresholds);
 
     /// <summary>The fixture corpus: one document of each language.</summary>
     internal static IReadOnlyList<CorpusDocument> Documents { get; } =

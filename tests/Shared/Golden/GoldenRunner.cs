@@ -328,9 +328,12 @@ internal static class GoldenRunner
 }
 
 /// <summary>
-/// What golden cases decide with (ticket 050): the committed thresholds, and the lexicons of a case's setup (the keys
+/// What golden cases decide with (ticket 050): the suite's thresholds, and the lexicons of a case's setup (the keys
 /// <c>packs</c>, <c>word</c>, <c>slow</c> and <c>fault</c>) on its platform.
 /// </summary>
-/// <param name="Committed">The thresholds of <c>thresholds=committed</c>, the default.</param>
+/// <param name="Committed">
+/// The thresholds of <c>thresholds=committed</c>, the default: the fixture thresholds in Core.Tests
+/// (tests/golden/thresholds.json, ticket 052), the thresholds of the run on the real packs in EvalHarness.
+/// </param>
 /// <param name="Lexicons">The lexicons of a case, from its setup, on its platform (whose clock <c>slow</c> moves).</param>
 internal sealed record GoldenData(Thresholds Committed, Func<IReadOnlyDictionary<string, string>, FakePlatform, ILexiconProvider> Lexicons);

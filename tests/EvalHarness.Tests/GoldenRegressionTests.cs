@@ -10,7 +10,7 @@ public sealed class GoldenRegressionTests
     [Fact]
     public void TheCasesThatEndOtherwise_AreListedWithTheirFileLineAndOutcomes()
     {
-        GoldenResult result = GoldenRegression.Run(GoldenRegression.ReadDirectory(_regression), GoldenRegression.OnPacks(Fixture.Lexicons(), Fixture.Committed));
+        GoldenResult result = GoldenRegression.Run(GoldenRegression.ReadDirectory(_regression), GoldenRegression.OnPacks(Fixture.Lexicons(), Fixture.Thresholds));
 
         Assert.Equal(4, result.Cases);
         GoldenDifference difference = Assert.Single(result.Differences);
@@ -24,7 +24,7 @@ public sealed class GoldenRegressionTests
     {
         IReadOnlyList<GoldenCase> suite = GoldenRegression.ReadFile(Path.Combine(AppContext.BaseDirectory, "golden", "golden-pairs.tsv"));
 
-        GoldenResult result = GoldenRegression.Run(suite, GoldenRegression.OnPacks(Fixture.Lexicons(), Fixture.Committed));
+        GoldenResult result = GoldenRegression.Run(suite, GoldenRegression.OnPacks(Fixture.Lexicons(), Fixture.Thresholds));
 
         Assert.Equal(suite.Count, result.Cases);
         Assert.NotEmpty(result.Differences); // the fixture of these tests lacks most of the suite's words
@@ -39,7 +39,7 @@ public sealed class GoldenRegressionTests
             [GoldenCase.Header, "x/fault\tghbdtn\t00000409\tfault=disk\tspace\tпривет␣\t00000419\tApplied"],
             "x.tsv")[0];
 
-        GoldenResult result = GoldenRegression.Run([broken], GoldenRegression.OnPacks(Fixture.Lexicons(), Fixture.Committed));
+        GoldenResult result = GoldenRegression.Run([broken], GoldenRegression.OnPacks(Fixture.Lexicons(), Fixture.Thresholds));
 
         Assert.Equal("error FormatException", Assert.Single(result.Differences).Actual);
     }

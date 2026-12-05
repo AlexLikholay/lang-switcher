@@ -9,7 +9,7 @@ namespace LangSwitcher.Core.Tests;
 /// share of its labels among the history's, and breaks a tie of two texts of one script for the language with more
 /// labels; the last manual layout of their script comes next; with neither, at session start, texts that tie stay as
 /// typed. A text candidate of several layouts converts, and its layout is switched only where the tie-break tells which.
-/// Golden cases run on fixture data with the committed thresholds; the others author their thresholds, with weights of 1
+/// Golden cases run on fixture data with the fixture thresholds; the others author their thresholds, with weights of 1
 /// and character models that tell no word from another. The focus is a text field whose text can be read, under the
 /// default profile.
 /// </summary>
@@ -31,12 +31,12 @@ public sealed class DecisionPolicyTieBreakTests
     /// <summary>nfr types так in Russian and in Ukrainian, here a word of both, of class 2: one text candidate of two layouts.</summary>
     private static TestLexicons TakInBoth => new(("en", ["hello"]), ("ru", ["так"]), ("uk", ["так"])) { FrequencyClass = 2 };
 
-    // Golden cases with the committed thresholds.
+    // Golden cases with the fixture thresholds.
 
     [Fact]
     public void GhbdsnTypedOnUs_AtSessionStart_ConvertsToPrivit_WhoseRussianRenderingIsNoWord()
     {
-        Decision decision = Decide(ScoringFixtures.Golden(), "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Committed);
+        Decision decision = Decide(ScoringFixtures.Golden(), "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Fixture);
 
         Assert.Equal(new Decision.Convert("uk", new ReplacementPlan(6, "привіт", BoundaryKind.Space, Layouts.Ukrainian.Id, "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }
@@ -48,10 +48,10 @@ public sealed class DecisionPolicyTieBreakTests
         // manual layout of another script tell nothing of Cyrillic: still session start for it.
         TestLexicons lexicons = ScoringFixtures.Golden(("ru", "привыт", 14, -2.3));
 
-        Assert.Equal(_ambiguous, Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Committed));
+        Assert.Equal(_ambiguous, Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Fixture));
         Assert.Equal(
             _ambiguous,
-            Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Committed, "en en", ManualLayouts.Of(Layouts.Us)));
+            Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Fixture, "en en", ManualLayouts.Of(Layouts.Us)));
     }
 
     [Theory]
@@ -63,7 +63,7 @@ public sealed class DecisionPolicyTieBreakTests
         TestLexicons lexicons = ScoringFixtures.Golden(("ru", "привыт", 14, -2.3));
 
         Decision decision = Decide(
-            lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Committed, lastManualLayouts: ManualLayouts.Of(LayoutWith(layout)));
+            lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Fixture, lastManualLayouts: ManualLayouts.Of(LayoutWith(layout)));
 
         Assert.Equal(new Decision.Convert(language, new ReplacementPlan(6, text, BoundaryKind.Space, new LayoutId(layout), "ghbdsn"), ThresholdSetId.NormalVerified), decision);
     }

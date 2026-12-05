@@ -65,11 +65,12 @@ internal sealed class TracerLexicon : ILexiconProvider
     {
         /// <summary>
         /// Every tracer word has the same frequency class: the tracer lexicon does not weigh words. With the character model
-        /// that weighs no word against another, a tracer word's Evidence over a text that is no word is its class: 12 is
-        /// above the act threshold of the set the tracer decides with, the committed <c>normal.unverified</c> (10 before
-        /// calibration, ticket 052), since its focus never lets the text be read (ticket 024).
+        /// that weighs no word against another, a tracer word's Evidence over a text that is no word is its class less the
+        /// context prior's weight times the current language's share of the history: 16 keeps it above the act threshold of
+        /// the set the tracer decides with, the committed <c>normal.unverified</c> (act 12.25, context-prior weight 2 since
+        /// ticket 052: at worst 16 − 2 = 14), since its focus never lets the text be read (ticket 024).
         /// </summary>
-        private const byte FrequencyClass = 12;
+        private const byte FrequencyClass = 16;
 
         private readonly FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> _words =
             words.ToFrozenSet(StringComparer.Ordinal).GetAlternateLookup<ReadOnlySpan<char>>();

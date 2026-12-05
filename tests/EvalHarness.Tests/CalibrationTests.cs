@@ -80,7 +80,7 @@ public sealed class CalibrationTests
     [Fact]
     public void TheReplay_DecidesEveryFixtureTokenAsTheEngine_UnderTheRecordingsThresholdsOrOthers()
     {
-        Thresholds[] thresholds = [Recording.Thresholds, Fixture.Committed, Uniform(new ThresholdSet(2, 1))];
+        Thresholds[] thresholds = [Recording.Thresholds, Fixture.Thresholds, Uniform(new ThresholdSet(2, 1))];
         foreach (Thresholds recordedWith in thresholds)
         {
             RecordedCorpus corpus = Record(recordedWith);
@@ -95,7 +95,7 @@ public sealed class CalibrationTests
     {
         // Recorded with the lowest thresholds, replayed with the committed ones: what the engine measures with them.
         RecordedCorpus corpus = Record(Recording.Thresholds);
-        Thresholds committed = Fixture.Committed;
+        Thresholds committed = Fixture.Thresholds;
         CorpusResult measured = Evaluation.Run(Fixture.Documents, Fixture.Setup());
 
         ReplayMetrics replayed = Replay.Run(corpus, new ReplayParams(committed.Weights, committed.NormalVerified, committed.NormalUnverified));

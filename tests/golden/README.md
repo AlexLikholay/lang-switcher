@@ -5,7 +5,7 @@ Every golden pair (a token the engine must convert) and forbidden case (one it m
 - `golden-pairs.tsv` — the cases, one per row.
 - `lexicon.tsv` — the fixture lexicon every case decides with: authored for the tests, Apache-2.0 like the code, no pack data.
 
-Both files are copied next to the tests (`golden/`). The layouts are the layout-map snapshots of `data/layouts/` and the layouts built in `TestSupport/Layouts.cs`; the thresholds are the committed ones (`data/thresholds/thresholds.json`) unless a case says otherwise. The suite runs on any OS in well under a second.
+Both files are copied next to the tests (`golden/`). The layouts are the layout-map snapshots of `data/layouts/` and the layouts built in `TestSupport/Layouts.cs`; the thresholds are the fixture thresholds (`tests/golden/thresholds.json`, also copied to `golden/`) unless a case says otherwise: the conservative values of ticket 024, which the expectations were written for. Ticket 052 committed calibrated values to `data/thresholds/thresholds.json` and kept these for the suite, so that its hand-computed cases stay as they were; EvalHarness runs the suite on the real packs with the thresholds of its run and lists the differences. The suite runs on any OS in well under a second.
 
 ## `golden-pairs.tsv`
 
@@ -52,7 +52,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `profile` | A user override of that process's profile, `<field>:<value>`, e.g. `passwordUnknown:allow`. | none |
 | `paused` | The user paused the engine before the start. | |
 | `armed` | `always`: the gate holds boundaries whatever the engine publishes, as the hook can before it learns of a new state. | the engine's arming |
-| `thresholds` | `committed` or `lowest`. | `committed` |
+| `thresholds` | `committed` (the suite's thresholds: the fixture thresholds in Core.Tests, the run's in EvalHarness) or `lowest`. | `committed` |
 | `enabled` | Languages enabled in the settings. | `en,ru,uk` |
 | `packs` | Languages of the fixture lexicon that have a pack. | `en,ru,uk` |
 | `word` | More lexicon words, `<language>:<word>,…`, class 15 and −2 per character and word end. | none |

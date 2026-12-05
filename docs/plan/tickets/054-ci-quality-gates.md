@@ -6,7 +6,7 @@
 | Environment | `cloud` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 003, 046, 052, 053 |
+| Blocked by | 003, 046, 052, 053, 055, 056 |
 | Blocks | 101, 104 |
 
 ## Goal
@@ -20,6 +20,8 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 - **From 046:** the packs are built in the Linux job of `ci.yml` (steps "Cache the pack sources" … "Upload the language packs"): the source cache `data/downloads/` is keyed by the source manifests, the builder runs in Release (about 6 s, 17 s and 29 s for en, ru, uk in the cloud container), a second build is compared by SHA-256, and `report` validates them. Reuse those steps (or the `language-packs` artifact) rather than building the packs again.
 - **From 050:** `eval run --corpus <dir> --packs <dir> --thresholds data/thresholds/thresholds.json --split gate --out <dir> --golden tests/golden/golden-pairs.tsv --regression data/eval/regression` (`tools/EvalHarness/README.md`) writes `report.json` (the gate's input: per language `falsePositivesPer10k`, per direction `wrongPer10k` and `recallPercent`, `null` where nothing was counted) and `report.md` (for the job summary); it exits 0 whatever the metrics, so the gate reads the JSON. The golden suite's differences on the real packs are a review list, not a failure; the regression set's are failures. Throughput is in ticket 050's notes.
 - **From 051:** the gate's corpus is fetched, not committed: `eval fetch --manifests data/eval/corpora --out eval/corpora` downloads about 140 MB from `en/ru/uk.wikipedia.org`, `raw.githubusercontent.com` and `object.pouta.csc.fi` into the source cache `data/downloads/` (cache it under a key of the manifests' hashes, as 046 caches the pack sources; `--offline` then reads the cache only). The gate split of the fetched corpora holds 243k–284k clean words per language; `report.md`'s clean table has a new `Switched` column, `report.json` a `switched` count. The authored sets (`data/eval/authored`) are committed and run as a corpus of their own: decide whether the gate covers them. CI already runs `eval check --manifests data/eval/corpora` (the licence policy of the corpus manifests) on every push.
+
+- **From 052:** `data/thresholds/thresholds.json` is calibrated (format 2 with its provenance); `eval run --set normal.verified|normal.unverified|strict.verified|strict.unverified|pair` measures each set (`inputs.set` in `report.json`; `pair`'s false positives are the `Pair.Converted` counter of clean text). At the calibrated thresholds the gate split misses three targets (ticket 052's report): recall uk→ru 67.7 %, ru→uk 75.4 %, en→uk 88.7 %; wrong-language en→uk 1.41 per 10k; FP of the stricter sets uk 0.41 per 10k (target 0.33). 055 and 056 work on them, so this gate is blocked by them: it would fail on `master` today. The authored sets have no false positive at these thresholds.
 
 **Out:** changing thresholds (052).
 

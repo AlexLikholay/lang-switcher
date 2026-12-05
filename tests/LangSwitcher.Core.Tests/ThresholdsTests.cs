@@ -64,6 +64,19 @@ public sealed class ThresholdsTests
 
         Assert.Equal(Thresholds.FormatVersion, JsonNode.Parse(json)!["format"]!.GetValue<int>());
         Assert.Equal(TestThresholds.Committed.Weights, thresholds.Weights);
+        Assert.NotNull(thresholds.Provenance);
+    }
+
+    [Fact]
+    public void TheFixtureThresholds_AreValid_AndUncalibrated()
+    {
+        // tests/golden/thresholds.json: the values the hand-computed cases were written for (ticket 052 keeps them).
+        string json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden", "thresholds.json"));
+
+        Thresholds thresholds = Thresholds.Parse(json);
+
+        Assert.Null(thresholds.Provenance);
+        Assert.Equal(new ThresholdSet(8, 3), thresholds.NormalVerified);
     }
 
     [Fact]

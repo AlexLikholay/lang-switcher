@@ -1,18 +1,25 @@
 namespace LangSwitcher.Core.Tests.TestSupport;
 
 /// <summary>
-/// The thresholds of the tests (ticket 024): those committed to data/thresholds/thresholds.json, copied next to the
-/// tests, and thresholds authored in a test.
+/// The thresholds of the tests (ticket 024): the fixture thresholds of tests/golden/thresholds.json, those committed to
+/// data/thresholds/thresholds.json, both copied next to the tests, and thresholds authored in a test.
 /// </summary>
 internal static class TestThresholds
 {
+    private static readonly Lazy<Thresholds> _fixture =
+        new(() => Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "golden", "thresholds.json"))));
+
     private static readonly Lazy<Thresholds> _committed =
         new(() => Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json"))));
 
     /// <summary>
-    /// The committed thresholds: the conservative values before calibration (ticket 052 calibrates them). Read on first
-    /// use, so that a test that does not use them does not depend on the file.
+    /// The fixture thresholds (tests/golden/thresholds.json): the conservative values of ticket 024, which the golden suite
+    /// and the hand-computed scoring cases were written for; ticket 052 keeps them for those tests when it commits the
+    /// calibrated values. Read on first use, so that a test that does not use them does not depend on the file.
     /// </summary>
+    internal static Thresholds Fixture => _fixture.Value;
+
+    /// <summary>The committed thresholds, calibrated by ticket 052; the app decides with them.</summary>
     internal static Thresholds Committed => _committed.Value;
 
     /// <summary>

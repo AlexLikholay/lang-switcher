@@ -4,13 +4,13 @@ using LangSwitcher.Platform.Fake;
 namespace LangSwitcher.Core.Tests.Golden;
 
 /// <summary>
-/// What the golden suite decides with in Core.Tests (ticket 032): the committed thresholds and the fixture lexicon
+/// What the golden suite decides with in Core.Tests (ticket 032): the fixture thresholds and the fixture lexicon
 /// (<c>tests/golden/lexicon.tsv</c>). EvalHarness runs the same cases on the real packs (ticket 050).
 /// </summary>
 internal static class GoldenFixture
 {
     /// <summary>The committed thresholds and the fixture lexicon.</summary>
-    internal static GoldenData Data { get; } = new(TestThresholds.Committed, Lexicons);
+    internal static GoldenData Data { get; } = new(TestThresholds.Fixture, Lexicons);
 
     /// <summary>
     /// The fixture lexicon of the languages with packs, with the setup's words (class 15, −2 per character and word end);

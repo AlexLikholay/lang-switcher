@@ -1,18 +1,31 @@
 {
-  "format": 1,
+  "format": 2,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 1,
-    "contextPrior": 1,
+    "contextPrior": 2,
     "userLexicon": 10
   },
   "normal": {
-    "verified": { "act": 8, "margin": 3 },
-    "unverified": { "act": 10, "margin": 4 }
+    "verified": { "act": 12.25, "margin": 9.25 },
+    "unverified": { "act": 12.25, "margin": 9.25 }
   },
   "strict": {
-    "verified": { "act": 10, "margin": 4 },
-    "unverified": { "act": 12, "margin": 5 }
+    "verified": { "act": 12.25, "margin": 9.25 },
+    "unverified": { "act": 12.25, "margin": 9.25 }
   },
-  "pair": { "act": 14, "margin": 6 }
+  "pair": { "act": 12.25, "margin": 9.25 },
+  "provenance": {
+    "harness": "052.1",
+    "split": "calibration",
+    "packs": {
+      "en": "c121901d04d0acc1bce8a3dc5fe65cd05d51b0ef2057c8862872e3a2add9e04d",
+      "ru": "5f3973b6b354464bdfbee5320ae109a824d5200e10015174458c85d967ce1a70",
+      "uk": "b4fe54d39b867d894e2020f075cf12fc9b9db077c0f6560b745039c2fb5daa81"
+    },
+    "corpora": {
+      "authored": "e2a859b7e261c4030be4abdbcd15f8c37f02296f52a05c83d415aaf44eace3e4",
+      "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed"
+    }
+  }
 }

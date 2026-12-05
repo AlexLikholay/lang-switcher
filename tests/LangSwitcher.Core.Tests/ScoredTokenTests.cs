@@ -184,7 +184,7 @@ public sealed class ScoredTokenTests
         LayoutInfo current = typed == "руддщ" ? Layouts.Russian : Layouts.Us;
         IReadOnlyDictionary<string, LayoutId> lastManual = manual.Length == 0 ? _noManual : ManualLayouts.Of(Layouts.Russian);
         string[] labels = history.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        foreach (Thresholds thresholds in (Thresholds[])[TestThresholds.Committed, TestThresholds.Lowest, TestThresholds.Uniform(new ThresholdSet(3, 2))])
+        foreach (Thresholds thresholds in (Thresholds[])[TestThresholds.Fixture, TestThresholds.Lowest, TestThresholds.Uniform(new ThresholdSet(3, 2))])
         {
             var observer = new RecordingObserver();
             var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, thresholds, NoDiagnostics.Instance, observer: observer);
@@ -269,7 +269,7 @@ public sealed class ScoredTokenTests
             ScoringFixtures.Golden(),
             new TestUserData(),
             TestLanguages.Enabled,
-            TestThresholds.Committed,
+            TestThresholds.Fixture,
             NoDiagnostics.Instance,
             platform.Time,
             new EngineSettings { Observer = observer });
