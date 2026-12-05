@@ -211,14 +211,14 @@ internal static class Calibrator
             }
         }
 
-        public void Pair(RecordedRun run, ScoredPair pair, IReadOnlyList<string> history)
+        public void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history)
         {
         }
 
         /// <summary>The metric a conversion to a text counts in: a false positive, a correction of a correctable token, a wrong-language conversion; none for a correction of a token that is not correctable.</summary>
         private int? MetricOf(RecordedRun run, in RecordedDecision decision, ScoredToken scored, int text) =>
             run.Clean ? run.Group
-            : !Array.Exists(scored.Texts[text], layout => layout.Layout == run.Own) ? _languages + _directions + run.Group
+            : ((decision.OwnTexts >> text) & 1) == 0 ? _languages + _directions + run.Group
             : decision.Correctable ? _languages + run.Group
             : null;
     }
@@ -235,11 +235,11 @@ internal static class Calibrator
         {
         }
 
-        public void Pair(RecordedRun run, ScoredPair pair, IReadOnlyList<string> history)
+        public void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history)
         {
             (double evidence, double margin) = pair.Analyse(weights, history);
             int metric = run.Clean ? run.Group
-                : Array.IndexOf(pair.PairLayouts, run.Own) >= 0 ? _languages + run.Group
+                : decision.PairOwn ? _languages + run.Group
                 : _languages + _directions + run.Group;
             Counts.Add(metric, grid.ActIndex(evidence), grid.MarginIndex(margin));
         }

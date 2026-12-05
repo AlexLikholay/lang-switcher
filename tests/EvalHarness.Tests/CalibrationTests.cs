@@ -110,6 +110,25 @@ public sealed class CalibrationTests
         }
     }
 
+    [Fact]
+    public void AConversionToTheTokensOwnText_InAnotherLayout_IsNoWrongLanguage()
+    {
+        // мост is no word of the ru lexicon here but one of the uk lexicon, and the US keys of Russian мост type мост in
+        // Ukrainian too: the engine converts it with the Ukrainian layout, to its own text (ticket 050's Санкт-Петербург).
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["мост"])) { FrequencyClass = 10 };
+        CorpusDocument[] documents = [new("ru", "мост привет")];
+        var setup = new EvalSetup(Fixture.Setup().Installed, lexicons, Recording.Thresholds);
+        BrokenMetrics measured = Evaluation.Run(documents, setup).Broken.Single(broken => broken.From == "en");
+        RecordedCorpus corpus = Recording.Record(documents, [], setup.Installed, lexicons);
+
+        ReplayMetrics replayed = Replay.Run(corpus, new ReplayParams(Recording.Thresholds.Weights, Recording.Thresholds.NormalVerified, Recording.Thresholds.NormalUnverified));
+
+        int direction = Array.IndexOf(corpus.Directions, ("en", "ru"));
+        Assert.Equal((2, 0), (measured.Corrected, measured.Wrong));
+        Assert.Equal(0, replayed.Wrong[direction]);
+        Assert.Equal(measured.CorrectableCorrected, (int)replayed.Corrected[direction]);
+    }
+
     [Theory]
     [InlineData(0, false)]
     [InlineData(1, true)]
@@ -122,9 +141,9 @@ public sealed class CalibrationTests
         [
             .. Enumerable.Repeat(Veto("en"), 9),
             .. Enumerable.Repeat(Veto("ru"), russianVetoes),
-            Decision(2, _ru, correctable: true),
+            Decision(2, _ru, correctable: true, own: true),
         ];
-        var corpus = new RecordedCorpus(["en"], [("en", "ru")], [1], [1], [1], [new RecordedRun(false, 0, _ru, decisions)]);
+        var corpus = new RecordedCorpus(["en"], [("en", "ru")], [1], [1], [1], [new RecordedRun(false, 0, decisions)]);
 
         ReplayMetrics metrics = Replay.Run(corpus, new ReplayParams(new ScoringWeights(1, 1, 10, 10), new ThresholdSet(5.1, 1), new ThresholdSet(5.1, 1)));
 
@@ -134,7 +153,7 @@ public sealed class CalibrationTests
     [Fact]
     public void ACorrectionOfATokenThatIsNotCorrectable_CountsNowhere()
     {
-        var corpus = new RecordedCorpus(["en"], [("ru", "en")], [1], [1], [0], [new RecordedRun(false, 0, _us, [Decision(10, _us, correctable: false)])]);
+        var corpus = new RecordedCorpus(["en"], [("ru", "en")], [1], [1], [0], [new RecordedRun(false, 0, [Decision(10, _us, correctable: false)])]);
 
         ReplayMetrics metrics = Replay.Run(corpus, new ReplayParams(_weights, new ThresholdSet(1, 1), new ThresholdSet(1, 1)));
 
@@ -223,26 +242,26 @@ public sealed class CalibrationTests
         List<RecordedRun> runs = [];
         foreach (byte c in clean)
         {
-            runs.Add(new RecordedRun(true, 0, _us, [Decision(c, _ru, correctable: false)]));
+            runs.Add(new RecordedRun(true, 0, [Decision(c, _ru, correctable: false)]));
         }
 
         foreach (byte c in correctable)
         {
-            runs.Add(new RecordedRun(false, 0, _us, [Decision(c, _us, correctable: true)]));
+            runs.Add(new RecordedRun(false, 0, [Decision(c, _us, correctable: true)]));
         }
 
         foreach (byte c in wrong)
         {
-            runs.Add(new RecordedRun(false, 0, _us, [Decision(c, _ru, correctable: false)]));
+            runs.Add(new RecordedRun(false, 0, [Decision(c, _ru, correctable: false)]));
         }
 
         return new RecordedCorpus(["en"], [("ru", "en")], [30_000], [30_000], [correctable.Length], runs);
     }
 
     private static RecordedDecision Veto(string language) =>
-        new(language, null, null, false, new Dictionary<string, LayoutId>(), new RecordedChoice(false, NoActionReason.Veto, null, null, false));
+        new(language, null, null, false, 0, false, new Dictionary<string, LayoutId>(), new RecordedChoice(false, NoActionReason.Veto, null, null, false));
 
-    private static RecordedDecision Decision(byte frequencyClass, LayoutId layout, bool correctable)
+    private static RecordedDecision Decision(byte frequencyClass, LayoutId layout, bool correctable, bool? own = null)
     {
         string language = layout == _us ? "en" : "ru";
         string script = layout == _us ? "Latin" : "Cyrillic";
@@ -251,6 +270,6 @@ public sealed class CalibrationTests
             [new ScoreTerms(0, -4, false)],
             [[new ScoredLayout(layout, language, script, new ScoreTerms(frequencyClass, -2, false))]],
             ThresholdSetId.NormalVerified);
-        return new RecordedDecision(null, scored, null, correctable, new Dictionary<string, LayoutId>(), default);
+        return new RecordedDecision(null, scored, null, correctable, OwnTexts: own ?? layout == _us ? 1UL : 0, PairOwn: false, new Dictionary<string, LayoutId>(), default);
     }
 }

@@ -20,6 +20,11 @@ internal readonly record struct RecordedChoice(bool Converted, NoActionReason? R
 /// <param name="Scored">The token as the scores saw it; none where a rule before them decided.</param>
 /// <param name="Pair">The retroactive pair as its thresholds saw it, where the engine judged one.</param>
 /// <param name="Correctable">Whether the token is a correctable token (broken runs only).</param>
+/// <param name="OwnTexts">
+/// Which of the scored token's texts are its own text, bit <c>i</c> for text <c>i</c> (broken runs only): a conversion to
+/// one corrects it, whatever its layout (a text another layout types alike is the same text, ticket 050).
+/// </param>
+/// <param name="PairOwn">Whether the retroactive pair's text is the short word's own (broken runs only).</param>
 /// <param name="LastManualLayouts">The last manual layout of each script the decision read.</param>
 /// <param name="Recorded">What the engine decided.</param>
 internal readonly record struct RecordedDecision(
@@ -27,6 +32,8 @@ internal readonly record struct RecordedDecision(
     ScoredToken? Scored,
     ScoredPair? Pair,
     bool Correctable,
+    ulong OwnTexts,
+    bool PairOwn,
     IReadOnlyDictionary<string, LayoutId> LastManualLayouts,
     RecordedChoice Recorded);
 
@@ -36,9 +43,8 @@ internal readonly record struct RecordedDecision(
 /// The index of its language among <see cref="RecordedCorpus.Languages"/> (clean), or of its direction among
 /// <see cref="RecordedCorpus.Directions"/> (broken).
 /// </param>
-/// <param name="Own">Its true layout: a conversion to a text of it is a correction.</param>
 /// <param name="Decisions">The engine's decisions, in order.</param>
-internal sealed record RecordedRun(bool Clean, int Group, LayoutId Own, RecordedDecision[] Decisions);
+internal sealed record RecordedRun(bool Clean, int Group, RecordedDecision[] Decisions);
 
 /// <summary>
 /// A corpus recorded once through the real engine (ticket 052): every decision of every run, with the scores' terms where
@@ -147,15 +153,42 @@ internal static class Recording
             // A veto labels the history with the language of the layout the token was typed in: its own in clean text (that
             // of the user's switch for a token typed after one), the current layout's in broken text.
             RecordedDecision decision = observer.Decisions[i];
+            int token = decided[i];
             decisions[i] = decision with
             {
-                VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? (clean ? tokens[decided[i]].Layout : current).Language : null,
-                Correctable = correctable?[decided[i]] ?? false,
+                VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? (clean ? tokens[token].Layout : current).Language : null,
+                Correctable = correctable?[token] ?? false,
+                OwnTexts = !clean && decision.Scored is { } scored ? OwnTextsOf(scored, tokens[token], setup.Installed) : 0,
+                PairOwn = !clean && decision.Pair is { } pair && token > 0 && TypesItsText(tokens[token - 1], pair.PairLayouts, setup.Installed),
             };
         }
 
-        return new RecordedRun(clean, group, own.Id, decisions);
+        return new RecordedRun(clean, group, decisions);
     }
+
+    /// <summary>Which texts of a scored token are its own text: those of a layout whose rendering of its keys is its text.</summary>
+    private static ulong OwnTextsOf(ScoredToken scored, TypedToken token, IReadOnlyList<LayoutInfo> installed)
+    {
+        if (scored.Texts.Length > 64)
+        {
+            throw new InvalidOperationException("A token with more than 64 texts.");
+        }
+
+        ulong own = 0;
+        for (int i = 0; i < scored.Texts.Length; i++)
+        {
+            if (TypesItsText(token, [.. scored.Texts[i].Select(layout => layout.Layout)], installed))
+            {
+                own |= 1UL << i;
+            }
+        }
+
+        return own;
+    }
+
+    /// <summary>Whether one of the layouts given types a token's keys as its text.</summary>
+    private static bool TypesItsText(TypedToken token, LayoutId[] layouts, IReadOnlyList<LayoutInfo> installed) =>
+        installed.Any(layout => Array.IndexOf(layouts, layout.Id) >= 0 && Evaluation.AsTyped(token.Keys, layout.Map) == token.Text);
 
     private static Thresholds Lowest()
     {
@@ -182,7 +215,7 @@ internal static class Recording
 
             // The engine keeps its last manual layouts in a dictionary it changes: a copy, where there is one.
             IReadOnlyDictionary<string, LayoutId> manual = lastManualLayouts.Count == 0 ? _none : new Dictionary<string, LayoutId>(lastManualLayouts, StringComparer.Ordinal);
-            Decisions.Add(new RecordedDecision(VetoLanguage: null, scored, pair, Correctable: false, manual, recorded));
+            Decisions.Add(new RecordedDecision(VetoLanguage: null, scored, pair, Correctable: false, OwnTexts: 0, PairOwn: false, manual, recorded));
         }
     }
 }

@@ -319,7 +319,7 @@ internal static class Evaluation
     }
 
     /// <summary>What the surface shows of keys left alone: each key's rendering in the current layout, nothing for a key it lacks.</summary>
-    private static string AsTyped(Keystroke[] keys, LayoutMap map) =>
+    internal static string AsTyped(Keystroke[] keys, LayoutMap map) =>
         string.Concat(keys.Select(key => map.Lookup(key.Code, key.Modifiers) is { IsDeadKey: false } entry ? entry.Text : string.Empty));
 
     /// <summary>Whether a token's first letter is upper case.</summary>

@@ -60,9 +60,10 @@ internal interface IReplayProbe
 
     /// <summary>A retroactive pair judged after a conversion of the replay.</summary>
     /// <param name="run">Its run.</param>
+    /// <param name="decision">The recorded decision of the token it was judged after.</param>
     /// <param name="pair">The pair.</param>
     /// <param name="history">The context history it is judged in.</param>
-    void Pair(RecordedRun run, ScoredPair pair, IReadOnlyList<string> history);
+    void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history);
 }
 
 /// <summary>
@@ -132,14 +133,14 @@ internal static class Replay
             bool pairConverted = false;
             if (choice is ScoreChoice.Convert convert)
             {
-                Count(metrics, run, decision, Array.Exists(scored.Texts[convert.Text], layout => layout.Layout == run.Own));
+                Count(metrics, run, decision, ((decision.OwnTexts >> convert.Text) & 1) != 0);
                 if (parameters.Pair is { } pairSet && decision.Pair is { } pair && pair.TargetLanguage == convert.TargetLanguage)
                 {
-                    probe?.Pair(run, pair, history);
+                    probe?.Pair(run, decision, pair, history);
                     if (pair.Passes(parameters.Weights, pairSet, history))
                     {
                         pairConverted = true;
-                        CountPair(metrics, run, Array.IndexOf(pair.PairLayouts, run.Own) >= 0);
+                        CountPair(metrics, run, decision.PairOwn);
                     }
                 }
 
