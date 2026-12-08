@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Done — targets open (below) |
 | Blocked by | 052 |
-| Blocks | 054 |
+| Blocks | 054, 059 |
 
 ## Goal
 Give Ukrainian word forms frequency classes that weigh them fairly against their Russian twins, so that a Ukrainian word typed in the wrong layout is not converted to the Russian word of the same keys (`гонці` → `гонцы`, `новій` → `новый`, `сестрі` → `сестры`).
@@ -120,9 +120,7 @@ Builder tests for any adapter change; pack report; EvalHarness calibration and g
   packs on the same inputs), the lookup is 5–7 % slower and the decision's p99 1–4 %, within the rounds' spread (8–18 %),
   so most of CI's +28.9 % is the runner, not the packs. The baseline (`data/perf/baseline.json`) is left as it is: it
   changes only by a deliberate commit.
-- **Open for later tickets:** 054 (the thresholds and metrics above; still blocked by 058), 058 (the wordfreq lists keep
+- **Open for later tickets:** 059 (the targets still open, opened at the user's request on 2026-12-08), 054 (the thresholds and metrics above; still blocked by 058 and 059; the perf baseline is decided there), 058 (the wordfreq lists keep
   `ё`/`ґ` spellings as entries of their own: `ещё` and `еще`, `ґанок` and `ганок`; the join key sums what it folds).
-- **Open questions:** whether to re-measure the perf baseline on the new packs before 054 makes `perf-check` a gate
-  (CI's runners vary more than 20 % on the lookup); and how to treat the remaining targets: whether a later ticket should work on the `-і`/`-ы` twins (for
-  example a rule or a context signal), or whether ADR-0023's targets for uk→ru, ru→uk and the stricter sets in uk should
-  be revisited by an ADR.
+- **Open questions, answered on 2026-12-08:** the remaining targets go to a ticket of their own (059, the user's
+  choice); the perf baseline is not re-measured here, but in 054, after measuring the runners' spread.

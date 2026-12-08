@@ -6,7 +6,7 @@
 | Environment | `cloud` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 003, 046, 052, 053, 055, 056, 058 |
+| Blocked by | 003, 046, 052, 053, 055, 056, 058, 059 |
 | Blocks | 084, 101, 104 |
 
 ## Goal
@@ -35,7 +35,10 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
   sets uk 0.41 per 10k (target 0.33). en→uk recall is 96.7 %. The authored sets have no FP. Still blocked by 058.
   `perf-check` on the new packs ([run 48172083801](https://github.com/AlexLikholay/lang-switcher/actions/runs/48172083801))
   would fail on `lexiconLookup.mean` +28.9 % against the baseline; on one machine the packs cost 5–7 %, so the rest is
-  the runner (ticket 056's notes). Decide on the baseline before making the comparator a gate.
+  the runner (ticket 056's notes). Decide on the baseline before making the comparator a gate (decision of 2026-12-08:
+  not re-measured in 056): measure the runners' spread first (several CI runs of one commit), then choose how the
+  baseline is taken (the median of several runs, or base and head measured in one job); a method other than ADR-0023's
+  needs an ADR. The targets 056 left open are ticket 059's, which this gate now waits for.
 
 - **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
   manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`
