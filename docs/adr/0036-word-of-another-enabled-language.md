@@ -1,6 +1,6 @@
 # ADR-0036: A word of another enabled language stays as typed
 
-Status: Proposed · 2026-12-08 (ticket 055) · Amends ADR-0005, ADR-0006, ADR-0023; ARCHITECTURE §5.4 steps 4, 5, 9, §11.1
+Status: Accepted · 2026-12-08 (ticket 055; accepted by the user after a prototype measurement, below) · Amends ADR-0005, ADR-0006, ADR-0023; ARCHITECTURE §5.4 steps 4, 5, 9, §11.1
 
 ## Context
 The veto (ADR-0005) keeps a token whose as-typed core is a word of the **current** language. It does not look at the
@@ -55,6 +55,20 @@ the engine has no business changing it.
   lacks, so it cannot be a word of it. The rule acts on Cyrillic text both layouts type alike that the engine would
   convert to Latin, and on Latin text of a future second Latin pack.
 - Diagnostics gain one reason; the golden suite must cover it (it covers every `NoActionReason`).
+
+## Measurement before acceptance
+A prototype of the rule, run on the gate split at the thresholds of ticket 052 (`normal.verified`, real packs):
+
+| Direction (typed in → true language) | Corrected before | With the rule | Wrong / 10k before | With the rule |
+|---|---|---|---|---|
+| ru → en | 185,663 (97.36 %) | 185,144 (97.08 %) | 0.04 | 0.04 |
+| uk → en | 185,938 (97.37 %) | 184,784 (96.77 %) | 0 | 0 |
+| uk → ru | 16,204 (67.72 %) | 16,224 (67.80 %) | 0.69 (18) | 0 |
+| ru → uk | 49,040 (75.44 %) | 49,107 (75.54 %) | 0.95 (23) | 0.08 (2) |
+
+Clean-text FP unchanged in every language. The cost: about one English word in 165 typed on a Ukrainian layout, one in
+370 on a Russian layout, is no longer corrected automatically (its rendering is a word of the other Cyrillic language);
+the user chose it over silently changing correct text.
 
 ## Alternatives rejected
 - **Report it as `Veto`.** Simpler, but the veto labels the context history with the current language, and the

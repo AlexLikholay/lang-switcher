@@ -22,11 +22,13 @@ namespace LangSwitcher.Core;
 /// </item>
 /// <item>
 /// The veto (step 4) on the as-typed core: a word of the current language, in its lexicon at the pack's minimum veto
-/// frequency or more, or in its user lexicon.
+/// frequency or more, or in its user lexicon. Else, a word of another enabled language with a pack, by the same test in
+/// that language, stays as typed too (<c>OtherLanguageWord</c>, ADR-0036): the text on screen is a word.
 /// </item>
 /// <item>
 /// Each candidate left is judged on its core keys (step 5): rendered in the current layout, its as-typed core, they must
-/// type more than 2 characters (step 2) and no word of the current language (step 4); no exception may forbid the
+/// type more than 2 characters (step 2), no word of the current language (step 4) and no word of another enabled language
+/// (ADR-0036); no exception may forbid the
 /// conversion direction for them (ADR-0025); rendered in the candidate layout, they must type a word of its language's
 /// lexicon or user lexicon (eligibility; v1: no OOV targets). The as-typed text is judged on both cores, so that
 /// <c>it.</c>, a short word on US, does not become <c>шею</c>, though the dot key types ю in Russian (ticket 021).
@@ -207,6 +209,7 @@ internal sealed class DecisionPolicy(
         var source = new Source(currentLayout, currentPack);
         string asTyped = Rendering.Render(keys, currentLayout.Map)!;
         bool vetoed = IsWordOf(source, asTypedCore);
+        bool otherLanguageWord = !vetoed && IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore);
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
         bool anyCandidate = false;
         bool anyPassedTheFilter = false;
@@ -227,9 +230,10 @@ internal sealed class DecisionPolicy(
             }
 
             anyPassedTheFilter = true;
-            if (vetoed)
+            if (vetoed || otherLanguageWord)
             {
-                // The veto on the as-typed core ends the decision, unless the filter blocked every candidate.
+                // The veto on the as-typed core, or a word of another enabled language, ends the decision, unless the filter
+                // blocked every candidate.
                 continue;
             }
 
@@ -248,7 +252,7 @@ internal sealed class DecisionPolicy(
 
         if (!anyCandidate)
         {
-            return NoAction(vetoed ? NoActionReason.Veto : NoActionReason.NoCandidate);
+            return NoAction(vetoed ? NoActionReason.Veto : otherLanguageWord ? NoActionReason.OtherLanguageWord : NoActionReason.NoCandidate);
         }
 
         if (!anyPassedTheFilter)
@@ -259,6 +263,11 @@ internal sealed class DecisionPolicy(
         if (vetoed)
         {
             return NoAction(NoActionReason.Veto);
+        }
+
+        if (otherLanguageWord)
+        {
+            return NoAction(NoActionReason.OtherLanguageWord);
         }
 
         if (texts.Count == 0)
@@ -291,7 +300,7 @@ internal sealed class DecisionPolicy(
     /// followed (no edit or reset between them), (c) renders, in each layout the conversion left, as one text that is a
     /// word of the target language's lexicon or user lexicon and that no exception forbids, which the token filter passes,
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
-    /// language; and (e) that text meets the <c>pair</c> threshold set: its score in the target language less the as-typed
+    /// language nor of another enabled language (ADR-0036); and (e) that text meets the <c>pair</c> threshold set: its score in the target language less the as-typed
     /// text's (scored as for a token), and less every other eligible text's of the short word. The conversion must name its
     /// target language, so that the direction is known. One plan then replaces the short word, its Space and the token.
     /// </summary>
@@ -311,7 +320,7 @@ internal sealed class DecisionPolicy(
         }
 
         string asTypedCore = Rendering.Render(keys[own.Core], source.Layout.Map)!;
-        if (!IsShort(asTypedCore) || IsWordOf(source, asTypedCore))
+        if (!IsShort(asTypedCore) || IsWordOf(source, asTypedCore) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore))
         {
             return conversion;
         }
@@ -804,7 +813,8 @@ internal sealed class DecisionPolicy(
 
     /// <summary>
     /// Judges a candidate the token filter passed, in the order of the steps: its as-typed core, its core keys rendered in
-    /// the current layout, by the length rule (step 2) and the veto (step 4); then the exceptions, on its core keys, and
+    /// the current layout, by the length rule (step 2), the veto (step 4) and the test of a word of another enabled language
+    /// (ADR-0036); then the exceptions, on its core keys, and
     /// eligibility, on its core's rendering (step 5).
     /// </summary>
     /// <param name="candidate">The candidate.</param>
@@ -826,6 +836,11 @@ internal sealed class DecisionPolicy(
             return NoActionReason.Veto;
         }
 
+        if (IsWordOfAnotherEnabledLanguage(source.Layout.Language, candidate.AsTypedCore))
+        {
+            return NoActionReason.OtherLanguageWord;
+        }
+
         if (_userData.HasException(keys[candidate.Reading.Core], source.Layout.Language, candidate.Layout.Language))
         {
             return NoActionReason.Exception;
@@ -840,9 +855,34 @@ internal sealed class DecisionPolicy(
     /// The veto's test (ADR-0005): whether a core is a word of the current language, in its lexicon at the minimum veto
     /// frequency or more, or in its user lexicon.
     /// </summary>
-    private bool IsWordOf(Source source, string core) =>
-        (source.Pack.Lexicon.TryGetFrequency(core, out byte frequencyClass) && frequencyClass >= source.Pack.Facts.MinVetoFreq)
-        || _userData.ContainsWord(source.Layout.Language, core);
+    private bool IsWordOf(Source source, string core) => IsWordOf(source.Layout.Language, source.Pack, core);
+
+    /// <summary>
+    /// Whether a core is a word of an enabled language with a pack other than the one given (ADR-0036): the test of
+    /// <see cref="IsWordOf(string, Pack, string)"/> in each of them. With <c>language</c> the current language, a core
+    /// that passes stays as typed; typo correction never edits a word of any enabled language (ADR-0035) by this test and
+    /// the veto's.
+    /// </summary>
+    private bool IsWordOfAnotherEnabledLanguage(string language, string core)
+    {
+        foreach (string other in enabledLanguages)
+        {
+            if (other != language && PackOf(other) is { } pack && IsWordOf(other, pack, core))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The word test of one language (ADR-0005): a core in its lexicon at its pack's minimum veto frequency or more, or in
+    /// its user lexicon.
+    /// </summary>
+    private bool IsWordOf(string language, Pack pack, string core) =>
+        (pack.Lexicon.TryGetFrequency(core, out byte frequencyClass) && frequencyClass >= pack.Facts.MinVetoFreq)
+        || _userData.ContainsWord(language, core);
 
     /// <summary>
     /// A language's pack: its lexicon, facts and character model. A language without one of them has no pack: its layouts
