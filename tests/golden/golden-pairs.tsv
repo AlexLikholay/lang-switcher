@@ -15,6 +15,7 @@ ru-en/ruddshch	руддщ	00000419	-	space	hello␣	00000409	Applied
 en-uk/ghbdsn	ghbdsn	00000409	installed=00000409,00000419,00000422	space	привіт␣	00000422	Applied
 en-uk/lzre.	lzre.	00000409	installed=00000409,00000419,00000422	space	дякую␣	00000422	Applied
 uk-en/ruddshch	руддщ	00000422	installed=00000409,00000422	space	hello␣	00000409	Applied
+uk-en/eshche-russian-disabled	еще	00000422	installed=00000409,00000419,00000422;enabled=en,uk;word=ru:еще,en:tot	space	tot␣	00000409	Applied
 ru-uk/vyn	вын	00000419	installed=00000409,00000419,00000422	space	він␣	00000422	Applied
 uk-ru/misl	місль	00000422	installed=00000409,00000419,00000422	space	мысль␣	00000419	Applied
 ru-uk/nfr-session-start	nfr	00000409	installed=00000409,00000419,00000422	space	так␣	00000409	Applied
@@ -67,6 +68,9 @@ forbidden/her	her	00000409	-	space	her␣	00000409	NoAction(Veto)
 forbidden/comma-the	,the	00000409	-	space	,the␣	00000409	NoAction(Veto)
 forbidden/kak-on-russian	как	00000419	-	space	как␣	00000419	NoAction(Veto)
 forbidden/tak-on-ukrainian	так	00000422	installed=00000409,00000419,00000422	space	так␣	00000422	NoAction(Veto)
+forbidden/eshche-russian-word-on-ukrainian	еще	00000422	installed=00000409,00000419,00000422;word=ru:еще,en:tot	space	еще␣	00000422	NoAction(OtherLanguageWord)
+forbidden/tato-ukrainian-word-on-russian	тато	00000419	installed=00000409,00000419,00000422;word=uk:тато,en:nfnj	space	тато␣	00000419	NoAction(OtherLanguageWord)
+forbidden/eshche-russian-user-word-on-ukrainian	еще	00000422	installed=00000409,00000419,00000422;userword=ru:еще;word=en:tot	space	еще␣	00000422	NoAction(OtherLanguageWord)
 forbidden/user_id	user_id	00000409	-	space	user_id␣	00000409	NoAction(Filtered)
 forbidden/c-temp-backslash-key	C:\temp	00000409	installed=00000409,00000419,00000422	space	C:\temp␣	00000409	NoAction(Filtered)
 forbidden/c-temp-iso-key	{keys 00000422}СЖґеуьз	00000409	installed=00000409,00000419,00000422	space	C:\temp␣	00000409	NoAction(NotEligible)

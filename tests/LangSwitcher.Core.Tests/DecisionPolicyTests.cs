@@ -320,7 +320,11 @@ public sealed class DecisionPolicyTests
         LayoutInfo[] installed = [Layouts.Us, Layouts.Russian];
 
         Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(_golden, "ghbdtn", Layouts.Us, installed, new TestUserData().WithWord("en", "ghbdtn")));
-        Assert.IsType<Decision.Convert>(Decide(_golden, "ghbdtn", Layouts.Us, installed, new TestUserData().WithWord("ru", "ghbdtn")));
+
+        // Another language's user lexicon is no veto; since ADR-0036 its word stays as typed for a reason of its own.
+        Assert.Equal(
+            new Decision.NoAction(NoActionReason.OtherLanguageWord),
+            Decide(_golden, "ghbdtn", Layouts.Us, installed, new TestUserData().WithWord("ru", "ghbdtn")));
     }
 
     [Fact]
@@ -368,6 +372,130 @@ public sealed class DecisionPolicyTests
     {
         // Only the current layout is installed: a word of its language is vetoed all the same (ADR-0026: context history).
         Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(_golden, "hello", Layouts.Us, [Layouts.Us]));
+    }
+
+    // Step 4: a word of another enabled language (ADR-0036, ticket 055).
+
+    [Fact]
+    public void ARussianWordTypedOnUkrainian_StaysAsTyped_ThoughItsEnglishRenderingIsAWord()
+    {
+        // еще types alike in Russian and Ukrainian, so it is on screen as meant, but it is no Ukrainian word; its keys type
+        // tot on US. Russian types the same text, so it is no candidate.
+        var other = new TestLexicons(("ru", ["еще"]), ("uk", ["привіт"]), ("en", ["tot"]));
+        var notOther = new TestLexicons(("ru", ["привет"]), ("uk", ["привіт"]), ("en", ["tot"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        Assert.Equal("tot", Rendering.Render(Typing.Keys(Layouts.Ukrainian, "еще"), Layouts.Us.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.OtherLanguageWord), Decide(other, "еще", Layouts.Ukrainian, installed));
+        Assert.Equal(
+            new Decision.Convert("en", new ReplacementPlan(3, "tot", BoundaryKind.Space, Layouts.Us.Id, "еще"), ThresholdSetId.NormalVerified),
+            Decide(notOther, "еще", Layouts.Ukrainian, installed));
+    }
+
+    [Fact]
+    public void AUkrainianWordTypedOnRussian_StaysAsTyped_ThoughItsEnglishRenderingIsAWord()
+    {
+        // тато types alike in both layouts and is no Russian word; its keys type nfnj on US.
+        var other = new TestLexicons(("uk", ["тато"]), ("ru", ["привет"]), ("en", ["nfnj"]));
+        var notOther = new TestLexicons(("uk", ["привіт"]), ("ru", ["привет"]), ("en", ["nfnj"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        Assert.Equal("nfnj", Rendering.Render(Typing.Keys(Layouts.Russian, "тато"), Layouts.Us.Map));
+        Assert.Equal(new Decision.NoAction(NoActionReason.OtherLanguageWord), Decide(other, "тато", Layouts.Russian, installed));
+        Assert.IsType<Decision.Convert>(Decide(notOther, "тато", Layouts.Russian, installed));
+    }
+
+    [Fact]
+    public void AWordOfAnotherEnabledLanguagesUserLexicon_StaysAsTyped()
+    {
+        var lexicons = new TestLexicons(("ru", ["привет"]), ("uk", ["привіт"]), ("en", ["tot"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        Assert.Equal(
+            new Decision.NoAction(NoActionReason.OtherLanguageWord),
+            Decide(lexicons, "еще", Layouts.Ukrainian, installed, new TestUserData().WithWord("ru", "еще")));
+    }
+
+    [Theory]
+    [InlineData(1, 2, false)]
+    [InlineData(2, 2, true)]
+    [InlineData(3, 2, true)]
+    public void AWordOfAnotherEnabledLanguage_Counts_FromItsMinimumVetoFrequencyOn(byte frequencyClass, byte minVetoFreq, bool staysAsTyped)
+    {
+        TestLexicons lexicons = new TestLexicons(("ru", ["еще"]), ("uk", ["привіт"]), ("en", ["tot"])) { MinVetoFreq = minVetoFreq }
+            .WithClass("ru", "еще", frequencyClass);
+
+        Decision decision = Decide(lexicons, "еще", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]);
+
+        if (staysAsTyped)
+        {
+            Assert.Equal(new Decision.NoAction(NoActionReason.OtherLanguageWord), decision);
+        }
+        else
+        {
+            Assert.IsType<Decision.Convert>(decision);
+        }
+    }
+
+    [Fact]
+    public void AWordOfALanguageDisabledInTheSettings_DoesNotCount()
+    {
+        var lexicons = new TestLexicons(("ru", ["еще"]), ("uk", ["привіт"]), ("en", ["tot"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Ukrainian];
+
+        Assert.IsType<Decision.Convert>(Decide(lexicons, "еще", Layouts.Ukrainian, installed, enabled: ["en", "uk"]));
+    }
+
+    [Fact]
+    public void AWordOfAnEnabledLanguageWithNoInstalledLayout_Counts()
+    {
+        // The text on screen is a word whether or not a layout of its language is installed.
+        var lexicons = new TestLexicons(("ru", ["еще"]), ("uk", ["привіт"]), ("en", ["tot"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Ukrainian];
+
+        Assert.Equal(
+            new Decision.NoAction(NoActionReason.OtherLanguageWord),
+            Decide(lexicons, "еще", Layouts.Ukrainian, installed, enabled: ["en", "ru", "uk"]));
+    }
+
+    [Fact]
+    public void AWordOfALanguageWithoutAPack_DoesNotCount()
+    {
+        TestLexicons lexicons = new TestLexicons(("ru", ["еще"]), ("uk", ["привіт"]), ("en", ["tot"])).WithoutCharModel("ru");
+
+        Assert.IsType<Decision.Convert>(Decide(lexicons, "еще", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]));
+    }
+
+    [Fact]
+    public void ACandidateWhoseCoreTypesAWordOfAnotherEnabledLanguage_IsDropped()
+    {
+        // бкот typed on Ukrainian is ,rjn on US: its core rjn types кот on Ukrainian, a Russian word (Ukrainian has кіт),
+        // though бкот is no word. Russian types бкот too, so it is no candidate.
+        var other = new TestLexicons(("ru", ["кот"]), ("uk", ["привіт"]), ("en", ["rjn"]));
+        var notOther = new TestLexicons(("ru", ["привет"]), ("uk", ["привіт"]), ("en", ["rjn"]));
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.OtherLanguageWord), Decide(other, "бкот", Layouts.Ukrainian, installed));
+        Assert.Equal(
+            new Decision.Convert("en", new ReplacementPlan(4, ",rjn", BoundaryKind.Space, Layouts.Us.Id, "бкот"), ThresholdSetId.NormalVerified),
+            Decide(notOther, "бкот", Layouts.Ukrainian, installed));
+    }
+
+    [Fact]
+    public void AWordOfTheCurrentLanguage_IsAVeto_ThoughItIsAWordOfAnotherLanguageToo()
+    {
+        var lexicons = new TestLexicons(("ru", ["так"]), ("uk", ["так"]), ("en", ["nfr"]));
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(lexicons, "так", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]));
+    }
+
+    [Fact]
+    public void TheFilter_ComesBeforeAWordOfAnotherLanguage()
+    {
+        // ЕЩЕ, ALL CAPS of 3, is filtered, though еще is a Russian word in its lower-cased lookup form.
+        var lexicons = new TestLexicons(("ru", ["еще"]), ("uk", ["привіт"]), ("en", ["TOT"]));
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Filtered), Decide(lexicons, "ЕЩЕ", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]));
     }
 
     // Step 5: the candidate set.

@@ -23,6 +23,12 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 
 - **From 052:** `data/thresholds/thresholds.json` is calibrated (format 2 with its provenance); `eval run --set normal.verified|normal.unverified|strict.verified|strict.unverified|pair` measures each set (`inputs.set` in `report.json`; `pair`'s false positives are the `Pair.Converted` counter of clean text). At the calibrated thresholds the gate split misses three targets (ticket 052's report): recall uk→ru 67.7 %, ru→uk 75.4 %, en→uk 88.7 %; wrong-language en→uk 1.41 per 10k; FP of the stricter sets uk 0.41 per 10k (target 0.33). 055 and 056 work on them, so this gate is blocked by them: it would fail on `master` today. The authored sets have no false positive at these thresholds.
 
+- **From 055 (2026-12-08):** ADR-0036 leaves a word of another enabled language as typed
+  (`NoAction(OtherLanguageWord)`); the report's correctable classes gain `OtherLanguageWord`. Recalibrated:
+  `charModel` 1.5, `act` 12.5 (`pair` 12.75), `margin` 9.25. On the gate split the targets still missed: recall
+  uk→ru 72.9 %, ru→uk 79.2 %, en→uk 89.6 %; wrong-language en→uk 1.62 per 10k; FP of the stricter sets uk 0.45 per
+  10k (target 0.33). Wrong-language uk→ru and ru→uk are 0 and 0.08. Still blocked by 056 (and 058).
+
 - **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
   manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`
   (step "Measure performance", artifact `perf`), then `eval perf-check --baseline data/perf/baseline.json --current

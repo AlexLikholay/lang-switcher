@@ -107,12 +107,14 @@ internal static class PerfCommand
         GC.Collect();
         GC.WaitForPendingFinalizers();
         long managed = GC.GetTotalMemory(forceFullCollection: true);
-        long workingSet = Environment.WorkingSet;
         using (PackLexiconProvider packs = Load(packFiles))
         {
+            // Elsewhere the working set's growth is no measure: Windows trims the working set at any time, so it can shrink
+            // while the packs load and give a negative metric (seen on windows-latest). The body checksum reads every page
+            // of each mapping, so the files' sizes are what is resident after the load, as /proc/self/smaps tells on Linux.
             long mapped = OperatingSystem.IsLinux()
                 ? packFiles.Values.Sum(file => PackReport.ResidentBytes(File.ReadLines("/proc/self/smaps"), Path.GetFullPath(file)))
-                : Environment.WorkingSet - workingSet;
+                : packFiles.Values.Sum(file => new FileInfo(file).Length);
             long heap = GC.GetTotalMemory(forceFullCollection: true) - managed;
             round["memory.threePacks"] = Math.Round((mapped + Math.Max(0, heap)) / (1024.0 * 1024.0), 3);
 

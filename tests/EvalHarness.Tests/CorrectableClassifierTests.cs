@@ -39,6 +39,25 @@ public sealed class CorrectableClassifierTests
     }
 
     [Fact]
+    public void ACoreThatIsAWordOfAnotherEnabledLanguage_StaysAsTyped()
+    {
+        // tot typed on Ukrainian is еще, a Russian word, no Ukrainian one (ADR-0036).
+        TestLexicons other = new(("en", ["tot"]), ("ru", ["еще"]), ("uk", ["привіт"]));
+        TestLexicons notOther = new(("en", ["tot"]), ("ru", ["привет"]), ("uk", ["привіт"]));
+
+        Assert.Equal(Correctability.OtherLanguageWord, Classify("tot", "00000409", "00000422", other).Result);
+        Assert.Equal(Correctability.Correctable, Classify("tot", "00000409", "00000422", notOther).Result);
+    }
+
+    [Fact]
+    public void ACoreThatIsAWordOfTheLanguageTypedInAndOfAnother_IsVetoed()
+    {
+        TestLexicons lexicons = new(("en", ["nfr"]), ("ru", ["так"]), ("uk", ["так"]));
+
+        Assert.Equal(Correctability.Veto, Classify("nfr", "00000409", "00000422", lexicons).Result);
+    }
+
+    [Fact]
     public void AKeyThatIsADeadKeyInTheLayoutTypedIn_RulesTheTokenOut()
     {
         LayoutInfo[] installed = [Layouts.UsWithADeadApostrophe, Layouts.Russian];

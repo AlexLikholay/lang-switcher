@@ -220,6 +220,21 @@ public sealed class RetroactivePairTests
     }
 
     [Fact]
+    public void AShortWordWhoseAsTypedCoreIsAWordOfAnotherEnabledLanguage_IsKept()
+    {
+        // ну typed on Ukrainian is a Russian word, no Ukrainian one (ADR-0036); its keys type ye on US. руддщ becomes hello.
+        KeystrokeScript Script() => new KeystrokeScript().SwitchLayout(Layouts.Ukrainian.Id).Type("ну руддщ ", Layouts.Ukrainian);
+        FakePlatform other = OnTextField(Script(), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+        FakePlatform notOther = OnTextField(Script(), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(other, new TestLexicons(("ru", ["ну"]), ("uk", ["привіт"]), ("en", ["hello", "ye"])));
+        Run(notOther, new TestLexicons(("ru", ["привет"]), ("uk", ["привіт"]), ("en", ["hello", "ye"])));
+
+        Assert.Equal("ну hello ", other.Surface.Text);
+        Assert.Equal("ye hello ", notOther.Surface.Text);
+    }
+
+    [Fact]
     public void AShortWordInTheSourceUserLexicon_IsKept()
     {
         _userData.WithWord("en", "yt");

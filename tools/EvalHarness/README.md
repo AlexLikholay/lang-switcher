@@ -98,7 +98,8 @@ dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline data/
   - `packOpen.<language>` (ms): the median of 5 opens of the pack through `PackLexiconProvider` (map, body checksum,
     section checks), the file in the OS cache.
   - `memory.threePacks` (MB): the three packs loaded together: the resident pages of their mappings (`/proc/self/smaps`;
-    on another OS the working set's growth) and the managed heap's growth. ADR-0023's app memory is ticket 090's.
+    on another OS the packs' file sizes, as the body checksum reads every page) and the managed heap's growth. ADR-0023's
+    app memory is ticket 090's.
 - **Rounds.** One warm-up round, then `--runs` rounds (5 by default; CI 7), each measuring everything; each metric is the
   median of the rounds, with the lowest and highest (`perf.md`: their spread).
 - **perf-check** fails (exit 3) when a metric's median is more than 20 % above the baseline's, or the decision's p99 is
