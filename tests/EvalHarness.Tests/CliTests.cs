@@ -1,6 +1,5 @@
 using System.Text.Json;
 using EvalHarness.Tests.Support;
-using LangSwitcher.LanguagePacks;
 
 namespace EvalHarness.Tests;
 
@@ -12,10 +11,7 @@ public sealed class CliTests : IDisposable
     public CliTests()
     {
         Directory.CreateDirectory(Path.Combine(_directory, "packs"));
-        foreach (IGrouping<string, (string Language, string Word, byte Class)> language in Fixture.Words.GroupBy(word => word.Language))
-        {
-            WritePack(language.Key, language);
-        }
+        FixturePacks.Write(Path.Combine(_directory, "packs"));
 
         foreach (CorpusDocument document in Fixture.Documents)
         {
@@ -172,23 +168,5 @@ public sealed class CliTests : IDisposable
             output,
             error);
         return (code, output.ToString(), error.ToString());
-    }
-
-    private void WritePack(string language, IEnumerable<(string Language, string Word, byte Class)> words)
-    {
-        (string script, string alphabet, string inWord) = language switch
-        {
-            "en" => ("Latin", "abcdefghijklmnopqrstuvwxyz", "'-"),
-            "ru" => ("Cyrillic", "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "-"),
-            _ => ("Cyrillic", "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "'ʼ-"),
-        };
-        var manifest = new PackManifest(language, script, alphabet + alphabet.ToUpperInvariant(), inWord, 1, [new PackSource("Fixture", "1", "Apache-2.0", "Lang Switcher tests")], ["Apache-2.0"]);
-        var sections = new Dictionary<PackSectionType, ReadOnlyMemory<byte>>
-        {
-            [PackSectionType.Lexicon] = LexiconBuilder.Build(words.Select(word => (word.Word, word.Class)).OrderBy(word => word.Word, StringComparer.Ordinal)),
-            [PackSectionType.CharModel] = CharModelBuilder.Build(words.Select(word => (word.Word, 1.0))),
-        };
-        using FileStream stream = File.Create(Path.Combine(_directory, "packs", language + ".lspack"));
-        PackWriter.Write(stream, "1.0.0", manifest, sections);
     }
 }

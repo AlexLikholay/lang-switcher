@@ -23,6 +23,15 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 
 - **From 052:** `data/thresholds/thresholds.json` is calibrated (format 2 with its provenance); `eval run --set normal.verified|normal.unverified|strict.verified|strict.unverified|pair` measures each set (`inputs.set` in `report.json`; `pair`'s false positives are the `Pair.Converted` counter of clean text). At the calibrated thresholds the gate split misses three targets (ticket 052's report): recall uk→ru 67.7 %, ru→uk 75.4 %, en→uk 88.7 %; wrong-language en→uk 1.41 per 10k; FP of the stricter sets uk 0.41 per 10k (target 0.33). 055 and 056 work on them, so this gate is blocked by them: it would fail on `master` today. The authored sets have no false positive at these thresholds.
 
+- **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
+  manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`
+  (step "Measure performance", artifact `perf`), then `eval perf-check --baseline data/perf/baseline.json --current
+  artifacts/perf/perf.json --out artifacts/perf/perf-check.md` with its exit code ignored: make that exit code fail the
+  job (3: a metric more than 20 % above the baseline or the decision's p99 at or above 5 ms; 1: another runner class or a
+  missing metric). For the red demonstration a temporary spin in `Engine` around `EngineMetric.Decision` and in
+  `LexiconSection`'s lookup made the comparator fail in the cloud (ticket 053's notes). Reuse the fetched `eval/corpora`
+  for the gate's `eval run`.
+
 - **From ADR-0035 (2026-12-08):** 058 changes the packs (spelling variants) and re-runs calibration, so this gate
   waits for it. The typo-correction gates are added to this job by 084.
 

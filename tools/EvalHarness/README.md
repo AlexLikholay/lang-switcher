@@ -1,8 +1,8 @@
 # EvalHarness
 
 Replays clean and synthetically broken text through the real engine on the fake platform with the real packs, and
-reports the metrics of ADR-0023 (ticket 050; ARCHITECTURE §11.1). Calibration (052), performance baselines (053) and the
-CI gate (054) build on it.
+reports the metrics of ADR-0023 (ticket 050; ARCHITECTURE §11.1). Calibration (052), the performance measurements (053,
+below) and the CI gate (054) build on it.
 
 ```
 dotnet run --project tools/EvalHarness -c Release -- run \
@@ -79,8 +79,35 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   `pair`, at least the stricter set: its false positives ≤ 1/100,000, wrong-language conversions (the token's and the
   pair's) ≤ 1/10,000, the most short words corrected.
 
+## Performance (ticket 053)
+
+```
+dotnet run --project tools/EvalHarness -c Release -- perf --corpus eval/corpora --packs artifacts/packs \
+  --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest --out artifacts/perf [--runs 5] [--words 20000]
+dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline data/perf/baseline.json \
+  --current artifacts/perf/perf.json [--out artifacts/perf/perf-check.md]
+```
+
+- **The slice.** Of each language of the gate split, every k-th document in the corpus's order, k its words divided by
+  `--words` (at least 1): about that many words, from every source. Typed as `run` types it (`normal.verified`).
+- **The metrics** (`perf.json`, format in `data/perf/README.md`; lower is better):
+  - `decision.p50`, `decision.p99` (µs): the engine's decision latency (`EngineMetric.Decision`) over the slice.
+  - `lexiconLookup.mean`, `charModelQuery.mean` (ns): every word of the slice (its letter core) looked up in each pack's
+    lexicon and scored by each pack's character model, timed as whole passes (the median of 5): a call takes about as
+    long as reading the clock, and single calls' p99 varied by 30–45 % between rounds.
+  - `packOpen.<language>` (ms): the median of 5 opens of the pack through `PackLexiconProvider` (map, body checksum,
+    section checks), the file in the OS cache.
+  - `memory.threePacks` (MB): the three packs loaded together: the resident pages of their mappings (`/proc/self/smaps`;
+    on another OS the working set's growth) and the managed heap's growth. ADR-0023's app memory is ticket 090's.
+- **Rounds.** One warm-up round, then `--runs` rounds (5 by default; CI 7), each measuring everything; each metric is the
+  median of the rounds, with the lowest and highest (`perf.md`: their spread).
+- **perf-check** fails (exit 3) when a metric's median is more than 20 % above the baseline's, or the decision's p99 is
+  at or above 5 ms (ARCHITECTURE §11.2); it refuses (exit 1) a run of another runner class than the baseline's, or one
+  without a metric of the baseline. Other packs, thresholds, slice or rounds are noted, not refused. CI reports it in the
+  job summary; ticket 054 makes it a gate.
+
 Exit codes: 0 done, 1 the inputs cannot be used (a missing directory, a rejected pack, an invalid thresholds file),
-2 a usage error. No metric fails a run yet (ticket 054).
+2 a usage error, 3 `perf-check` failed (ticket 053). No metric of `run` fails a run yet (ticket 054).
 
 ## What a run does
 

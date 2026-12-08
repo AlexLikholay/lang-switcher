@@ -30,4 +30,9 @@
     <None Include="..\..\data\eval\regression\*.tsv" LinkBase="regression" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Ticket 053: the committed performance baseline. -->
+  <ItemGroup>
+    <None Include="..\..\data\perf\*.json" LinkBase="perf" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

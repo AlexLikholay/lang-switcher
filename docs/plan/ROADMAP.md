@@ -132,7 +132,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [050](tickets/050-evalharness-core.md) | EvalHarness core | M4 | cloud | M | 020, 032, 046 | Done |
 | [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | Done |
 | [052](tickets/052-calibration.md) | Threshold calibration | M4 | cloud | M | 024, 050, 051 | Done (targets open: 055, 056) |
-| [053](tickets/053-perf-baseline.md) | Performance benchmarks + baseline | M4 | cloud | S | 050 | Todo |
+| [053](tickets/053-perf-baseline.md) | Performance benchmarks + baseline | M4 | cloud | S | 050 | Done |
 | [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053, 055, 056, 058 | Todo |
 | [055](tickets/055-same-script-word-rule.md) | A word of a same-script language stays as typed | M4 | cloud | M | 052 | Todo |
 | [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Todo |

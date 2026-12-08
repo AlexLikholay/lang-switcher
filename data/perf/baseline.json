@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "runnerClass": "github-ubuntu-latest",
+  "runs": 7,
+  "wordsPerLanguage": 20000,
+  "packs": {
+    "en": "c121901d04d0acc1bce8a3dc5fe65cd05d51b0ef2057c8862872e3a2add9e04d",
+    "ru": "5f3973b6b354464bdfbee5320ae109a824d5200e10015174458c85d967ce1a70",
+    "uk": "b4fe54d39b867d894e2020f075cf12fc9b9db077c0f6560b745039c2fb5daa81"
+  },
+  "thresholds": "364dbdeb60c7052d47e88c4418e5848d3f73d64aa57fcc168916a6d083eb6e9d",
+  "metrics": [
+    {
+      "name": "decision.p50",
+      "unit": "us",
+      "median": 8.3,
+      "min": 8.2,
+      "max": 9.2
+    },
+    {
+      "name": "decision.p99",
+      "unit": "us",
+      "median": 40.3,
+      "min": 40.1,
+      "max": 45.4
+    },
+    {
+      "name": "lexiconLookup.mean",
+      "unit": "ns",
+      "median": 146.94,
+      "min": 139.112,
+      "max": 165.107
+    },
+    {
+      "name": "charModelQuery.mean",
+      "unit": "ns",
+      "median": 649.852,
+      "min": 634.881,
+      "max": 665.7
+    },
+    {
+      "name": "packOpen.en",
+      "unit": "ms",
+      "median": 3.067,
+      "min": 3.034,
+      "max": 3.399
+    },
+    {
+      "name": "packOpen.ru",
+      "unit": "ms",
+      "median": 8.534,
+      "min": 8.468,
+      "max": 8.787
+    },
+    {
+      "name": "packOpen.uk",
+      "unit": "ms",
+      "median": 11.444,
+      "min": 11.187,
+      "max": 13.557
+    },
+    {
+      "name": "memory.threePacks",
+      "unit": "MB",
+      "median": 20.007,
+      "min": 20.007,
+      "max": 20.007
+    }
+  ]
+}
