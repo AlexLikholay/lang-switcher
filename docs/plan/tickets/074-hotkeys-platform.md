@@ -28,6 +28,9 @@ Platform support for all hotkeys of ADR-0014: assigned chords are swallowed, dou
 
 - **From 029:** the "convert selection" chord's event is `Engine.ConvertSelection()` (any thread). Its keys must be swallowed and not reported to the engine as `KeystrokeEvent`s: a non-modifier key-down ends the selection's conversion cycle (in Core.Tests, `SelectionConversionTests.CommandOnF12` stands in). Its modifiers must be up before the plan is injected, or the injector refuses it (013): send the event once the chord's keys are up.
 
+- **From ADR-0035 (2026-12-08):** one more configurable swallowed chord, *accept typo fix* (unassigned by default),
+  for `Engine.AcceptTypoFix()` (085); like "convert selection", sent once its keys are up.
+
 **Out:** editor UI (094); onboarding UI (097).
 
 ## References

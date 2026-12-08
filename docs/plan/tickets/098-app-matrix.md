@@ -6,7 +6,7 @@
 | Environment | `windows-local` (manual checks in real applications) |
 | Size | M |
 | Status | Todo |
-| Blocked by | 052, 090 |
+| Blocked by | 052, 084, 087, 090 |
 | Blocks | 104 |
 
 ## Goal
@@ -26,6 +26,11 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   - VS Code with `editor.accessibilitySupport: on`;
   - Chrome's first query after a cold start;
   - Firefox started with the focus already in a password field, expected `Unknown` (ADR-0033).
+
+- **From ADR-0035 (2026-12-08):** per app also typo correction in modes `hint` and `auto`: a hint and its hotkey, an
+  automatic typo and combined correction, their undo. Check applications with their own correction (Word's
+  AutoCorrect, Telegram, browsers' spell check). A conflict found gets `typo: hint` or `typo: off` in the built-in
+  profiles, with its evidence in `docs/testing/app-matrix.md`.
 
 **Out:** UI polish (091–097).
 

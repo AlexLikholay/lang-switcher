@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 091 |
+| Blocked by | 085, 091 |
 | Blocks | 104 |
 
 ## Goal
@@ -21,6 +21,10 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
 - **From 027:** `CorrectionJournalEntry` now also holds `SourceLanguage`, `UndoExceptions` (what "Never like this" records: core keys, from, to, one for each language of the text's layouts) and `IsUndo`. An undo is journalled as an entry of its own (`IsUndo`; `AsTyped` is the correction's text it took back, `Text` the as-typed text it restored, `TargetLayout` the layout it switched back to, `UndoExceptions` empty). Journal Undo (ADR-0028) can build its plan as `Engine.UndoAsync` does.
 - **From 029:** a selection's conversion is not journalled (decision of 2026-12-04).
 - **From 028:** the journal also records manual conversions (`CorrectionJournalEntry.IsManual`, the text a conversion cycle ended on in place of the text before its first press, no undo exceptions); decide what Undo and "never like this" mean for them (ADR-0028 speaks of corrections).
+
+- **From ADR-0035 (2026-12-08):** two tabs, *Layout* and *Typos*, by `CorrectionJournalEntry.Kind` (085); a
+  combined correction is a typo entry. "Never like this" on a typo entry records a typo exception (085), on a layout
+  entry the exceptions it records today.
 
 **Out:** tray (091).
 

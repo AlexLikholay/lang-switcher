@@ -6,8 +6,8 @@
 | Environment | `cloud` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 003, 046, 052, 053, 055, 056 |
-| Blocks | 101, 104 |
+| Blocked by | 003, 046, 052, 053, 055, 056, 058 |
+| Blocks | 084, 101, 104 |
 
 ## Goal
 CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctable recall, absolute budgets, and > 20 % performance regression.
@@ -23,7 +23,10 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 
 - **From 052:** `data/thresholds/thresholds.json` is calibrated (format 2 with its provenance); `eval run --set normal.verified|normal.unverified|strict.verified|strict.unverified|pair` measures each set (`inputs.set` in `report.json`; `pair`'s false positives are the `Pair.Converted` counter of clean text). At the calibrated thresholds the gate split misses three targets (ticket 052's report): recall uk→ru 67.7 %, ru→uk 75.4 %, en→uk 88.7 %; wrong-language en→uk 1.41 per 10k; FP of the stricter sets uk 0.41 per 10k (target 0.33). 055 and 056 work on them, so this gate is blocked by them: it would fail on `master` today. The authored sets have no false positive at these thresholds.
 
-**Out:** changing thresholds (052).
+- **From ADR-0035 (2026-12-08):** 058 changes the packs (spelling variants) and re-runs calibration, so this gate
+  waits for it. The typo-correction gates are added to this job by 084.
+
+**Out:** changing thresholds (052); typo-correction gates (084).
 
 ## References
 ARCHITECTURE §11.1; ADR-0015, ADR-0023; CLAUDE.md (never loosen gates).

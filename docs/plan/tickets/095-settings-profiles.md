@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 031, 093 |
+| Blocked by | 031, 085, 093 |
 | Blocks | 104 |
 
 ## Goal
@@ -19,6 +19,9 @@ Users can see the built-in app profiles and override them per application (ADR-0
 - Pick a process from running applications or type its name.
 - Overrides saved via the settings store and applied live.
 - **From 031:** the overrides are a profiles document (`data/profiles/README.md`): per process, only the fields the user changed, merged on the built-in profile; `mode: disabled` makes the engine `Excluded` there, and `mode: normal` enables a built-in exclusion again. The engine reads its profiles when it is created (`EngineSettings.Profiles`): applying them live needs an engine input that replaces them, or a new engine. The quirk `word.autocorrect` is the only one known.
+
+- **From ADR-0035 (2026-12-08):** per app, typo correction *as set*, *hints only* or *off* (`typo` absent, `hint`,
+  `off`; 085). A `strict` profile allows hints only, whatever the choice.
 
 **Out:** editing the built-in file itself.
 
