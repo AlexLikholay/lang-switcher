@@ -109,5 +109,11 @@ Unit tests of the policy; golden cases; EvalHarness calibration and gate runs.
 - **CI:** [run 48147341386](https://github.com/AlexLikholay/lang-switcher/actions/runs/48147341386) (push) on `911a3d0`:
   both jobs green (Linux 6.5 min, Windows 2.2 min); on `ubuntu-latest` 2511 tests, on `windows-latest` 2946, none
   failed or skipped. `perf-check` passed against the baseline (decision p99 42.4 µs, +5.2 %; not gated until 054).
+- **Found in the pull request's CI** (a flaky test of 053, not of this change): on `windows-latest`
+  `PerfCliTests.Perf_WritesEveryMetric_ForTheRunnerClassAndRoundsGiven` failed once (passed on the push run of the same
+  commit): off Linux `eval perf` measured the packs' memory as the working set's growth, which Windows can trim while
+  the packs load, so the metric came out negative and `perf.json` was rejected. Off Linux it is now the packs' file
+  sizes (the body checksum reads every page, which is what `/proc/self/smaps` shows on Linux); CI measures on Linux, so
+  the baseline is unchanged.
 - **Open for later tickets:** 054 (the thresholds and metrics above), 056 (the open targets), 081 (reuse
   `IsWordOfAnotherEnabledLanguage` with the veto's test for "no word of any enabled language").
