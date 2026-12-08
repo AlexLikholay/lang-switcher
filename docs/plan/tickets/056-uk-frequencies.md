@@ -110,8 +110,19 @@ Builder tests for any adapter change; pack report; EvalHarness calibration and g
   locative forms in `-і` whose Russian twin in `-ы` is a genitive or plural form, more frequent by nature, four or more
   classes higher (`годі` → `годы`, `стороні` → `стороны`, `біла` → `была`, `силі` → `силы`); and rare Ukrainian forms
   still without a count (`дредноуті`, `торпедоносці`). More frequency data does not remove the first kind.
+- **CI:** [run 48172083801](https://github.com/AlexLikholay/lang-switcher/actions/runs/48172083801) (push) on `6c30918`:
+  both jobs green (Linux 7.0 min, Windows 3.1 min); on `ubuntu-latest` 2524 tests, on `windows-latest` 2959 (with the
+  tracer's E2E tests at the new thresholds), none failed or skipped; the second pack build gave the same SHA-256.
+- **Performance** (not gated until 054): `perf-check` in that run would fail on one metric, `lexiconLookup.mean` +28.9 %
+  (146.9 → 189.4 ns); decision p50 +8.4 %, p99 +17.1 % (47.2 µs), character model +12.8 %, uk pack open +18.1 %,
+  memory of the three packs +7.3 % (20.0 → 21.5 MB). The uk lexicon section grew from 5.75 to 7.45 MB (more distinct
+  classes share fewer states). Measured on one machine (the cloud container, two runs of 5 rounds each, old and new
+  packs on the same inputs), the lookup is 5–7 % slower and the decision's p99 1–4 %, within the rounds' spread (8–18 %),
+  so most of CI's +28.9 % is the runner, not the packs. The baseline (`data/perf/baseline.json`) is left as it is: it
+  changes only by a deliberate commit.
 - **Open for later tickets:** 054 (the thresholds and metrics above; still blocked by 058), 058 (the wordfreq lists keep
   `ё`/`ґ` spellings as entries of their own: `ещё` and `еще`, `ґанок` and `ганок`; the join key sums what it folds).
-- **Open questions:** how to treat the remaining targets: whether a later ticket should work on the `-і`/`-ы` twins (for
+- **Open questions:** whether to re-measure the perf baseline on the new packs before 054 makes `perf-check` a gate
+  (CI's runners vary more than 20 % on the lookup); and how to treat the remaining targets: whether a later ticket should work on the `-і`/`-ы` twins (for
   example a rule or a context signal), or whether ADR-0023's targets for uk→ru, ru→uk and the stricter sets in uk should
   be revisited by an ADR.
