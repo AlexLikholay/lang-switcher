@@ -11,7 +11,7 @@ namespace EvalHarness;
 /// <c>eval run --corpus &lt;dir&gt; --packs &lt;dir&gt; --thresholds &lt;file&gt; --split calibration|gate --out &lt;dir&gt;
 /// [--golden &lt;file&gt;] [--regression &lt;dir&gt;]</c>; and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
 /// <c>check --manifests &lt;dir&gt;</c>, <c>fetch --manifests &lt;dir&gt; --out &lt;dir&gt; [--cache &lt;dir&gt;] [--offline]</c>,
-/// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>). The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
 /// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
 /// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
 /// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error. No metric fails a run yet: the
@@ -26,6 +26,8 @@ internal static class Cli
                eval check --manifests <dir>
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
                eval stats --corpus <dir> --out <file.md>
+               eval perf --corpus <dir> --packs <dir> --thresholds <file> --runner-class <name> --out <dir> [--runs <n>] [--words <n>]
+               eval perf-check --baseline <file> --current <file> [--out <file.md>]
         """;
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
@@ -54,6 +56,16 @@ internal static class Cli
             case "calibrate":
                 return Options(args, ["--corpus", "--authored", "--packs", "--out"], []) is { } calibrate
                     ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, output, error)
+                    : UsageError(error);
+            case "perf":
+                return Options(args, ["--corpus", "--packs", "--thresholds", "--runner-class", "--out"], ["--runs", "--words"]) is { } perf
+                    && Positive(perf.GetValueOrDefault("--runs"), 5) is int runs
+                    && Positive(perf.GetValueOrDefault("--words"), 20_000) is int words
+                    ? PerfCommand.Measure(perf["--corpus"]!, perf["--packs"]!, perf["--thresholds"]!, perf["--runner-class"]!, perf["--out"]!, runs, words, output, error)
+                    : UsageError(error);
+            case "perf-check":
+                return Options(args, ["--baseline", "--current"], ["--out"]) is { } perfCheck
+                    ? PerfCommand.Check(perfCheck["--baseline"]!, perfCheck["--current"]!, perfCheck.GetValueOrDefault("--out"), output, error)
                     : UsageError(error);
             case "stats":
                 return Options(args, ["--corpus", "--out"], []) is { } stats ? CorpusCommands.Stats(stats["--corpus"]!, stats["--out"]!, output, error) : UsageError(error);
@@ -171,6 +183,12 @@ internal static class Cli
         return required.All(options.ContainsKey) ? options : null;
     }
 
+    /// <summary>A count given as an option: its default when not given, <see langword="null"/> when it is no positive number.</summary>
+    private static int? Positive(string? value, int defaultValue) =>
+        value is null ? defaultValue
+        : int.TryParse(value, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out int count) && count > 0 ? count
+        : null;
+
     private static int UsageError(TextWriter error)
     {
         error.WriteLine(Usage);
@@ -184,7 +202,7 @@ internal static class Cli
     }
 
     /// <summary>Pack load failures are listed by the provider; nothing else is counted.</summary>
-    private sealed class NoDiagnostics : IDiagnosticsSink
+    internal sealed class NoDiagnostics : IDiagnosticsSink
     {
         public void Count<TEvent>(TEvent diagnostic)
             where TEvent : struct, Enum

@@ -151,3 +151,45 @@ jobs:
           name: language-packs
           path: artifacts/packs/
           if-no-files-found: error
+
+      # Ticket 053 (ADR-0023): the engine-side performance measurements on the packs just built, over a fixed slice of the
+      # gate split of the evaluation corpora (about 20,000 words per language, every source in it): the decision's p50 and
+      # p99, a lexicon lookup and a character-model query (mean per call), each pack's open, the three packs' memory; the
+      # median of 7 rounds after a warm-up (tools/EvalHarness/README.md). The corpora are fetched (about 140 MB, never
+      # redistributed) through a source cache of their own, keyed by the corpus manifests, which pin every SHA-256; a
+      # Wikipedia 429 is retried. The comparison with data/perf/baseline.json goes to the job summary and does not fail the
+      # job yet: ticket 054 makes it the perf gate.
+      - name: Cache the evaluation corpus sources
+        if: runner.os == 'Linux'
+        uses: actions/cache@v6
+        with:
+          path: artifacts/eval-sources
+          key: eval-sources-${{ hashFiles('data/eval/corpora/*.json') }}
+
+      - name: Measure performance
+        if: runner.os == 'Linux'
+        run: |
+          dotnet build tools/EvalHarness -c Release -warnaserror
+          for attempt in 1 2 3 4; do
+            dotnet run --project tools/EvalHarness -c Release --no-build -- fetch --manifests data/eval/corpora \
+              --out eval/corpora --cache artifacts/eval-sources && break
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep 30
+          done
+          dotnet run --project tools/EvalHarness -c Release --no-build -- perf --corpus eval/corpora --packs artifacts/packs \
+            --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf
+          cat artifacts/perf/perf.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f data/perf/baseline.json ]; then
+            status=0
+            dotnet run --project tools/EvalHarness -c Release --no-build -- perf-check --baseline data/perf/baseline.json \
+              --current artifacts/perf/perf.json --out artifacts/perf/perf-check.md > /dev/null || status=$?
+            { echo; cat artifacts/perf/perf-check.md; echo; echo "perf-check exit code: $status (not gated until ticket 054)."; } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload the performance measurements
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf
+          path: artifacts/perf/
+          if-no-files-found: error
