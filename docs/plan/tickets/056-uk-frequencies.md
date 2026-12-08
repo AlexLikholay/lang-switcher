@@ -19,6 +19,12 @@ Give Ukrainian word forms frequency classes that weigh them fairly against their
 - Rebuild the packs (CI's `language-packs`, `docs/packs/README.md`), re-run `eval calibrate` and the gate split for every set; commit the new thresholds.
 - **From 052:** the uk pack has a count for about 4 % of its forms (uk OpenSubtitles list: 5.2M tokens, much of it Russian); ru frequent forms are in classes 19–22, so a Russian twin of a Ukrainian word wins by a wide Margin. On the calibration split at the calibrated thresholds, wrong-language en→uk 24 and en→ru 24 (caps 24 and 28), mostly such twins; on the gate split en→uk 1.41 per 10k (target ≤ 1) and recall en→uk 88.7 % (target ≥ 90 %).
 
+- **From 055 (2026-12-08):** ADR-0036 is in (a word of another enabled language stays as typed) and the thresholds are
+  recalibrated (`charModel` 1.5, `act` 12.5, `pair` 12.75, `margin` 9.25). On the gate split: recall uk→ru 72.9 %,
+  ru→uk 79.2 %, en→uk 89.6 %; wrong-language en→uk 1.62 per 10k (the binding constraint of the calibration now:
+  24 of a cap of 24.13 on the calibration split), uk→ru 0, ru→uk 0.08; FP of the stricter sets uk 0.45 per 10k. What
+  is left is this ticket's case: Ukrainian forms whose Russian twin has a far higher class.
+
 **Out:** the same-script word rule (055).
 
 ## References

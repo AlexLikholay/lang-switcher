@@ -39,6 +39,10 @@ under every hard rule of ADR-0035 and within the latency budget. Nothing is scor
 - **Latency:** generation and lookup per token measured on the real packs, reported, p99 and maximum per language.
   If the stage alone exceeds 1 ms p99, stop and report: ADR-0035 then needs a pack index (RISKS R29).
 
+- **From 055 (2026-12-08):** `DecisionPolicy.IsWordOf(language, pack, core)` is the word test of one language and
+  `IsWordOfAnotherEnabledLanguage(language, core)` applies it to every other enabled language with a pack (ADR-0036):
+  "no word of any enabled language" is `!IsWordOf(source, core) && !IsWordOfAnotherEnabledLanguage(…)`.
+
 **Out:** scoring, sets, applying (082); combined candidates (083); modes and hints (085).
 
 ## References
