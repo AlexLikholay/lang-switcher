@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | M |
 | Status | Todo |
-| Blocked by | 046, 060, 062, 093 |
+| Blocked by | 046, 060, 062, 086, 093 |
 | Blocks | 104 |
 
 ## Goal
@@ -20,6 +20,10 @@ Users can review and manage everything the app stores about them, and see all li
 - **Delete all my data** with an explicit confirmation stating it cannot be undone.
 - About: version, Apache-2.0 notice, each pack's sources and licences (generated in 046), third-party notices.
 - **From 046:** each pack comes with `<language>.attribution.txt` (`PackAttribution.Text` of its manifest): per source, "name, version (licence)" and its attribution, a blank line between sources, no labels (show it under About's own, localised headings). The ledger is also in every pack's manifest (`sources[]`, `licenses[]`), so About can make the same text from the loaded pack. The ru pack's `LicenseRef-Lebedev` awaits its legal check (human task H5) before it ships.
+
+- **From ADR-0035 (2026-12-08):** three lists, each with add, remove and its import/export: *layout exceptions* (shown
+  as the words their keys type), *typo exceptions* (086; source shown: manual, undo, ignored) and the *user lexicon*.
+  A typo exception offers "add to my words" in one click (a user-lexicon entry, `manual`).
 
 **Out:** —
 

@@ -16,6 +16,8 @@ A first-run wizard that sets the user up safely: privacy explained, languages de
 **In**
 - Steps: privacy promise (offline, nothing typed is stored); detected layouts and available packs → enabled languages; **"press Right Ctrl"** check via raw capture (Copilot-key laptops may lack it) with alternatives (double Right Shift, Pause); autostart opt-in; update check opt-in (default off); finish → `Active`.
 - Re-runnable from the tray menu.
+- **From ADR-0035 (2026-12-08):** one sentence on typo hints (the tray icon, the hotkey) and where to change the mode;
+  no extra choice in the wizard: the default `hint` stays.
 
 **Out:** —
 

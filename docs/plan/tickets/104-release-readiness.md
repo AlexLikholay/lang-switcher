@@ -6,7 +6,7 @@
 | Environment | `windows-local` (manual checks in real applications) |
 | Size | S |
 | Status | Todo |
-| Blocked by | 054, 092, 095, 096, 098, 101, 102 |
+| Blocked by | 054, 084, 087, 092, 095, 096, 098, 101, 102 |
 | Blocks | 103 |
 
 ## Goal
@@ -20,6 +20,7 @@ A final, evidence-based go/no-go for the first public release.
 - Performance budgets re-measured on the reference machine (memory, cold start, hook and decision latency).
 - Licences: human task H5 (Lebedev) resolved, or the ru pack ships without that source; pack licences in About; third-party notices complete.
 - Docs: README status and usage, ARCHITECTURE current, all ADRs indexed, release notes.
+- Typo correction (ADR-0035): its gates green (084), its rows of the matrix (098), the sentinel test with hints (087).
 
 **Out:** signing (103, after the first release).
 

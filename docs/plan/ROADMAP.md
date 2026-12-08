@@ -34,6 +34,7 @@ Questions raised while reading the baseline and the answers given; recorded as A
 | 15 | Crash dumps may contain typed text | Exclude the app from WER; content-free crash log | ADR-0029 |
 | A | Keystroke model, gate arming, atomic injection | Accepted | ADR-0021 |
 | A | Same-script tie-break, context-history rules, margin = ∞ | Accepted | ADR-0026 |
+| 16 | Typo correction (2026-12-08 interview) | In v1.0: one-edit misspellings, in the current layout and combined with a layout conversion; modes off / hotkey / hint (default, tray) / auto; ≥ 5 letters, first letter kept; own threshold sets, stricter for combined; typo exceptions persisted; spelling variants as pack data | ADR-0035; M9, 058 |
 
 ## Milestones (dependency order)
 
@@ -48,6 +49,7 @@ Questions raised while reading the baseline and the answers given; recorded as A
 | M6 | Full Platform.Windows | 070–075 (077 not needed, ADR-0034) | win | Focus/password/elevation, verification, selection/clipboard, layout service, hotkeys, hook resilience — each with integration tests |
 | M7 | App, UI, onboarding | 090–098 | win | Composed tray app with settings, journal, onboarding; privacy and memory budgets verified; real-app matrix passed |
 | M8 | Packaging, signing, release | 100–104 | win | Velopack installer, release pipeline, opt-in update check, release readiness; signing after the first release |
+| M9 | Typo correction (ADR-0035) | 080–087 (and 058 in M4) | 7 cloud, 1 win | Typo and combined corrections decided under calibrated `typo.*`/`combined.*` sets with CI gates; modes, tray hint, hotkey, undo, typo exceptions; runs after M4/M5 and before the M7 tickets that show it, so it ships in v1.0 |
 
 ### Why this order (deviations from the proposed one)
 
@@ -57,10 +59,11 @@ Questions raised while reading the baseline and the answers given; recorded as A
 4. **M3 may start right after 004.** Packs do not depend on the engine; running M3 in parallel with M1/M2 shortens the critical path.
 5. **M5 starts after 027/028**, in parallel with M3/M4: the store's semantics (exceptions, learning) are fixed by Core first.
 6. **M6 focus/password (070) waits for 031.** Core owns policy (what to do with `Unknown`); the platform only reports facts.
+7. **M9 after M4, numbered 08x (2026-12-08).** Typo correction was added after the plan (ADR-0035). Its Core and data tickets need the calibrated engine and gates of M4 (052, 054, 055, 058); its UI lives in the M7 tickets (092–096), which wait for 085/086, and its tray hint (087) for 091. Data and metrics come first (080), so every later ticket shows its effect in numbers.
 
 ### Critical path
 
-`001 → 002 → 004 → 010 → 014 → 020 → 021 → 022 → 023 → 024 → 025 → 026 → 031 → 032 → 050 → 051 → 052 → 055 → 056 → 054 → 101 → 104`
+`001 → 002 → 004 → 010 → 014 → 020 → 021 → 022 → 023 → 024 → 025 → 026 → 031 → 032 → 050 → 051 → 052 → 055 → 056 → 054 → 084 → 098 → 104`, with M9's chain beside it: `052 → 055 → 081 → 082 → 083 → 084` (ADR-0035).
 
 ```mermaid
 graph LR
@@ -77,12 +80,16 @@ graph LR
   M6 --> M7
   M7 --> M8[M8 Release]
   M4 --> M8
+  M4 --> M9[M9 Typo correction]
+  M5 --> M9
+  M9 --> M7
+  M9 --> M8
 ```
 
 ### Parallel lanes
 
-- **Cloud lane:** 002, 003, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028).
-- **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104.
+- **Cloud lane:** 002, 003, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086 (from 052).
+- **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104; 087 (from 085, 091).
 
 The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
 
@@ -126,10 +133,11 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | Done |
 | [052](tickets/052-calibration.md) | Threshold calibration | M4 | cloud | M | 024, 050, 051 | Done (targets open: 055, 056) |
 | [053](tickets/053-perf-baseline.md) | Performance benchmarks + baseline | M4 | cloud | S | 050 | Todo |
-| [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053, 055, 056 | Todo |
+| [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053, 055, 056, 058 | Todo |
 | [055](tickets/055-same-script-word-rule.md) | A word of a same-script language stays as typed | M4 | cloud | M | 052 | Todo |
 | [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Todo |
 | [057](tickets/057-layout-after-switched-token.md) | Layout state after converting a switched token | M4 | cloud | S | 052 | Todo |
+| [058](tickets/058-spelling-variants.md) | Spelling variants in the packs (`ё→е`, `ґ→г`) | M4 | cloud | S | 052 | Todo |
 | [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Todo |
 | [061](tickets/061-settings-store.md) | Settings store | M5 | cloud | S | 031 | Todo |
 | [062](tickets/062-import-export-delete.md) | Import/export, delete all my data | M5 | cloud | S | 060 | Todo |
@@ -140,22 +148,30 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [074](tickets/074-hotkeys-platform.md) | Hotkeys and swallowing | M6 | win | S | 012, 027, 028 | Todo |
 | [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Todo |
 | [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Not needed (ADR-0034) |
+| [080](tickets/080-typo-corpora-metrics.md) | Typo corpora and metrics in EvalHarness | M9 | cloud | M | 052 | Todo |
+| [081](tickets/081-typo-candidates.md) | Typo candidates and their hard rules | M9 | cloud | M | 055, 058 | Todo |
+| [082](tickets/082-typo-scoring-sets.md) | Typo scoring, threshold sets, automatic typo correction | M9 | cloud | M | 080, 081 | Todo |
+| [083](tickets/083-combined-correction.md) | Combined correction: layout plus one edit | M9 | cloud | M | 082 | Todo |
+| [084](tickets/084-typo-calibration-gates.md) | Typo calibration and CI gates | M9 | cloud | M | 054, 080, 082, 083 | Todo |
+| [085](tickets/085-typo-modes-hints-hotkey.md) | Typo modes, hints, hotkey, undo, learning | M9 | cloud | M | 028, 031, 083 | Todo |
+| [086](tickets/086-typo-exceptions-store.md) | Typo exceptions in the user store | M9 | cloud | S | 060, 062, 081 | Todo |
+| [087](tickets/087-tray-typo-hint.md) | Typo hint in the tray | M9 | win | S | 085, 091 | Todo |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Todo |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Todo |
-| [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 091 | Todo |
-| [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 061, 091 | Todo |
-| [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 093 | Todo |
-| [095](tickets/095-settings-profiles.md) | Settings: app profiles and exclusions | M7 | win | S | 031, 093 | Todo |
-| [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 093 | Todo |
+| [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Todo |
+| [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 061, 085, 091 | Todo |
+| [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Todo |
+| [095](tickets/095-settings-profiles.md) | Settings: app profiles and exclusions | M7 | win | S | 031, 085, 093 | Todo |
+| [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 086, 093 | Todo |
 | [097](tickets/097-onboarding.md) | Onboarding wizard | M7 | win | M | 091, 094 | Todo |
-| [098](tickets/098-app-matrix.md) | Injection hardening + real-app matrix | M7 | win | M | 052, 090 | Todo |
+| [098](tickets/098-app-matrix.md) | Injection hardening + real-app matrix | M7 | win | M | 052, 084, 087, 090 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
-| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 092, 095, 096, 098, 101, 102 | Todo |
+| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-64 tickets: 35 cloud, 29 win. 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+73 tickets: 43 cloud, 30 win (058 and M9 added on 2026-12-08, ADR-0035). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -195,6 +211,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0032 UIA timeouts of 50 ms, caller deadlines | 016, 070, 071 |
 | 0033 Resolved element (positive evidence of no password field) | 016, 031, 070 |
 | 0034 No hotkey-emulation fallback for layout switching | 017, 073, 077 |
+| 0035 Typo correction | 058, 080–087, 061, 074, 092–098, 104 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -211,12 +228,13 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031 |
 | 5.5 | Applying a correction | 013, 015, 017, 026, 071, 073, 098 |
 | 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097 |
+| 5.7 | Typo correction | 080–087 |
 | 6 | Focus context, exclusions, profiles | 031, 070, 095 |
-| 7 | Language packs, sources, builder | 040–046 |
-| 8 | User data | 060, 061, 062, 096 |
+| 7 | Language packs, sources, builder | 040–046, 058 |
+| 8 | User data | 060, 061, 062, 086, 096 |
 | 9 | Privacy and diagnostics | 002, 031, 090, 104 |
-| 10 | Feedback and UI | 091–096 |
-| 11 | EvalHarness, budgets, test layers | 020, 032, 050–054, 075 |
+| 10 | Feedback and UI | 087, 091–096 |
+| 11 | EvalHarness, budgets, test layers | 020, 032, 050–054, 075, 080, 084 |
 | 12 | Phase-2 seams | 004 (ports), 040 (section 0x10), 074 (conditional swallow) |
 | 13 | macOS readiness | 002, 004 |
 | 14 | Distribution | 100–103 |

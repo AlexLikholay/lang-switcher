@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | M |
 | Status | Todo |
-| Blocked by | 061, 091 |
+| Blocked by | 061, 085, 091 |
 | Blocks | 094, 095, 096 |
 
 ## Goal
@@ -20,6 +20,8 @@ The settings window shell and its general pages.
 - Retroactive pair rule toggle (default off).
   - **From 030:** the toggle is `EngineSettings.RetroactivePairCorrection` (Core). The engine reads its settings only when it is created (ticket 030 needed no more); applying the toggle live needs a way to hand the engine new settings, an engine input as the commands are, which this ticket adds.
 - UI language; autostart; update check opt-in (default off).
+- **From ADR-0035 (2026-12-08):** typo correction: the mode (`off`, `hotkey`, `hint` default, `auto`) with one line
+  explaining each, and *hide hint text* (default off). Applied live as an engine input, as the retroactive pair toggle.
 - Changes persisted through the settings store (061) and applied live.
 
 **Out:** hotkeys (094), profiles (095), lexicon/data/about (096).

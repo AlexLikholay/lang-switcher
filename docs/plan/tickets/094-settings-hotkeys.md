@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 074, 093 |
+| Blocked by | 074, 085, 093 |
 | Blocks | 097 |
 
 ## Goal
@@ -18,6 +18,10 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
 - Key capture via 074's raw capture mode; conflict detection via 074's helper and against our own assignments.
 - Reset to defaults.
 - **From 028:** the double-tap interval is `ManualConversionHotkey`'s constructor parameter (`DefaultInterval` 300 ms); the engine creates it with the default until the settings pass one.
+
+- **From ADR-0035 (2026-12-08):** the *accept typo fix* hotkey (unassigned by default), a swallowed chord of 074 that
+  sends `Engine.AcceptTypoFix()` (085). The manual-conversion hotkey also accepts a typo hint (its text comes first
+  in the cycle).
 
 **Out:** onboarding (097).
 

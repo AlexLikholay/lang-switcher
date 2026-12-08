@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 060 |
-| Blocks | 096 |
+| Blocks | 086, 096 |
 
 ## Goal
 Users can move their lexicon and exceptions as UTF-8 text and erase everything the app stores (ADR-0013, ADR-0011).
@@ -18,7 +18,10 @@ Users can move their lexicon and exceptions as UTF-8 text and erase everything t
 - Import validation, de-duplication, a per-line error report; nothing partially applied on fatal errors.
 - "Delete all my data": removes `user.db`, `settings.json` and logs from the data directory; the app returns to defaults.
 
-**Out:** UI (096).
+- **From ADR-0035 (2026-12-08):** typo exceptions are a third record kind; 086 adds them to this format and to "delete
+  all". Leave the format open for another record kind (a kind field first on each line, or a section per kind).
+
+**Out:** UI (096); typo exceptions (086).
 
 ## References
 ARCHITECTURE §8, §9; ADR-0011, ADR-0013, ADR-0027.

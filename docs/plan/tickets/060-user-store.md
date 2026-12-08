@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 027, 028 |
-| Blocks | 062, 090, 096 |
+| Blocks | 062, 086, 090, 096 |
 
 ## Goal
 `IUserStore` backed by SQLite with an in-memory cache, so that Core reads user data without I/O and writes never block the engine (ADR-0013, ADR-0027).

@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 090 |
-| Blocks | 092, 093, 097, 100 |
+| Blocks | 087, 092, 093, 097, 100 |
 
 ## Goal
 The Avalonia tray shell: current language and engine state at a glance, correction feedback, the main menu, and the localisation infrastructure (EN/RU/UK).
