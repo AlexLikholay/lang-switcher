@@ -28,8 +28,7 @@ namespace LangSwitcher.Core;
 /// <item>
 /// Each candidate left is judged on its core keys (step 5): rendered in the current layout, its as-typed core, they must
 /// type more than 2 characters (step 2), no word of the current language (step 4) and no word of another enabled language
-/// (ADR-0036); no exception may forbid the
-/// conversion direction for them (ADR-0025); rendered in the candidate layout, they must type a word of its language's
+/// (ADR-0036); no exception may forbid the conversion direction for them (ADR-0025); rendered in the candidate layout, they must type a word of its language's
 /// lexicon or user lexicon (eligibility; v1: no OOV targets). The as-typed text is judged on both cores, so that
 /// <c>it.</c>, a short word on US, does not become <c>шею</c>, though the dot key types ю in Russian (ticket 021).
 /// </item>
@@ -300,9 +299,10 @@ internal sealed class DecisionPolicy(
     /// followed (no edit or reset between them), (c) renders, in each layout the conversion left, as one text that is a
     /// word of the target language's lexicon or user lexicon and that no exception forbids, which the token filter passes,
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
-    /// language nor of another enabled language (ADR-0036); and (e) that text meets the <c>pair</c> threshold set: its score in the target language less the as-typed
-    /// text's (scored as for a token), and less every other eligible text's of the short word. The conversion must name its
-    /// target language, so that the direction is known. One plan then replaces the short word, its Space and the token.
+    /// language nor of another enabled language (ADR-0036); and (e) that text meets the <c>pair</c> threshold set: its score
+    /// in the target language less the as-typed text's (scored as for a token), and less every other eligible text's of the
+    /// short word. The conversion must name its target language, so that the direction is known. One plan then replaces
+    /// the short word, its Space and the token.
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
@@ -814,8 +814,7 @@ internal sealed class DecisionPolicy(
     /// <summary>
     /// Judges a candidate the token filter passed, in the order of the steps: its as-typed core, its core keys rendered in
     /// the current layout, by the length rule (step 2), the veto (step 4) and the test of a word of another enabled language
-    /// (ADR-0036); then the exceptions, on its core keys, and
-    /// eligibility, on its core's rendering (step 5).
+    /// (ADR-0036); then the exceptions, on its core keys, and eligibility, on its core's rendering (step 5).
     /// </summary>
     /// <param name="candidate">The candidate.</param>
     /// <param name="keys">The token's keys.</param>
