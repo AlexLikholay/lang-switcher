@@ -67,8 +67,8 @@ internal sealed class TracerLexicon : ILexiconProvider
         /// Every tracer word has the same frequency class: the tracer lexicon does not weigh words. With the character model
         /// that weighs no word against another, a tracer word's Evidence over a text that is no word is its class less the
         /// context prior's weight times the current language's share of the history: 16 keeps it above the act threshold of
-        /// the set the tracer decides with, the committed <c>normal.unverified</c> (act 12.25, context-prior weight 2 since
-        /// ticket 052: at worst 16 − 2 = 14), since its focus never lets the text be read (ticket 024).
+        /// the set the tracer decides with, the committed <c>normal.unverified</c> (act 12.5 since ticket 055, context-prior
+        /// weight 2 since ticket 052: at worst 16 − 2 = 14), since its focus never lets the text be read (ticket 024).
         /// </summary>
         private const byte FrequencyClass = 16;
 
