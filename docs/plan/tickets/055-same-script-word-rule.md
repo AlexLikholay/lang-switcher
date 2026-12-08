@@ -109,6 +109,9 @@ Unit tests of the policy; golden cases; EvalHarness calibration and gate runs.
 - **CI:** [run 48147341386](https://github.com/AlexLikholay/lang-switcher/actions/runs/48147341386) (push) on `911a3d0`:
   both jobs green (Linux 6.5 min, Windows 2.2 min); on `ubuntu-latest` 2511 tests, on `windows-latest` 2946, none
   failed or skipped. `perf-check` passed against the baseline (decision p99 42.4 µs, +5.2 %; not gated until 054).
+  After the fix of 053's flaky test (below): [run 48161075968](https://github.com/AlexLikholay/lang-switcher/actions/runs/48161075968)
+  (push) and [run 48161088584](https://github.com/AlexLikholay/lang-switcher/actions/runs/48161088584) (pull request) on
+  `b3b5001`, both jobs green in each.
 - **Found in the pull request's CI** (a flaky test of 053, not of this change): on `windows-latest`
   `PerfCliTests.Perf_WritesEveryMetric_ForTheRunnerClassAndRoundsGiven` failed once (passed on the push run of the same
   commit): off Linux `eval perf` measured the packs' memory as the working set's growth, which Windows can trim while
