@@ -19,10 +19,10 @@ public sealed class SourceAdapters
         Frequencies = frequencies;
     }
 
-    /// <summary>The builder's adapters: <c>word-list</c>, <c>frequency-list</c> (ticket 043), <c>hunspell</c> (044) and <c>opencorpora</c> (045).</summary>
+    /// <summary>The builder's adapters: <c>word-list</c>, <c>frequency-list</c> (ticket 043), <c>hunspell</c> (044), <c>opencorpora</c> (045) and <c>wordfreq</c> (056).</summary>
     public static SourceAdapters Default { get; } = new(
         new Dictionary<string, IWordFormAdapter>(StringComparer.Ordinal) { ["word-list"] = new WordListAdapter(), ["hunspell"] = new HunspellAdapter(), ["opencorpora"] = new OpenCorporaAdapter() },
-        new Dictionary<string, IFrequencyAdapter>(StringComparer.Ordinal) { ["frequency-list"] = new FrequencyListAdapter() });
+        new Dictionary<string, IFrequencyAdapter>(StringComparer.Ordinal) { ["frequency-list"] = new FrequencyListAdapter(), ["wordfreq"] = new WordfreqAdapter() });
 
     /// <summary>The word-form adapters (expand stage).</summary>
     public IReadOnlyDictionary<string, IWordFormAdapter> WordForms { get; }

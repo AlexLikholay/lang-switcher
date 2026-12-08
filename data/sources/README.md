@@ -39,7 +39,9 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   `frequency-list` (one file, a form and its count per line), `hunspell` (ticket 044: an archive, `.zip` or `.oxt`,
   holding one Hunspell dictionary, a `.aff` and the `.dic` of the same name, or, ticket 045, the `.aff` and `.dic`
   themselves as two files; expanded into its word forms), `opencorpora` (ticket 045: the OpenCorpora dictionary's XML,
-  plain or in a `.zip`).
+  plain or in a `.zip`), `wordfreq` (ticket 056, ADR-0037: one wordfreq data file, `large_<language>.msgpack.gz`, gzip
+  of MessagePack format `cB` version 1; a word of bin `i`, frequency `10^(−i/100)`, counts `10^(9 − i/100)` rounded, its
+  frequency per 10⁹ tokens).
 - Language facts of the committed manifests (ticket 045): `alphabet` holds the letters a form may consist of, and
   `inWordChars` the characters it may have inside, never at its edges; any other form of a source is dropped by the
   merge normalisation (CONTEXT). `minVetoFreq` is 0 for every language: every form of the lexicon vetoes, those in no
@@ -72,8 +74,8 @@ class of each `--spot` word as the engine would look it up. A downloaded or cach
 Hosts the committed source manifests download from (a test keeps this list complete):
 
 - `raw.githubusercontent.com`: the Hunspell dictionaries en_US (SCOWL), ru_RU (Lebedev) and uk_UA (dict_uk) from the
-  LibreOffice dictionaries repository, pinned by commit, and the OpenSubtitles 2018 frequency lists
-  (hermitdave/FrequencyWords)
+  LibreOffice dictionaries repository, pinned by commit, the OpenSubtitles 2018 frequency list of en
+  (hermitdave/FrequencyWords) and the wordfreq large lists of ru and uk (rspeer/wordfreq, pinned by commit; ADR-0037)
 
 Expected for a source not pinned yet (ticket 045):
 

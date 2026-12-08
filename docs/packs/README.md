@@ -16,17 +16,17 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,754,542 | 123,679 | 1,256,100 | 1,497,334 | 3.8 ms | 2.76 MB | 11.6 KB |
-| ru | 0.1.0 | 7,856,546 | 1,437,349 | 5,181,622 | 2,673,762 | 10.9 ms | 7.86 MB | 5.5 KB |
-| uk | 0.1.0 | 10,342,470 | 3,525,088 | 5,746,442 | 4,594,950 | 15.9 ms | 10.35 MB | 5.3 KB |
+| en | 0.1.0 | 2,754,542 | 123,679 | 1,256,100 | 1,497,334 | 3.3 ms | 2.76 MB | 11.7 KB |
+| ru | 0.1.0 | 7,682,186 | 1,437,349 | 5,007,040 | 2,673,762 | 8.8 ms | 7.68 MB | 6.1 KB |
+| uk | 0.1.0 | 12,047,358 | 3,525,088 | 7,451,108 | 4,594,950 | 15.3 ms | 12.05 MB | 5.9 KB |
 
 ## SHA-256 of the pack files
 
 | Language | SHA-256 |
 |---|---|
 | en | `c121901d04d0acc1bce8a3dc5fe65cd05d51b0ef2057c8862872e3a2add9e04d` |
-| ru | `5f3973b6b354464bdfbee5320ae109a824d5200e10015174458c85d967ce1a70` |
-| uk | `b4fe54d39b867d894e2020f075cf12fc9b9db077c0f6560b745039c2fb5daa81` |
+| ru | `5df9f0323d3d5b5f9dc661acedbd365bef935d2b8b3707d5f16a563cd59528f9` |
+| uk | `889d6c288eddff10fde407d09d1c27d6ffb25e47502e97695eaf30974db208e3` |
 
 ## Section budget
 
@@ -40,15 +40,15 @@ Each found through the provider, as the engine looks words up.
 |---|---|---|
 | en | hello | 20 |
 | en | don't | 0 |
-| ru | привет | 21 |
-| ru | люблю | 19 |
+| ru | привет | 18 |
+| ru | люблю | 18 |
 | ru | ещё | 22 |
 | ru | еще | 22 |
-| uk | привіт | 20 |
+| uk | привіт | 17 |
 | uk | дякую | 20 |
-| uk | люблю | 19 |
-| uk | п'ять | 0 |
-| uk | пʼять | 0 |
+| uk | люблю | 18 |
+| uk | п'ять | 18 |
+| uk | пʼять | 18 |
 
 ## Licences
 
@@ -70,7 +70,7 @@ Licences: CC-BY-SA-4.0, LicenseRef-Lebedev (pending legal check, human task H5).
 | Source | Version | Licence | Attribution |
 |---|---|---|---|
 | Hunspell ru_RU (Lebedev) | 2012.12.03.2 (LibreOffice/dictionaries 79195b0) | LicenseRef-Lebedev | Russian Hunspell dictionary, Copyright (c) 1997-2008, Alexander I. Lebedev, with modifications by Laszlo Nemeth (2012). Modified version: expanded into word forms and merged by Lang Switcher's LangPackBuilder. |
-| OpenSubtitles 2018 frequency list (ru) | 2018 (hermitdave/FrequencyWords, ru_full) | CC-BY-SA-4.0 | FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0, from the OpenSubtitles 2018 corpus (http://www.opensubtitles.org, via OPUS). |
+| wordfreq large word list (ru) | 3.2 (rspeer/wordfreq 42233e6, data through 2021) | CC-BY-SA-4.0 | Word frequencies from wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq, doi:10.5281/zenodo.7199437), CC BY-SA 4.0, derived from Wikipedia, OPUS OpenSubtitles 2018, news, Google Books Ngrams and Twitter; OpenSubtitles data from the OpenSubtitles project (http://www.opensubtitles.org/) via OPUS; Wikipedia, the free encyclopedia (http://www.wikipedia.org). Quantized into frequency classes. |
 
 ### uk
 
@@ -79,7 +79,7 @@ Licences: CC-BY-SA-4.0, MPL-1.1.
 | Source | Version | Licence | Attribution |
 |---|---|---|---|
 | Hunspell uk_UA | 6.7.5 (LibreOffice/dictionaries 79195b0) | MPL-1.1 | Ukrainian Hunspell dictionary uk_UA from the dict_uk project (https://github.com/brown-uk/dict_uk), packaged by Andriy Rysin, MPL 1.1. Expanded into word forms. |
-| OpenSubtitles 2018 frequency list (uk) | 2018 (hermitdave/FrequencyWords, uk_full) | CC-BY-SA-4.0 | FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0, from the OpenSubtitles 2018 corpus (http://www.opensubtitles.org, via OPUS). |
+| wordfreq large word list (uk) | 3.2 (rspeer/wordfreq 42233e6, data through 2021) | CC-BY-SA-4.0 | Word frequencies from wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq, doi:10.5281/zenodo.7199437), CC BY-SA 4.0, derived from Wikipedia, OPUS OpenSubtitles 2018, OSCAR web text, Twitter and Reddit; OpenSubtitles data from the OpenSubtitles project (http://www.opensubtitles.org/) via OPUS; Wikipedia, the free encyclopedia (http://www.wikipedia.org). Quantized into frequency classes. |
 
 ## Regenerating
 

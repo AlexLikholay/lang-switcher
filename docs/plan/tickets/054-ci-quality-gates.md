@@ -29,6 +29,11 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
   uk→ru 72.9 %, ru→uk 79.2 %, en→uk 89.6 %; wrong-language en→uk 1.62 per 10k; FP of the stricter sets uk 0.45 per
   10k (target 0.33). Wrong-language uk→ru and ru→uk are 0 and 0.08. Still blocked by 056 (and 058).
 
+- **From 056 (2026-12-08):** ru and uk frequencies now come from wordfreq (ADR-0037; new pack SHA-256s, `docs/packs/README.md`).
+  Recalibrated: `charModel` 0.5, `contextPrior` 4, `act` 11 (`pair` 11.25), `margin` 4.5 (`pair` 5). On the gate split
+  the targets still missed: recall uk→ru 76.0 %, ru→uk 86.0 %; wrong-language en→uk 1.29 per 10k; FP of the stricter
+  sets uk 0.41 per 10k (target 0.33). en→uk recall is 96.7 %. The authored sets have no FP. Still blocked by 058.
+
 - **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
   manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`
   (step "Measure performance", artifact `perf`), then `eval perf-check --baseline data/perf/baseline.json --current
