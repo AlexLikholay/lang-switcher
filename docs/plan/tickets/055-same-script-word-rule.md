@@ -106,5 +106,8 @@ Unit tests of the policy; golden cases; EvalHarness calibration and gate runs.
 - **Targets still open** (ADR-0023, gate split): recall uk→ru, ru→uk, en→uk; wrong-language en→uk 1.62; FP of the
   stricter sets in uk 0.45. The wrong-language conversions this ticket was about (uk→ru, ru→uk) are gone; what is left
   is mostly Ukrainian forms whose Russian twin has a far higher class (`гонці` → `гонцы`), ticket 056.
+- **CI:** [run 48147341386](https://github.com/AlexLikholay/lang-switcher/actions/runs/48147341386) (push) on `911a3d0`:
+  both jobs green (Linux 6.5 min, Windows 2.2 min); on `ubuntu-latest` 2511 tests, on `windows-latest` 2946, none
+  failed or skipped. `perf-check` passed against the baseline (decision p99 42.4 µs, +5.2 %; not gated until 054).
 - **Open for later tickets:** 054 (the thresholds and metrics above), 056 (the open targets), 081 (reuse
   `IsWordOfAnotherEnabledLanguage` with the veto's test for "no word of any enabled language").
