@@ -115,3 +115,17 @@ CLAUDE.md; ARCHITECTURE §5.1 (input gate), §11.3; ADR-0011, ADR-0016, ADR-0020
     the lookups, so not the collector. Cause open (hypothesis: the runtime's tiered compilation on that thread; the lookup itself
     allocates nothing).
   The acceptance criterion "none of these tests fails in 100 runs" is not met yet.
+- **Diagnostics for the two open causes** (`e5f3fe1`): the gate records how long Windows took to insert a correction
+  (`KeyboardHookMetric.InjectionSent`: the `SendInput` call on the hook thread, the hook's own calls for its events included;
+  two `InputGateTests`, red first), and the E2E session's state gives the process's collections and their pause during the
+  session; `ALookup_AllocatesNothing` reports, when it fails, the bytes after each of ten batches of 100 lookups and the
+  runtime's events on its thread meanwhile (methods compiled, ready-to-run entry points, types loaded, exceptions;
+  `TestSupport/RuntimeEventRecorder`, checked with a planted allocation). In the cloud container 300 fresh processes of the
+  test's lookups beside lexicon work on other threads never allocated.
+- **Third measurement** ([run 48360297578](https://github.com/AlexLikholay/lang-switcher/actions/runs/48360297578) at
+  `e5f3fe1`, 100 `windows-latest` and 40 `ubuntu-latest` runs): **no failure** in 303,100 Windows test results. Every E2E
+  test ran with no other project beside it. Injection max 16.4 ms (p99 13.4), of it `SendInput` max 8.5 ms; decision p99
+  67 ms (the first decision of the process), otherwise under 1 ms; at most 9.6 ms of collection pauses in a session, no
+  gen 2 collection. The 467 ms injection and the lexicon allocation did not recur; their causes remain unnamed, and the
+  diagnostics above name them if they do. CI: [run 48360299481](https://github.com/AlexLikholay/lang-switcher/actions/runs/48360299481)
+  at `e5f3fe1`, both jobs green.
