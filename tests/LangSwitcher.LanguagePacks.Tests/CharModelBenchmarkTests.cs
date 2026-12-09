@@ -7,7 +7,10 @@ namespace LangSwitcher.LanguagePacks.Tests;
 /// <summary>
 /// Speed and size of the character model (ticket 042): trained on 500k synthetic Cyrillic forms, whose random stems give
 /// it more contexts, and wider ones, than real words would, a query's p99 is held to 20 µs; the section's size is reported.
+/// The p99 is the median of <see cref="Rounds.Count"/> rounds' p99s, measured with no other test of the project running
+/// (ticket 005).
 /// </summary>
+[Collection(TimingCollection.Name)]
 public sealed class CharModelBenchmarkTests(ITestOutputHelper output)
 {
     private const int Queries = 200_000;
@@ -45,20 +48,29 @@ public sealed class CharModelBenchmarkTests(ITestOutputHelper output)
             model.LogProb(probe);
         }
 
-        double[] micros = new double[Queries];
-        for (int i = 0; i < Queries; i++)
+        List<double> p50s = [];
+        List<double> p99s = [];
+        double max = 0;
+        for (int round = 0; round < Rounds.Count; round++)
         {
-            long start = Stopwatch.GetTimestamp();
-            model.LogProb(probes[i]);
-            micros[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            double[] micros = new double[Queries];
+            for (int i = 0; i < Queries; i++)
+            {
+                long start = Stopwatch.GetTimestamp();
+                model.LogProb(probes[i]);
+                micros[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            }
+
+            p99s.Add(Rounds.Percentile(micros, 0.99));
+            p50s.Add(micros[Queries / 2]);
+            max = Math.Max(max, micros[^1]);
         }
 
-        Array.Sort(micros);
-        double p50 = micros[Queries / 2];
-        double p99 = micros[(Queries * 99) / 100];
+        double p99 = Rounds.Median(p99s);
         output.WriteLine(
             $"{words.Length:N0} forms: section {section.Length / (1024.0 * 1024.0):F2} MB, built in {build.TotalSeconds:F1} s, "
-            + $"read in {read.TotalMilliseconds:F1} ms; {Queries:N0} queries: p50 {p50:F2} µs, p99 {p99:F2} µs, max {micros[^1]:F2} µs");
+            + $"read in {read.TotalMilliseconds:F1} ms; {Rounds.Count} rounds of {Queries:N0} queries: p50 {Rounds.Median(p50s):F2} µs, "
+            + $"p99 {p99:F2} µs (median of the rounds: {Rounds.Describe(p99s, "µs")}), max {max:F2} µs");
         Assert.True(p99 <= 20, $"p99 {p99:F2} µs");
     }
 }

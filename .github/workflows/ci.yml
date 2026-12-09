@@ -75,6 +75,9 @@ jobs:
       # Timings on this runner (2 vCPUs shared with the other test projects) are reported in the test output, not asserted,
       # where the user decided so (RISKS R22): the E2E latency test (ticket 015), and how soon after its timeout a switch to
       # a window that refuses it returns (WindowsLayoutServiceTests, ticket 013; asserted on the dev machine).
+      # The unit tests that hold a budget of their own (LanguagePacks.Tests: pack load, lexicon lookup, character-model query)
+      # measure after the project's other tests, one at a time, and hold the median of five rounds to it (ticket 005: one
+      # measurement beside other load failed about 1 run in 50 here). How often each test fails: flake-rate.yml.
       - name: Test
         id: test
         run: dotnet test --no-build --logger trx --results-directory TestResults

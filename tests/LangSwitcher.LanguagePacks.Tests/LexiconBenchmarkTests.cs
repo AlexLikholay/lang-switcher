@@ -7,8 +7,10 @@ namespace LangSwitcher.LanguagePacks.Tests;
 /// <summary>
 /// Size and speed of the lexicon on 5M synthetic Cyrillic forms (ticket 041; RISKS R12): the section's size is reported
 /// (over 20 MB is a risk to flag, not a failure), a lookup's p99 is held to 10 µs, so that the ~20 lookups of a decision
-/// stay well inside its 5 ms.
+/// stay well inside its 5 ms. The p99 is the median of <see cref="Rounds.Count"/> rounds' p99s, measured with no other test
+/// of the project running (ticket 005).
 /// </summary>
+[Collection(TimingCollection.Name)]
 public sealed class LexiconBenchmarkTests(ITestOutputHelper output)
 {
     private const int Forms = 5_000_000;
@@ -48,23 +50,33 @@ public sealed class LexiconBenchmarkTests(ITestOutputHelper output)
             lexicon.TryGetFrequency(probe, out _);
         }
 
-        double[] micros = new double[Lookups];
+        List<double> p50s = [];
+        List<double> p99s = [];
+        double max = 0;
         int found = 0;
-        for (int i = 0; i < Lookups; i++)
+        for (int round = 0; round < Rounds.Count; round++)
         {
-            long start = Stopwatch.GetTimestamp();
-            bool isFound = lexicon.TryGetFrequency(probes[i], out _);
-            micros[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
-            found += isFound ? 1 : 0;
+            double[] micros = new double[Lookups];
+            found = 0;
+            for (int i = 0; i < Lookups; i++)
+            {
+                long start = Stopwatch.GetTimestamp();
+                bool isFound = lexicon.TryGetFrequency(probes[i], out _);
+                micros[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+                found += isFound ? 1 : 0;
+            }
+
+            p99s.Add(Rounds.Percentile(micros, 0.99));
+            p50s.Add(micros[Lookups / 2]);
+            max = Math.Max(max, micros[^1]);
         }
 
-        Array.Sort(micros);
-        double p50 = micros[Lookups / 2];
-        double p99 = micros[(Lookups * 99) / 100];
+        double p99 = Rounds.Median(p99s);
         output.WriteLine(
             $"{entries.Length:N0} forms: section {section.Length / (1024.0 * 1024.0):F2} MB ({(double)section.Length / entries.Length:F2} bytes per form), "
             + $"built in {build.TotalSeconds:F1} s, read in {read.TotalMilliseconds:F1} ms; "
-            + $"{Lookups:N0} lookups ({found:N0} found): p50 {p50:F2} µs, p99 {p99:F2} µs, max {micros[^1]:F2} µs");
+            + $"{Rounds.Count} rounds of {Lookups:N0} lookups ({found:N0} found): p50 {Rounds.Median(p50s):F2} µs, "
+            + $"p99 {p99:F2} µs (median of the rounds: {Rounds.Describe(p99s, "µs")}), max {max:F2} µs");
         Assert.True(found >= Lookups * 3 / 4, $"{found} found");
         Assert.True(p99 <= 10, $"p99 {p99:F2} µs");
     }
