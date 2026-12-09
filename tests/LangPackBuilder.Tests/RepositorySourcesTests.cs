@@ -51,4 +51,18 @@ public sealed class RepositorySourcesTests
             }
         }
     }
+
+    [Fact]
+    public void TheCommittedSpellingVariants_AreYoToYeInRussian_GheToGInUkrainian_AndNoneInEnglish()
+    {
+        Assert.Equal(new Dictionary<char, char> { ['ё'] = 'е' }, VariantsOf("ru"));
+        Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г' }, VariantsOf("uk"));
+        Assert.Empty(VariantsOf("en"));
+    }
+
+    private static IReadOnlyDictionary<char, char> VariantsOf(string language)
+    {
+        string path = Path.Combine(_directory, $"{language}.json");
+        return SourceManifest.Parse(File.ReadAllText(path), path).SpellingVariants;
+    }
 }

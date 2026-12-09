@@ -5,6 +5,7 @@
   "alphabet": "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
   "inWordChars": "'ʼ-",
   "minVetoFreq": 0,
+  "spellingVariants": { "ґ": "г" },
   "sources": [
     {
       "name": "Hunspell uk_UA",

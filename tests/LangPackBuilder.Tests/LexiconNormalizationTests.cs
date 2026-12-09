@@ -3,13 +3,13 @@ namespace LangPackBuilder.Tests;
 /// <summary>
 /// The merge normalisation of ticket 045 (CONTEXT): a source form goes into the lexicon canonical (apostrophes as
 /// U+0027), only with letters of the pack's alphabet and its in-word characters inside the word, never at its edges; a
-/// form with <c>ё</c> also gives its <c>е</c> spelling where the alphabet has <c>ё</c> (Russian writes both).
+/// form with a spelling variant of the pack (ticket 058: ru <c>ё→е</c>, uk <c>ґ→г</c>) also gives its folded spelling.
 /// </summary>
 public sealed class LexiconNormalizationTests
 {
-    private static readonly LexiconNormalization _uk = new("абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ", "'ʼ-");
-    private static readonly LexiconNormalization _ru = new("абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ", "-");
-    private static readonly LexiconNormalization _en = new("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", "'-");
+    private static readonly LexiconNormalization _uk = new("абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ", "'ʼ-", new Dictionary<char, char> { ['ґ'] = 'г' });
+    private static readonly LexiconNormalization _ru = new("абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ", "-", new Dictionary<char, char> { ['ё'] = 'е' });
+    private static readonly LexiconNormalization _en = new("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", "'-", new Dictionary<char, char>());
 
     [Theory]
     [InlineData("п'ять", "п'ять")]
@@ -53,12 +53,33 @@ public sealed class LexiconNormalizationTests
     [Theory]
     [InlineData("ещё", "еще")]
     [InlineData("Ёлкин", "Елкин")]
+    [InlineData("ЁЛКА", "ЕЛКА")]
     [InlineData("ёжик-ёж", "ежик-еж")]
-    public void ARussianFormWithYo_HasItsYoFreeSpelling(string form, string spelling) => Assert.Equal(spelling, _ru.YoFreeSpelling(form));
+    public void ARussianFormWithYo_HasItsFoldedSpelling(string form, string spelling) => Assert.Equal(spelling, _ru.FoldedSpelling(form));
+
+    [Theory]
+    [InlineData("ґудзик", "гудзик")]
+    [InlineData("Ґалаґан", "Галаган")]
+    [InlineData("ҐАНОК", "ГАНОК")]
+    [InlineData("п'ять-ґанок", "п'ять-ганок")]
+    public void AUkrainianFormWithGhe_HasItsFoldedSpelling(string form, string spelling) => Assert.Equal(spelling, _uk.FoldedSpelling(form));
+
+    [Theory]
+    [InlineData("еще")]
+    [InlineData("гудзик")]
+    public void AFormWithoutAVariantLetter_HasNoOtherSpelling(string form)
+    {
+        Assert.Null(_ru.FoldedSpelling(form));
+        Assert.Null(_uk.FoldedSpelling(form));
+    }
 
     [Fact]
-    public void AFormWithoutYo_HasNoOtherSpelling() => Assert.Null(_ru.YoFreeSpelling("еще"));
+    public void ALanguageWithoutSpellingVariants_GivesNoOtherSpelling() => Assert.Null(_en.FoldedSpelling("ёґ"));
 
     [Fact]
-    public void ALanguageWithoutYo_GivesNoOtherSpelling() => Assert.Null(_uk.YoFreeSpelling("ё"));
+    public void OnlyTheLanguagesOwnVariantsAreFolded()
+    {
+        Assert.Null(_uk.FoldedSpelling("ё"));
+        Assert.Null(_ru.FoldedSpelling("ґ"));
+    }
 }

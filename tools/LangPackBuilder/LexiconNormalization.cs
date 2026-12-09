@@ -3,27 +3,36 @@ using LangSwitcher.Core;
 namespace LangPackBuilder;
 
 /// <summary>
-/// The merge normalisation of a pack's word forms (CONTEXT, ticket 045), from its manifest's alphabet and in-word
-/// characters. A source form goes into the lexicon canonical (apostrophes as U+0027, <see cref="LexiconForms"/>), and only
-/// where every character is a letter of the alphabet or an in-word character and both its first and last are letters:
-/// such a form can be the core of a token (CONTEXT: interpretation), any other never (<c>+cs=…</c> and <c>соц.-дем.</c>
-/// in uk_UA, <c>café</c> and <c>21st</c> in en). Case is kept: common words in lower case, proper names capitalised
-/// (ticket 041). Where the alphabet has <c>ё</c>, a form with it also gives its <c>е</c> spelling, since Russian is
-/// written both ways (<c>ещё</c>, <c>еще</c>).
+/// The merge normalisation of a pack's word forms (CONTEXT, ticket 045), from its manifest's alphabet, in-word
+/// characters and spelling variants. A source form goes into the lexicon canonical (apostrophes as U+0027,
+/// <see cref="LexiconForms"/>), and only where every character is a letter of the alphabet or an in-word character and
+/// both its first and last are letters: such a form can be the core of a token (CONTEXT: interpretation), any other never
+/// (<c>+cs=…</c> and <c>соц.-дем.</c> in uk_UA, <c>café</c> and <c>21st</c> in en). Case is kept: common words in lower
+/// case, proper names capitalised (ticket 041). A form with a variant letter also gives its folded spelling, every
+/// variant letter replaced by its base letter of the same case (ticket 058: ru <c>ещё</c> gives <c>еще</c>, uk
+/// <c>ґудзик</c> gives <c>гудзик</c>), since the language is written both ways.
 /// </summary>
 public sealed class LexiconNormalization
 {
     private readonly HashSet<char> _letters;
     private readonly HashSet<char> _inWord;
-    private readonly bool _hasYo;
+    private readonly Dictionary<char, char> _variants = [];
 
-    public LexiconNormalization(string alphabet, string inWordChars)
+    /// <param name="alphabet">The manifest's alphabet.</param>
+    /// <param name="inWordChars">The manifest's in-word characters.</param>
+    /// <param name="spellingVariants">The manifest's spelling variants, in lower case; capital letters follow them.</param>
+    public LexiconNormalization(string alphabet, string inWordChars, IReadOnlyDictionary<char, char> spellingVariants)
     {
         ArgumentNullException.ThrowIfNull(alphabet);
         ArgumentNullException.ThrowIfNull(inWordChars);
+        ArgumentNullException.ThrowIfNull(spellingVariants);
         _letters = [.. alphabet];
         _inWord = [.. LexiconForms.Canonicalize(inWordChars)];
-        _hasYo = _letters.Contains('ё');
+        foreach ((char variant, char letter) in spellingVariants)
+        {
+            _variants[variant] = letter;
+            _variants[char.ToUpperInvariant(variant)] = char.ToUpperInvariant(letter);
+        }
     }
 
     /// <summary>The form as the lexicon keeps it, canonical, or null where it is dropped.</summary>
@@ -47,10 +56,26 @@ public sealed class LexiconNormalization
         return canonical;
     }
 
-    /// <summary>The <c>е</c> spelling of a kept form with <c>ё</c> (or <c>Ё</c>) where the alphabet has <c>ё</c>, else null.</summary>
-    public string? YoFreeSpelling(string form)
+    /// <summary>The folded spelling of a kept form with a variant letter (each replaced by its base letter), else null.</summary>
+    public string? FoldedSpelling(string form)
     {
         ArgumentNullException.ThrowIfNull(form);
-        return _hasYo && form.AsSpan().IndexOfAny('ё', 'Ё') >= 0 ? form.Replace('ё', 'е').Replace('Ё', 'Е') : null;
+        return Fold(form, _variants);
+    }
+
+    /// <summary>The text with every letter that <paramref name="variants"/> names replaced, or null where it has none.</summary>
+    internal static string? Fold(string text, IReadOnlyDictionary<char, char> variants)
+    {
+        char[]? folded = null;
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (variants.TryGetValue(text[i], out char letter))
+            {
+                folded ??= text.ToCharArray();
+                folded[i] = letter;
+            }
+        }
+
+        return folded is null ? null : new string(folded);
     }
 }

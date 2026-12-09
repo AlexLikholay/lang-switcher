@@ -3,18 +3,19 @@ namespace LangSwitcher.Core.Tests.TestSupport;
 /// <summary>
 /// The pack facts of the test languages (<see cref="ILanguageInfo"/>), authored in the tests (ticket 022): each
 /// language's alphabet in lower and upper case, its in-word characters (CONTEXT: <c>uk</c> <c>'</c> and <c>ʼ</c>,
-/// <c>en</c> <c>'</c>, all <c>-</c>) and its script. The Ukrainian alphabet has no ё, ы, э or ъ.
+/// <c>en</c> <c>'</c>, all <c>-</c>), its script and its spelling variants (ru <c>ё→е</c>, uk <c>ґ→г</c>, ticket 058). The
+/// Ukrainian alphabet has no ё, ы, э or ъ.
 /// </summary>
 internal static class TestLanguages
 {
     /// <summary>English: Latin.</summary>
-    internal static ILanguageInfo En { get; } = new Facts("en", "Latin", "abcdefghijklmnopqrstuvwxyz", "'-");
+    internal static ILanguageInfo En { get; } = new Facts("en", "Latin", "abcdefghijklmnopqrstuvwxyz", "'-", "");
 
     /// <summary>Russian: Cyrillic.</summary>
-    internal static ILanguageInfo Ru { get; } = new Facts("ru", "Cyrillic", "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "-");
+    internal static ILanguageInfo Ru { get; } = new Facts("ru", "Cyrillic", "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "-", "ёе");
 
     /// <summary>Ukrainian: Cyrillic.</summary>
-    internal static ILanguageInfo Uk { get; } = new Facts("uk", "Cyrillic", "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "'ʼ-");
+    internal static ILanguageInfo Uk { get; } = new Facts("uk", "Cyrillic", "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "'ʼ-", "ґг");
 
     /// <summary>The packs of en, ru and uk.</summary>
     internal static IReadOnlyList<ILanguageInfo> All { get; } = [En, Ru, Uk];
@@ -34,13 +35,31 @@ internal static class TestLanguages
     internal static ILanguageInfo? For(string language, byte minVetoFreq) =>
         For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq } : null;
 
-    private sealed record Facts(string Language, string Script, IReadOnlySet<char> Alphabet, IReadOnlySet<char> InWordChars) : ILanguageInfo
+    private sealed record Facts(
+        string Language,
+        string Script,
+        IReadOnlySet<char> Alphabet,
+        IReadOnlySet<char> InWordChars,
+        IReadOnlyDictionary<char, char> SpellingVariants) : ILanguageInfo
     {
-        internal Facts(string language, string script, string lowercase, string inWordChars)
-            : this(language, script, (lowercase + lowercase.ToUpperInvariant()).ToHashSet(), inWordChars.ToHashSet())
+        /// <param name="variants">Pairs of a variant letter and its base letter, in lower case: <c>ёе</c>.</param>
+        internal Facts(string language, string script, string lowercase, string inWordChars, string variants)
+            : this(language, script, (lowercase + lowercase.ToUpperInvariant()).ToHashSet(), inWordChars.ToHashSet(), BothCases(variants))
         {
         }
 
         public byte MinVetoFreq { get; init; } = 1;
+
+        private static Dictionary<char, char> BothCases(string variants)
+        {
+            Dictionary<char, char> pairs = [];
+            for (int i = 0; i < variants.Length; i += 2)
+            {
+                pairs[variants[i]] = variants[i + 1];
+                pairs[char.ToUpperInvariant(variants[i])] = char.ToUpperInvariant(variants[i + 1]);
+            }
+
+            return pairs;
+        }
     }
 }

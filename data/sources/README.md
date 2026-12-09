@@ -13,6 +13,7 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   "alphabet": "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
   "inWordChars": "'ʼ-",
   "minVetoFreq": 1,
+  "spellingVariants": { "ґ": "г" },
   "sources": [
     {
       "name": "Hunspell uk_UA",
@@ -30,7 +31,13 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
 ```
 
 - Every field is required (`inWordChars` may be empty); an unknown field fails, so a typo is never ignored.
-- `script`, `alphabet`, `inWordChars`, `minVetoFreq` go into the pack's manifest as they are (ARCHITECTURE §7.1).
+- `script`, `alphabet`, `inWordChars`, `minVetoFreq`, `spellingVariants` go into the pack's manifest as they are
+  (ARCHITECTURE §7.1).
+- `spellingVariants` (ticket 058, ADR-0035; may be `{}`): the language's *spelling variants* (CONTEXT), each a variant
+  letter and the base letter it folds into, both one lower-case letter of `alphabet`, a letter never its own variant,
+  no base letter also a variant; capital letters follow their lower case. Anything else fails `check`. The merge
+  normalisation adds the folded spelling of every form with a variant letter, and the frequency join's key folds them.
+  Committed: ru `ё→е`, uk `ґ→г`, en none.
 - `sources[]`, in this order, become the pack manifest's licence ledger: `sources[]` (name, version, licence,
   attribution) and `licenses[]` (the distinct SPDX ids). Source names are unique within a file.
 - A source is one file (`url`, `sha256`) or several (`files`: a list of objects with `url` and `sha256`, ticket 045), not

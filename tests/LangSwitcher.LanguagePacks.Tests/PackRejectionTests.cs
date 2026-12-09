@@ -110,6 +110,33 @@ public sealed class PackRejectionTests : IDisposable
     }
 
     [Fact]
+    public void AManifestWithoutSpellingVariants_IsAccepted_WithNone()
+    {
+        using PackReader reader = PackReader.Open(_packs.Save(SamplePacks.WriteRaw(SamplePacks.ManifestJson())));
+
+        Assert.Empty(reader.Manifest.SpellingVariants);
+    }
+
+    [Theory]
+    [InlineData("\"бв\"")]
+    [InlineData("[\"б\", \"в\"]")]
+    [InlineData("{\"б\": 1}")]
+    [InlineData("{\"бв\": \"а\"}")]
+    [InlineData("{\"б\": \"\"}")]
+    [InlineData("{\"б\": \"ґ\"}")]
+    [InlineData("{\"ґ\": \"б\"}")]
+    [InlineData("{\"б\": \"б\"}")]
+    [InlineData("{\"б\": \"а\", \"б\": \"в\"}")]
+    [InlineData("{\"б\": \"а\", \"а\": \"в\"}")]
+    public void AManifestWithInvalidSpellingVariants_IsRejected(string variants)
+    {
+        JsonObject manifest = SamplePacks.ManifestJson();
+        string json = manifest.ToJsonString().TrimEnd('}') + ",\"spellingVariants\":" + variants + "}";
+
+        Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
+    }
+
+    [Fact]
     public void AManifestThatIsNoJson_IsRejected()
     {
         Dictionary<PackSectionType, ReadOnlyMemory<byte>> sections = SamplePacks.Sections();

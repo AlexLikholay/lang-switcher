@@ -2,12 +2,13 @@ namespace LangPackBuilder.Tests;
 
 /// <summary>
 /// The frequency join of ticket 045 (CONTEXT: frequency class): a form shares the corpus count of every entry with its
-/// join key (lower-cased, <c>ё</c> as <c>е</c>); its class is a log₂ scale of that count per 2³⁰ corpus tokens, so the
+/// join key (lower-cased, the pack's spelling variants folded: ticket 058); its class is a log₂ scale of that count per 2³⁰ corpus tokens, so the
 /// classes of languages with corpora of different sizes compare; a form whose key the corpus lacks is in class 0.
 /// </summary>
 public sealed class RelativeFrequencyJoinTests
 {
-    private static readonly RelativeFrequencyJoin _join = new();
+    private static readonly RelativeFrequencyJoin _join = new(new Dictionary<char, char> { ['ё'] = 'е' });
+    private static readonly RelativeFrequencyJoin _uk = new(new Dictionary<char, char> { ['ґ'] = 'г' });
 
     [Theory]
     [InlineData("Москва", "москва")]
@@ -16,6 +17,23 @@ public sealed class RelativeFrequencyJoinTests
     [InlineData("п'ять", "п'ять")]
     [InlineData("Don't", "don't")]
     public void TheJoinKey_IsLowerCasedWithYoAsYe(string form, string key) => Assert.Equal(key, _join.KeyOf(form));
+
+    [Theory]
+    [InlineData("ґудзик", "гудзик")]
+    [InlineData("ҐАНОК", "ганок")]
+    [InlineData("ещё", "ещё")]
+    public void TheJoinKey_FoldsTheLanguagesOwnVariantsOnly(string form, string key) => Assert.Equal(key, _uk.KeyOf(form));
+
+    [Fact]
+    public void FormsWhoseSpellingsFoldTogether_ShareTheSummedCount()
+    {
+        Dictionary<string, long> counts = new(StringComparer.Ordinal) { ["ґанок"] = 30, ["ганок"] = 10, ["xyz"] = 60 };
+
+        IReadOnlyList<PackWord> words = _uk.Join(["ганок", "ґанок"], counts);
+
+        // 40 of 100 tokens: 40·2³⁰/100 ≈ 2^28.7.
+        Assert.Equal([new PackWord("ганок", 29, 40), new PackWord("ґанок", 29, 40)], words);
+    }
 
     [Fact]
     public void TheClass_IsOnePlusTheLog2OfTheCountPer2To30Tokens()

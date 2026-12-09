@@ -34,6 +34,7 @@ internal static class Fixture
         ["alphabet"] = "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
         ["inWordChars"] = "'ʼ-",
         ["minVetoFreq"] = 1,
+        ["spellingVariants"] = new JsonObject { ["ґ"] = "г" },
         ["sources"] = new JsonArray(
             Source("Fixture words", "word-list", "1.0", WordsUrl, Sha256(Words), "MPL-1.1", "Fixture words © Example authors"),
             Source("Fixture more words", "word-list", "2.3", MoreWordsUrl, Sha256(MoreWords), "CC-BY-SA-4.0", "More words, Example"),

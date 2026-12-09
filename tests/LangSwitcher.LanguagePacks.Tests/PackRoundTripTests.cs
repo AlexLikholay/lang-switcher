@@ -33,6 +33,7 @@ public sealed class PackRoundTripTests : IDisposable
         Assert.Equal(written.Alphabet, read.Alphabet);
         Assert.Equal(written.InWordChars, read.InWordChars);
         Assert.Equal(written.MinVetoFreq, read.MinVetoFreq);
+        Assert.Equal(written.SpellingVariants, read.SpellingVariants);
         Assert.Equal(written.Sources, read.Sources);
         Assert.Equal(written.Licenses, read.Licenses);
     }

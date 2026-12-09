@@ -55,6 +55,9 @@ internal sealed class TracerLexicon : ILexiconProvider
 
         /// <summary>Lower than the class of every tracer word (<see cref="WordSet"/>), so every tracer word vetoes (ticket 023).</summary>
         public byte MinVetoFreq => 1;
+
+        /// <summary>None: the tracer's words have no variant spellings.</summary>
+        public IReadOnlyDictionary<char, char> SpellingVariants { get; } = FrozenDictionary<char, char>.Empty;
     }
 
     /// <summary>

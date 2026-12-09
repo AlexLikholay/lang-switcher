@@ -15,4 +15,19 @@ internal sealed class PackLanguageInfo(PackManifest manifest) : ILanguageInfo
     public IReadOnlySet<char> InWordChars { get; } = manifest.InWordChars.ToFrozenSet();
 
     public byte MinVetoFreq { get; } = manifest.MinVetoFreq;
+
+    public IReadOnlyDictionary<char, char> SpellingVariants { get; } = BothCases(manifest.SpellingVariants);
+
+    /// <summary>The manifest's lower-case pairs with their capital letters: <c>ґ → г</c> gives <c>Ґ → Г</c> too.</summary>
+    private static FrozenDictionary<char, char> BothCases(IReadOnlyDictionary<char, char> variants)
+    {
+        Dictionary<char, char> pairs = [];
+        foreach ((char variant, char letter) in variants)
+        {
+            pairs[variant] = letter;
+            pairs[char.ToUpperInvariant(variant)] = char.ToUpperInvariant(letter);
+        }
+
+        return pairs.ToFrozenDictionary();
+    }
 }
