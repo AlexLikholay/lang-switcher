@@ -1,0 +1,108 @@
+# Ticket 005: how often each test fails on an unchanged commit. The build and test steps of ci.yml, repeated 20 times on
+# each runner, then one report (job summary) of every test that failed, per runner, with each failure's first line.
+# Runs on demand from master, and on a push that changes this file (how a branch measures before and after its change).
+name: Flake rate
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/workflows/flake-rate.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  test:
+    name: Test (${{ matrix.os }}, run ${{ matrix.run }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        run: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # Read-only: twenty jobs would otherwise race to save the same key.
+      - name: Restore NuGet packages from the cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Build
+        run: dotnet build -warnaserror
+
+      # The same command as ci.yml's test step (RequiresDesktop included, ADR-0020).
+      - name: Test
+        id: test
+        run: dotnet test --no-build --logger trx --results-directory TestResults
+
+      - name: Upload test results
+        if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: flake-${{ matrix.os }}-${{ matrix.run }}
+          path: TestResults/
+          if-no-files-found: error
+
+  report:
+    name: Report
+    needs: test
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: flake-*
+          path: results
+
+      # Content-free: test names, outcomes and the first line of each failure message (timings, counts).
+      - name: Failures per test and runner
+        shell: python3 {0}
+        run: |
+          import collections, os, pathlib, xml.etree.ElementTree as ET
+          ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
+          runs = collections.Counter()
+          failures = collections.defaultdict(list)
+          for job in sorted(pathlib.Path("results").iterdir()):
+              os_name, run = job.name[len("flake-"):].rsplit("-", 1)
+              runs[os_name] += 1
+              for trx in job.glob("*.trx"):
+                  for result in ET.parse(trx).getroot().iterfind(".//t:UnitTestResult", ns):
+                      if result.get("outcome") != "Passed":
+                          message = result.findtext("t:Output/t:ErrorInfo/t:Message", "", ns).strip().splitlines()
+                          failures[(os_name, result.get("testName"))].append(
+                              f"run {run}: {result.get('outcome')}: {message[0] if message else ''}")
+          lines = ["## Flake rate", "", "| Runner | Runs with results |", "|---|---|"]
+          lines += [f"| {name} | {count} |" for name, count in sorted(runs.items())]
+          lines += ["", "| Runner | Test | Failed runs |", "|---|---|---|"]
+          lines += [f"| {o} | `{t}` | {len(f)} of {runs[o]} |" for (o, t), f in sorted(failures.items())] or ["| — | none | — |"]
+          for (o, t), f in sorted(failures.items()):
+              lines += ["", f"### {o}: `{t}`", ""] + [f"- {line}" for line in sorted(f)]
+          report = "\n".join(lines) + "\n"
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(report)
