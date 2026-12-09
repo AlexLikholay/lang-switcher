@@ -95,6 +95,9 @@ Builder unit tests (normalisation, join key, manifest), pack reader tests, the g
   open, 059); wrong-language ru→en 0.07, uk→en 0, en→ru 0.31, uk→ru 0, en→uk 1.29 (target ≤ 1: open, 059), ru→uk 0.
   Unchanged from 057 within a few tokens. `Pair.Converted` in clean text 0; the authored sets no FP; the regression set
   37 cases, 0 failures; the golden suite on the real packs 1 of 106 differs (`pair/ds-with-ukrainian-vi`, as before).
+- **CI:** [run 48286122816](https://github.com/AlexLikholay/lang-switcher/actions/runs/48286122816) (push) on `8221f52`:
+  both jobs green (Linux 6.8 min, Windows 3.1 min); on `ubuntu-latest` 2562 tests, on `windows-latest` 2997, none failed
+  or skipped; the second pack build gave the same SHA-256s.
 - **Open for later tickets:** 081 (`ILanguageInfo.SpellingVariants` in both cases; a `ґ` form now has its `г` twin's
   class), 054 (the thresholds and pack hashes above), 059 (rare `г` spellings such as `гудзик`, class 9, stay below
   the calibrated `act`).
