@@ -90,6 +90,9 @@ Unit tests on temporary directories. No golden pairs.
   (only the app's files deleted and a foreign file kept, the stores empty and at the defaults and persisting what comes
   next, records still queued deleted too, words added while deleting in memory exactly when on disk, a file that cannot be
   deleted making the result incomplete). Every UserData test passed 8 runs of 8 in the cloud container.
+- **CI:** [run 48414349060](https://github.com/AlexLikholay/lang-switcher/actions/runs/48414349060) (push) on `72e5dd0`:
+  every job green (Linux 164 s, Windows 173 s; packs, perf gate, five quality gates); on `ubuntu-latest` 2765 tests in
+  8 projects, on `windows-latest` 3203 in 11 (UserData.Tests 150 on both), none failed or skipped.
 - **Open for later tickets** (also noted in those tickets): 086 (the `typo` kind, its cache in `DeleteAll`), 090 (the
   `logs` folder; close the log file around "delete all"), 096 (the UI of import, export and delete all; per-record
   removal APIs are still its own).
