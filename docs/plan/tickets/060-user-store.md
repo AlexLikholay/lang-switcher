@@ -79,11 +79,17 @@ Unit and integration tests on temporary directories (Linux and Windows). No gold
   file, no counter table, a newer version and a corrupt file set aside byte for byte with a diagnostic, no
   `schema_version`, an unreadable record, two set-asides, a locked database left alone), `UserStoreTests` 12 (any case,
   apostrophes, Shift/Caps/AltGr, duplicates, restart, listings, the stored encoding, content-free records, a failed
-  write, after `Dispose`), `NonBlockingTests` 1 (the writer delayed by 1 s: 100 rounds of add-and-read, the slowest
-  under 1 ms, nothing on disk yet), `ConcurrencyTests` 2 (readers on three threads during 2,000 writes see no record
+  write, after `Dispose`), `NonBlockingTests` 1 (the writer delayed by 1 s: 5 attempts of 100 rounds of add-and-read,
+  the median of each attempt's slowest round under 1 ms, nothing on disk yet), `ConcurrencyTests` 2 (readers on three threads during 2,000 writes see no record
   without the ones before it and only in-order listing prefixes; four threads adding the same words keep one record
   each, in memory and on disk). Core.Tests 1236 (`KeySequenceFormsTests` 4). Every UserData test passed 8 runs of 8 in
   the cloud container.
+- **Flake found by CI (decision of 2026-12-09, the user):** the first version asserted the slowest of 100 rounds; on
+  `windows-latest` one round took 4.1 ms (run 48391627521, attempt 1; attempt 2 green). Reproduced in the cloud
+  container with the CPU oversubscribed: one add took 4.06 ms, reads 2–40 µs, no GC: a preemption by the scheduler,
+  not a wait on the writer (which costs 1 s). The budget stays 1 ms; the test now takes the median of 5 attempts, as
+  ticket 005 did for the LanguagePacks timing tests. It passed 10 of 10 runs under the same oversubscription, and a
+  store whose reads wait for the writer does not pass it.
 - **Out of scope, noted in those tickets:** removal APIs and "delete all" (062, 096), the typo-exceptions table as
   migration 2 (086), composing the store and disposing it at shutdown (090), third-party notices (096).
 - **Open for later tickets** (also noted in those tickets): 062, 086, 090, 096.
