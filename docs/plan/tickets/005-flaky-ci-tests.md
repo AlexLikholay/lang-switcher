@@ -163,4 +163,5 @@ The repeated CI runs before and after; unit tests for any defect found; the CI l
   project in 2 of 71 runs.
 - **CI:** [run 48336655395](https://github.com/AlexLikholay/lang-switcher/actions/runs/48336655395) at `175f1b1`: both
   jobs green.
-
+- **CI of the finished change:** [run 48341723687](https://github.com/AlexLikholay/lang-switcher/actions/runs/48341723687)
+  at `a49f457`: both jobs green, `ubuntu-latest` 2,593 tests in 8 projects, `windows-latest` 3,029 in 11, none skipped.
