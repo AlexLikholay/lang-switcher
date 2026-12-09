@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (diagnosed through `windows-latest` CI runs; a fix in the host's code may need the dev machine) |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 005 |
 | Blocks | — (054 and human task H8 make CI a required merge check) |
 
@@ -69,19 +69,24 @@ CLAUDE.md; ARCHITECTURE §5.1 (input gate), §11.3; ADR-0011, ADR-0016, ADR-0020
 `tests/LangSwitcher.E2E.Tests` (`TracerSession`, `TracerHostTests`); `src/LangSwitcher.App/Tracer`; `tests/Shared/Desktop`.
 
 ## Acceptance criteria
-- [ ] Each failure above has a named cause, from its diagnostics where it has them.
-- [ ] The repeated runs (`flake-rate.yml`, 100 Windows runs) after the change: none of these tests fails.
-- [ ] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup.
-- [ ] No test skipped, retried or loosened.
+- [x] Each failure above has a named cause, from its diagnostics where it has them. Named for the E2E failures (another
+      project's load) and the watcher (test fault). **Not named** for the engine-stop timeout, the lexicon allocation and the 467 ms
+      injection (each 1–2 of 100, not reproduced locally, absent from the third measurement): closed with diagnostics that name
+      them if they recur, by the user's decision of 2026-12-09; open in RISKS R22.
+- [x] The repeated runs (`flake-rate.yml`, 100 Windows runs) after the change: none of these tests fails. Run 48360297578: no
+      failure in 100 Windows and 40 Linux runs (the second measurement, before the diagnostics, had 3).
+- [x] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup. No defect found; the
+      setup faults (projects beside E2E, the watcher test's count) fixed in the setup.
+- [x] No test skipped, retried or loosened.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason (for a defect found)
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (RISKS R22, ticket status, ROADMAP board); commit message references `#006`
-- [ ] Report: causes, runs, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (for a defect found): no defect; the new `InjectionSent` metric's test failed first
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (RISKS R22, ticket status, ROADMAP board, ARCHITECTURE test layout, `ci.yml` comments, notes for 075 and 100); commit message references `#006`
+- [x] Report: causes, runs, test counts, deferred items, open questions
 
 ## Implementation notes (2026-12-09)
 - **Causes, from the diagnostics of [run 48336655943](https://github.com/AlexLikholay/lang-switcher/actions/runs/48336655943) (100 `windows-latest` runs):**
@@ -129,3 +134,6 @@ CLAUDE.md; ARCHITECTURE §5.1 (input gate), §11.3; ADR-0011, ADR-0016, ADR-0020
   gen 2 collection. The 467 ms injection and the lexicon allocation did not recur; their causes remain unnamed, and the
   diagnostics above name them if they do. CI: [run 48360299481](https://github.com/AlexLikholay/lang-switcher/actions/runs/48360299481)
   at `e5f3fe1`, both jobs green.
+- **Closed** on 2026-12-09 by the user's decision, with the three unnamed causes open in RISKS R22 and their diagnostics in place.
+- **Open for later tickets:** 075 and 100: the first decision of a process (45–105 ms on `windows-latest`) is noted there.
+  054 / H8: CI as a required check: E2E no longer fails beside other projects; the three unnamed causes are watched.
