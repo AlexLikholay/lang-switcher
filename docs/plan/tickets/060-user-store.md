@@ -92,4 +92,7 @@ Unit and integration tests on temporary directories (Linux and Windows). No gold
   store whose reads wait for the writer does not pass it.
 - **Out of scope, noted in those tickets:** removal APIs and "delete all" (062, 096), the typo-exceptions table as
   migration 2 (086), composing the store and disposing it at shutdown (090), third-party notices (096).
+- **CI:** [run 48395616695](https://github.com/AlexLikholay/lang-switcher/actions/runs/48395616695) (push) on `fda619b`:
+  every job green (Linux 157 s, Windows 163 s; packs, perf gate, five quality gates); on `ubuntu-latest` 2643 tests in
+  8 projects, on `windows-latest` 3081 in 11 (UserData.Tests 28 on both), none failed or skipped.
 - **Open for later tickets** (also noted in those tickets): 062, 086, 090, 096.
