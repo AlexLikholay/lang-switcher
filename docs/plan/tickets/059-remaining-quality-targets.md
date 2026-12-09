@@ -128,6 +128,9 @@ Unit and golden cases for any rule; EvalHarness calibration and gate runs; harne
   packs' data and weights: `pair/ds-with-ukrainian-vi` as before; the four `ghbdsn` cases (`привіт` wins over the made-up
   `привыт` by more than the margin now that the character model weighs 2); `forbidden/oeg-rare-word` (`щуп` converts);
   the two `csys` cases (the real uk pack has `сіні`, so the twin is seen and the scores decide).
+- **CI:** [run 48315342571](https://github.com/AlexLikholay/lang-switcher/actions/runs/48315342571) (push) on `9fc0c37`:
+  both jobs green (Linux 5.1 min, Windows 3.3 min); on `ubuntu-latest` 2593 tests, on `windows-latest` 3029 (with the
+  tracer's E2E tests at the new thresholds), none failed or skipped.
 - **Open for later tickets:** 054 (the thresholds and metrics above; the gate itself); the 2 wrong en→uk of a `ґ` key at
   a token's edge typed as `\` or `/` in Russian (a name each), left as they are; RISKS R10.
 - **Open questions:** none.
