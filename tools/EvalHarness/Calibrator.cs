@@ -2,20 +2,27 @@ using LangSwitcher.Core;
 
 namespace EvalHarness;
 
-/// <summary>The targets of ADR-0023 the calibration searches under (ticket 052): false positives per clean word, wrong-language conversions per word.</summary>
+/// <summary>
+/// The rates the calibration searches under (ticket 052): ADR-0023's targets, false positives per clean word and
+/// wrong-language conversions per word, each times <see cref="Headroom"/> (ADR-0038), so that thresholds calibrated on the
+/// calibration split keep the targets on the held-out gate split.
+/// </summary>
 internal static class CalibrationTargets
 {
-    /// <summary><c>normal.verified</c>: at most 1 false positive per 10,000 clean words.</summary>
-    internal const double NormalVerified = 1.0 / 10_000;
+    /// <summary>The share of each target the search may use (ADR-0038): 80 %.</summary>
+    internal const double Headroom = 0.8;
 
-    /// <summary><c>normal.unverified</c> and <c>strict.*</c>: at most 1 per 30,000.</summary>
-    internal const double Stricter = 1.0 / 30_000;
+    /// <summary><c>normal.verified</c>: 80 % of 1 false positive per 10,000 clean words.</summary>
+    internal const double NormalVerified = Headroom / 10_000;
 
-    /// <summary><c>pair</c>: at most 1 per 100,000.</summary>
-    internal const double Pair = 1.0 / 100_000;
+    /// <summary><c>normal.unverified</c> and <c>strict.*</c>: 80 % of 1 per 30,000.</summary>
+    internal const double Stricter = Headroom / 30_000;
 
-    /// <summary>Every set: at most 1 wrong-language conversion per 10,000 words of each direction.</summary>
-    internal const double WrongLanguage = 1.0 / 10_000;
+    /// <summary><c>pair</c>: 80 % of 1 per 100,000.</summary>
+    internal const double Pair = Headroom / 100_000;
+
+    /// <summary>Every set: 80 % of 1 wrong-language conversion per 10,000 words of each direction.</summary>
+    internal const double WrongLanguage = Headroom / 10_000;
 }
 
 /// <summary>What the calibration found at one point of the weight grid (ticket 052).</summary>

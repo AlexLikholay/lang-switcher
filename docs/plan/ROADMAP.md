@@ -139,7 +139,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Done (targets open) |
 | [057](tickets/057-layout-after-switched-token.md) | Layout state after converting a switched token | M4 | cloud | S | 052 | Done |
 | [058](tickets/058-spelling-variants.md) | Spelling variants in the packs (`ё→е`, `ґ→г`) | M4 | cloud | S | 052 | Done |
-| [059](tickets/059-remaining-quality-targets.md) | The remaining quality targets of the gate split | M4 | cloud | M | 056 | Todo |
+| [059](tickets/059-remaining-quality-targets.md) | The remaining quality targets of the gate split | M4 | cloud | M | 056 | Done |
 | [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Todo |
 | [061](tickets/061-settings-store.md) | Settings store | M5 | cloud | S | 031 | Todo |
 | [062](tickets/062-import-export-delete.md) | Import/export, delete all my data | M5 | cloud | S | 060 | Todo |
@@ -214,6 +214,9 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0033 Resolved element (positive evidence of no password field) | 016, 031, 070 |
 | 0034 No hotkey-emulation fallback for layout switching | 017, 073, 077 |
 | 0035 Typo correction | 058, 080–087, 061, 074, 092–098, 104 |
+| 0036 Word of another enabled language | 055 |
+| 0037 wordfreq frequencies for ru and uk | 056 |
+| 0038 Shared words, unseen twins, calibration headroom | 059, 054 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

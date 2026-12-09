@@ -19,7 +19,7 @@ namespace EvalHarness;
 internal static class CalibrationCommand
 {
     /// <summary>The calibrator's version, in the provenance: the ticket and a revision of its method.</summary>
-    internal const string Version = "052.1";
+    internal const string Version = "059.1";
 
     /// <summary>The most recordings of the corpus.</summary>
     internal const int MaxRecordings = 4;

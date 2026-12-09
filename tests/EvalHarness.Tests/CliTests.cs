@@ -93,8 +93,29 @@ public sealed class CliTests : IDisposable
     }
 
     [Theory]
+    [InlineData("gate")]
+    [InlineData("calibration")]
+    public void Misses_WritesTheListingAndItsSummary_IdenticallyTwice(string split)
+    {
+        (int first, string output, _) = Misses("mis1", split);
+        (int second, _, _) = Misses("mis2", split);
+        (int third, _, _) = Misses("mis3", split, "--set", "strict.unverified");
+
+        Assert.Equal((0, 0, 0), (first, second, third));
+        Assert.Contains($"documents of the {split} split", output, StringComparison.Ordinal);
+        Assert.StartsWith("kind\tfrom\tto\treason", File.ReadAllText(Path.Combine(_directory, "mis1", "misses.tsv")), StringComparison.Ordinal);
+        Assert.StartsWith("# Misses", File.ReadAllText(Path.Combine(_directory, "mis1", "misses.md")), StringComparison.Ordinal);
+        foreach (string file in new[] { "misses.tsv", "misses.md" })
+        {
+            Assert.Equal(File.ReadAllBytes(Path.Combine(_directory, "mis1", file)), File.ReadAllBytes(Path.Combine(_directory, "mis2", file)));
+        }
+    }
+
+    [Theory]
     [InlineData]
     [InlineData("check")]
+    [InlineData("misses", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate")]
+    [InlineData("misses", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "all", "--out", "o")]
     [InlineData("calibrate", "--corpus", "c", "--packs", "p", "--out", "o")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate", "--out", "o", "--set", "strict")]
     [InlineData("run", "--corpus")]
@@ -146,6 +167,25 @@ public sealed class CliTests : IDisposable
                 "--split", "gate",
                 "--out", Path.Combine(_directory, outDirectory),
                 "--regression", Path.Combine(AppContext.BaseDirectory, "Fixtures", "regression"),
+                .. more,
+            ],
+            output,
+            error);
+        return (code, output.ToString(), error.ToString());
+    }
+
+    private (int Code, string Output, string Error) Misses(string outDirectory, string split, params string[] more)
+    {
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        int code = Cli.Run(
+            [
+                "misses",
+                "--corpus", Path.Combine(_directory, "corpus"),
+                "--packs", Path.Combine(_directory, "packs"),
+                "--thresholds", Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json"),
+                "--split", split,
+                "--out", Path.Combine(_directory, outDirectory),
                 .. more,
             ],
             output,
