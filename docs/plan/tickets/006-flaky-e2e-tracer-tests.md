@@ -137,3 +137,5 @@ CLAUDE.md; ARCHITECTURE §5.1 (input gate), §11.3; ADR-0011, ADR-0016, ADR-0020
 - **Closed** on 2026-12-09 by the user's decision, with the three unnamed causes open in RISKS R22 and their diagnostics in place.
 - **Open for later tickets:** 075 and 100: the first decision of a process (45–105 ms on `windows-latest`) is noted there.
   054 / H8: CI as a required check: E2E no longer fails beside other projects; the three unnamed causes are watched.
+- **CI of the finished change:** [run 48365100914](https://github.com/AlexLikholay/lang-switcher/actions/runs/48365100914) at
+  `5c2acd1`: both jobs green, `ubuntu-latest` 2,593 tests in 8 projects, `windows-latest` 3,031 in 11, none skipped.
