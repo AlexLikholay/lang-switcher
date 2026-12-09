@@ -22,6 +22,7 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
 - **From ADR-0035 (2026-12-08):** the *accept typo fix* hotkey (unassigned by default), a swallowed chord of 074 that
   sends `Engine.AcceptTypoFix()` (085). The manual-conversion hotkey also accepts a typo hint (its text comes first
   in the cycle).
+- **From 061:** `UserSettings.Hotkeys`: `ManualConversion` (`ManualConversionTrigger`), `DoubleTapInterval` (150–600 ms, whole ms; pass it to `ManualConversionHotkey`), and the chords `ConvertSelection`, `Pause`, `AddLastWord`, `AcceptTypoFix` as text (`HotkeyChord.IsValid`: `Ctrl+Alt+Shift+Win+Key` in that order; a key other than F1–F24 and Pause needs Ctrl, Alt or Win), null when unassigned. Conflict detection between them is this ticket's; translate 074's captured keys to that text.
 
 **Out:** onboarding (097).
 

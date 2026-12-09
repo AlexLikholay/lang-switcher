@@ -11,6 +11,9 @@ internal sealed class TempDirectory : IDisposable
     /// <summary>The path of the store's database in the directory.</summary>
     internal string DatabasePath => System.IO.Path.Combine(Path, SqliteUserStore.FileName);
 
+    /// <summary>The path of the settings file in the directory.</summary>
+    internal string SettingsPath => System.IO.Path.Combine(Path, SettingsStore.FileName);
+
     /// <summary>The files in the directory, by name.</summary>
     internal string[] FileNames => [.. Directory.GetFiles(Path).Select(System.IO.Path.GetFileName).Order(StringComparer.Ordinal)!];
 
