@@ -73,9 +73,19 @@ public sealed class RepositoryCorporaTests
     public void TheRegressionSet_HoldsTheForbiddenCasesOfTheAuthoredSets()
     {
         IReadOnlyList<LangSwitcher.Core.Tests.Golden.GoldenCase> cases =
-            GoldenRegression.ReadDirectory(Path.Combine(AppContext.BaseDirectory, "regression"));
+            GoldenRegression.ReadFile(Path.Combine(AppContext.BaseDirectory, "regression", "authored.tsv"));
 
         Assert.True(cases.Count >= 30, $"{cases.Count} regression cases.");
         Assert.All(cases, golden => Assert.StartsWith("authored/", golden.Id, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void EveryCaseOfTheRegressionSet_IsNamedAfterItsFilesTopic()
+    {
+        IReadOnlyList<LangSwitcher.Core.Tests.Golden.GoldenCase> cases =
+            GoldenRegression.ReadDirectory(Path.Combine(AppContext.BaseDirectory, "regression"));
+
+        Assert.Contains(cases, golden => golden.Id == "spelling-variants/uelpbr");
+        Assert.All(cases, golden => Assert.StartsWith(Path.GetFileNameWithoutExtension(golden.File) + "/", golden.Id, StringComparison.Ordinal));
     }
 }
