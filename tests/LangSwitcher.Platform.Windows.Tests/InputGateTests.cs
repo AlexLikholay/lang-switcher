@@ -693,6 +693,31 @@ public sealed class InputGateTests
     }
 
     [Fact]
+    public void Inject_RecordsHowLongWindowsTookToInsertTheCorrection()
+    {
+        // Ticket 006: one injection took 467 ms on windows-latest; this tells Windows' part from the wait for the hook thread.
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        gate.Corrections.During = () => gate.Time.Advance(TimeSpan.FromMilliseconds(23));
+
+        _ = gate.Inject(epoch);
+
+        Assert.Equal([TimeSpan.FromMilliseconds(23)], gate.Diagnostics.DurationsOf(KeyboardHookMetric.InjectionSent));
+    }
+
+    [Fact]
+    public void Inject_RecordsNoDuration_WhenNothingIsSent()
+    {
+        var gate = new GateHarness();
+        GateEpoch epoch = gate.HoldBoundary();
+        gate.Open(epoch);
+
+        _ = gate.Inject(epoch);
+
+        Assert.Empty(gate.Diagnostics.DurationsOf(KeyboardHookMetric.InjectionSent));
+    }
+
+    [Fact]
     public void Inject_ReplacesTheClosingKey_SoOpeningReplaysOnlyTheKeysTypedMeanwhile()
     {
         var gate = new GateHarness();
