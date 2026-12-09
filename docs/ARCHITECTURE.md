@@ -479,6 +479,8 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 | Memory (tray only) | < 80 MB |
 | Cold start to hook ready | < 1.5 s |
 
+Where a unit test holds a wall-clock budget of its own (pack load < 50 ms, lexicon lookup p99 ≤ 10 µs, character-model query p99 ≤ 20 µs; tickets 040–042), it measures in a collection without parallelization, after the project's other tests, and holds the median of five rounds' statistic to the budget (ticket 005, RISKS R22); the engine-side perf measurement on the real packs is `eval perf` (ticket 053).
+
 ### 11.3 Test layers
 
 Unit (Core, Linux) → replayed keystroke streams through a fake platform (Core, Linux) → Windows integration tests against a test window (Platform.Windows, E2E; Windows) → EvalHarness gate. Replayed streams are synthesized from text through layout-map snapshots, never recorded from real typing. Test categories per ADR-0020. The E2E tests run the host in the test process, against a test window whose process is on the host's allowlist, typing as test input (ticket 015).

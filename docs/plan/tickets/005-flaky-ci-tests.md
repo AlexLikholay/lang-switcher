@@ -5,9 +5,9 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (the Windows part is diagnosed through `windows-latest` CI runs) |
 | Size | M |
-| Status | Todo |
+| Status | In progress (the measurement after the change waits for CI minutes) |
 | Blocked by | 003 |
-| Blocks | — (054 and human task H8 make CI a required merge check: an intermittent red then blocks merges) |
+| Blocks | 006; — (054 and human task H8 make CI a required merge check: an intermittent red then blocks merges) |
 
 ## Goal
 CI is red only when the code is wrong. Today a commit that changes nothing a test measures fails now and then,
@@ -75,10 +75,14 @@ CLAUDE.md (hard rules, commands); ARCHITECTURE §11.2, §11.3; ADR-0015, ADR-002
 `tests/Shared/Desktop`.
 
 ## Acceptance criteria
-- [ ] The flake rate of each test above measured before the change (both runners, ≥ 20 Windows runs), reported.
-- [ ] Each one's cause found and named; a real defect fixed with a test that fails before the fix.
-- [ ] No threshold raised, no test skipped, deleted or retried; any budget whose assertion moves is agreed with the
-      user (ADR where it changes a recorded decision).
+- [x] The flake rate of each test above measured before the change (both runners, ≥ 20 Windows runs), reported: 92 Windows
+      and 27 Linux runs (notes).
+- [x] Each one's cause found and named; a real defect fixed with a test that fails before the fix. Timing budgets: named,
+      no defect (notes). E2E: no failure in 92 runs, so no cause can be named yet; diagnostics added, the cause is ticket
+      006 (split, decision of 2026-12-09).
+- [x] No threshold raised, no test skipped, deleted or retried; any budget whose assertion moves is agreed with the
+      user (ADR where it changes a recorded decision). No assertion moved: the budgets stay in `dotnet test` (decision of
+      2026-12-09); their statistic is the median of five rounds.
 - [ ] After the change, the same repeated runs on an unchanged commit: no failure in ≥ 20 runs on each runner.
 
 ## Test plan
@@ -94,6 +98,44 @@ The repeated CI runs before and after; unit tests for any defect found; the CI l
 - [ ] Report: flake rates before and after, causes, test counts, deferred items, open questions
 
 ## Open questions
-- Should the unit-level budgets (`PackLoadTimeTests`, `CharModelBenchmarkTests`, `LexiconBenchmarkTests`) stay
-  asserted in `dotnet test` (made stable there), or move to the perf job and only be reported in the tests, as the E2E
-  latency already is (RISKS R22)? The user decides.
+- ~~Should the unit-level budgets stay asserted in `dotnet test` (made stable there), or move to the perf job?~~ They
+  stay, made stable: decision of the user, 2026-12-09.
+
+## Implementation notes (2026-12-09)
+- **Measuring** (`.github/workflows/flake-rate.yml`): the build and test steps of `ci.yml`, repeated per runner (a
+  planning job builds the matrix: by default 100 `windows-latest` and 40 `ubuntu-latest` runs; `workflow_dispatch` takes
+  other counts), and a report job that lists every failed test per runner with its message's first line, and every
+  run's measurement of the timing tests. It runs on demand from `master` and on a push that changes the file. Twenty
+  runs per runner were the ticket's minimum; the user decided on about 100 Windows runs per measurement, since 20 cannot
+  see a rate of a few percent.
+- **Before, on unchanged test code:**
+  - [Run 48320139180](https://github.com/AlexLikholay/lang-switcher/actions/runs/48320139180) at `e95d4ee`: 20 + 20 runs,
+    no failure. The CI run of the same commit, [48320139025](https://github.com/AlexLikholay/lang-switcher/actions/runs/48320139025),
+    failed on Windows: `PackLoadTimeTests` median 59.13 ms (min 15.18, max 226.62).
+  - [Run 48322859695](https://github.com/AlexLikholay/lang-switcher/actions/runs/48322859695) at `c20ddd0`: 71 Windows and
+    7 Linux runs had results before the account's Actions spending limit stopped the other jobs (they never started;
+    the report job neither, so its report was made from the downloaded artifacts with the same script).
+    `CharModelBenchmarkTests` failed once on Windows (run 54, p99 32.2 µs).
+  - Together: **`windows-latest` 92 runs: `CharModelBenchmarkTests` 1, `PackLoadTimeTests` 1, every other test 0 (E2E
+    included). `ubuntu-latest` 27 runs: none.** Measured on Windows: character-model p99 min 6.9, median 10.2, p90 11.9,
+    max 32.2 µs; pack load median min 8.7, median 12.0, p90 16.4, max 47.9 ms (and 59.1 in the CI run); lexicon p99 at
+    most 4.6 µs; hook callback p99 at most 130 µs (budget 500).
+  - In the cloud container the full `dotnet test` failed 3 of 3 times (`CharModelBenchmarkTests`, p99 30.7–32.8 µs),
+    also with the projects run one after another (`-m:1`, 3 of 4). The project alone gave p99 10–26 µs; no garbage
+    collection and no allocation during the timed loop, and the process's CPU time equalled the wall time: the slow
+    queries are slow executions (the memory hierarchy under a neighbour's load), not preemption.
+- **Cause** of the timing failures: a single measurement taken beside other load. In the same process, xUnit ran the
+  timing tests in parallel with the rest of LanguagePacks.Tests, the 5M-form lexicon build included; `dotnet test` ran
+  the other test projects alongside. One window of load decided the one value held to the budget.
+- **Fix** (budgets unchanged): `PackLoadTimeTests`, `CharModelBenchmarkTests` and `LexiconBenchmarkTests` are in
+  `TimingCollection` (no parallelization: xUnit runs it after the project's parallel collections, one test at a time),
+  and each measures `Rounds.Count` = 5 rounds of its unchanged workload and holds the median of the rounds' statistic
+  (p99, median) to its budget, as `eval perf` does (ticket 053); every round is printed. After the change, in the cloud
+  container: the full `dotnet test` 8 of 8 green (2,593 tests), p99 9.7–11.6 µs, pack load 6.9–10.4 ms.
+- **Not changed:** `WindowsKeyboardSourceTests` (hook callback p99 ≤ 130 µs in 92 runs against 0.5 ms) and
+  `WindowsLayoutServiceTests` (in a collection without parallelization since 013; no failure in 92 runs).
+- **Desktop tests:** no E2E failure in 92 Windows runs, so their cause cannot be named from a run yet. Every tracer
+  session now writes its content-free state to the test's output when it ends, and a session whose gate was never armed
+  puts it in its failure: whether the test window has the foreground and which process does, armed, the engine's run,
+  the layouts of the window's threads and the current one, and the latency log's summary. Ticket 006 (split by the
+  user's decision) finds the cause from it.
