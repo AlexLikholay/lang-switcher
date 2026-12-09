@@ -69,6 +69,9 @@ Replayed keystroke streams on the fake platform.
   and wrong-language of every direction, `Pair.Converted` in clean text (0), the authored sets (no FP), the regression set
   (36, 0 failures) and the golden suite on the real packs (1 of 106 differs, `pair/ds-with-ukrainian-vi`, as before) are
   unchanged. Still open (059): recall uk→ru 75.96 %, ru→uk 86.04 %; wrong-language en→uk 1.29.
+- **CI:** [run 48276153043](https://github.com/AlexLikholay/lang-switcher/actions/runs/48276153043) (push) on `d1e6243`:
+  both jobs green (Linux 6.9 min, Windows 3.8 min); on `ubuntu-latest` 2526 tests, on `windows-latest` 2961, none failed
+  or skipped.
 - **Open for later tickets:** 059 (one target fewer), 054 (the numbers above), 073 (on Windows the engine reads `Current`
   when it decides: a token typed after a held switch hotkey must not be decided before the replayed switch has changed
   the focus thread's layout; and the switch's `LayoutChanged`, a buffer reset trigger, comes after the keys typed after
