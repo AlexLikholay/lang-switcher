@@ -81,6 +81,9 @@ Unit tests on temporary directories. No golden pairs.
 - **Tests:** UserData.Tests 136 (+108): `SettingsStoreTests` 67, `HotkeyChordTests` 41.
 - **Checked:** 4 mutations, each failing the tests meant for it, then reverted: no raw value kept (1 failure), unknown
   members dropped (1), the file written in place (2), nothing set aside (11).
+- **CI:** [run 48406492837](https://github.com/AlexLikholay/lang-switcher/actions/runs/48406492837) (push) on `976fc65`:
+  every job green (Linux 174 s, Windows 208 s; packs, perf gate, five quality gates); on `ubuntu-latest` 2751 tests in
+  8 projects, on `windows-latest` 3189 in 11 (UserData.Tests 136 on both), none failed or skipped.
 - **Open for later tickets** (also noted in those tickets): 085 (`TypoCorrectionMode` lives in UserData; the profile
   field `typo` must join the profiles format before the store accepts overrides that use it), 090 (open the store, hand
   the engine its part), 093 (save through the store; `Changed` for live application), 094 (the chord syntax; the
