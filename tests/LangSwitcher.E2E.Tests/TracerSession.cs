@@ -107,8 +107,9 @@ internal sealed class TracerSession : IAsyncDisposable
 
         if (allowlist is null && !SpinWait.SpinUntil(() => session.Host.IsArmed, _timeout))
         {
+            string state = session.Describe();
             session.DisposeAsync().AsTask().GetAwaiter().GetResult();
-            Assert.Fail("The host did not arm the gate for the test window.");
+            Assert.Fail($"The host did not arm the gate for the test window. {state}");
         }
 
         return session;
@@ -151,8 +152,27 @@ internal sealed class TracerSession : IAsyncDisposable
     /// <summary>Switches the test process back to US with a request, as the user's own switch would.</summary>
     internal async Task SwitchBackToUsAsync() => Assert.True(await Layouts.SwitchToAsync(Us.Id, _timeout), "The switch back to US was not confirmed.");
 
+    /// <summary>
+    /// The session's state, content-free (ticket 005): the foreground window and its process, whether the gate is armed and
+    /// the engine runs, the layouts of the test window's threads and the current one, and the latency log's summary
+    /// (closings held, decisions, injections, the watchdog's openings). No typed text.
+    /// </summary>
+    internal string Describe()
+    {
+        nint foreground = TestInterop.GetForegroundWindow();
+        return string.Join(
+            Environment.NewLine,
+            $"Session (content-free): foreground is the test window: {foreground == Window.Handle}, "
+            + $"foreground process: {ForegroundProcessWatcher.ReadForegroundProcessName() ?? "none"}; armed: {Host.IsArmed}, "
+            + $"engine run: {Host.EngineRun.Status}; layouts: window thread {Window.ActiveLayout}, Edit thread {Window.EditLayout}, "
+            + $"current {Layouts.Current}.",
+            Log.Summary(Keyboard.CallbackTimings));
+    }
+
+    /// <summary>Writes the session's state to the test's output (ticket 005), then ends the session.</summary>
     public async ValueTask DisposeAsync()
     {
+        TestContext.Current.TestOutputHelper?.WriteLine(Describe());
         try
         {
             Host.Dispose();
