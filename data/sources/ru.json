@@ -5,6 +5,7 @@
   "alphabet": "абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
   "inWordChars": "-",
   "minVetoFreq": 0,
+  "spellingVariants": { "ё": "е" },
   "sources": [
     {
       "name": "Hunspell ru_RU (Lebedev)",

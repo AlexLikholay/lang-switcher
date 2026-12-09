@@ -5,6 +5,7 @@
   "alphabet": "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ",
   "inWordChars": "'-",
   "minVetoFreq": 0,
+  "spellingVariants": {},
   "sources": [
     {
       "name": "Hunspell en_US (SCOWL)",

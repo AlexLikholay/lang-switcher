@@ -88,7 +88,7 @@ graph LR
 
 ### Parallel lanes
 
-- **Cloud lane:** 002, 003, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086 (from 052).
+- **Cloud lane:** 002, 003 (→ 005), 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086 (from 052).
 - **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104; 087 (from 085, 091).
 
 The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
@@ -101,6 +101,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [002](tickets/002-architecture-tests.md) | Architecture tests | M0 | cloud | S | 001 | Done |
 | [003](tickets/003-ci-pipeline.md) | CI on Linux and Windows | M0 | cloud | S | 001 | Done |
 | [004](tickets/004-abstractions-contract.md) | OS-neutral primitives and ports | M0 | cloud | M | 001, 002 | Done |
+| [005](tickets/005-flaky-ci-tests.md) | Intermittent CI failures: timing budgets and desktop tests | M0 | cloud | M | 003 | Todo |
 | [010](tickets/010-layout-maps.md) | Runtime layout maps + snapshots | M1 | win | M | 004 | Done |
 | [011](tickets/011-keyboard-hook.md) | Low-level keyboard hook | M1 | win | M | 003, 004 | Done |
 | [012](tickets/012-input-gate.md) | Input gate: arming, hold, replay, watchdog | M1 | win | M | 011 | Done |
@@ -137,7 +138,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [055](tickets/055-same-script-word-rule.md) | A word of a same-script language stays as typed | M4 | cloud | M | 052 | Done (targets open: 056) |
 | [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Done (targets open) |
 | [057](tickets/057-layout-after-switched-token.md) | Layout state after converting a switched token | M4 | cloud | S | 052 | Done |
-| [058](tickets/058-spelling-variants.md) | Spelling variants in the packs (`ё→е`, `ґ→г`) | M4 | cloud | S | 052 | Todo |
+| [058](tickets/058-spelling-variants.md) | Spelling variants in the packs (`ё→е`, `ґ→г`) | M4 | cloud | S | 052 | Done |
 | [059](tickets/059-remaining-quality-targets.md) | The remaining quality targets of the gate split | M4 | cloud | M | 056 | Todo |
 | [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Todo |
 | [061](tickets/061-settings-store.md) | Settings store | M5 | cloud | S | 031 | Todo |
@@ -172,7 +173,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-74 tickets: 44 cloud, 30 win (058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+75 tickets: 45 cloud, 30 win (058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 

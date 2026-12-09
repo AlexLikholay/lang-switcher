@@ -36,6 +36,7 @@ public sealed class PackPipelineTests : IDisposable
         Assert.Equal("Cyrillic", manifest.Script);
         Assert.Equal("'ʼ-", manifest.InWordChars);
         Assert.Equal(1, manifest.MinVetoFreq);
+        Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г' }, manifest.SpellingVariants);
     }
 
     [Fact]
@@ -142,7 +143,7 @@ public sealed class PackPipelineTests : IDisposable
         PackStats stats = await PackPipeline.Default.BuildAsync(manifest, "uk.json", cache, output, TestContext.Current.CancellationToken);
 
         // Forms привіт, дякую, п'ять, люблю, Київ; corpus дякую 1000, привіт 300, п'ять 40, щось 7.
-        Assert.Equal(new PackStats(5, 0, 0, 3, 1347, 4, 4, 3, 1340), stats);
+        Assert.Equal(new PackStats(5, 0, 0, 0, 3, 1347, 4, 4, 3, 1340), stats);
     }
 
     [Fact]
@@ -159,6 +160,7 @@ public sealed class PackPipelineTests : IDisposable
             ["alphabet"] = "абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ",
             ["inWordChars"] = "-",
             ["minVetoFreq"] = 0,
+            ["spellingVariants"] = new JsonObject { ["ё"] = "е" },
             ["sources"] = new JsonArray(
                 Fixture.Source("Words", "word-list", "1", "https://example.org/ru/words.txt", Fixture.Sha256(words), "BSD-3-Clause", "Words"),
                 Fixture.Source("Frequency", "frequency-list", "1", "https://example.org/ru/frequency.txt", Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency")),
@@ -168,7 +170,7 @@ public sealed class PackPipelineTests : IDisposable
 
         PackStats stats = await PackPipeline.Default.BuildAsync(SourceManifest.Parse(json.Text(), "ru.json"), "ru.json", cache, output, TestContext.Current.CancellationToken);
 
-        Assert.Equal(new PackStats(4, 1, 1, 3, 100, 3, 3, 2, 45), stats);
+        Assert.Equal(new PackStats(4, 1, 1, 0, 3, 100, 3, 3, 2, 45), stats);
         using PackReader reader = PackReader.Open(output);
         Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
         ILexicon lexicon = LexiconSection.Read(section);
@@ -179,6 +181,36 @@ public sealed class PackPipelineTests : IDisposable
         Assert.False(lexicon.TryGetFrequency("МОСКВА", out _));
         Assert.Equal(0, ClassOf(lexicon, "кое-что"));
         Assert.False(lexicon.TryGetFrequency("соц.-дем.", out _));
+    }
+
+    [Fact]
+    public async Task AUkrainianBuild_AddsTheGSpellingOfEveryGheForm_AndJoinsTheirCounts()
+    {
+        byte[] words = "ґудзик\nҐанок\nґрати\nграти\n"u8.ToArray();
+        byte[] frequency = "ґудзик 5\nгудзик 3\nґанок 2\nграти 50\nґрати 10\n"u8.ToArray();
+        JsonObject json = Fixture.Manifest();
+        json["sources"] = new JsonArray(
+            Fixture.Source("Words", "word-list", "1", Fixture.WordsUrl, Fixture.Sha256(words), "MPL-1.1", "Words"),
+            Fixture.Source("Frequency", "frequency-list", "1", Fixture.FrequencyUrl, Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency"));
+        FakeHttpHandler handler = new FakeHttpHandler().Serve(Fixture.WordsUrl, words).Serve(Fixture.FrequencyUrl, frequency);
+        string output = _directory.Combine("uk", "out", "uk.lspack");
+        SourceCache cache = SourceCache.Online(_directory.Combine("uk", "cache"), new HttpClient(handler));
+
+        PackStats stats = await PackPipeline.Default.BuildAsync(SourceManifest.Parse(json.Text(), "uk.json"), "uk.json", cache, output, TestContext.Current.CancellationToken);
+
+        // гудзик and Ганок are added; грати, the folded spelling of ґрати, was a form already.
+        Assert.Equal(new PackStats(6, 0, 2, 1, 6, 70, 3, 3, 3, 70), stats);
+        using PackReader reader = PackReader.Open(output);
+        Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
+        ILexicon lexicon = LexiconSection.Read(section);
+        // 8 of 70 tokens ≈ 2^26.9 per 2³⁰; 60 of 70 ≈ 2^29.8; 2 of 70 ≈ 2^24.9.
+        Assert.Equal(27, ClassOf(lexicon, "ґудзик"));
+        Assert.Equal(27, ClassOf(lexicon, "гудзик"));
+        Assert.Equal(25, ClassOf(lexicon, "Ґанок"));
+        Assert.Equal(25, ClassOf(lexicon, "Ганок"));
+        Assert.False(lexicon.TryGetFrequency("ганок", out _));
+        Assert.Equal(30, ClassOf(lexicon, "ґрати"));
+        Assert.Equal(30, ClassOf(lexicon, "грати"));
     }
 
     private static byte ClassOf(ILexicon lexicon, string word)

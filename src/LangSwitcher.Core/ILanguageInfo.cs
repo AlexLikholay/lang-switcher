@@ -17,4 +17,11 @@ public interface ILanguageInfo
 
     /// <summary>The lowest frequency class at which an as-typed word of this language vetoes conversion (ADR-0005).</summary>
     byte MinVetoFreq { get; }
+
+    /// <summary>
+    /// The spelling variants (CONTEXT; ADR-0035, ticket 058): each variant letter, in lower and upper case, to the base
+    /// letter of the same case it folds into (ru <c>ё</c> → <c>е</c> and <c>Ё</c> → <c>Е</c>; uk <c>ґ</c> → <c>г</c>).
+    /// Empty for a language without any, and for a pack built before ticket 058.
+    /// </summary>
+    IReadOnlyDictionary<char, char> SpellingVariants { get; }
 }

@@ -11,3 +11,5 @@ lists each case that ends otherwise than it expects in its report.
   URLs, e-mails and paths the token filter blocks, abbreviations in ALL CAPS, names, words typed after the user's own
   switch in mixed-language chat, and words shared by Russian and Ukrainian. Each expectation follows from the rules of
   ARCHITECTURE §5.4 and the word's presence in its language's dictionary, not from a run.
+- `spelling-variants.tsv` (ticket 058): words written without their variant letter, which the packs have since the
+  spelling variants (`uelpbr` on US → `гудзик`, whose dictionary form is `ґудзик`).

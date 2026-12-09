@@ -16,17 +16,17 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,754,542 | 123,679 | 1,256,100 | 1,497,334 | 3.3 ms | 2.76 MB | 11.7 KB |
-| ru | 0.1.0 | 7,682,186 | 1,437,349 | 5,007,040 | 2,673,762 | 8.8 ms | 7.68 MB | 6.1 KB |
-| uk | 0.1.0 | 12,047,358 | 3,525,088 | 7,451,108 | 4,594,950 | 15.3 ms | 12.05 MB | 5.9 KB |
+| en | 0.1.0 | 2,754,566 | 123,679 | 1,256,100 | 1,497,334 | 4.3 ms | 2.76 MB | 11.2 KB |
+| ru | 0.1.0 | 7,682,234 | 1,437,349 | 5,007,040 | 2,673,762 | 11.8 ms | 7.68 MB | 9.5 KB |
+| uk | 0.1.0 | 12,054,290 | 3,530,521 | 7,453,966 | 4,598,978 | 18.9 ms | 12.05 MB | 6.3 KB |
 
 ## SHA-256 of the pack files
 
 | Language | SHA-256 |
 |---|---|
-| en | `c121901d04d0acc1bce8a3dc5fe65cd05d51b0ef2057c8862872e3a2add9e04d` |
-| ru | `5df9f0323d3d5b5f9dc661acedbd365bef935d2b8b3707d5f16a563cd59528f9` |
-| uk | `889d6c288eddff10fde407d09d1c27d6ffb25e47502e97695eaf30974db208e3` |
+| en | `e35f28159ea5c8253ce5909f2a4ffa71aa80db71e7eb1a575fd6732cf3bbfce4` |
+| ru | `433bcc5ecff09f131c1b542e9d8a567f203480249b928e1be5f4c2cb603a3d76` |
+| uk | `7b09a5fd80135850a3fa22e9f97694eecdbf27212f24d4b9d5c62a28d6517a42` |
 
 ## Section budget
 
@@ -49,6 +49,10 @@ Each found through the provider, as the engine looks words up.
 | uk | люблю | 18 |
 | uk | п'ять | 18 |
 | uk | пʼять | 18 |
+| uk | гудзик | 9 |
+| uk | ґудзик | 9 |
+| uk | ганок | 10 |
+| uk | ґанок | 10 |
 
 ## Licences
 

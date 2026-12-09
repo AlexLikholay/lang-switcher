@@ -19,6 +19,7 @@ public sealed class SourceManifestTests
         Assert.Equal("Cyrillic", manifest.Script);
         Assert.Equal("'ʼ-", manifest.InWordChars);
         Assert.Equal(1, manifest.MinVetoFreq);
+        Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г' }, manifest.SpellingVariants);
         Assert.Equal(["Fixture words", "Fixture more words", "Fixture frequency"], manifest.Sources.Select(s => s.Name));
         SourceEntry words = manifest.Sources[0];
         Assert.Equal("word-list", words.Adapter);
@@ -236,12 +237,47 @@ public sealed class SourceManifestTests
     [InlineData("alphabet")]
     [InlineData("inWordChars")]
     [InlineData("minVetoFreq")]
+    [InlineData("spellingVariants")]
     public void AMissingPackField_Fails(string field)
     {
         JsonObject json = Fixture.Manifest();
         json.Remove(field);
 
         Assert.Contains($"'{field}'", Assert.Single(ProblemsOf(json)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void EmptySpellingVariants_AreRead()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["spellingVariants"] = new JsonObject();
+
+        Assert.Empty(SourceManifest.Parse(json.Text(), "uk.json").SpellingVariants);
+    }
+
+    [Theory]
+    [InlineData("ё", "е", "'ё' is not a lower-case letter of the alphabet")]
+    [InlineData("ґ", "e", "'e' is not a lower-case letter of the alphabet")]
+    [InlineData("Ґ", "Г", "'Ґ' is not a lower-case letter of the alphabet")]
+    [InlineData("-", "г", "'-' is not a lower-case letter of the alphabet")]
+    [InlineData("ґґ", "г", "'ґґ' is not one letter")]
+    [InlineData("ґ", "", "'' is not one letter")]
+    [InlineData("г", "г", "'г' is its own variant")]
+    public void ASpellingVariantThatIsNoLetterOfTheAlphabet_FailsTheSourceCheck(string variant, string letter, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["spellingVariants"] = new JsonObject { [variant] = letter };
+
+        Assert.Equal($"uk.json: 'spellingVariants': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void ABaseLetterThatIsAlsoAVariant_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["spellingVariants"] = new JsonObject { ["ґ"] = "г", ["г"] = "х" };
+
+        Assert.Equal("uk.json: 'spellingVariants': 'г' is both a variant and a base letter.", Assert.Single(ProblemsOf(json)));
     }
 
     [Fact]

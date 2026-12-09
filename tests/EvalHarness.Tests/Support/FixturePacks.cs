@@ -23,7 +23,7 @@ internal static class FixturePacks
             "ru" => ("Cyrillic", "абвгдеёжзийклмнопрстуфхцчшщъыьэюя", "-"),
             _ => ("Cyrillic", "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "'ʼ-"),
         };
-        var manifest = new PackManifest(language, script, alphabet + alphabet.ToUpperInvariant(), inWord, 1, [new PackSource("Fixture", "1", "Apache-2.0", "Lang Switcher tests")], ["Apache-2.0"]);
+        var manifest = new PackManifest(language, script, alphabet + alphabet.ToUpperInvariant(), inWord, 1, new Dictionary<char, char>(), [new PackSource("Fixture", "1", "Apache-2.0", "Lang Switcher tests")], ["Apache-2.0"]);
         var sections = new Dictionary<PackSectionType, ReadOnlyMemory<byte>>
         {
             [PackSectionType.Lexicon] = LexiconBuilder.Build(words.Select(word => (word.Word, word.Class)).OrderBy(word => word.Word, StringComparer.Ordinal)),

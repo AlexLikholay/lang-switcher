@@ -24,6 +24,13 @@ internal static class PackManifestJson
             writer.WriteString("alphabet", manifest.Alphabet);
             writer.WriteString("inWordChars", manifest.InWordChars);
             writer.WriteNumber("minVetoFreq", manifest.MinVetoFreq);
+            writer.WriteStartObject("spellingVariants");
+            foreach ((char variant, char letter) in manifest.SpellingVariants.OrderBy(pair => pair.Key))
+            {
+                writer.WriteString(variant.ToString(), letter.ToString());
+            }
+
+            writer.WriteEndObject();
             writer.WriteStartArray("sources");
             foreach (PackSource source in manifest.Sources)
             {
@@ -71,12 +78,14 @@ internal static class PackManifestJson
                 throw new PackFormatException(PackRejection.ManifestInvalid);
             }
 
+            string alphabet = Characters(root, "alphabet", allowEmpty: false);
             PackManifest manifest = new(
                 Language: String(root, "language"),
                 Script: String(root, "script", allowEmpty: false),
-                Alphabet: Characters(root, "alphabet", allowEmpty: false),
+                Alphabet: alphabet,
                 InWordChars: Characters(root, "inWordChars", allowEmpty: true),
                 MinVetoFreq: Byte(root, "minVetoFreq"),
+                SpellingVariants: SpellingVariants(root, alphabet),
                 Sources: [.. Array(root, "sources").Select(Source)],
                 Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))]);
             return manifest.Language == language ? manifest : throw new PackFormatException(PackRejection.LanguageMismatch);
@@ -107,6 +116,41 @@ internal static class PackManifestJson
         string text = String(element, name, allowEmpty);
         return text.Any(char.IsSurrogate) ? throw new PackFormatException(PackRejection.ManifestInvalid) : text;
     }
+
+    /// <summary>
+    /// The <c>spellingVariants</c> object, none where a pack built before ticket 058 lacks it: each name and value one
+    /// lower-case letter of the alphabet, a variant once, never its own base and never a base letter.
+    /// </summary>
+    private static Dictionary<char, char> SpellingVariants(JsonElement root, string alphabet)
+    {
+        Dictionary<char, char> variants = [];
+        if (!root.TryGetProperty("spellingVariants", out JsonElement value))
+        {
+            return variants;
+        }
+
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            throw new PackFormatException(PackRejection.ManifestInvalid);
+        }
+
+        foreach (JsonProperty pair in value.EnumerateObject())
+        {
+            char variant = LowerCaseLetter(pair.Name, alphabet);
+            char letter = LowerCaseLetter(StringValue(pair.Value, allowEmpty: false), alphabet);
+            if (variant == letter || !variants.TryAdd(variant, letter))
+            {
+                throw new PackFormatException(PackRejection.ManifestInvalid);
+            }
+        }
+
+        return variants.Values.Any(variants.ContainsKey) ? throw new PackFormatException(PackRejection.ManifestInvalid) : variants;
+    }
+
+    private static char LowerCaseLetter(string text, string alphabet) =>
+        text.Length == 1 && alphabet.Contains(text[0], StringComparison.Ordinal) && char.ToLowerInvariant(text[0]) == text[0] && char.IsLetter(text[0])
+            ? text[0]
+            : throw new PackFormatException(PackRejection.ManifestInvalid);
 
     private static byte Byte(JsonElement element, string name)
     {

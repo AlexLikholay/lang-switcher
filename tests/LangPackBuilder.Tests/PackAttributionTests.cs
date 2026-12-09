@@ -14,6 +14,7 @@ public sealed class PackAttributionTests
         "абв",
         "'",
         0,
+        new Dictionary<char, char>(),
         [
             new PackSource("Hunspell uk_UA", "6.7.5", "MPL-1.1", "Ukrainian Hunspell dictionary, MPL 1.1."),
             new PackSource("OpenSubtitles 2018 frequency list (uk)", "2018", "CC-BY-SA-4.0", "FrequencyWords by Hermit Dave, CC BY-SA 4.0."),

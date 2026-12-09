@@ -42,6 +42,11 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
 - **From 057 (2026-12-09):** the fake platform holds a user's switch during a hold in its place (it took effect at once);
   thresholds unchanged, `eval calibrate` repeats at the second recording. On the gate split FP uk 0.41 → 0.25 per 10k
   (6 FP), every set: the stricter sets' uk target is met; every other metric is unchanged.
+- **From 058 (2026-12-09):** the packs carry spelling variants (new SHA-256s of all three, `docs/packs/README.md`;
+  the ru and en lexicon and character-model sections are unchanged). Recalibrated: the same thresholds, only the
+  provenance's pack hashes changed. The gate split is within a few tokens of 057's (FP uk 0.2465, recall uk→ru
+  75.97 %, ru→uk 86.06 %, wrong-language en→uk 1.29). The regression set gained `spelling-variants.tsv` (37 cases, 0
+  failures); its case decides with `thresholds=lowest`.
 
 - **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
   manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`

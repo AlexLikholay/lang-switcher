@@ -23,6 +23,7 @@ public sealed class PackLexiconProviderTests : IDisposable
         Assert.Contains('Ґ', facts.Alphabet);
         Assert.DoesNotContain('ы', facts.Alphabet);
         Assert.Equal(new HashSet<char> { '\'', 'ʼ', '-' }, facts.InWordChars);
+        Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г', ['Ґ'] = 'Г' }, facts.SpellingVariants);
 
         FakeSectionReaders.SectionLexicon lexicon = Assert.IsType<FakeSectionReaders.SectionLexicon>(provider.LexiconFor("uk"));
         Assert.Equal(SamplePacks.Sections()[PackSectionType.Lexicon].ToArray(), lexicon.Section.ToArray());
@@ -31,6 +32,14 @@ public sealed class PackLexiconProviderTests : IDisposable
 
         Assert.Empty(provider.LoadFailures);
         Assert.Empty(_diagnostics.Counted);
+    }
+
+    [Fact]
+    public void APackBuiltWithoutSpellingVariants_GivesNone()
+    {
+        using PackLexiconProvider provider = Load(("uk", SamplePacks.WriteRaw(SamplePacks.ManifestJson())));
+
+        Assert.Empty(Assert.IsAssignableFrom<ILanguageInfo>(provider.LanguageInfoFor("uk")).SpellingVariants);
     }
 
     [Fact]

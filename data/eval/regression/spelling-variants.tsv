@@ -1,0 +1,6 @@
+# Spelling variants of the packs (ticket 058, ADR-0035): a word written without its variant letter is a word, so its
+# conversion has an eligible candidate. Format: tests/golden/README.md. Every case types with US, Russian and Ukrainian installed.
+# The cases decide with the lowest thresholds: they test the packs' data, not the calibrated thresholds (`гудзик` is in
+# class 9, below what the calibrated sets act on: NoAction(InsufficientEvidence) there; ticket 058).
+id	typed	layout	setup	action	expected	expected_layout	reason
+spelling-variants/uelpbr	uelpbr	00000409	installed=00000409,00000419,00000422;thresholds=lowest	space	гудзик␣	00000422	Applied

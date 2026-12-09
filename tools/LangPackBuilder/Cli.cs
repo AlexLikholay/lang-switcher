@@ -138,7 +138,8 @@ public static class Cli
             |---|---|
             | Word forms | {stats.Forms:N0} |
             | Dropped by the merge normalisation | {stats.DroppedForms:N0} |
-            | Added as the е spelling of a ё form | {stats.AddedSpellings:N0} |
+            | Added as the folded spelling of a spelling variant | {stats.AddedSpellings:N0} |
+            | Folded spellings that were forms already | {stats.FoldedSpellingsAlreadyForms:N0} |
             | Forms with a corpus count | {stats.FormsWithCount:N0} ({Percent(stats.FormsWithCount, stats.Forms)}) |
             | Corpus tokens / distinct entries | {stats.FrequencyTokens:N0} / {stats.FrequencyKeys:N0} |
             | Top {stats.TopEntries:N0} entries in the lexicon | {stats.TopCovered:N0} ({Percent(stats.TopCovered, stats.TopEntries)}) |

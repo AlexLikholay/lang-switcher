@@ -6,16 +6,18 @@ namespace LangPackBuilder;
 /// <summary>
 /// The build pipeline (ARCHITECTURE §7.3, ticket 043): a source manifest that passed the licence policy → every source
 /// fetched and verified → expand (word-form adapters) → merge (the merge normalisation of ticket 045: apostrophes
-/// canonicalised, forms outside the alphabet dropped, <c>е</c> spellings of <c>ё</c> forms added; repeats dropped) → frequency join
-/// → lexicon (041) and character-model (042) sections → the pack (040) with the licence ledger in its manifest. Every
+/// canonicalised, forms outside the alphabet dropped, folded spellings of the spelling variants added (ticket 058);
+/// repeats dropped) → frequency join → lexicon (041) and character-model (042) sections → the pack (040) with the licence ledger in its manifest. Every
 /// stage is deterministic, so the same inputs give the same bytes on the same runtime and OS.
 /// </summary>
 public sealed class PackPipeline
 {
     private readonly SourceAdapters _adapters;
-    private readonly IFrequencyJoin _join;
+    private readonly Func<SourceManifest, IFrequencyJoin> _join;
 
-    public PackPipeline(SourceAdapters adapters, IFrequencyJoin join)
+    /// <param name="adapters">The source adapters.</param>
+    /// <param name="join">The frequency join of a pack, made from its source manifest (its spelling variants).</param>
+    public PackPipeline(SourceAdapters adapters, Func<SourceManifest, IFrequencyJoin> join)
     {
         ArgumentNullException.ThrowIfNull(adapters);
         ArgumentNullException.ThrowIfNull(join);
@@ -24,7 +26,7 @@ public sealed class PackPipeline
     }
 
     /// <summary>The builder's adapters with the frequency join of ticket 045.</summary>
-    public static PackPipeline Default { get; } = new(SourceAdapters.Default, new RelativeFrequencyJoin());
+    public static PackPipeline Default { get; } = new(SourceAdapters.Default, manifest => new RelativeFrequencyJoin(manifest.SpellingVariants));
 
     /// <summary>
     /// Builds the pack and writes it to <paramref name="outputPath"/>, replacing it only once the pack is whole; returns
@@ -53,7 +55,7 @@ public sealed class PackPipeline
             paths.Add(await cache.FetchAsync(source, cancellationToken).ConfigureAwait(false));
         }
 
-        LexiconNormalization normalization = new(manifest.Alphabet, manifest.InWordChars);
+        LexiconNormalization normalization = new(manifest.Alphabet, manifest.InWordChars, manifest.SpellingVariants);
         HashSet<string> forms = new(StringComparer.Ordinal);
         HashSet<string> dropped = new(StringComparer.Ordinal);
         Dictionary<string, long> counts = new(StringComparer.Ordinal);
@@ -85,15 +87,14 @@ public sealed class PackPipeline
             }
         }
 
-        long added = 0;
-        foreach (string form in forms.Select(normalization.YoFreeSpelling).OfType<string>().ToList())
-        {
-            added += forms.Add(form) ? 1 : 0;
-        }
+        HashSet<string> folded = new(forms.Select(normalization.FoldedSpelling).OfType<string>(), StringComparer.Ordinal);
+        long alreadyForms = folded.Count(forms.Contains);
+        forms.UnionWith(folded);
 
         string[] sorted = [.. forms];
         Array.Sort(sorted, StringComparer.Ordinal);
-        IReadOnlyList<PackWord> words = _join.Join(sorted, counts);
+        IFrequencyJoin join = _join(manifest);
+        IReadOnlyList<PackWord> words = join.Join(sorted, counts);
         Dictionary<PackSectionType, ReadOnlyMemory<byte>> sections = new()
         {
             [PackSectionType.Lexicon] = Stage("the lexicon cannot be built", () => LexiconBuilder.Build(words.Select(w => (w.Form, w.FrequencyClass)))),
@@ -101,17 +102,18 @@ public sealed class PackPipeline
         };
 
         Write(outputPath, manifest, LedgerOf(manifest), sections);
-        return StatsOf(words, dropped.Count, added, counts);
+        return StatsOf(join, words, dropped.Count, folded.Count - alreadyForms, alreadyForms, counts);
     }
 
     /// <summary>The stats report (ticket 045): the lexicon's forms and its coverage of the frequency sources.</summary>
-    private PackStats StatsOf(IReadOnlyList<PackWord> words, long dropped, long added, IReadOnlyDictionary<string, long> counts)
+    private static PackStats StatsOf(
+        IFrequencyJoin join, IReadOnlyList<PackWord> words, long dropped, long added, long alreadyForms, IReadOnlyDictionary<string, long> counts)
     {
-        HashSet<string> lexiconKeys = new(words.Select(w => _join.KeyOf(w.Form)), StringComparer.Ordinal);
+        HashSet<string> lexiconKeys = new(words.Select(w => join.KeyOf(w.Form)), StringComparer.Ordinal);
         Dictionary<string, long> keyCounts = new(StringComparer.Ordinal);
         foreach ((string form, long count) in counts)
         {
-            string key = _join.KeyOf(form);
+            string key = join.KeyOf(form);
             keyCounts[key] = checked(keyCounts.GetValueOrDefault(key) + count);
         }
 
@@ -124,6 +126,7 @@ public sealed class PackPipeline
             Forms: words.Count,
             DroppedForms: dropped,
             AddedSpellings: added,
+            FoldedSpellingsAlreadyForms: alreadyForms,
             FormsWithCount: words.Count(w => w.FrequencyClass > 0),
             FrequencyTokens: keyCounts.Values.Sum(),
             FrequencyKeys: keyCounts.Count,
@@ -139,6 +142,7 @@ public sealed class PackPipeline
         manifest.Alphabet,
         manifest.InWordChars,
         manifest.MinVetoFreq,
+        manifest.SpellingVariants,
         [.. manifest.Sources.Select(s => new PackSource(s.Name, s.Version, s.License, s.Attribution))],
         [.. manifest.Sources.Select(s => s.License).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
 

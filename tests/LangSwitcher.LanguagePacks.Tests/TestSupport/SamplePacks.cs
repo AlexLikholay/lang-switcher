@@ -14,6 +14,7 @@ internal static class SamplePacks
         Alphabet: "абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ",
         InWordChars: "'ʼ-",
         MinVetoFreq: 3,
+        SpellingVariants: new Dictionary<char, char> { ['ґ'] = 'г' },
         Sources: [new PackSource("Hunspell uk_UA", "6.5.3", "MPL-1.1", "dict_uk authors"), new PackSource("Frequencies", "2018", "CC-BY-SA-4.0", "OpenSubtitles")],
         Licenses: ["MPL-1.1", "CC-BY-SA-4.0"]);
 
@@ -39,7 +40,10 @@ internal static class SamplePacks
 
     public static byte[] Write() => Write(Manifest(), Sections());
 
-    /// <summary>The manifest of <see cref="Manifest"/> as a JSON object, for tests that remove or change a field.</summary>
+    /// <summary>
+    /// The manifest of <see cref="Manifest"/> as a JSON object, for tests that remove or change a field; it has no
+    /// <c>spellingVariants</c>, as a pack built before ticket 058.
+    /// </summary>
     public static JsonObject ManifestJson() => new()
     {
         ["language"] = "uk",
@@ -58,10 +62,13 @@ internal static class SamplePacks
     };
 
     /// <summary>A pack whose manifest section holds the given JSON as it is, with the sample lexicon and character model.</summary>
-    public static byte[] WriteRaw(JsonObject manifest, string language = "uk")
+    public static byte[] WriteRaw(JsonObject manifest, string language = "uk") => WriteRaw(manifest.ToJsonString(), language);
+
+    /// <summary>A pack whose manifest section holds the given text as it is (JSON a <see cref="JsonObject"/> cannot hold, such as a repeated name).</summary>
+    public static byte[] WriteRaw(string manifest, string language = "uk")
     {
         Dictionary<PackSectionType, ReadOnlyMemory<byte>> sections = Sections();
-        sections[PackSectionType.Manifest] = Encoding.UTF8.GetBytes(manifest.ToJsonString());
+        sections[PackSectionType.Manifest] = Encoding.UTF8.GetBytes(manifest);
         using MemoryStream stream = new();
         PackWriter.WriteRaw(stream, PackVersion, language, sections);
         return stream.ToArray();

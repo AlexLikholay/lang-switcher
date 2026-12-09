@@ -24,6 +24,7 @@ public sealed partial class SourceManifest
         string alphabet,
         string inWordChars,
         byte minVetoFreq,
+        IReadOnlyDictionary<char, char> spellingVariants,
         IReadOnlyList<SourceEntry> sources)
     {
         Language = language;
@@ -32,6 +33,7 @@ public sealed partial class SourceManifest
         Alphabet = alphabet;
         InWordChars = inWordChars;
         MinVetoFreq = minVetoFreq;
+        SpellingVariants = spellingVariants;
         Sources = sources;
     }
 
@@ -52,6 +54,12 @@ public sealed partial class SourceManifest
 
     /// <summary>The manifest's <c>minVetoFreq</c>.</summary>
     public byte MinVetoFreq { get; }
+
+    /// <summary>
+    /// The manifest's <c>spellingVariants</c> (CONTEXT: spelling variant; ticket 058): each variant letter to the base
+    /// letter it folds into, both lower-case letters of the alphabet; capital letters follow their lower case. May be empty.
+    /// </summary>
+    public IReadOnlyDictionary<char, char> SpellingVariants { get; }
 
     /// <summary>The sources, in the order the file lists them: the order of the licence ledger.</summary>
     public IReadOnlyList<SourceEntry> Sources { get; }
@@ -99,6 +107,17 @@ public sealed partial class SourceManifest
             problems.Add($"{origin}: 'minVetoFreq' is missing or not an integer from 0 to 255.");
         }
 
+        Dictionary<char, char> variants = [];
+        if (file.SpellingVariants is null)
+        {
+            problems.Add($"{origin}: 'spellingVariants' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            // Without an alphabet, which is a problem of its own, no letter could be checked.
+            problems.AddRange(ProblemsOf(file.SpellingVariants, file.Alphabet, variants).Select(problem => $"{origin}: 'spellingVariants': {problem}."));
+        }
+
         List<SourceEntry> sources = [];
         if (file.Sources is null or { Count: 0 })
         {
@@ -138,7 +157,35 @@ public sealed partial class SourceManifest
         }
 
         return new SourceManifest(
-            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, sources);
+            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, sources);
+    }
+
+    /// <summary>The problems of the spelling variants; the pairs that have none go into <paramref name="variants"/>.</summary>
+    private static IEnumerable<string> ProblemsOf(Dictionary<string, string?> pairs, string alphabet, Dictionary<char, char> variants)
+    {
+        foreach ((string variant, string? letter) in pairs)
+        {
+            string? problem = ProblemOf(variant, alphabet) ?? ProblemOf(letter, alphabet) ?? (variant == letter ? $"'{variant}' is its own variant" : null);
+            if (problem is null)
+            {
+                variants.Add(variant[0], letter![0]);
+            }
+            else
+            {
+                yield return problem;
+            }
+        }
+
+        foreach (char letter in variants.Values.Where(variants.ContainsKey).Distinct().Order())
+        {
+            yield return $"'{letter}' is both a variant and a base letter";
+        }
+
+        static string? ProblemOf(string? letter, string alphabet) =>
+            letter?.Length != 1 ? $"'{letter}' is not one letter"
+            : !char.IsLetter(letter[0]) || char.ToLowerInvariant(letter[0]) != letter[0] || !alphabet.Contains(letter[0], StringComparison.Ordinal)
+                ? $"'{letter}' is not a lower-case letter of the alphabet"
+                : null;
     }
 
     private static IEnumerable<string> ProblemsOf(SourceJson source)
@@ -218,6 +265,8 @@ public sealed partial class SourceManifest
         public string? InWordChars { get; set; }
 
         public int? MinVetoFreq { get; set; }
+
+        public Dictionary<string, string?>? SpellingVariants { get; set; }
 
         public List<SourceJson?>? Sources { get; set; }
     }
