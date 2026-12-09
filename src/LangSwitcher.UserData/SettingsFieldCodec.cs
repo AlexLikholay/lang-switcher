@@ -160,7 +160,7 @@ internal sealed record SettingsFieldCodec(
             }
 
             string language = value.GetValue<string>();
-            if (language.Length is < 2 or > 3 || !language.All(char.IsAsciiLetterLower) || languages.AsSpan(0, i).Contains(language))
+            if (!LanguageSubtags.IsPrimarySubtag(language) || languages.AsSpan(0, i).Contains(language))
             {
                 return null;
             }

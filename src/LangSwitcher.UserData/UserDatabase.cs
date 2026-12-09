@@ -144,9 +144,7 @@ internal static class UserDatabase
 
         for (int i = 0; i < form.Length; i += KeySequenceForms.CharsPerKey)
         {
-            bool validCode = (form[i] >> 8) is 0 or 0xE0;
-            bool validModifiers = ((ModifierState)form[i + 1] & ~StoredModifiers) == 0;
-            if (!validCode || !validModifiers)
+            if (!IsStorableKey(form[i], form[i + 1]))
             {
                 throw new UnreadableDatabaseException(UserStoreDiagnostic.DatabaseCorrupt);
             }
@@ -154,6 +152,13 @@ internal static class UserDatabase
 
         return new string(form);
     }
+
+    /// <summary>
+    /// Whether a key of a key-sequence form can be stored: a scan code with 0 or the extended prefix <c>0xE0</c> in its high
+    /// byte, and modifiers other than Shift and Caps Lock.
+    /// </summary>
+    internal static bool IsStorableKey(char code, char modifiers) =>
+        (code >> 8) is 0 or 0xE0 && ((ModifierState)modifiers & ~StoredModifiers) == 0;
 
     /// <summary>The schema version of a database: 0 when it has no table yet.</summary>
     private static int VersionOf(SqliteConnection connection)

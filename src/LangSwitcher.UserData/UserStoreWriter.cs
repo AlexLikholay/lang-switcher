@@ -46,6 +46,17 @@ internal sealed class UserStoreWriter : IDisposable
         }
     }
 
+    /// <summary>
+    /// Queues the deletion of the database's files (<see cref="SqliteUserStore.DeleteFiles"/>): after the records queued
+    /// before it are written, the connection is closed and the files deleted; the next record creates a new database.
+    /// </summary>
+    /// <returns>The deletion, to wait for; <see langword="null"/> once the writer has stopped (its database is closed).</returns>
+    internal Deletion? EnqueueDeletion()
+    {
+        var deletion = new Deletion(Path.GetDirectoryName(_path)!);
+        return TryAdd(deletion) ? deletion : null;
+    }
+
     /// <summary>Writes what is queued, then stops the thread and closes the database.</summary>
     public void Dispose()
     {
@@ -73,12 +84,12 @@ internal sealed class UserStoreWriter : IDisposable
             foreach (object first in _queue.GetConsumingEnumerable())
             {
                 List<object> batch = [first];
-                while (batch[^1] is not ManualResetEventSlim && _queue.TryTake(out object? next))
+                while (!IsControl(batch[^1]) && _queue.TryTake(out object? next))
                 {
                     batch.Add(next);
                 }
 
-                List<object> records = [.. batch.Where(item => item is not ManualResetEventSlim)];
+                List<object> records = [.. batch.Where(item => !IsControl(item))];
                 if (records.Count > 0)
                 {
                     _beforeEachWrite?.Invoke();
@@ -89,6 +100,12 @@ internal sealed class UserStoreWriter : IDisposable
                 {
                     flushed.Set();
                 }
+                else if (batch[^1] is Deletion deletion)
+                {
+                    _connection?.Dispose();
+                    _connection = null;
+                    deletion.Complete(SqliteUserStore.DeleteFiles(deletion.Directory));
+                }
             }
         }
         finally
@@ -96,6 +113,9 @@ internal sealed class UserStoreWriter : IDisposable
             _connection?.Dispose();
         }
     }
+
+    /// <summary>Whether a queued item asks something of the writer (a flush, a deletion) rather than being a record.</summary>
+    private static bool IsControl(object item) => item is ManualResetEventSlim or Deletion;
 
     /// <summary>Writes records in one transaction; if that fails, one by one, so that one bad record loses no other.</summary>
     private void Write(List<object> records)
@@ -118,7 +138,7 @@ internal sealed class UserStoreWriter : IDisposable
     {
         try
         {
-            _connection ??= UserDatabase.Connect(_path, SqliteOpenMode.ReadWrite);
+            _connection ??= Connect();
             using SqliteTransaction transaction = _connection.BeginTransaction();
             foreach (object record in records)
             {
@@ -138,13 +158,51 @@ internal sealed class UserStoreWriter : IDisposable
             transaction.Commit();
             return true;
         }
-        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
+        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException or UnreadableDatabaseException)
         {
             // Content-free (ADR-0011): the message may name the database; only the count is kept. A connection that
             // failed is opened again for the next write.
             _connection?.Dispose();
             _connection = null;
             return false;
+        }
+    }
+
+    /// <summary>Opens the database; one that is gone (deleted by "delete all my data") is created anew, at the current schema.</summary>
+    private SqliteConnection Connect()
+    {
+        if (!File.Exists(_path))
+        {
+            _ = UserDatabase.Load(_path);
+        }
+
+        return UserDatabase.Connect(_path, SqliteOpenMode.ReadWrite);
+    }
+
+    /// <summary>A queued deletion of the database's files, and its outcome.</summary>
+    /// <param name="directory">The data directory.</param>
+    internal sealed class Deletion(string directory)
+    {
+        private readonly ManualResetEventSlim _done = new();
+        private int _left;
+
+        /// <summary>The data directory.</summary>
+        internal string Directory { get; } = directory;
+
+        /// <summary>Records the outcome (the writer thread).</summary>
+        internal void Complete(int left)
+        {
+            _left = left;
+            _done.Set();
+        }
+
+        /// <summary>Waits until the files are deleted.</summary>
+        /// <returns>The number that could not be deleted.</returns>
+        internal int Wait()
+        {
+            _done.Wait();
+            _done.Dispose();
+            return _left;
         }
     }
 }
