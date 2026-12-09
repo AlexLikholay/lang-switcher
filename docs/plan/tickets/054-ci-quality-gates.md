@@ -132,6 +132,10 @@ The CI runs themselves (green, and two red demonstrations).
     1.2 %; every other job green.
 - **Gate split** at the committed thresholds (the green run, as ticket 059's): FP en 0.14, ru 0.04, uk 0.33 per 10k;
   wrong-language ≤ 0.62 per 10k (en→uk); recall ≥ 96.27 % (uk→ru); regression set 0 failures of 37; authored sets no FP.
+- **CI:** [run 48379781126](https://github.com/AlexLikholay/lang-switcher/actions/runs/48379781126) (push) on `63dda4e`:
+  every job green (tests: Linux 2.6 min, Windows 2.0 min; `Language packs` 1.7 min; quality gates 2.4–4.4 min; `Perf gate`
+  3.7 min, A/A within −3.2 … 0.0 %); on `ubuntu-latest` 2612 tests in 8 projects, on `windows-latest` 3050 in 11, none
+  failed or skipped.
 - **Open for later tickets:** 084 (the typo gates in this job; note there); H8 (make `Language packs`, `Quality gate
   (normal.verified)`, `Perf gate` and both test jobs required); 101 runs these gates in the release workflow.
 - **Open questions:** none.
