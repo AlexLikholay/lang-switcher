@@ -34,6 +34,12 @@ breach.
   Combined recall and hint rates are reported only. A gate failing on `master` after calibration is reported, never
   loosened (CLAUDE.md).
 - `thresholds.json` committed with its provenance; `calibration.md` gains the typo sections.
+- **From 054 (2026-12-09):** the gates run in `.github/workflows/ci.yml`, job `quality-gate` (a matrix over the threshold
+  sets, on the `language-packs` artifact; `Quality gate (normal.verified)` gates): `eval run --set <set> --split gate`
+  writes `report.json`, and `eval gate --report <corpora> --authored <authored>` (`tools/EvalHarness/QualityGate.cs`)
+  checks it on the counts and fails with exit 3; a rate with nothing counted fails. Add the typo gates there (new checks
+  in `QualityGate`, or `gate` options for the typo report), and the typo sets to the matrix if they are run apart. Each
+  `eval run` of the gate split takes about 2.5 min on the runner.
 
 **Out:** raising the recall target (a later decision on data).
 

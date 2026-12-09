@@ -126,6 +126,49 @@ public sealed class PerfComparatorTests
     }
 
     [Fact]
+    public void PairsMeasuredInTurn_CompareByTheMedianOfTheirRatios_SoThatTheMachinesDriftCancels()
+    {
+        // ADR-0039: each pair is the reference and the head measured one after the other on one machine. Here the machine is
+        // faster for the first two pairs: each head is 5 % slower than its reference, but the medians alone differ by 31 %.
+        PerfResult[] references = [Scaled(_baseline, 0.8), Scaled(_baseline, 0.8), Scaled(_baseline, 1.0)];
+        PerfResult[] heads = [Scaled(_baseline, 0.84), Scaled(_baseline, 1.05), Scaled(_baseline, 1.05)];
+
+        PerfComparison comparison = PerfComparator.Compare(references, heads);
+
+        Assert.True(comparison.Passed);
+        Assert.Equal(3, comparison.Pairs);
+        PerfRow row = Assert.Single(comparison.Rows, row => row.Metric == "decision.p99");
+        Assert.Equal((32.0, 42.0, 0.05), (row.Baseline, row.Current, Math.Round(row.Change, 9)));
+    }
+
+    [Fact]
+    public void ASlowdownInEveryPair_FailsWhateverTheDrift()
+    {
+        PerfResult[] references = [Scaled(_baseline, 0.8), Scaled(_baseline, 1.0), Scaled(_baseline, 1.2)];
+        PerfResult[] heads = [Scaled(_baseline, 0.8 * 1.3), Scaled(_baseline, 1.0 * 1.3), Scaled(_baseline, 1.2 * 1.1)];
+
+        PerfComparison comparison = PerfComparator.Compare(references, heads);
+
+        Assert.False(comparison.Passed);
+        Assert.All(comparison.Rows, row => Assert.Equal((PerfVerdict.Regression, 0.30), (row.Verdict, Math.Round(row.Change, 9))));
+    }
+
+    [Fact]
+    public void PairsOfUnequalCount_OrNone_OrOfAnotherRunnerClass_DoNotCompare()
+    {
+        Assert.Throws<InvalidOperationException>(() => PerfComparator.Compare([_baseline, _baseline], [_baseline]));
+        Assert.Throws<InvalidOperationException>(() => PerfComparator.Compare([], []));
+        Assert.Throws<InvalidOperationException>(() => PerfComparator.Compare([_baseline, _baseline], [_baseline, _baseline with { RunnerClass = "other" }]));
+    }
+
+    [Fact]
+    public void TheMarkdown_SaysHowManyPairsWereMeasured()
+    {
+        Assert.Contains("3 pairs measured in turn", PerfComparator.Markdown(PerfComparator.Compare([_baseline, _baseline, _baseline], [_baseline, _baseline, _baseline])), StringComparison.Ordinal);
+        Assert.DoesNotContain("pairs measured", PerfComparator.Markdown(PerfComparator.Compare(_baseline, _baseline)), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void AResult_ReadsBackAsWritten()
     {
         PerfResult result = _baseline with { Metrics = [new PerfMetric("decision.p99", "us", 38.25, 36.5, 41.75)] };

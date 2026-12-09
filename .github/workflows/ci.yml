@@ -1,4 +1,10 @@
 # Ticket 003: every push and pull request is built and tested on Linux and Windows, with the commands of CLAUDE.md.
+# Ticket 054: the language packs are built in a job of their own, and the quality gate and the perf gate run on them
+# (ADR-0023, ADR-0039).
+# Human task H8 (docs/plan/ROADMAP.md): branch protection of master should require every job of this workflow:
+# "Build and test (ubuntu-latest)", "Build and test (windows-latest)", "Language packs",
+# "Quality gate (normal.verified)" and "Perf gate". The other quality-gate jobs measure the stricter sets and pair
+# for the report; they fail only when they cannot measure.
 name: CI
 
 on: [push, pull_request]
@@ -104,12 +110,37 @@ jobs:
           sudo apt-get install -y -qq hunspell hunspell-tools
           tools/LangPackBuilder/HunspellReference/compare.sh "$RUNNER_TEMP/hunspell-reference"
 
-      # Ticket 046: the en, ru and uk packs, produced from the pinned real sources (data/sources/*.json) on one OS (bytes
-      # are identical per runtime and OS, ticket 043). The source cache data/downloads/ is kept between runs under a key
-      # made of the source manifests, which hold every source's SHA-256; the builder re-verifies each cached file. The
-      # builder runs in Release: the pack bytes do not depend on the configuration, the timings of the report do.
+  # Ticket 046: the en, ru and uk packs, produced from the pinned real sources (data/sources/*.json) on one OS (bytes are
+  # identical per runtime and OS, ticket 043). The source cache data/downloads/ is kept between runs under a key made of
+  # the source manifests, which hold every source's SHA-256; the builder re-verifies each cached file. The builder runs in
+  # Release: the pack bytes do not depend on the configuration, the timings of the report do. Ticket 054 moved these steps
+  # out of the Linux test job, so that the gates below wait for the packs only.
+  language-packs:
+    name: Language packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
       - name: Cache the pack sources
-        if: runner.os == 'Linux'
         uses: actions/cache@v6
         with:
           path: data/downloads
@@ -118,7 +149,6 @@ jobs:
       # Each build appends its stats report (ticket 045: forms, coverage of the 50,000 most frequent corpus entries, the
       # spot words' classes) to the job summary and writes <lang>.lspack and <lang>.attribution.txt (the text for About).
       - name: Build the language packs
-        if: runner.os == 'Linux'
         run: |
           dotnet build tools/LangPackBuilder -c Release -warnaserror
           spot="привет,привіт,дякую,люблю,п'ять,пʼять,ещё,еще,hello,don't"
@@ -129,7 +159,6 @@ jobs:
 
       # Determinism (ticket 046): a second build of each pack from the cache gives the same SHA-256.
       - name: Rebuild the language packs and compare
-        if: runner.os == 'Linux'
         run: |
           for lang in en ru uk; do
             dotnet run --project tools/LangPackBuilder -c Release --no-build -- build --lang "$lang" \
@@ -143,36 +172,68 @@ jobs:
       # the real section readers, the spot words of data/packs/spot-words.json found in it (a rejected pack or a missing
       # word fails the step), sizes, forms, load time, memory, licences; a section over 20 MB is flagged for RISKS R12.
       - name: Validate the language packs
-        if: runner.os == 'Linux'
         run: |
           dotnet run --project tools/LangPackBuilder -c Release --no-build -- report --packs artifacts/packs \
             --spot data/packs/spot-words.json --out artifacts/packs/README.md > /dev/null
           cat artifacts/packs/README.md >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload the language packs
-        if: runner.os == 'Linux'
         uses: actions/upload-artifact@v7
         with:
           name: language-packs
           path: artifacts/packs/
           if-no-files-found: error
 
-      # Ticket 053 (ADR-0023): the engine-side performance measurements on the packs just built, over a fixed slice of the
-      # gate split of the evaluation corpora (about 20,000 words per language, every source in it): the decision's p50 and
-      # p99, a lexicon lookup and a character-model query (mean per call), each pack's open, the three packs' memory; the
-      # median of 7 rounds after a warm-up (tools/EvalHarness/README.md). The corpora are fetched (about 140 MB, never
-      # redistributed) through a source cache of their own, keyed by the corpus manifests, which pin every SHA-256; a
-      # Wikipedia 429 is retried. The comparison with data/perf/baseline.json goes to the job summary and does not fail the
-      # job yet: ticket 054 makes it the perf gate.
+  # Ticket 054 (ADR-0023, ADR-0039): EvalHarness on the gate split of the evaluation corpora with each threshold set, on the
+  # packs just built. The corpora are fetched (about 140 MB, never redistributed) through a source cache of their own,
+  # keyed by the corpus manifests, which pin every SHA-256; a Wikipedia 429 is retried. normal.verified is the gate: with the
+  # regression set and the golden suite, and the authored sets as a corpus of their own, `eval gate` fails the job on an FP
+  # rate above 1 per 10,000 clean words (corpora and authored sets), a wrong-language rate above 1 per 10,000 broken words
+  # or a correctable recall below 90 % (per direction), or a failed regression case. The golden suite's differences on the
+  # real packs are listed for review, not failed. The other sets are measured for the report.
+  quality-gate:
+    name: Quality gate (${{ matrix.set }})
+    needs: language-packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        set: [normal.verified, normal.unverified, strict.verified, strict.unverified, pair]
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Download the language packs
+        uses: actions/download-artifact@v8
+        with:
+          name: language-packs
+          path: artifacts/packs
+
       - name: Cache the evaluation corpus sources
-        if: runner.os == 'Linux'
         uses: actions/cache@v6
         with:
           path: artifacts/eval-sources
           key: eval-sources-${{ hashFiles('data/eval/corpora/*.json') }}
 
-      - name: Measure performance
-        if: runner.os == 'Linux'
+      - name: Fetch the evaluation corpora
         run: |
           dotnet build tools/EvalHarness -c Release -warnaserror
           for attempt in 1 2 3 4; do
@@ -181,20 +242,163 @@ jobs:
             if [ "$attempt" = 4 ]; then exit 1; fi
             sleep 30
           done
-          dotnet run --project tools/EvalHarness -c Release --no-build -- perf --corpus eval/corpora --packs artifacts/packs \
-            --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf
-          cat artifacts/perf/perf.md >> "$GITHUB_STEP_SUMMARY"
-          if [ -f data/perf/baseline.json ]; then
-            status=0
-            dotnet run --project tools/EvalHarness -c Release --no-build -- perf-check --baseline data/perf/baseline.json \
-              --current artifacts/perf/perf.json --out artifacts/perf/perf-check.md > /dev/null || status=$?
-            { echo; cat artifacts/perf/perf-check.md; echo; echo "perf-check exit code: $status (not gated until ticket 054)."; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Evaluate ${{ matrix.set }} on the gate split
+        env:
+          SET: ${{ matrix.set }}
+        run: |
+          eval_run() { dotnet run --project tools/EvalHarness -c Release --no-build -- run --packs artifacts/packs \
+            --thresholds data/thresholds/thresholds.json --split gate --set "$SET" "$@"; }
+          if [ "$SET" = normal.verified ]; then
+            eval_run --corpus eval/corpora --out artifacts/eval/corpora \
+              --golden tests/golden/golden-pairs.tsv --regression data/eval/regression
+            eval_run --corpus data/eval/authored --out artifacts/eval/authored
+          else
+            eval_run --corpus eval/corpora --out artifacts/eval/corpora
           fi
 
+      - name: Quality gate
+        if: matrix.set == 'normal.verified'
+        run: |
+          status=0
+          dotnet run --project tools/EvalHarness -c Release --no-build -- gate --report artifacts/eval/corpora/report.json \
+            --authored artifacts/eval/authored/report.json --out artifacts/eval/gate.md > /dev/null || status=$?
+          cat artifacts/eval/gate.md >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+
+      - name: Report
+        if: ${{ !cancelled() }}
+        run: |
+          for report in artifacts/eval/corpora/report.md artifacts/eval/authored/report.md; do
+            if [ -f "$report" ]; then { echo; cat "$report"; } >> "$GITHUB_STEP_SUMMARY"; fi
+          done
+
+      - name: Upload the reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: eval-${{ matrix.set }}
+          path: artifacts/eval/
+          if-no-files-found: ignore
+
+  # Ticket 053, gated by ticket 054 (ADR-0039): the engine-side performance measurements (decision p50 and p99, lexicon
+  # lookup, character-model query, pack opens, the packs' memory; tools/EvalHarness/README.md) of this commit against the
+  # perf reference, the commit named in data/perf/reference.json, measured in this job on this machine: its EvalHarness and
+  # packs (cached by the commit) and thresholds, on this commit's corpus slice. Three pairs, measured in turn (reference
+  # first, then this commit first, then the reference first), 3 rounds each after a warm-up; a metric's change is the median
+  # of the pairs' changes, so that the machine's drift cancels. `eval perf-check` fails the job on a metric more than 20 %
+  # above the reference or a decision p99 at or above 5 ms. The reference moves only by a deliberate commit (data/perf/README.md).
+  perf-gate:
+    name: Perf gate
+    needs: language-packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          # The reference commit is in master's history.
+          fetch-depth: 0
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Download the language packs
+        uses: actions/download-artifact@v8
+        with:
+          name: language-packs
+          path: artifacts/packs
+
+      - name: Cache the evaluation corpus sources
+        uses: actions/cache@v6
+        with:
+          path: artifacts/eval-sources
+          key: eval-sources-${{ hashFiles('data/eval/corpora/*.json') }}
+
+      - name: Fetch the evaluation corpora
+        run: |
+          dotnet build tools/EvalHarness -c Release -warnaserror
+          for attempt in 1 2 3 4; do
+            dotnet run --project tools/EvalHarness -c Release --no-build -- fetch --manifests data/eval/corpora \
+              --out eval/corpora --cache artifacts/eval-sources && break
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep 30
+          done
+
+      - name: Check out the perf reference
+        id: reference
+        run: |
+          commit=$(jq -r .commit data/perf/reference.json)
+          git worktree add --detach "$RUNNER_TEMP/reference" "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Cache the perf reference's packs
+        id: reference-packs
+        uses: actions/cache@v6
+        with:
+          path: artifacts/reference-packs
+          key: perf-reference-packs-${{ steps.reference.outputs.commit }}
+
+      - name: Build the perf reference
+        working-directory: ${{ runner.temp }}/reference
+        env:
+          BUILD_PACKS: ${{ steps.reference-packs.outputs.cache-hit != 'true' }}
+        run: |
+          dotnet build tools/EvalHarness -c Release -warnaserror
+          if [ "$BUILD_PACKS" = true ]; then
+            dotnet build tools/LangPackBuilder -c Release -warnaserror
+            for lang in en ru uk; do
+              dotnet run --project tools/LangPackBuilder -c Release --no-build -- build --lang "$lang" \
+                --sources "data/sources/$lang.json" --out "$GITHUB_WORKSPACE/artifacts/reference-packs" > /dev/null
+            done
+          fi
+
+      - name: Measure performance against the reference
+        env:
+          REFERENCE: ${{ runner.temp }}/reference
+          REFERENCE_COMMIT: ${{ steps.reference.outputs.commit }}
+        run: |
+          perf_of() {  # perf_of <reference|head> <pair>
+            if [ "$1" = reference ]; then
+              (cd "$REFERENCE" && dotnet run --project tools/EvalHarness -c Release --no-build -- perf \
+                --corpus "$GITHUB_WORKSPACE/eval/corpora" --packs "$GITHUB_WORKSPACE/artifacts/reference-packs" \
+                --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest --runs 3 \
+                --out "$GITHUB_WORKSPACE/artifacts/perf/reference-$2" > /dev/null)
+            else
+              dotnet run --project tools/EvalHarness -c Release --no-build -- perf --corpus eval/corpora \
+                --packs artifacts/packs --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest \
+                --runs 3 --out "artifacts/perf/head-$2" > /dev/null
+            fi
+          }
+          perf_of reference 1; perf_of head 1
+          perf_of head 2; perf_of reference 2
+          perf_of reference 3; perf_of head 3
+          status=0
+          dotnet run --project tools/EvalHarness -c Release --no-build -- perf-check \
+            --baseline artifacts/perf/reference-1/perf.json,artifacts/perf/reference-2/perf.json,artifacts/perf/reference-3/perf.json \
+            --current artifacts/perf/head-1/perf.json,artifacts/perf/head-2/perf.json,artifacts/perf/head-3/perf.json \
+            --out artifacts/perf/perf-check.md > /dev/null || status=$?
+          { echo "Perf reference: \`$REFERENCE_COMMIT\` (data/perf/reference.json)."; echo;
+            cat artifacts/perf/perf-check.md; echo; cat artifacts/perf/head-1/perf.md; } >> "$GITHUB_STEP_SUMMARY" || true
+          exit "$status"
+
       - name: Upload the performance measurements
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
           name: perf
           path: artifacts/perf/
-          if-no-files-found: error
+          if-no-files-found: ignore

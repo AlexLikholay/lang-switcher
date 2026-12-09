@@ -1,30 +1,26 @@
-# Performance baseline
+# Perf reference
 
-`baseline.json` is the baseline of the perf gate (ADR-0023, ticket 053): the `perf.json` of one CI run of `eval perf`
-(`tools/EvalHarness/README.md`) on the runner class it names, the median of its N rounds (`runs`) per metric.
-`eval perf-check` fails a run more than 20 % slower than it on any metric, or whose decision p99 is at or above 5 ms.
-It changes only by a deliberate commit that says why (a new pack, an intended change in speed, another runner class).
+`reference.json` names the *perf reference* of the perf gate (ADR-0039, ticket 054): the commit that CI's `Perf gate`
+job checks out in a worktree and measures in the same job, on the same machine, as the commit under test. The job builds
+the reference's `EvalHarness` and packs (cached by the commit), and runs its `eval perf` with its thresholds and the head's
+corpus slice, in three pairs with the head's own run, taken in turn (`tools/EvalHarness/README.md`). `eval perf-check`
+fails the head when a metric's median change over the pairs is more than 20 %, or the decision's p99 is at or above 5 ms.
 
 ## Format 1
 
 ```json
 {
   "format": 1,
-  "runnerClass": "github-ubuntu-latest",
-  "runs": 7,
-  "wordsPerLanguage": 20000,
-  "packs": { "en": "<SHA-256>", "ru": "<SHA-256>", "uk": "<SHA-256>" },
-  "thresholds": "<SHA-256 of data/thresholds/thresholds.json>",
-  "metrics": [ { "name": "decision.p99", "unit": "us", "median": 0.0, "min": 0.0, "max": 0.0 } ]
+  "commit": "<40 hexadecimal digits>",
+  "reason": "why this commit"
 }
 ```
 
-- `runnerClass`: the machine class, given as `--runner-class`; only runs of one class compare.
-- `runs`, `wordsPerLanguage`: the rounds after the warm-up, and the words of each language's slice of the gate split.
-- `packs`, `thresholds`: what was measured; a run on other ones is compared, with a note.
-- `metrics`: each metric's median, lowest and highest round; lower is better. Units: `us`, `ns`, `ms`, `MB`.
-
 ## Changing it
 
-Take `perf.json` from the `perf` artifact of a green CI run on `master` (or the branch that changes the speed), copy it
-here as `baseline.json`, and record the run and why in the commit and the ticket.
+The reference changes only by a deliberate commit that says why: an intended change in speed (a new pack, a slower but
+necessary step), or a reference too old to build or to measure with the same metrics. Name a commit of `master`, in full,
+and record the CI run that shows the new reference's numbers in the commit and the ticket.
+
+Ticket 053's `baseline.json` (one CI run's `perf.json`) was removed by ticket 054: hosted runners of one class differ by
+about 40 % in speed, twice the gate's 20 % (ADR-0039).

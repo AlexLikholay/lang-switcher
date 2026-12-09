@@ -73,6 +73,20 @@ public sealed class PerfCliTests : IDisposable
         Assert.Equal(1, Check(baseline, Path.Combine(_directory, "missing.json")).Code);
     }
 
+    [Fact]
+    public void PerfCheck_ComparesPairs_GivenAsCommaSeparatedLists()
+    {
+        string references = string.Join(',', WriteResult("r1.json", 1.0), WriteResult("r2.json", 0.8), WriteResult("r3.json", 1.0));
+        string fine = string.Join(',', WriteResult("h1.json", 1.05), WriteResult("h2.json", 0.84), WriteResult("h3.json", 1.05));
+        string slow = string.Join(',', WriteResult("s1.json", 1.3), WriteResult("s2.json", 1.04), WriteResult("s3.json", 1.3));
+
+        (int passed, string output, _) = Check(references, fine);
+        Assert.Equal(0, passed);
+        Assert.Contains("3 pairs", output, StringComparison.Ordinal);
+        Assert.Equal(3, Check(references, slow).Code);
+        Assert.Equal(1, Check(references, string.Join(',', WriteResult("only.json", 1.0))).Code);
+    }
+
     [Theory]
     [InlineData("perf", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--out", "o")]
     [InlineData("perf", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--runner-class", "r", "--out", "o", "--runs", "0")]

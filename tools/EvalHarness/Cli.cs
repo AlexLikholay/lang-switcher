@@ -13,11 +13,12 @@ namespace EvalHarness;
 /// <c>check --manifests &lt;dir&gt;</c>, <c>fetch --manifests &lt;dir&gt; --out &lt;dir&gt; [--cache &lt;dir&gt;] [--offline]</c>,
 /// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>); and
 /// <c>misses</c> (ticket 059), <c>run</c>'s corpus options without the golden cases, which lists the tokens behind each
-/// miss (<see cref="Misses"/>) into <c>misses.tsv</c> and <c>misses.md</c>. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// miss (<see cref="Misses"/>) into <c>misses.tsv</c> and <c>misses.md</c>; and <c>gate</c> (ticket 054), the quality gate
+/// on two reports of <c>run</c> (<see cref="QualityGate"/>). The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
 /// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
 /// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
-/// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error. No metric fails a run yet: the
-/// gate is ticket 054's.
+/// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error; <c>run</c> exits 0 whatever
+/// its metrics, and <c>gate</c> reads them (3: failed).
 /// </summary>
 internal static class Cli
 {
@@ -30,7 +31,8 @@ internal static class Cli
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
                eval stats --corpus <dir> --out <file.md>
                eval perf --corpus <dir> --packs <dir> --thresholds <file> --runner-class <name> --out <dir> [--runs <n>] [--words <n>]
-               eval perf-check --baseline <file> --current <file> [--out <file.md>]
+               eval perf-check --baseline <file>[,<file>...] --current <file>[,<file>...] [--out <file.md>]
+               eval gate --report <report.json> --authored <report.json> [--out <file.md>]
         """;
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
@@ -69,6 +71,10 @@ internal static class Cli
             case "perf-check":
                 return Options(args, ["--baseline", "--current"], ["--out"]) is { } perfCheck
                     ? PerfCommand.Check(perfCheck["--baseline"]!, perfCheck["--current"]!, perfCheck.GetValueOrDefault("--out"), output, error)
+                    : UsageError(error);
+            case "gate":
+                return Options(args, ["--report", "--authored"], ["--out"]) is { } gate
+                    ? Gate(gate["--report"]!, gate["--authored"]!, gate.GetValueOrDefault("--out"), output, error)
                     : UsageError(error);
             case "misses":
                 return Options(args, ["--corpus", "--packs", "--thresholds", "--split", "--out"], ["--set"]) is { } misses
@@ -175,6 +181,32 @@ internal static class Cli
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// <c>gate</c> (ticket 054): applies the quality gate (<see cref="QualityGate"/>) to the <c>report.json</c> of the corpora
+    /// and of the authored sets, writes its verdict as Markdown (to <paramref name="outFile"/> where given, and the output);
+    /// exit 0 passed, 3 failed, 1 the reports cannot be used.
+    /// </summary>
+    private static int Gate(string corpusReport, string authoredReport, string? outFile, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            GateResult result = QualityGate.Evaluate(File.ReadAllText(corpusReport), File.ReadAllText(authoredReport));
+            string markdown = QualityGate.Markdown(result);
+            if (outFile is not null)
+            {
+                File.WriteAllText(outFile, markdown);
+            }
+
+            output.Write(markdown);
+            return result.Passed ? 0 : PerfCommand.Failed;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or System.Text.Json.JsonException or KeyNotFoundException)
         {
             error.WriteLine(exception.Message);
             return 1;

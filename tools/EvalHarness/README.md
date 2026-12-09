@@ -103,8 +103,8 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
 ```
 dotnet run --project tools/EvalHarness -c Release -- perf --corpus eval/corpora --packs artifacts/packs \
   --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest --out artifacts/perf [--runs 5] [--words 20000]
-dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline data/perf/baseline.json \
-  --current artifacts/perf/perf.json [--out artifacts/perf/perf-check.md]
+dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline <perf.json>[,<perf.json>...] \
+  --current <perf.json>[,<perf.json>...] [--out artifacts/perf/perf-check.md]
 ```
 
 - **The slice.** Of each language of the gate split, every k-th document in the corpus's order, k its words divided by
@@ -123,11 +123,31 @@ dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline data/
   median of the rounds, with the lowest and highest (`perf.md`: their spread).
 - **perf-check** fails (exit 3) when a metric's median is more than 20 % above the baseline's, or the decision's p99 is
   at or above 5 ms (ARCHITECTURE §11.2); it refuses (exit 1) a run of another runner class than the baseline's, or one
-  without a metric of the baseline. Other packs, thresholds, slice or rounds are noted, not refused. CI reports it in the
-  job summary; ticket 054 makes it a gate.
+  without a metric of the baseline. Other packs, thresholds, slice or rounds are noted, not refused.
+- **Pairs** (ADR-0039, ticket 054): `--baseline` and `--current` may each list files measured in pairs, in turn on one
+  machine (the i-th of each list is a pair); a metric's change is then the median over the pairs of the current median
+  divided by the baseline's, so that the machine's drift cancels, and the budget is checked on the median of the current
+  medians. CI's `Perf gate` job measures the *perf reference* (`data/perf/reference.json`, `data/perf/README.md`) and the
+  head in three pairs of 3 rounds each and fails on exit 3.
 
 Exit codes: 0 done, 1 the inputs cannot be used (a missing directory, a rejected pack, an invalid thresholds file),
-2 a usage error, 3 `perf-check` failed (ticket 053). No metric of `run` fails a run yet (ticket 054).
+2 a usage error, 3 `perf-check` or `gate` failed (tickets 053, 054). `run` exits 0 whatever its metrics; `gate` reads them.
+
+## The quality gate (ticket 054)
+
+```
+dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eval/corpora/report.json \
+  --authored artifacts/eval/authored/report.json [--out artifacts/eval/gate.md]
+```
+
+- `--report`: `run`'s `report.json` of the fetched corpora with `--set normal.verified --split gate --regression …`;
+  `--authored`: the same of the authored sets (`--corpus data/eval/authored`). Another set or split, a missing regression
+  set, or a language or direction of the packs missing from a report is refused (exit 1).
+- Fails (exit 3; ADR-0023, ADR-0039): an FP rate above 1 per 10,000 clean words in a language (corpora and authored sets),
+  a wrong-language rate above 1 per 10,000 broken words or a correctable recall below 90 % in a direction (corpora), a
+  failed regression case. Each limit is checked on the counts, not the rounded rates; a rate with nothing counted fails.
+  The golden suite's differences on the real packs are a review list (ticket 050), not a failure.
+- Writes the checks as a Markdown table (to `--out` and the output), for the job summary.
 
 ## What a run does
 
