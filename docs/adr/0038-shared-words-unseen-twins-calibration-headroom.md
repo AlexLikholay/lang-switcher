@@ -46,14 +46,14 @@ without a count) is confirmed for the second cause; the first was not in it.
 - ADR-0026's list of what the history records loses the shared word; the tie-break order (context history → last manual
   layout → session start) is unchanged. In the scores the rule is a Margin of −∞ (`ScoredToken`), so that EvalHarness's
   replay decides it as the engine does.
-- **Calibration headroom (amends ADR-0023's calibration).** The calibrator searches under 90 % of each target: false
-  positives at most 0.9 per 10,000 clean words (`normal.verified`), 0.9 per 30,000 (the stricter sets), 0.9 per 100,000
-  (`pair`), and wrong-language conversions at most 0.9 per 10,000 words of each direction. The targets themselves and the
+- **Calibration headroom (amends ADR-0023's calibration).** The calibrator searches under 80 % of each target: false
+  positives at most 0.8 per 10,000 clean words (`normal.verified`), 0.8 per 30,000 (the stricter sets), 0.8 per 100,000
+  (`pair`), and wrong-language conversions at most 0.8 per 10,000 words of each direction. The targets themselves and the
   gate are unchanged: the headroom only keeps a calibration on one half of the corpora from filling a cap that the other
   half then crosses. The calibrator's version is `059.1`.
 
 ## Consequences
-- Measured (gate split, recalibrated with the headroom): see "Measurement" below.
+- Measured (gate split, recalibrated with the headroom): see "Measurement before acceptance" below and ticket 059.
 - Recall rises wherever the context history is right: the calibration can raise the context prior's weight once the
   history no longer says Ukrainian for Russian text.
 - The headroom costs recall at the margin: a conversion the full cap would allow may not happen.
@@ -72,6 +72,14 @@ Prototypes on the gate split at the thresholds of ticket 058 (`normal.verified`;
 | Shared words unlabelled | 89.34 % | 93.38 % | 1.29 | 0.31 | unchanged |
 | Both rules | 89.34 % | 93.38 % | 0.66 | 0.12 | unchanged |
 | Both rules, recalibrated without headroom | 98.58 % | 99.65 % | 0.79 | **1.0008** | en 0.21, ru 0.11, uk 0.37 |
+| Both rules, headroom 90 % | 98.42 % | 99.51 % | 0.54 | **1.0008** | en 0.39, ru 0.19, uk 0.37 |
+| **Both rules, headroom 80 % (adopted)** | **96.27 %** | **98.04 %** | 0.62 | 0.58 | en 0.14, ru 0.04, uk 0.33 |
+| Both rules, headroom 70 % | 96.18 % | 99.15 % | 0.50 | 0.89 | stricter sets' recall uk→ru 83.4 % |
+
+The user chose 90 % first; it still crossed the gate (the calibrator moved to weights 6 / 10, where wrong-language
+conversions en→ru are about 25 on each half, a spread of several tokens), and `pair` missed its target on the
+calibration split. 80 % meets every target on the gate split for every set and was adopted (2026-12-09). The headroom
+lowers no target and loosens no gate.
 
 ## Alternatives rejected
 - **Recalibrate without headroom:** the last row above; the gate is crossed by a fraction of a token.

@@ -9,19 +9,19 @@ namespace EvalHarness;
 /// </summary>
 internal static class CalibrationTargets
 {
-    /// <summary>The share of each target the search may use (ADR-0038): 90 %.</summary>
-    internal const double Headroom = 0.9;
+    /// <summary>The share of each target the search may use (ADR-0038): 80 %.</summary>
+    internal const double Headroom = 0.8;
 
-    /// <summary><c>normal.verified</c>: 90 % of 1 false positive per 10,000 clean words.</summary>
+    /// <summary><c>normal.verified</c>: 80 % of 1 false positive per 10,000 clean words.</summary>
     internal const double NormalVerified = Headroom / 10_000;
 
-    /// <summary><c>normal.unverified</c> and <c>strict.*</c>: 90 % of 1 per 30,000.</summary>
+    /// <summary><c>normal.unverified</c> and <c>strict.*</c>: 80 % of 1 per 30,000.</summary>
     internal const double Stricter = Headroom / 30_000;
 
-    /// <summary><c>pair</c>: 90 % of 1 per 100,000.</summary>
+    /// <summary><c>pair</c>: 80 % of 1 per 100,000.</summary>
     internal const double Pair = Headroom / 100_000;
 
-    /// <summary>Every set: 90 % of 1 wrong-language conversion per 10,000 words of each direction.</summary>
+    /// <summary>Every set: 80 % of 1 wrong-language conversion per 10,000 words of each direction.</summary>
     internal const double WrongLanguage = Headroom / 10_000;
 }
 

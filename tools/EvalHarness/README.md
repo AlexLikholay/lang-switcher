@@ -84,8 +84,8 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   uses every weight 1 and the lowest thresholds. Ticket 052 found such a change in mixed text (after a token typed after
   the user's switch was converted, the next tokens were decided in another layout); its cause was the fake platform's,
   fixed by ticket 057, and the recordings now repeat at the second.
-- **Search.** Every target below is searched under 90 % of its value (*calibration headroom*, ADR-0038), so that a cap filled
-  on the calibration split is not crossed on the gate split by a token of noise; the report's caps are those 90 %. The
+- **Search.** Every target below is searched under 80 % of its value (*calibration headroom*, ADR-0038), so that a cap filled
+  on the calibration split is not crossed on the gate split by a token of noise; the report's caps are those 80 %. The
   lexicon-frequency weight is 1 (the scale); the user-lexicon weight stays 10, as no corpus has user data;
   the character-model and context-prior weights are searched on a grid. At each point: the stricter set
   (`normal.unverified`, `strict.*`, every token decided with it; FP ≤ 1/30,000 clean words of each language), then

@@ -47,6 +47,14 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
   provenance's pack hashes changed. The gate split is within a few tokens of 057's (FP uk 0.2465, recall uk→ru
   75.97 %, ru→uk 86.06 %, wrong-language en→uk 1.29). The regression set gained `spelling-variants.tsv` (37 cases, 0
   failures); its case decides with `thresholds=lowest`.
+- **From 059 (2026-12-09):** ADR-0038 (a shared word labels nothing; an unseen twin against a strong history does not
+  convert; the calibrator searches under 80 % of each target, version `059.1`). Recalibrated: `charModel` 2,
+  `contextPrior` 6; `normal.verified` 10.75 / 5.5, the stricter sets 13 / 5.5, `pair` 14.25 / 6.25. Every ADR-0023
+  target is met on the gate split, every set: FP `normal.verified` en 0.14, ru 0.04, uk 0.33 per 10k; the stricter sets
+  en 0.14, uk 0.25; recall ≥ 96.27 % (`normal.verified`, lowest uk→ru) and ≥ 92.31 % (the stricter sets, uk→ru); wrong
+  ≤ 0.62 per 10k (en→uk). The gate's margins are thin where they are: recall uk→ru of the stricter sets (2.3 points) and
+  FP uk of `normal.verified` (0.33 of 1). Regression set 37 cases, 0 failures (8 shared words now expect `SharedWord`).
+  `eval misses` lists the tokens behind a failed gate (ticket 059). No blocker left but 059's PR.
 
 - **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
   manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`

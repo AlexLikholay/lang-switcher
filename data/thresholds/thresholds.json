@@ -2,21 +2,21 @@
   "format": 2,
   "weights": {
     "lexiconFrequency": 1,
-    "charModel": 0.5,
-    "contextPrior": 4,
+    "charModel": 2,
+    "contextPrior": 6,
     "userLexicon": 10
   },
   "normal": {
-    "verified": { "act": 11, "margin": 4.5 },
-    "unverified": { "act": 11, "margin": 4.5 }
+    "verified": { "act": 10.75, "margin": 5.5 },
+    "unverified": { "act": 13, "margin": 5.5 }
   },
   "strict": {
-    "verified": { "act": 11, "margin": 4.5 },
-    "unverified": { "act": 11, "margin": 4.5 }
+    "verified": { "act": 13, "margin": 5.5 },
+    "unverified": { "act": 13, "margin": 5.5 }
   },
-  "pair": { "act": 11.25, "margin": 5 },
+  "pair": { "act": 14.25, "margin": 6.25 },
   "provenance": {
-    "harness": "052.1",
+    "harness": "059.1",
     "split": "calibration",
     "packs": {
       "en": "e35f28159ea5c8253ce5909f2a4ffa71aa80db71e7eb1a575fd6732cf3bbfce4",

@@ -165,7 +165,7 @@ public sealed class CalibrationTests
     [Fact]
     public void TheSearch_FindsTheKnownOptimum_OfEachSet()
     {
-        // 33,334 clean words: the stricter set may keep 1 false positive, normal.verified 3 (90 % of their caps). With weights 1, a token of
+        // 37,500 clean words: the stricter set may keep 1 false positive, normal.verified 3 (80 % of their caps). With weights 1, a token of
         // class c scores c − 2 against an as-typed −4: Evidence c + 2. Clean tokens of Evidence 3 to 8; correctable broken
         // tokens of Evidence 6, 8, 10, 12; one text each, so every Margin is +∞.
         RecordedCorpus corpus = Synthetic(clean: [1, 2, 3, 4, 5, 6], correctable: [4, 6, 8, 10], wrong: []);
@@ -185,7 +185,7 @@ public sealed class CalibrationTests
     [Fact]
     public void TheWrongLanguageTarget_BindsTheSearchToo()
     {
-        // 33,334 broken words allow 3 wrong-language conversions (90 % of the cap): four of Evidence 9 push act above 9, and the correctable
+        // 37,500 broken words allow 3 wrong-language conversions (80 % of the cap): four of Evidence 9 push act above 9, and the correctable
         // tokens of Evidence 10 and 12 keep it at most 10.
         RecordedCorpus corpus = Synthetic(clean: [], correctable: [8, 10], wrong: [7, 7, 7, 7]);
 
@@ -197,10 +197,10 @@ public sealed class CalibrationTests
     }
 
     [Fact]
-    public void TheSearch_KeepsEachRateAtNinetyPercentOfItsTarget()
+    public void TheSearch_KeepsEachRateAtEightyPercentOfItsTarget()
     {
-        // 30,000 words (ADR-0038): normal.verified's target, 3 false positives, is searched under 2.7, the stricter set's 1
-        // under 0.9, the wrong-language target's 3 under 2.7. Clean Evidence 3 to 8 and three wrong conversions of
+        // 30,000 words (ADR-0038): normal.verified's target, 3 false positives, is searched under 2.4, the stricter set's 1
+        // under 0.8, the wrong-language target's 3 under 2.4. Clean Evidence 3 to 8 and three wrong conversions of
         // Evidence 9: the stricter set must convert no clean token (act above 8) and at most two wrong ones (above 9 then);
         // normal.verified at most two clean tokens. One text each: every Margin is +∞, so any margin does.
         RecordedCorpus corpus = Synthetic(clean: [1, 2, 3, 4, 5, 6], correctable: [4, 6, 8, 10], wrong: [7, 7, 7], words: 30_000);
@@ -210,8 +210,8 @@ public sealed class CalibrationTests
         Assert.Equal(10, result.Stricter.Set.Act);
         Assert.Equal((0L, 0L), (result.Stricter.Metrics.FalsePositives[0], result.Stricter.Metrics.Wrong[0]));
         Assert.Equal((10.0, 0L), (result.NormalVerified.Set.Act, result.NormalVerified.Metrics.Wrong[0]));
-        Assert.Equal(0.9, CalibrationTargets.Headroom);
-        Assert.Equal((0.9 / 10_000, 0.9 / 30_000, 0.9 / 100_000, 0.9 / 10_000), (CalibrationTargets.NormalVerified, CalibrationTargets.Stricter, CalibrationTargets.Pair, CalibrationTargets.WrongLanguage));
+        Assert.Equal(0.8, CalibrationTargets.Headroom);
+        Assert.Equal((0.8 / 10_000, 0.8 / 30_000, 0.8 / 100_000, 0.8 / 10_000), (CalibrationTargets.NormalVerified, CalibrationTargets.Stricter, CalibrationTargets.Pair, CalibrationTargets.WrongLanguage));
     }
 
     [Fact]
@@ -251,13 +251,13 @@ public sealed class CalibrationTests
     }
 
     /// <summary>
-    /// A recorded corpus of en and ru→en of as many clean and broken words as given (33,334 by default: with the search's
-    /// headroom of 90 %, a cap of 1 false positive of the stricter set, 3 of <c>normal.verified</c> and 3 wrong-language
+    /// A recorded corpus of en and ru→en of as many clean and broken words as given (37,500 by default: with the search's
+    /// headroom of 80 %, a cap of 1 false positive of the stricter set, 3 of <c>normal.verified</c> and 3 wrong-language
     /// conversions, ADR-0038), each token a run of its own: clean
     /// tokens, correctable broken ones converting to their own text, and broken ones whose only text is not their own.
     /// Each token's one text has the class given and −2 per symbol; its as-typed text −4.
     /// </summary>
-    private static RecordedCorpus Synthetic(byte[] clean, byte[] correctable, byte[] wrong, long words = 33_334)
+    private static RecordedCorpus Synthetic(byte[] clean, byte[] correctable, byte[] wrong, long words = 37_500)
     {
         List<RecordedRun> runs = [];
         foreach (byte c in clean)
