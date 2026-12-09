@@ -323,13 +323,15 @@ public sealed class EngineOnTheFakePlatformTests
     }
 
     [Theory]
-    [InlineData("так ", "так привіт ")]
+    [InlineData("дякую ", "дякую привіт ")]
+    [InlineData("так ", "так ghbdsn ")]
     [InlineData("та ", "та ghbdsn ")]
     [InlineData("ТАК ", "ТАК ghbdsn ")]
-    public void AVetoedWord_RecordsTheCurrentLanguage_AShortOrFilteredOneNothing(string typed, string text)
+    public void AVetoedWord_RecordsTheCurrentLanguage_ASharedShortOrFilteredOneNothing(string typed, string text)
     {
-        // так is a Ukrainian word, vetoed; та is a short word; ТАК, ALL CAPS of 3, is filtered. The layout Ukrainian is
-        // current from the start, which is no manual switch; the user switches to US.
+        // дякую is a Ukrainian word, vetoed; так is a word of Ukrainian and Russian, a shared word (ADR-0038); та is a short
+        // word; ТАК, ALL CAPS of 3, is filtered. The layout Ukrainian is current from the start, which is no manual switch;
+        // the user switches to US.
         FakePlatform platform = Armed(
             new KeystrokeScript().Type(typed, Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("ghbdsn ", Layouts.Us),
             Layouts.Ukrainian,
@@ -371,23 +373,23 @@ public sealed class EngineOnTheFakePlatformTests
     public void NfrOnUs_WithAUkrainianHistory_BecomesТак_AndTheLayoutUkrainian()
     {
         FakePlatform platform = Armed(
-            new KeystrokeScript().Type("так ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("nfr ", Layouts.Us),
+            new KeystrokeScript().Type("дякую ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("nfr ", Layouts.Us),
             Layouts.Ukrainian,
             _usRussianUkrainian);
 
         Run(platform, SameScript, thresholds: _tieUnder4);
 
-        Assert.Equal("так так ", platform.Surface.Text);
+        Assert.Equal("дякую так ", platform.Surface.Text);
         Assert.Equal(Layouts.Ukrainian.Id, platform.Layouts.Current);
     }
 
     [Theory]
-    [InlineData(599_999, "так привіт ")]
-    [InlineData(600_000, "так ghbdsn ")]
+    [InlineData(599_999, "дякую привіт ")]
+    [InlineData(600_000, "дякую ghbdsn ")]
     public void TheContextHistory_ExpiresAfter10MinutesOfIdleTime(int idleMilliseconds, string text)
     {
         FakePlatform platform = Armed(
-            new KeystrokeScript().Type("так ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Wait(idleMilliseconds).Type("ghbdsn ", Layouts.Us),
+            new KeystrokeScript().Type("дякую ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Wait(idleMilliseconds).Type("ghbdsn ", Layouts.Us),
             Layouts.Ukrainian,
             _usRussianUkrainian);
 

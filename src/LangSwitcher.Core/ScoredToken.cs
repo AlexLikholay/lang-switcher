@@ -34,6 +34,14 @@ internal readonly record struct ScoreTerms(byte FrequencyClass, double LogProbPe
 internal readonly record struct ScoredLayout(LayoutId Layout, string Language, string Script, ScoreTerms Terms);
 
 /// <summary>
+/// An unseen twin of a token (ADR-0038, ticket 059): the language of a candidate layout, other than the current one, of
+/// which no text candidate has a layout, its rendering being no word of it; and the script of its pack.
+/// </summary>
+/// <param name="Language">The language.</param>
+/// <param name="Script">The script of its pack.</param>
+internal readonly record struct ScoredTwin(string Language, string Script);
+
+/// <summary>
 /// A token that reached the scores (steps 6 to 8), content-free (ticket 052): the terms of the as-typed text's readings in
 /// the current language and of each text candidate's layouts, and the threshold set the decision takes. What the scores,
 /// the thresholds and the tie-break decide of it depends only on the weights, the set and the context (<see cref="Choose"/>),
@@ -45,6 +53,15 @@ internal readonly record struct ScoredLayout(LayoutId Layout, string Language, s
 /// <param name="Set">The threshold set the profile, the path and the case pick.</param>
 internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped, ScoredLayout[][] Texts, ThresholdSetId Set)
 {
+    /// <summary>The fewest labels of an unseen twin's language that keep a conversion from happening (ADR-0038).</summary>
+    internal const int TwinLabels = 4;
+
+    /// <summary>The smallest share of the history's labels of an unseen twin's language that keeps a conversion from happening (ADR-0038).</summary>
+    internal const double TwinShare = 0.75;
+
+    /// <summary>The token's unseen twins (ADR-0038); none by default.</summary>
+    internal ScoredTwin[] Twins { get; init; } = [];
+
     /// <summary>
     /// Steps 6 to 8: scores the text candidates, and converts to the best when its Evidence over the as-typed text reaches
     /// the set's <c>T_act</c> and its Margin over every other text the set's <c>T_margin</c>. Otherwise the same-script
@@ -103,6 +120,13 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         int best = IndexOfBest(scores);
         double margin = MarginOf(scores, best, besides: best);
 
+        // ADR-0038: a strong history of an unseen twin's language keeps the best text from converting: a Margin of −∞, which
+        // no threshold reaches, and no tie to break.
+        if (HasStrongTwin(Texts[best], context))
+        {
+            return new ScoreAnalysis(best, scores[best] - asTypedScore, double.NegativeInfinity, -1, double.NaN, double.NaN);
+        }
+
         // A Margin that is not a number is no tie to break; with one text there is none (+∞ is reached by every margin).
         if (double.IsNaN(margin) || scores.Length < 2)
         {
@@ -117,6 +141,32 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
         (int picked, int tiedWith) = pickedBest ? (best, second) : (second, best);
         return new ScoreAnalysis(best, scores[best] - asTypedScore, margin, picked, scores[picked] - asTypedScore, MarginOf(scores, picked, besides: tiedWith));
+    }
+
+    /// <summary>
+    /// Whether an unseen twin of the text's script (ADR-0038) is of the language the history prefers among it and the
+    /// text's languages, with at least <see cref="TwinLabels"/> labels and at least <see cref="TwinShare"/> of the history's.
+    /// </summary>
+    private bool HasStrongTwin(ScoredLayout[] text, ScoreContext context)
+    {
+        if (Twins.Length == 0 || ScriptOf(text) is not { } script)
+        {
+            return false;
+        }
+
+        foreach (ScoredTwin twin in Twins)
+        {
+            if (twin.Script == script
+                && context.PreferredAmong([.. text.Select(layout => layout.Language), twin.Language]) == twin.Language
+                && context.LabelsOf(twin.Language) is int labels
+                && labels >= TwinLabels
+                && labels >= TwinShare * context.History.Count)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -284,11 +334,17 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
     /// Of the languages of the layouts given, the one with more labels in the history than each other one;
     /// <see langword="null"/> when none has (none has a label, or the most labels are two languages' alike).
     /// </summary>
-    internal string? PreferredAmong(ScoredLayout[] layouts)
+    internal string? PreferredAmong(ScoredLayout[] layouts) => PreferredAmong(layouts.Select(layout => layout.Language));
+
+    /// <summary>
+    /// Of the languages given, the one with more labels in the history than each other one; <see langword="null"/> when none
+    /// has.
+    /// </summary>
+    internal string? PreferredAmong(IEnumerable<string> languages)
     {
         string? preferred = null;
         int most = 0;
-        foreach (string language in layouts.Select(layout => layout.Language).Distinct(StringComparer.Ordinal))
+        foreach (string language in languages.Distinct(StringComparer.Ordinal))
         {
             int labels = LabelsOf(language);
             if (labels > most)
@@ -304,7 +360,8 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
         return preferred;
     }
 
-    private int LabelsOf(string language)
+    /// <summary>The labels of a language in the history.</summary>
+    internal int LabelsOf(string language)
     {
         int labels = 0;
         foreach (string label in History)

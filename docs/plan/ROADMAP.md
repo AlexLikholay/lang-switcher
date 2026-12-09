@@ -214,6 +214,9 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0033 Resolved element (positive evidence of no password field) | 016, 031, 070 |
 | 0034 No hotkey-emulation fallback for layout switching | 017, 073, 077 |
 | 0035 Typo correction | 058, 080–087, 061, 074, 092–098, 104 |
+| 0036 Word of another enabled language | 055 |
+| 0037 wordfreq frequencies for ru and uk | 056 |
+| 0038 Shared words, unseen twins, calibration headroom | 059, 054 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

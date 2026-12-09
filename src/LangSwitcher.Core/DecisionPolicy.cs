@@ -214,6 +214,7 @@ internal sealed class DecisionPolicy(
         bool anyPassedTheFilter = false;
         NoActionReason? lastStepReached = null;
         List<TextCandidate> texts = [];
+        List<ScoredTwin> candidateLanguages = [];
         foreach (LayoutInfo layout in installed)
         {
             if (CandidateOf(layout, keys, source, asTyped) is not { } candidate)
@@ -222,6 +223,7 @@ internal sealed class DecisionPolicy(
             }
 
             anyCandidate = true;
+            candidateLanguages.Add(new ScoredTwin(layout.Language, candidate.Pack.Facts.Script));
             if (filter.Judge(layout.Map, candidate.Pack.Facts) is { } blocked)
             {
                 _diagnostics.Count(blocked);
@@ -251,7 +253,7 @@ internal sealed class DecisionPolicy(
 
         if (!anyCandidate)
         {
-            return NoAction(vetoed ? NoActionReason.Veto : otherLanguageWord ? NoActionReason.OtherLanguageWord : NoActionReason.NoCandidate);
+            return NoAction(vetoed ? VetoOf(source, asTypedCore) : otherLanguageWord ? NoActionReason.OtherLanguageWord : NoActionReason.NoCandidate);
         }
 
         if (!anyPassedTheFilter)
@@ -261,7 +263,7 @@ internal sealed class DecisionPolicy(
 
         if (vetoed)
         {
-            return NoAction(NoActionReason.Veto);
+            return NoAction(VetoOf(source, asTypedCore));
         }
 
         if (otherLanguageWord)
@@ -281,7 +283,7 @@ internal sealed class DecisionPolicy(
         }
 
         // Steps 6 to 8 on the scores' terms, which the observer sees too (ticket 052).
-        _scored = ScoredTokenOf(asTypedCore, source, texts, set);
+        _scored = ScoredTokenOf(asTypedCore, source, texts, set) with { Twins = TwinsOf(candidateLanguages, texts) };
         ScoreChoice scoreChoice = _scored.Choose(_thresholds.Weights, _thresholds[set], contextHistory, lastManualLayouts);
         if (scoreChoice is not ScoreChoice.Convert choice)
         {
@@ -832,7 +834,7 @@ internal sealed class DecisionPolicy(
 
         if (IsWordOf(source, candidate.AsTypedCore))
         {
-            return NoActionReason.Veto;
+            return VetoOf(source, candidate.AsTypedCore);
         }
 
         if (IsWordOfAnotherEnabledLanguage(source.Layout.Language, candidate.AsTypedCore))
@@ -849,6 +851,22 @@ internal sealed class DecisionPolicy(
             ? null
             : NoActionReason.NotEligible;
     }
+
+    /// <summary>
+    /// The reason a word of the current language stays as typed (step 4): a shared word where it is also a word of another
+    /// enabled language (ADR-0038), which records no context-history label; else the veto.
+    /// </summary>
+    private NoActionReason VetoOf(Source source, string core) =>
+        IsWordOfAnotherEnabledLanguage(source.Layout.Language, core) ? NoActionReason.SharedWord : NoActionReason.Veto;
+
+    /// <summary>
+    /// The unseen twins of a token (ADR-0038): the languages of its candidate layouts, other than the current one, that no
+    /// text candidate has a layout of (their renderings are no words of their languages, or a rule dropped them), each once.
+    /// </summary>
+    private static ScoredTwin[] TwinsOf(List<ScoredTwin> candidateLanguages, List<TextCandidate> texts) =>
+        [.. candidateLanguages
+            .Where(twin => !texts.Exists(text => text.Candidates.Exists(candidate => candidate.Layout.Language == twin.Language)))
+            .Distinct()];
 
     /// <summary>
     /// The veto's test (ADR-0005): whether a core is a word of the current language, in its lexicon at the minimum veto

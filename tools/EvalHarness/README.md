@@ -28,6 +28,21 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 
+`misses` (ticket 059) takes `run`'s corpus options without the golden cases and lists the tokens behind each miss:
+
+```
+dotnet run --project tools/EvalHarness -c Release -- misses \
+  --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
+  --split gate --out artifacts/misses [--set normal.verified]
+```
+
+- `misses.tsv`: one line per false positive of clean text, wrong conversion and correctable token left as typed of broken
+  text: kind, direction, the engine's reason (`Converted` where it converted), the as-typed text, the token's own text,
+  the surface, the as-typed text's score, the best text's Evidence and Margin, the context history's languages, and each
+  text candidate as `text:languages:class:logP:prior:score`.
+- `misses.md`: their counts by kind, direction and reason.
+- It holds the corpus's text, so it is written only into the output directory (ADR-0011).
+
 The evaluation corpora (ticket 051; sources, licences, normalisation and stats in `docs/eval/CORPORA.md`):
 
 ```
@@ -69,7 +84,9 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   uses every weight 1 and the lowest thresholds. Ticket 052 found such a change in mixed text (after a token typed after
   the user's switch was converted, the next tokens were decided in another layout); its cause was the fake platform's,
   fixed by ticket 057, and the recordings now repeat at the second.
-- **Search.** The lexicon-frequency weight is 1 (the scale); the user-lexicon weight stays 10, as no corpus has user data;
+- **Search.** Every target below is searched under 90 % of its value (*calibration headroom*, ADR-0038), so that a cap filled
+  on the calibration split is not crossed on the gate split by a token of noise; the report's caps are those 90 %. The
+  lexicon-frequency weight is 1 (the scale); the user-lexicon weight stays 10, as no corpus has user data;
   the character-model and context-prior weights are searched on a grid. At each point: the stricter set
   (`normal.unverified`, `strict.*`, every token decided with it; FP ≤ 1/30,000 clean words of each language), then
   `normal.verified`, at most the stricter set (ALL CAPS with the stricter set; FP ≤ 1/10,000); each with wrong-language

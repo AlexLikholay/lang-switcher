@@ -482,11 +482,12 @@ public sealed class DecisionPolicyTests
     }
 
     [Fact]
-    public void AWordOfTheCurrentLanguage_IsAVeto_ThoughItIsAWordOfAnotherLanguageToo()
+    public void AWordOfTheCurrentLanguage_ThatIsAWordOfAnotherLanguageToo_IsASharedWord()
     {
+        // ADR-0036 reported it as a veto; ADR-0038 gives it a reason of its own, which labels no language.
         var lexicons = new TestLexicons(("ru", ["так"]), ("uk", ["так"]), ("en", ["nfr"]));
 
-        Assert.Equal(new Decision.NoAction(NoActionReason.Veto), Decide(lexicons, "так", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]));
+        Assert.Equal(new Decision.NoAction(NoActionReason.SharedWord), Decide(lexicons, "так", Layouts.Ukrainian, [Layouts.Us, Layouts.Russian, Layouts.Ukrainian]));
     }
 
     [Fact]

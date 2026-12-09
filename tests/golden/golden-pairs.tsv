@@ -19,7 +19,8 @@ uk-en/eshche-russian-disabled	еще	00000422	installed=00000409,00000419,000004
 ru-uk/vyn	вын	00000419	installed=00000409,00000419,00000422	space	він␣	00000422	Applied
 uk-ru/misl	місль	00000422	installed=00000409,00000419,00000422	space	мысль␣	00000419	Applied
 ru-uk/nfr-session-start	nfr	00000409	installed=00000409,00000419,00000422	space	так␣	00000409	Applied
-ru-uk/nfr-ukrainian-history	так␣{switch 00000409}nfr	00000422	installed=00000409,00000419,00000422	space	так␣так␣	00000422	Applied
+ru-uk/nfr-ukrainian-history	привіт␣{switch 00000409}nfr	00000422	installed=00000409,00000419,00000422	space	привіт␣так␣	00000422	Applied
+ru-uk/nfr-after-shared-word	так␣{switch 00000409}nfr	00000422	installed=00000409,00000419,00000422	space	так␣так␣	00000409	Applied
 ru-uk/ghbdsn-after-switch-to-ukrainian	{switch 00000422}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привіт␣	00000422	Applied
 ru-uk/ghbdsn-after-switch-to-russian	{switch 00000419}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привыт␣	00000419	Applied
 ru-uk/ghbdsn-russian-history	привет␣{switch 00000409}ghbdsn	00000419	installed=00000409,00000419,00000422;word=ru:привыт	space	привет␣привыт␣	00000419	Applied
@@ -67,7 +68,8 @@ forbidden/hello	hello	00000409	-	space	hello␣	00000409	NoAction(Veto)
 forbidden/her	her	00000409	-	space	her␣	00000409	NoAction(Veto)
 forbidden/comma-the	,the	00000409	-	space	,the␣	00000409	NoAction(Veto)
 forbidden/kak-on-russian	как	00000419	-	space	как␣	00000419	NoAction(Veto)
-forbidden/tak-on-ukrainian	так	00000422	installed=00000409,00000419,00000422	space	так␣	00000422	NoAction(Veto)
+forbidden/tak-shared-word-on-ukrainian	так	00000422	installed=00000409,00000419,00000422	space	так␣	00000422	NoAction(SharedWord)
+forbidden/tak-on-ukrainian-russian-disabled	так	00000422	installed=00000409,00000419,00000422;enabled=en,uk	space	так␣	00000422	NoAction(Veto)
 forbidden/eshche-russian-word-on-ukrainian	еще	00000422	installed=00000409,00000419,00000422;word=ru:еще,en:tot	space	еще␣	00000422	NoAction(OtherLanguageWord)
 forbidden/tato-ukrainian-word-on-russian	тато	00000419	installed=00000409,00000419,00000422;word=uk:тато,en:nfnj	space	тато␣	00000419	NoAction(OtherLanguageWord)
 forbidden/eshche-russian-user-word-on-ukrainian	еще	00000422	installed=00000409,00000419,00000422;userword=ru:еще;word=en:tot	space	еще␣	00000422	NoAction(OtherLanguageWord)
@@ -84,9 +86,11 @@ forbidden/russian-disabled	ghbdtn	00000409	enabled=en	space	ghbdtn␣	00000409	N
 forbidden/no-other-layout	ghbdtn	00000409	installed=00000409	space	ghbdtn␣	00000409	NoAction(NoCandidate)
 forbidden/vfif-no-word	vfif	00000409	-	space	vfif␣	00000409	NoAction(NotEligible)
 forbidden/oeg-rare-word	oeg	00000409	-	space	oeg␣	00000409	NoAction(InsufficientEvidence)
+forbidden/csys-unseen-ukrainian-twin	привіт␣він␣привіт␣він␣{switch 00000409}csys	00000422	installed=00000409,00000419,00000422;word=ru:сыны	space	привіт␣він␣привіт␣він␣csys␣	00000409	NoAction(Ambiguous)
+en-ru/csys-weak-ukrainian-history	привіт␣він␣привіт␣{switch 00000409}csys	00000422	installed=00000409,00000419,00000422;word=ru:сыны	space	привіт␣він␣привіт␣сыны␣	00000419	Applied
 forbidden/ghbdsn-session-start	ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	ghbdsn␣	00000409	NoAction(Ambiguous)
-forbidden/ghbdsn-history-expired	так␣{switch 00000409}{wait 600000}ghbdsn	00000422	installed=00000409,00000419,00000422;word=ru:привыт	space	так␣ghbdsn␣	00000409	NoAction(Ambiguous)
-forbidden/ghbdsn-other-focus	так␣{switch 00000409}{focus other}ghbdsn	00000422	installed=00000409,00000419,00000422;word=ru:привыт	space	так␣ghbdsn␣	00000409	NoAction(Ambiguous)
+forbidden/ghbdsn-history-expired	привіт␣{switch 00000409}{wait 600000}ghbdsn	00000422	installed=00000409,00000419,00000422;word=ru:привыт	space	привіт␣ghbdsn␣	00000409	NoAction(Ambiguous)
+forbidden/ghbdsn-other-focus	привіт␣{switch 00000409}{focus other}ghbdsn	00000422	installed=00000409,00000419,00000422;word=ru:привыт	space	привіт␣ghbdsn␣	00000409	NoAction(Ambiguous)
 forbidden/verification-required	ghbdtn	00000409	focus=unreadable;process=cmd.exe	space	ghbdtn␣	00000409	NoAction(VerificationRequired)
 forbidden/application-corrected-it	ghbdtn	00000409	autocorrect=ghbdtn>ghbdtN	space	ghbdtN␣	00000409	NoAction(VerifyMismatch)
 forbidden/verification-unavailable	ghbdtn	00000409	verifier=unavailable	space	ghbdtn␣	00000409	NoAction(VerifyUnavailable)

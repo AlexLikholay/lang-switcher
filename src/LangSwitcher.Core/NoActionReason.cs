@@ -60,6 +60,14 @@ internal enum NoActionReason
     Veto,
 
     /// <summary>
+    /// A shared word (step 4, ADR-0038, ticket 059): the as-typed core, or a candidate's core keys rendered in the current
+    /// layout, are a word of the current language, as the veto finds it, and a word of another enabled language with a pack,
+    /// as ADR-0036 finds it. The text on screen is a word, as with the veto, but of either language: nothing is recorded in
+    /// the context history.
+    /// </summary>
+    SharedWord,
+
+    /// <summary>
     /// A word of another enabled language (step 4, ADR-0036, ticket 055): the as-typed core, or a candidate's core keys
     /// rendered in the current layout, are no word of the current language but a word of another enabled language with a
     /// pack, in its lexicon at its pack's minimum veto frequency or more, or in its user lexicon. The text on screen is a
