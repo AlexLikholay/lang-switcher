@@ -11,7 +11,9 @@ namespace EvalHarness;
 /// <c>eval run --corpus &lt;dir&gt; --packs &lt;dir&gt; --thresholds &lt;file&gt; --split calibration|gate --out &lt;dir&gt;
 /// [--golden &lt;file&gt;] [--regression &lt;dir&gt;]</c>; and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
 /// <c>check --manifests &lt;dir&gt;</c>, <c>fetch --manifests &lt;dir&gt; --out &lt;dir&gt; [--cache &lt;dir&gt;] [--offline]</c>,
-/// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>). The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>); and
+/// <c>misses</c> (ticket 059), <c>run</c>'s corpus options without the golden cases, which lists the tokens behind each
+/// miss (<see cref="Misses"/>) into <c>misses.tsv</c> and <c>misses.md</c>. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
 /// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
 /// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
 /// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error. No metric fails a run yet: the
@@ -22,6 +24,7 @@ internal static class Cli
     internal const string Usage =
         """
         Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>]
+               eval misses --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>]
                eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir>
                eval check --manifests <dir>
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
@@ -66,6 +69,12 @@ internal static class Cli
             case "perf-check":
                 return Options(args, ["--baseline", "--current"], ["--out"]) is { } perfCheck
                     ? PerfCommand.Check(perfCheck["--baseline"]!, perfCheck["--current"]!, perfCheck.GetValueOrDefault("--out"), output, error)
+                    : UsageError(error);
+            case "misses":
+                return Options(args, ["--corpus", "--packs", "--thresholds", "--split", "--out"], ["--set"]) is { } misses
+                    && misses["--split"] is "calibration" or "gate"
+                    && (misses.GetValueOrDefault("--set") is not { } missesSet || _sets.ContainsKey(missesSet))
+                    ? ListMisses(misses, output, error)
                     : UsageError(error);
             case "stats":
                 return Options(args, ["--corpus", "--out"], []) is { } stats ? CorpusCommands.Stats(stats["--corpus"]!, stats["--out"]!, output, error) : UsageError(error);
@@ -120,6 +129,49 @@ internal static class Cli
             File.WriteAllText(Path.Combine(outDirectory, "timing.json"), ReportWriter.TimingJson(timing));
             File.WriteAllText(Path.Combine(outDirectory, "timing.md"), ReportWriter.TimingMarkdown(timing));
             output.WriteLine($"Reports written to {outDirectory}.");
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// <c>misses</c> (ticket 059): types the split's documents as <c>run</c> does and writes the tokens behind each miss into
+    /// <c>misses.tsv</c>, with their counts by kind, direction and reason in <c>misses.md</c>. The listing holds the corpus's
+    /// text: it goes only into the output directory (ADR-0011).
+    /// </summary>
+    private static int ListMisses(Dictionary<string, string?> options, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            CorpusSplit split = options["--split"] == "calibration" ? CorpusSplit.Calibration : CorpusSplit.Gate;
+            EvalSet set = options.GetValueOrDefault("--set") is { } setName ? _sets[setName] : EvalSet.NormalVerified;
+            Thresholds thresholds = Thresholds.Parse(File.ReadAllText(options["--thresholds"]!));
+            Dictionary<string, string> packFiles = Directory.GetFiles(options["--packs"]!, "*.lspack")
+                .ToDictionary(file => Path.GetFileNameWithoutExtension(file), StringComparer.Ordinal);
+            IReadOnlyList<Miss> misses;
+            using (PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), new NoDiagnostics()))
+            {
+                if (packs.LoadFailures.Count > 0)
+                {
+                    error.WriteLine($"Packs rejected: {string.Join(", ", packs.LoadFailures.OrderBy(failure => failure.Key, StringComparer.Ordinal).Select(failure => $"{failure.Key} ({failure.Value})"))}.");
+                    return 1;
+                }
+
+                LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
+                IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"]!, split);
+                output.WriteLine($"{documents.Count} documents of the {options["--split"]} split.");
+                misses = Misses.Find(documents, new EvalSetup(installed, packs, thresholds, set));
+            }
+
+            string outDirectory = options["--out"]!;
+            Directory.CreateDirectory(outDirectory);
+            File.WriteAllText(Path.Combine(outDirectory, "misses.tsv"), MissesWriter.Tsv(misses));
+            File.WriteAllText(Path.Combine(outDirectory, "misses.md"), MissesWriter.Summary(misses));
+            output.WriteLine($"{misses.Count} misses written to {outDirectory}.");
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
