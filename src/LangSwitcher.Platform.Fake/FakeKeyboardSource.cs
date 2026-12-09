@@ -9,7 +9,8 @@ namespace LangSwitcher.Platform.Fake;
 /// The fake <see cref="IKeyboardSource"/> (ticket 020): it plays a keystroke script as its events are read, and simulates
 /// the input gate of ARCHITECTURE §5.1 on fake time: gate arming and the printable-key count, holding a closing key with
 /// every key after it, closings in turn, replay in order when the gate opens, and the 150 ms watchdog. Keys that pass or
-/// are replayed reach the text surface, rendered under the layout then active.
+/// are replayed reach the text surface, rendered under the layout then active. The user's layout switch is held in its
+/// place too, as the switch hotkey's keys are on Windows, and happens when it is replayed (ticket 057).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -237,6 +238,10 @@ public sealed class FakeKeyboardSource : IKeyboardSource
                 _reported.Enqueue(new MouseDown());
                 _surface.Select(select.Start, select.Length);
                 break;
+            case LayoutSwitchStep layoutSwitch when _held.Count > 0:
+                // On Windows the switch hotkey is keys the gate holds (ticket 057): the switch waits in its place.
+                _held.Add(new Held(default, Epoch: 0, Release.None, KeyReplaced: false, layoutSwitch.Layout));
+                break;
             case LayoutSwitchStep layoutSwitch:
                 // Reported through OnLayoutChanged.
                 _layouts.SwitchByUser(layoutSwitch.Layout);
@@ -282,7 +287,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
         _reported.Enqueue(new KeystrokeEvent(key));
         if (_held.Count > 0)
         {
-            _held.Add(new Held(key, Epoch: 0, Release.None, KeyReplaced: false));
+            _held.Add(new Held(key, Epoch: 0, Release.None, KeyReplaced: false, Switch: null));
         }
         else
         {
@@ -296,7 +301,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
         _counter.Observe(key);
         var epoch = new GateEpoch(++_lastEpoch);
         _reported.Enqueue(isUndo ? new UndoRequested(key, epoch) : new BoundaryHeld(key, epoch));
-        _held.Add(new Held(key, epoch.Value, Release.None, KeyReplaced: false));
+        _held.Add(new Held(key, epoch.Value, Release.None, KeyReplaced: false, Switch: null));
         if (_held.Count == 1)
         {
             StartWatchdog();
@@ -321,9 +326,16 @@ public sealed class FakeKeyboardSource : IKeyboardSource
 
             while (_held.Count > 0 && !_held[0].IsClosing)
             {
-                Keystroke key = _held[0].Key;
+                Held next = _held[0];
                 _held.RemoveAt(0);
-                Deliver(key);
+                if (next.Switch is LayoutId layout)
+                {
+                    _layouts.SwitchByUser(layout);
+                }
+                else
+                {
+                    Deliver(next.Key);
+                }
             }
 
             if (_held.Count == 0)
@@ -396,12 +408,13 @@ public sealed class FakeKeyboardSource : IKeyboardSource
         return -1;
     }
 
-    /// <summary>A closing, or a key held after one.</summary>
-    /// <param name="Key">The closing key, or the held key.</param>
+    /// <summary>A closing, or a key or the user's layout switch held after one.</summary>
+    /// <param name="Key">The closing key, or the held key; the default value for a switch.</param>
     /// <param name="Epoch">A closing's epoch (from 1); 0 for a held key.</param>
     /// <param name="Release">How the engine released a closing that is not first yet; <see cref="Release.None"/> otherwise.</param>
     /// <param name="KeyReplaced">A plan applied under the closing took the place of its key: it is never replayed (ticket 013).</param>
-    private readonly record struct Held(Keystroke Key, long Epoch, Release Release, bool KeyReplaced)
+    /// <param name="Switch">The layout of the user's switch held here, which happens when it is replayed (ticket 057); <see langword="null"/> otherwise.</param>
+    private readonly record struct Held(Keystroke Key, long Epoch, Release Release, bool KeyReplaced, LayoutId? Switch)
     {
         /// <summary>Whether this is a closing.</summary>
         public bool IsClosing => Epoch != 0;

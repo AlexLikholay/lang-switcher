@@ -64,9 +64,11 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
 - **Replay.** What the scores, thresholds and tie-break decide of a recorded token is `ScoredToken.Choose`, the code the
   engine runs, given the weights, a set and the context history, which the replay rebuilds as the engine does (a veto's
   label, a conversion's target language, the last 8). Replayed under the thresholds of its recording, every decision must
-  be the engine's, or the command fails. The engine's own conversions change what it sees after them in mixed text (a
-  token typed after the user's switch, converted), so the corpus is recorded again with the thresholds calibrated on it
-  until they repeat (at most 4 recordings); the first recording uses every weight 1 and the lowest thresholds.
+  be the engine's, or the command fails. The engine's own conversions could change what it sees after them, so the corpus
+  is recorded again with the thresholds calibrated on it until they repeat (at most 4 recordings); the first recording
+  uses every weight 1 and the lowest thresholds. Ticket 052 found such a change in mixed text (after a token typed after
+  the user's switch was converted, the next tokens were decided in another layout); its cause was the fake platform's,
+  fixed by ticket 057, and the recordings now repeat at the second.
 - **Search.** The lexicon-frequency weight is 1 (the scale); the user-lexicon weight stays 10, as no corpus has user data;
   the character-model and context-prior weights are searched on a grid. At each point: the stricter set
   (`normal.unverified`, `strict.*`, every token decided with it; FP ≤ 1/30,000 clean words of each language), then

@@ -139,7 +139,10 @@ public sealed class KeystrokeScript
         return this;
     }
 
-    /// <summary>The user switches the layout by themselves (a buffer reset trigger), at once, even while the gate holds keys.</summary>
+    /// <summary>
+    /// The user switches the layout by themselves (a buffer reset trigger): at once, or, while the gate holds keys, when it
+    /// replays the switch in its place among them, as it does the switch hotkey's keys on Windows (ticket 057).
+    /// </summary>
     /// <param name="layout">The layout switched to.</param>
     /// <returns>This script.</returns>
     /// <exception cref="ArgumentException"><paramref name="layout"/> is the default value.</exception>

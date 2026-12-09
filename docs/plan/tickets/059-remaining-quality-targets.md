@@ -23,6 +23,9 @@ user's request after ticket 056.
   - wrong-language en→uk 1.29 (31 of 241k words; target ≤ 1). The calibration split meets it (21 of a cap of 24.13), so
     the gate split misses it on held-out text;
   - FP of the stricter sets (`normal.unverified`, `strict.*`) in uk 0.41 (10 FP; target ≤ 0.33 = 1/30,000).
+- **From 057 (2026-12-09):** 4 of those 10 uk FP came from the fake platform (a user's switch during a hold took effect at
+  once); fixed, the thresholds unchanged: FP of the stricter sets in uk 0.25 (6 FP), **met**. The other targets above are
+  unchanged.
 - **Diagnose first, with the engine's own decisions:** a diagnostic listing of the tokens behind each miss (direction,
   reason, the two best texts with their terms) from the public evaluation corpora, kept out of the repository and out of
   the app (ADR-0011). 056's offline estimate (word lists only, not the engine) puts most of the en→uk wrong conversions on

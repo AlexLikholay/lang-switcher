@@ -2,7 +2,7 @@
 
 Calibrator 052.1, calibration split. Packs: en `c121901d04d0acc1bce8a3dc5fe65cd05d51b0ef2057c8862872e3a2add9e04d`, ru `5df9f0323d3d5b5f9dc661acedbd365bef935d2b8b3707d5f16a563cd59528f9`, uk `889d6c288eddff10fde407d09d1c27d6ffb25e47502e97695eaf30974db208e3`. Corpora: authored `e2a859b7e261c4030be4abdbcd15f8c37f02296f52a05c83d415aaf44eace3e4`, corpus `0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed`.
 
-Recordings: 4 (at most 4). The first with every weight 1 and the lowest thresholds, each later one with the thresholds calibrated on the one before; the last calibration is the result, the same thresholds as its recording's.
+Recordings: 2 (at most 4). The first with every weight 1 and the lowest thresholds, each later one with the thresholds calibrated on the one before; the last calibration is the result, the same thresholds as its recording's.
 
 Recorded: 1,915,252 decisions, 835,494 of them scored; replayed under the recording's thresholds, every one is decided as the engine decided it.
 

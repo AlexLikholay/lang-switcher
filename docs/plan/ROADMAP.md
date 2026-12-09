@@ -136,7 +136,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053, 055, 056, 058, 059 | Todo |
 | [055](tickets/055-same-script-word-rule.md) | A word of a same-script language stays as typed | M4 | cloud | M | 052 | Done (targets open: 056) |
 | [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Done (targets open) |
-| [057](tickets/057-layout-after-switched-token.md) | Layout state after converting a switched token | M4 | cloud | S | 052 | Todo |
+| [057](tickets/057-layout-after-switched-token.md) | Layout state after converting a switched token | M4 | cloud | S | 052 | Done |
 | [058](tickets/058-spelling-variants.md) | Spelling variants in the packs (`ё→е`, `ґ→г`) | M4 | cloud | S | 052 | Todo |
 | [059](tickets/059-remaining-quality-targets.md) | The remaining quality targets of the gate split | M4 | cloud | M | 056 | Todo |
 | [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Todo |

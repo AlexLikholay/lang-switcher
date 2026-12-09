@@ -39,6 +39,9 @@ CI fails on any breach of the ADR-0023 gates: FP, wrong-language rate, correctab
   not re-measured in 056): measure the runners' spread first (several CI runs of one commit), then choose how the
   baseline is taken (the median of several runs, or base and head measured in one job); a method other than ADR-0023's
   needs an ADR. The targets 056 left open are ticket 059's, which this gate now waits for.
+- **From 057 (2026-12-09):** the fake platform holds a user's switch during a hold in its place (it took effect at once);
+  thresholds unchanged, `eval calibrate` repeats at the second recording. On the gate split FP uk 0.41 → 0.25 per 10k
+  (6 FP), every set: the stricter sets' uk target is met; every other metric is unchanged.
 
 - **From 053:** CI's Linux job already fetches the corpora (cache `artifacts/eval-sources`, keyed by the corpus
   manifests; a 429 retried) and runs `eval perf … --runner-class github-ubuntu-latest --runs 7 --out artifacts/perf`

@@ -175,6 +175,33 @@ public sealed class CorrectionFlowTests
     }
 
     [Fact]
+    public void AfterACorrectionWhoseSwitchIsNotConfirmed_TheTokensTypedAfterTheUsersSwitches_AreDecidedInTheLayoutsTheyWereTypedIn()
+    {
+        // Ticket 057: in Russian text the user switches to US for ghbdtn, back to Russian for как, and to US for hello. While
+        // the engine waits 50 ms for its unconfirmed switch, the gate holds everything after ghbdtn's Space, the user's
+        // switches included (on Windows the switch hotkey is keys the gate holds): как is typed and decided in Russian, a
+        // word of it, and hello in US.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript()
+                .SwitchLayout(Layouts.Us.Id)
+                .Type("ghbdtn ", Layouts.Us)
+                .SwitchLayout(Layouts.Russian.Id)
+                .Type("как ", Layouts.Russian)
+                .SwitchLayout(Layouts.Us.Id)
+                .Type("hello ", Layouts.Us),
+            Layouts.Russian);
+        platform.Layouts.RefusesSwitches = true;
+
+        Engine engine = Run(platform);
+
+        Assert.Equal("привет как hello ", platform.Surface.Text);
+        CorrectionJournalEntry entry = Assert.Single(engine.Journal.Entries);
+        Assert.Equal("ghbdtn", entry.AsTyped);
+        Assert.Equal(2, _diagnostics.CountOf(NoActionReason.Veto));
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
     public void WhenTheWatchdogOpenedTheGateBeforeTheInjection_NothingIsInjected_GateTimeout()
     {
         // 150 ms pass while the engine decides: the watchdog replays the Space, and the plan's epoch is stale. The focus
