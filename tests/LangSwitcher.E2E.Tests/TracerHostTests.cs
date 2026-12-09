@@ -5,8 +5,8 @@ using LangSwitcher.Platform.Windows;
 using Xunit.Sdk;
 using Xunit.v3;
 
-// The tests type into the session: they run one at a time (and, through the desktop session lock, never while the
-// Windows tests type).
+// The tests type into the session: they run one at a time (and, through the test run lock, with no other test project
+// beside them).
 [assembly: Parallelization(Mode = ParallelMode.None)]
 
 namespace LangSwitcher.E2E.Tests;

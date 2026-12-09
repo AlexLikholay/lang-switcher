@@ -46,9 +46,12 @@ public sealed class ForegroundProcessWatcherTests
         watcher.Changed += (_, _) => Interlocked.Increment(ref changes);
         watcher.Dispose();
 
+        // Counted from the moment Dispose returned (ticket 006): a change of the foreground before it, such as the previous
+        // test's window closing, may still be reported while Dispose runs (2 of 100 windows-latest runs counted one).
+        int changesWhenDisposed = Volatile.Read(ref changes);
         using TestWindow window = TestWindow.Open();
         Thread.Sleep(200);
 
-        Assert.Equal(0, Volatile.Read(ref changes));
+        Assert.Equal(changesWhenDisposed, Volatile.Read(ref changes));
     }
 }

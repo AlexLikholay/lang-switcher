@@ -53,9 +53,17 @@ internal sealed class EngineThread
     }
 
     /// <summary>Waits until <see cref="Engine.Run"/> returns, and rethrows what it threw.</summary>
+    /// <remarks>
+    /// When it does not stop in time, the message gives the thread pool's state (ticket 006: once in 100 runs on
+    /// <c>windows-latest</c>, beside the other tests): the stubs complete their port calls and deliver their events on pool
+    /// threads, so a starved pool would hold the engine up.
+    /// </remarks>
     internal void Join()
     {
-        Assert.True(_thread.Join(_stopTimeout), $"The engine did not stop within {_stopTimeout}.");
+        Assert.True(
+            _thread.Join(_stopTimeout),
+            $"The engine did not stop within {_stopTimeout}. Thread pool: {ThreadPool.ThreadCount} threads, "
+            + $"{ThreadPool.PendingWorkItemCount} work items pending, {ThreadPool.CompletedWorkItemCount} completed.");
         if (_failure is not null)
         {
             ExceptionDispatchInfo.Capture(_failure).Throw();

@@ -172,13 +172,19 @@ public sealed class LexiconTests
             lexicon.TryGetFrequency(word, out _);
         }
 
+        int[] collectionsBefore = [GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2)];
         long before = GC.GetAllocatedBytesForCurrentThread();
         for (int i = 0; i < 1000; i++)
         {
             lexicon.TryGetFrequency(words[i % words.Length], out _);
         }
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // Ticket 006: once in 100 windows-latest runs, 4,104 bytes were counted on this thread while the project's other
+        // tests ran beside it; the garbage collections during the lookups tell whether a collection came with them.
+        int[] collectionsDuring = [GC.CollectionCount(0) - collectionsBefore[0], GC.CollectionCount(1) - collectionsBefore[1], GC.CollectionCount(2) - collectionsBefore[2]];
+        Assert.True(allocated == 0, $"{allocated} bytes allocated during the lookups; collections during them (gen 0, 1, 2): {string.Join(", ", collectionsDuring)}.");
     }
 
     [Theory]
