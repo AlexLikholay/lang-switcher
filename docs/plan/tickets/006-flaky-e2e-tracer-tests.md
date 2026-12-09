@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (diagnosed through `windows-latest` CI runs; a fix in the host's code may need the dev machine) |
 | Size | M |
-| Status | Todo |
+| Status | In progress |
 | Blocked by | 005 |
 | Blocks | — (054 and human task H8 make CI a required merge check) |
 
@@ -82,3 +82,36 @@ CLAUDE.md; ARCHITECTURE §5.1 (input gate), §11.3; ADR-0011, ADR-0016, ADR-0020
 - [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [ ] Docs updated (RISKS R22, ticket status, ROADMAP board); commit message references `#006`
 - [ ] Report: causes, runs, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-09)
+- **Causes, from the diagnostics of [run 48336655943](https://github.com/AlexLikholay/lang-switcher/actions/runs/48336655943) (100 `windows-latest` runs):**
+  - E2E (`RuddshchAndSpace` 18, `GhbdtnRfrTypedFast` 2, `Latency` 1): **another test project's load beside E2E.Tests.** All 21
+    failures ran while `Core.Tests`, `Architecture.Tests` or `EvalHarness.Tests` ran; none of the runs without a neighbour failed.
+    `RuddshchAndSpace` is always the process's first E2E test, so its decision is the process's first: 45–105 ms (JIT; 47–58 ms
+    with no neighbour, every later decision 0.2–0.4 ms); with the injection it passed the 150 ms watchdog under load. In the two
+    others the decisions were fast and the first conversion's injection and switch (46–119 ms and 69–78 ms, `SwitchUnconfirmed`)
+    held the second boundary past the watchdog. Fail-open as designed: a setup fault, not a defect. The slow first decision is
+    noted for 075 and 100 (warm-up or publish mode).
+  - `ForegroundProcessWatcherTests.Dispose_EndsTheNotifications` (2): **test fault.** In both failures the previous test's window
+    closed 2 ms before; the foreground change it caused was reported while `Dispose` ran, and the test counted it from its
+    subscription. It now counts from `Dispose`'s return, which is the contract.
+  - `EngineTests.EngineWorkAndAwaitedContinuations_…` (1): not named. The engine's synchronization context was checked (no lost
+    wake-up: every post queues its work before its permit); 75 full `Core.Tests` runs under CPU load in the cloud container did not
+    reproduce it. Its timeout message now gives the thread pool's state.
+  - `LexiconTests.ALookup_AllocatesNothing` (1): not named; its message now gives the collections during the lookups.
+- **Fix:** the desktop session lock becomes the test run lock (`tests/Shared/TestRunLock.cs`, linked into every test project by
+  `tests/Directory.Build.props`, the way to hold it by the `TestRunLock` property): every project holds one permit of a session-wide
+  semaphore; `Desktop` (Platform.Windows.Tests, LanguagePacks.Tests) also the desktop mutex, as before; `Alone` (E2E.Tests) every
+  permit at once or none, so no other project runs beside it. Windows only. Wall time of the Windows test step: E2E (median 23 s)
+  no longer overlaps the others.
+- **CI:** [run 48347361575](https://github.com/AlexLikholay/lang-switcher/actions/runs/48347361575) at `9927b8d`: both jobs green;
+  `windows-latest` 3,029 tests in 11 projects, every E2E test with no other project beside it; `ubuntu-latest` 2,593 in 8.
+- **After** ([run 48347379113](https://github.com/AlexLikholay/lang-switcher/actions/runs/48347379113) at `9927b8d`, 100
+  `windows-latest` and 40 `ubuntu-latest` runs): E2E 1 failure (was 21), the watcher 0 (was 2), the engine stop 0 (was 1),
+  `ubuntu-latest` none. Still failing:
+  - `Latency_OfCorrectionsAndNoActions_IsMeasured` 1 of 100, **alone** (no other project): one injection took 467 ms (p50 2.1 ms),
+    so the boundary held behind it was force-opened. Cause open: the runner (a VM stall) or something in the injection path.
+  - `LexiconTests.ALookup_AllocatesNothing` 2 of 100: 1,248 and 5,616 bytes counted on the test thread, **no** collection during
+    the lookups, so not the collector. Cause open (hypothesis: the runtime's tiered compilation on that thread; the lookup itself
+    allocates nothing).
+  The acceptance criterion "none of these tests fails in 100 runs" is not met yet.
