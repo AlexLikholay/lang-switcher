@@ -7,6 +7,12 @@
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
     <!-- Ticket 015: the shared test window and SendInput use pointers; [LibraryImport] marshalling code uses them too (SYSLIB1062). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!--
+      Ticket 006: the tests type into the session, and the tracer fails open when a decision comes after the gate's 150 ms
+      watchdog: beside the other test projects' load, 21 of 100 runs on windows-latest let a word through. They run with no
+      other test project beside them (tests/Shared/TestRunLock.cs).
+    -->
+    <TestRunLock>Alone</TestRunLock>
   </PropertyGroup>
 
   <ItemGroup>
@@ -17,8 +23,7 @@
   </ItemGroup>
 
   <!--
-    Ticket 015: the test window, test input and the desktop session lock, shared with the Windows tests. The lock keeps the
-    two projects that type into the session from running at the same time.
+    Ticket 015: the test window and test input, shared with the Windows tests.
   -->
   <ItemGroup>
     <Compile Include="..\Shared\Desktop\*.cs" LinkBase="Shared\Desktop" />

@@ -15,6 +15,7 @@ Choose the publish mode by measurement and ship a per-user Velopack installer (A
 ## Scope
 **In**
 - Measure NativeAOT vs ReadyToRun/JIT for `App`: tray-only memory, memory with UI open, cold start, Avalonia compatibility, hook latency. Record the decision as an ADR (lasting impact on build and debugging).
+- **From 006:** the first decision of a process is far slower than 015 measured (5.8–8.7 ms on the dev machine): on `windows-latest` (4 vCPUs) the E2E session's first decision took 45–105 ms over 100 runs, 47–58 ms with no other test process beside it, and every later one 0.2–0.4 ms (flake-rate run 48336655943). The gate's watchdog opens a held boundary after 150 ms, so after a start under load the first word can be let through as typed (fail-open), and even unloaded its boundary is held about 50 ms. A warm-up of the decision path before the gate is armed, or the publish mode (ReadyToRun, Native AOT), removes it; measure the first decision too.
 - Velopack per-user install (no admin), Windows 10 22H2+ / 11 x64; packs and licence files bundled; autostart honoured.
 - Uninstall keeps user data unless the user chooses to remove it.
 - Manual install / upgrade / uninstall on clean Windows 10 22H2 and Windows 11 VMs.

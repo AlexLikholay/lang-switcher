@@ -54,4 +54,10 @@ internal enum KeyboardHookMetric
 {
     /// <summary>How long a closing of the input gate held its keys, from the closing key to its opening (ticket 012).</summary>
     GateClosed,
+
+    /// <summary>
+    /// How long Windows took to insert a correction's events, the hook's own calls for them included: the <c>SendInput</c>
+    /// call on the hook thread (ticket 006).
+    /// </summary>
+    InjectionSent,
 }

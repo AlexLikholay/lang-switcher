@@ -186,7 +186,9 @@ internal sealed class InputGate : IHookThreadHandler
         }
 
         // Windows calls the hook for these events inside the call: they pass as own input; keys typed meanwhile are held.
+        long sendStart = _time.GetTimestamp();
         int inserted = Math.Clamp(_corrections.Send(events), 0, events.Length);
+        _diagnostics.RecordDuration(KeyboardHookMetric.InjectionSent, _time.GetElapsedTime(sendStart));
         if (closing >= 0 && inserted > 0)
         {
             _held[closing] = _held[closing] with { KeyReplaced = true };

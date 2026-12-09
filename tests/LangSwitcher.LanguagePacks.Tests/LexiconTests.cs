@@ -165,6 +165,9 @@ public sealed class LexiconTests
     [Fact]
     public void ALookup_AllocatesNothing()
     {
+        // Ticket 006: 3 of 200 windows-latest runs counted 1,248–5,616 bytes on this thread with no garbage collection during
+        // the lookups. The recorder tells what the runtime did on this thread meanwhile, and the batches when.
+        using var runtimeEvents = new RuntimeEventRecorder();
         ILexicon lexicon = LexiconSection.Read(LexiconBuilder.Build([("hello", 9), ("п'ять", 3), ("привет", 5)]));
         string[] words = ["hello", "Hello", "ПРИВЕТ", "пʼять", "nothing"];
         foreach (string word in words)
@@ -172,13 +175,34 @@ public sealed class LexiconTests
             lexicon.TryGetFrequency(word, out _);
         }
 
+        runtimeEvents.WaitUntilRecording();
+        runtimeEvents.MarkThisThread();
+        const int Batches = 10;
+        Span<long> allocatedAfter = stackalloc long[Batches];
+        int[] collectionsBefore = [GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2)];
+        DateTime from = DateTime.UtcNow;
         long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < 1000; i++)
+        for (int batch = 0; batch < Batches; batch++)
         {
-            lexicon.TryGetFrequency(words[i % words.Length], out _);
+            for (int i = 0; i < 100; i++)
+            {
+                lexicon.TryGetFrequency(words[i % words.Length], out _);
+            }
+
+            allocatedAfter[batch] = GC.GetAllocatedBytesForCurrentThread() - before;
         }
 
-        Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
+        DateTime to = DateTime.UtcNow;
+        long allocated = allocatedAfter[^1];
+        if (allocated != 0)
+        {
+            int[] collectionsDuring = [GC.CollectionCount(0) - collectionsBefore[0], GC.CollectionCount(1) - collectionsBefore[1], GC.CollectionCount(2) - collectionsBefore[2]];
+            string runtimeWork = string.Join("; ", runtimeEvents.EventsOnTheMarkedThread(from, to));
+            Assert.Fail(
+                $"{allocated} bytes allocated during the lookups; after each batch of 100: {string.Join(", ", allocatedAfter.ToArray())}; "
+                + $"collections during them (gen 0, 1, 2): {string.Join(", ", collectionsDuring)}; runtime events on this thread "
+                + $"(OS thread {runtimeEvents.Thread}) meanwhile: {(runtimeWork.Length == 0 ? "none" : runtimeWork)}.");
+        }
     }
 
     [Theory]

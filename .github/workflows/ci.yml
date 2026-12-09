@@ -68,10 +68,12 @@ jobs:
       # a test window takes the foreground, SendInput reaches it, and all of them passed (216 of 216 in
       # Platform.Windows.Tests, none skipped). If a runner image loses that, the hook tests fail at once (no foreground
       # window, no hook); they are fixed or excluded with a filter and a reason here, never left failing or loosened.
-      # Since ticket 015 E2E.Tests type into the session too; dotnet test runs the projects in parallel, so the desktop
-      # session lock (tests/Shared/Desktop) lets only one of the two run its tests at a time. Since ticket 041
-      # LanguagePacks.Tests holds it too: its 5M-form lexicon benchmark, run beside E2E.Tests, delayed a held boundary
-      # past the gate's 150 ms watchdog (run 47381695963), so the tracer let a token through unconverted (fail-open).
+      # Since ticket 015 E2E.Tests type into the session too; dotnet test runs the projects in parallel, so the test run
+      # lock (tests/Shared/TestRunLock.cs) lets only one of the two run its tests at a time. Since ticket 041
+      # LanguagePacks.Tests holds it the same way: its 5M-form lexicon benchmark, run beside E2E.Tests, delayed a held
+      # boundary past the gate's 150 ms watchdog (run 47381695963), so the tracer let a token through unconverted
+      # (fail-open). Since ticket 006 E2E.Tests run with no other test project beside them: the load of any of them did the
+      # same in 21 of 100 runs (flake-rate run 48336655943), the runs without a neighbour never.
       # Timings on this runner (2 vCPUs shared with the other test projects) are reported in the test output, not asserted,
       # where the user decided so (RISKS R22): the E2E latency test (ticket 015), and how soon after its timeout a switch to
       # a window that refuses it returns (WindowsLayoutServiceTests, ticket 013; asserted on the dev machine).

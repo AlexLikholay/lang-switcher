@@ -7,6 +7,8 @@
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
     <!-- Ticket 011: the test window and SendInput use pointers; [LibraryImport] marshalling code uses them too (SYSLIB1062). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Ticket 015: the tests type into the session; never beside another project that does (tests/Shared/TestRunLock.cs). -->
+    <TestRunLock>Desktop</TestRunLock>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,8 +23,7 @@
   </ItemGroup>
 
   <!--
-    Ticket 015: the test window, test input and the desktop session lock, shared with the E2E tests. The lock keeps the
-    two projects that type into the session from running at the same time.
+    Ticket 015: the test window and test input, shared with the E2E tests.
   -->
   <ItemGroup>
     <Compile Include="..\Shared\Desktop\*.cs" LinkBase="Shared\Desktop" />

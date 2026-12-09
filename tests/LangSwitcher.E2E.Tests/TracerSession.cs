@@ -21,6 +21,9 @@ internal sealed class TracerSession : IAsyncDisposable
     private readonly TemporaryKeyboardLayout? _russianLoaded;
     private readonly nint _previousLayout;
 
+    /// <summary>The process's garbage collections and their pauses when the session started (ticket 006).</summary>
+    private readonly (TimeSpan Pause, int Gen0, int Gen1, int Gen2) _collectionsAtStart = Collections();
+
     private TracerSession(
         TemporaryKeyboardLayout us, TemporaryKeyboardLayout? russianLoaded, TracerAllowlist? allowlist, ILexiconProvider lexicons, TestEdit edit)
     {
@@ -154,8 +157,9 @@ internal sealed class TracerSession : IAsyncDisposable
 
     /// <summary>
     /// The session's state, content-free (ticket 005): the foreground window and its process, whether the gate is armed and
-    /// the engine runs, the layouts of the test window's threads and the current one, and the latency log's summary
-    /// (closings held, decisions, injections, the watchdog's openings). No typed text.
+    /// the engine runs, the layouts of the test window's threads and the current one, the process's garbage collections
+    /// during the session (ticket 006), and the latency log's summary (closings held, decisions, injections and how long
+    /// Windows took to insert them, the watchdog's openings). No typed text.
     /// </summary>
     internal string Describe()
     {
@@ -166,7 +170,22 @@ internal sealed class TracerSession : IAsyncDisposable
             + $"foreground process: {ForegroundProcessWatcher.ReadForegroundProcessName() ?? "none"}; armed: {Host.IsArmed}, "
             + $"engine run: {Host.EngineRun.Status}; layouts: window thread {Window.ActiveLayout}, Edit thread {Window.EditLayout}, "
             + $"current {Layouts.Current}.",
+            CollectionsDuringTheSession(),
             Log.Summary(Keyboard.CallbackTimings));
+    }
+
+    private static (TimeSpan Pause, int Gen0, int Gen1, int Gen2) Collections() =>
+        (GC.GetTotalPauseDuration(), GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2));
+
+    /// <summary>
+    /// The process's garbage collections during the session and how long they paused it (ticket 006: one injection took
+    /// 467 ms with no other test process beside it).
+    /// </summary>
+    private string CollectionsDuringTheSession()
+    {
+        (TimeSpan pause, int gen0, int gen1, int gen2) = Collections();
+        return $"Collections during the session (gen 0, 1, 2): {gen0 - _collectionsAtStart.Gen0}, {gen1 - _collectionsAtStart.Gen1}, "
+            + $"{gen2 - _collectionsAtStart.Gen2}; paused {(pause - _collectionsAtStart.Pause).TotalMilliseconds:F1} ms.";
     }
 
     /// <summary>Writes the session's state to the test's output (ticket 005), then ends the session.</summary>
