@@ -75,7 +75,7 @@ Unit and integration tests on temporary directories (Linux and Windows). No gold
     holds locked is never set aside; loading waits at most 1 s), `WriteFailed`.
   - Package: Microsoft.Data.Sqlite 10.0.16 (MIT; SQLitePCLRaw bundle_e_sqlite3 2.1.14, Apache-2.0; SQLite, public
     domain), on the 10.x line of .NET 10; the trim/AOT analyzers of the product projects pass.
-- **Tests:** UserData.Tests 27 (the smoke test replaced): `MigrationTests` 12 (empty → v1 and its columns, an empty
+- **Tests:** UserData.Tests 28 (the smoke test kept): `MigrationTests` 12 (empty → v1 and its columns, an empty
   file, no counter table, a newer version and a corrupt file set aside byte for byte with a diagnostic, no
   `schema_version`, an unreadable record, two set-asides, a locked database left alone), `UserStoreTests` 12 (any case,
   apostrophes, Shift/Caps/AltGr, duplicates, restart, listings, the stored encoding, content-free records, a failed
