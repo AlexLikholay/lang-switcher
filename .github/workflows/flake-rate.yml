@@ -107,7 +107,7 @@ jobs:
           path: results
 
       # Content-free: test names, outcomes, the first line of each failure message and of each timing test's output
-      # (timings, counts).
+      # (timings, counts), and a failed test's output (the E2E tracer sessions print their content-free state, ticket 006).
       - name: Failures per test and runner
         shell: python3 {0}
         run: |
@@ -129,8 +129,10 @@ jobs:
                               f"run {run}: {result.get('outcome')}: {printed[0] if printed else ''}")
                       if result.get("outcome") != "Passed":
                           message = result.findtext("t:Output/t:ErrorInfo/t:Message", "", ns).strip().splitlines()
+                          printed = result.findtext("t:Output/t:StdOut", "", ns).strip().splitlines()
                           failures[(os_name, result.get("testName"))].append(
-                              f"run {run}: {result.get('outcome')}: {message[0] if message else ''}")
+                              f"run {run}: {result.get('outcome')}: {message[0] if message else ''}"
+                              + "".join(f"\n    {line}" for line in printed[:40]))
           lines = ["## Flake rate", "", "| Runner | Runs with results |", "|---|---|"]
           lines += [f"| {name} | {count} |" for name, count in sorted(runs.items())]
           lines += ["", "| Runner | Test | Failed runs |", "|---|---|---|"]
