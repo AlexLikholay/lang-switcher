@@ -33,6 +33,7 @@ Complete `ILayoutService` (list changes, user-initiated switch detection, per-ap
   - **Per-app setting:** either value switches the same way: 900 requests measured with each. The 50 ms budget holds; the slowest confirmed switch took 28.7 ms (Windows Terminal, setting off).
   - **No fallback:** ADR-0034; 077 is not needed.
 - **From 025:** the engine follows `LayoutChanged` input events with `IsUserInitiated: true` into the last manual layout of the script of the layout's language (`ILexiconProvider.LanguageInfoFor(language).Script`); a layout not in `Installed` changes nothing. So report `true` only for the user's own switches, never for `SwitchToAsync`'s or a layout-list change. Until then the Windows platform reports no layout change, and only the context history breaks a same-script tie there.
+- **From 057:** the fake platform now holds the user's switch during a hold in its place, as the gate holds the switch hotkey's keys on Windows. On Windows the engine reads `Current` when it decides: make sure a token typed after a held switch hotkey is not decided before the replayed hotkey has changed the focus thread's layout (the switch happens in the target, after the replay); and the switch's `LayoutChanged` (a buffer reset trigger) is reported after the keys typed after it, which the hook reported when they were typed.
 
 **Out:** a layout-switch fallback: none, ADR-0034.
 

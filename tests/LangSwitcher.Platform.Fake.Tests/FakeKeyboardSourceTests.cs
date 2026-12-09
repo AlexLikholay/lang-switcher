@@ -251,6 +251,29 @@ public sealed class FakeKeyboardSourceTests
     }
 
     [Fact]
+    public async Task TheUsersLayoutSwitchDuringAHold_IsHeldInItsPlace_AndHappensWhenTheGateOpens()
+    {
+        // Ticket 057: on Windows the switch hotkey is keys the gate holds, so the switch comes in its place among the held
+        // keys: "d" renders under US, "e" under Russian, and the change is reported when it happens.
+        FakePlatform platform = Armed(
+            new KeystrokeScript().Type("abc ", Snapshots.Us).Type("d", Snapshots.Us).SwitchLayout(Snapshots.Russian.Id).Type("e", Snapshots.Us));
+        await using var events = new EventReader(platform.Keyboard);
+
+        BoundaryHeld held = await events.NextAsync<BoundaryHeld>();
+        InputEvent[] typedDuringTheHold = await events.NextAsync(5);
+
+        Assert.All(typedDuringTheHold, inputEvent => Assert.IsType<KeystrokeEvent>(inputEvent));
+        Assert.Equal(Snapshots.Us.Id, platform.Layouts.Current);
+
+        platform.Keyboard.OpenGate(new GateRelease(held.Epoch, ReplayClosingKey: true, Layout: null));
+
+        Assert.Equal("abc dу", platform.Surface.Text);
+        Assert.Equal(Snapshots.Russian.Id, platform.Layouts.Current);
+        Assert.Equal(new LayoutChanged(Snapshots.Russian.Id, IsUserInitiated: true), await events.NextAsync<LayoutChanged>());
+        await events.ToEndAsync();
+    }
+
+    [Fact]
     public async Task ForeignInput_IsReported_AndStartsTheCountAgain()
     {
         // Another program's input after "ab": "c " then has one printable key, so its Space passes.
