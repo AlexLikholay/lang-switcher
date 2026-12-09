@@ -44,6 +44,7 @@ steps 5–8).
 - **Journal:** `CorrectionJournalEntry.Kind` (`Layout`, `Typo`). "Never like this" for a typo entry records a typo
   exception (`Manual`). Hotkey-accepted typo fixes are journalled as manual entries of kind `Typo`.
 - A typo hint and the hotkey's typo texts only where the focus is `NotPassword`.
+- **From 061:** the settings hold the mode as `UserSettings.TypoCorrection` (`TypoCorrectionMode` in UserData: `Off`, `Hotkey`, `Hint` default, `Auto`; JSON `off|hotkey|hint|auto`) and `HideHintText`; Core's `EngineSettings.TypoMode` takes its own enum, which 093 maps. The store checks profile overrides with `AppProfiles.WithUserOverrides`, so overrides that use `typo` are invalid (their default, none, is used and their text kept in the file) until this ticket adds `typo` to the profiles format.
 
 **Out:** tray (087); settings and journal UI (092–095); the SQLite store (086).
 

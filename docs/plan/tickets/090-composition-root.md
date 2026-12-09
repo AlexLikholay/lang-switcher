@@ -42,6 +42,7 @@
   lifetime and `Dispose` it at shutdown, after the engine stopped, so that queued writes are persisted. Opening reads
   the whole database on the calling thread, and may wait up to 1 s for a database another process holds locked.
 - **From 046:** the real packs (`<language>.lspack`) come from CI's `language-packs` artifact or `LangPackBuilder build`; loaded through the provider each takes 4–17 ms (Release, file in the OS cache) and maps its whole file (2.8, 7.9 and 10.3 MB for en, ru, uk: the body checksum reads every page), with about 10 KB of managed heap (`docs/packs/README.md`). Packs ship in the installer with 100.
+- **From 061:** open the settings with `SettingsStore.Open(dataDirectory, diagnostics, TimeProvider.System)` (same data directory as the user store; never throws for the file: `SettingsDiagnostic`, content-free). Hand the engine `new HashSet<string>(Current.EnabledLanguages)` and `EngineSettings { RetroactivePairCorrection, Profiles = AppProfiles.WithUserOverrides(Current.ProfileOverrides, sink) }`; the autostart toggle reads `Current.Autostart`.
 
 **Out:** tray and windows (091+).
 

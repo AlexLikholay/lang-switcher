@@ -23,6 +23,7 @@ The settings window shell and its general pages.
 - **From ADR-0035 (2026-12-08):** typo correction: the mode (`off`, `hotkey`, `hint` default, `auto`) with one line
   explaining each, and *hide hint text* (default off). Applied live as an engine input, as the retroactive pair toggle.
 - Changes persisted through the settings store (061) and applied live.
+- **From 061:** the view models change `SettingsStore.Current` with `with` and call `Save` (synchronous; invalid settings throw `ArgumentException`); `Changed` (raised on the saving thread, after the write, only when something changed) is where the live application starts. Fields: `EnabledLanguages` (ordered, may be empty), `Feedback.Flash`/`Sound`, `RetroactivePairCorrection`, `UiLanguage` (`System` default), `Autostart`, `UpdateCheck`, `TypoCorrection`, `HideHintText`.
 
 **Out:** hotkeys (094), profiles (095), lexicon/data/about (096).
 
