@@ -30,19 +30,9 @@ internal sealed class LearningCounters
         return false;
     }
 
-    private const ModifierState Ignored = ModifierState.Shift | ModifierState.CapsLock;
-
-    /// <summary>The counts, by a key of the language and the keys' scan codes and modifiers, Shift and Caps Lock removed.</summary>
+    /// <summary>The counts, by a key of the language and the keys' key-sequence form (<see cref="KeySequenceForms"/>).</summary>
     private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
 
-    private static string KeyOf(ReadOnlySpan<Keystroke> keys, string language)
-    {
-        var text = new System.Text.StringBuilder(language).Append('\0');
-        foreach (Keystroke key in keys)
-        {
-            text.Append((char)key.Code.Value).Append((char)(key.Modifiers & ~Ignored));
-        }
-
-        return text.ToString();
-    }
+    private static string KeyOf(ReadOnlySpan<Keystroke> keys, string language) =>
+        string.Concat(language, "\0", KeySequenceForms.Of(keys));
 }

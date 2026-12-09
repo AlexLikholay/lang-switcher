@@ -5,7 +5,7 @@
 | Milestone | M5 — UserData |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 027, 028 |
 | Blocks | 062, 086, 090, 096 |
 
@@ -34,21 +34,56 @@ ARCHITECTURE §8; ADR-0013, ADR-0025, ADR-0027.
 `UserData` (`IUserStore` implementation), `UserData.Tests`.
 
 ## Acceptance criteria
-- [ ] Migration tests: empty → v1; a database from a newer version → set aside, empty store, diagnostic.
-- [ ] Reads never block: with a writer artificially delayed by 1 s, engine-side reads return within 1 ms.
-- [ ] Exception lookup ignores Shift/Caps Lock; learned and manual entries persist across restart.
-- [ ] Schema contains no table for learning counters (test inspects the schema).
-- [ ] Concurrency test: reads during writes are consistent.
+- [x] Migration tests: empty → v1; a database from a newer version → set aside, empty store, diagnostic.
+- [x] Reads never block: with a writer artificially delayed by 1 s, engine-side reads return within 1 ms.
+- [x] Exception lookup ignores Shift/Caps Lock; learned and manual entries persist across restart.
+- [x] Schema contains no table for learning counters (test inspects the schema).
+- [x] Concurrency test: reads during writes are consistent.
 
 ## Test plan
 Unit and integration tests on temporary directories (Linux and Windows). No golden pairs.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: n/a (no decision change)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#060`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates: n/a (no decision change)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board); commit message references `#060`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-09)
+- **Decision of 2026-12-09 (the user):** `last_used_at` is written NULL and nothing updates it: a read on the hot path
+  must not write to disk, and no timestamps of the user's typing are kept. The ticket that needs it (e.g. pruning
+  learned entries) defines it.
+- **Core:** `KeySequenceForms` (public; CONTEXT: key-sequence form): for each key its scan code and its modifiers other
+  than Shift and Caps Lock, two characters; `Of` and an allocation-free `Write`. `LearningCounters` and the shared
+  `TestUserData` (tests/Shared/Golden) now match by it: one normalisation for Core, its test double and the store.
+- **UserData:** `SqliteUserStore` (`IUserStore`, `IDisposable`; ARCHITECTURE §8 has the behaviour):
+  - `UserDatabase`: schema v1 as a forward-only list of migrations (`schema_version` with one row; `source` checked by
+    SQL; `UNIQUE (key_seq, from_lang, to_lang)`), `PRAGMA quick_check` and a validation of every record on load
+    (non-empty texts, known sources, `key_seq` a whole number of keys with valid scan codes and no Shift/Caps), the
+    encoding of `key_seq` (the form's characters as little-endian `uint16`).
+  - The cache: `ConcurrentDictionary` with `GetAlternateLookup<ReadOnlySpan<char>>` (reads without allocation or lock),
+    `ImmutableList` snapshots for the listings (`Words()`, `Words(source)`, `Exceptions()`; `UserLexiconEntry`,
+    `UserException` with `ExceptionKey`s; `ToString` content-free).
+  - `UserStoreWriter`: a background thread owning an unpooled connection, batches what is queued into one transaction,
+    retries a failed batch one record at a time; `Flush` (internal, tests) and `Dispose` drain the queue.
+  - Fail-open: `UserStoreDiagnostic` `DatabaseCorrupt`, `DatabaseFromNewerVersion` (file set aside, store empty),
+    `DatabaseUnavailable` (memory only; only SQLite's `CORRUPT`/`NOTADB` count as corrupt, so a file another process
+    holds locked is never set aside; loading waits at most 1 s), `WriteFailed`.
+  - Package: Microsoft.Data.Sqlite 10.0.16 (MIT; SQLitePCLRaw bundle_e_sqlite3 2.1.14, Apache-2.0; SQLite, public
+    domain), on the 10.x line of .NET 10; the trim/AOT analyzers of the product projects pass.
+- **Tests:** UserData.Tests 27 (the smoke test replaced): `MigrationTests` 12 (empty → v1 and its columns, an empty
+  file, no counter table, a newer version and a corrupt file set aside byte for byte with a diagnostic, no
+  `schema_version`, an unreadable record, two set-asides, a locked database left alone), `UserStoreTests` 12 (any case,
+  apostrophes, Shift/Caps/AltGr, duplicates, restart, listings, the stored encoding, content-free records, a failed
+  write, after `Dispose`), `NonBlockingTests` 1 (the writer delayed by 1 s: 100 rounds of add-and-read, the slowest
+  under 1 ms, nothing on disk yet), `ConcurrencyTests` 2 (readers on three threads during 2,000 writes see no record
+  without the ones before it and only in-order listing prefixes; four threads adding the same words keep one record
+  each, in memory and on disk). Core.Tests 1236 (`KeySequenceFormsTests` 4). Every UserData test passed 8 runs of 8 in
+  the cloud container.
+- **Out of scope, noted in those tickets:** removal APIs and "delete all" (062, 096), the typo-exceptions table as
+  migration 2 (086), composing the store and disposing it at shutdown (090), third-party notices (096).
+- **Open for later tickets** (also noted in those tickets): 062, 086, 090, 096.
