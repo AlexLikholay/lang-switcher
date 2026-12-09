@@ -63,7 +63,7 @@ Questions raised while reading the baseline and the answers given; recorded as A
 
 ### Critical path
 
-`001 → 002 → 004 → 010 → 014 → 020 → 021 → 022 → 023 → 024 → 025 → 026 → 031 → 032 → 050 → 051 → 052 → 055 → 056 → 054 → 084 → 098 → 104`, with M9's chain beside it: `052 → 055 → 081 → 082 → 083 → 084` (ADR-0035).
+`001 → 002 → 004 → 010 → 014 → 020 → 021 → 022 → 023 → 024 → 025 → 026 → 031 → 032 → 050 → 051 → 052 → 055 → 056 → 059 → 054 → 084 → 098 → 104`, with M9's chain beside it: `052 → 055 → 081 → 082 → 083 → 084` (ADR-0035).
 
 ```mermaid
 graph LR
@@ -133,11 +133,12 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [051](tickets/051-eval-corpora.md) | Evaluation corpora | M4 | cloud | M | 050 | Done |
 | [052](tickets/052-calibration.md) | Threshold calibration | M4 | cloud | M | 024, 050, 051 | Done (targets open: 055, 056) |
 | [053](tickets/053-perf-baseline.md) | Performance benchmarks + baseline | M4 | cloud | S | 050 | Done |
-| [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053, 055, 056, 058 | Todo |
+| [054](tickets/054-ci-quality-gates.md) | CI quality gates | M4 | cloud | S | 003, 046, 052, 053, 055, 056, 058, 059 | Todo |
 | [055](tickets/055-same-script-word-rule.md) | A word of a same-script language stays as typed | M4 | cloud | M | 052 | Done (targets open: 056) |
-| [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Todo |
+| [056](tickets/056-uk-frequencies.md) | Ukrainian frequency data | M4 | cloud | M | 052 | Done (targets open) |
 | [057](tickets/057-layout-after-switched-token.md) | Layout state after converting a switched token | M4 | cloud | S | 052 | Todo |
 | [058](tickets/058-spelling-variants.md) | Spelling variants in the packs (`ё→е`, `ґ→г`) | M4 | cloud | S | 052 | Todo |
+| [059](tickets/059-remaining-quality-targets.md) | The remaining quality targets of the gate split | M4 | cloud | M | 056 | Todo |
 | [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Todo |
 | [061](tickets/061-settings-store.md) | Settings store | M5 | cloud | S | 031 | Todo |
 | [062](tickets/062-import-export-delete.md) | Import/export, delete all my data | M5 | cloud | S | 060 | Todo |
@@ -171,7 +172,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-73 tickets: 43 cloud, 30 win (058 and M9 added on 2026-12-08, ADR-0035). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+74 tickets: 44 cloud, 30 win (058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 

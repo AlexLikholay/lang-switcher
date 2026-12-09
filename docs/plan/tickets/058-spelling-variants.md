@@ -27,6 +27,10 @@ rule pack data, so that typo correction (ADR-0035) and future languages read it 
   they change.
 - Check folds that make another word: uk `ґрати` (bars) gives `грати` (to play), which is a word already. Report how
   many folded spellings were already forms, and list a sample.
+- **From 056 (2026-12-08):** ru and uk take their frequencies from wordfreq's large lists (ADR-0037, the `wordfreq`
+  adapter). Those lists keep `ё` and `ґ` spellings as entries of their own (`ещё` 329 and `еще` 271 centibels, `ґанок`
+  and `ганок`), and the join key sums what it folds: folding `ґ→г` in the key adds `ґ` entries' counts to the `г` forms
+  (measure the class changes). The current thresholds are those of 056 (`docs/eval/CALIBRATION.md`).
 
 **Out:** typo correction itself (081).
 

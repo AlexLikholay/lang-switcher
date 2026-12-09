@@ -26,13 +26,13 @@
       "noDerivatives": false
     },
     {
-      "name": "OpenSubtitles 2018 frequency list (ru)",
-      "adapter": "frequency-list",
-      "version": "2018 (hermitdave/FrequencyWords, ru_full)",
-      "url": "https://raw.githubusercontent.com/hermitdave/FrequencyWords/master/content/2018/ru/ru_full.txt",
-      "sha256": "32dfd94138aea2667ec455dcc8512029e39bd4b8ea70b09410d569b69d511a30",
+      "name": "wordfreq large word list (ru)",
+      "adapter": "wordfreq",
+      "version": "3.2 (rspeer/wordfreq 42233e6, data through 2021)",
+      "url": "https://raw.githubusercontent.com/rspeer/wordfreq/42233e6c36ce792031bcccfa17cdd0cec9af5fa7/wordfreq/data/large_ru.msgpack.gz",
+      "sha256": "0440613cc765c14a20fb9483225f2fec4d85e66672809076bcec9b29119f9b43",
       "license": "CC-BY-SA-4.0",
-      "attribution": "FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0, from the OpenSubtitles 2018 corpus (http://www.opensubtitles.org, via OPUS).",
+      "attribution": "Word frequencies from wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq, doi:10.5281/zenodo.7199437), CC BY-SA 4.0, derived from Wikipedia, OPUS OpenSubtitles 2018, news, Google Books Ngrams and Twitter; OpenSubtitles data from the OpenSubtitles project (http://www.opensubtitles.org/) via OPUS; Wikipedia, the free encyclopedia (http://www.wikipedia.org). Quantized into frequency classes.",
       "nonCommercial": false,
       "noDerivatives": false
     }

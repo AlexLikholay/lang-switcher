@@ -2,8 +2,9 @@
 
 The clean text EvalHarness measures the engine on (ticket 051; ADR-0023; ARCHITECTURE §11.1): about 500,000 words per
 language from sources without NC or ND terms, downloaded from pinned versions and never committed or redistributed, and
-authored adversarial sets committed under `data/eval/authored/`. The frequency source of the packs (OpenSubtitles) is
-never an evaluation corpus.
+authored adversarial sets committed under `data/eval/authored/`. The frequency sources of the packs (OpenSubtitles for en, wordfreq for ru
+and uk) are never an evaluation corpus; wordfreq includes the whole of Wikipedia, so it overlaps the Wikipedia articles
+here, an overlap ADR-0037 records and accepts.
 
 ## Licence ledger
 
