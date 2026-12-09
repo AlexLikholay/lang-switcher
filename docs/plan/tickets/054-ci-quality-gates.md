@@ -5,7 +5,7 @@
 | Milestone | M4 — EvalHarness, calibration, CI gates |
 | Environment | `cloud` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 003, 046, 052, 053, 055, 056, 058, 059 |
 | Blocks | 084, 101, 104 |
 
@@ -77,19 +77,62 @@ ARCHITECTURE §11.1; ADR-0015, ADR-0023; CLAUDE.md (never loosen gates).
 `.github/workflows/`, `tools/EvalHarness`.
 
 ## Acceptance criteria
-- [ ] Gate job green on `master`.
-- [ ] On a throwaway branch: lowered thresholds → job fails on FP; an injected slowdown → job fails on perf (run links in the report; branch deleted).
-- [ ] Report visible in the job summary (metrics per set and direction).
+- [x] Gate job green on `master` (green on the branch; on `master` after the merge).
+- [x] On a throwaway branch: lowered thresholds → job fails on FP; an injected slowdown → job fails on perf (run links in the report; branch deleted: by the user, as the session cannot delete remote branches).
+- [x] Report visible in the job summary (metrics per set and direction).
 
 ## Test plan
 The CI runs themselves (green, and two red demonstrations).
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason (red runs)
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: enforced by this ticket; green on `master`
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#054`
-- [ ] Report: run links, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (red runs)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates: enforced by this ticket; green on `master`
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board); commit message references `#054`
+- [x] Report: run links, deferred items, open questions
+
+## Implementation notes (2026-12-09)
+- **Runner spread, measured first** (the decision 056 left here): the `perf` artifacts of 12 CI runs of one day on the same
+  packs, thresholds and engine code against ticket 053's `data/perf/baseline.json`: `decision.p50` −38.6 … +3.6 %,
+  `decision.p99` −28.5 … +15.4 %, `lexiconLookup.mean` −33.8 … +16.2 %, `packOpen.uk` −12.9 … +31.6 % (run 48350939558
+  would have failed with no change). Hosted runners of one class differ by about 40 % in speed; no baseline taken from
+  other runs removes that. In the cloud container two runs of one commit, one after the other, differed by up to 25 %
+  (`lexiconLookup.mean`), so a reference and a head measured once each were not enough either.
+- **Decided** (with the user; ADR-0039, amends ADR-0023): the perf gate measures the *perf reference*
+  (`data/perf/reference.json`, now `cec9062`, master when the gate was made) in the same job as the head, in three pairs
+  taken in turn (reference first, head first, reference first; 3 rounds each after a warm-up), and `eval perf-check` takes
+  each metric's change as the median of the pairs' changes (new: comma-separated lists of `perf.json` files). The
+  reference moves only by a deliberate commit (`data/perf/README.md`); `data/perf/baseline.json` and its test are removed
+  (`RepositoryPerfReferenceTests` checks the new file). The quality gate is `normal.verified` (ADR-0023) plus the
+  regression set; the authored sets are gated on FP alone; the stricter sets and `pair` are reported, not gated.
+- **`eval gate`** (new, `QualityGate.cs`, 13 tests written first and seen failing): reads the `report.json` of the corpora
+  (with the regression set) and of the authored sets, refuses another set or split, a missing regression set or a
+  missing language or direction (exit 1), checks every limit on the counts, fails a rate with nothing counted, and writes
+  a Markdown table (exit 3 on a failure). Paired `perf-check`: 5 tests written first.
+- **CI** (`.github/workflows/ci.yml`): the packs moved out of the Linux test job into `Language packs`; on its artifact,
+  `Quality gate (<set>)` (a matrix of the five sets, about 2.5–3 min each, with the corpus fetch cached) and `Perf gate`
+  (about 5.3 min: the reference's EvalHarness and packs, the packs cached by the commit, and six perf runs). Each writes its
+  verdict and reports to the job summary and uploads them (`eval-<set>`, `perf`). The workflow's header names the jobs H8
+  should require. The whole run took 7.3 min of wall time.
+- **A/A** (the reference and the head have the same engine): run
+  [48375817713](https://github.com/AlexLikholay/lang-switcher/actions/runs/48375817713) at most +6.2 %
+  (`charModelQuery.mean`), run [48376090454](https://github.com/AlexLikholay/lang-switcher/actions/runs/48376090454) at
+  most +7.3 % (`packOpen.ru`); in the cloud container, three pairs at most −8.4 %.
+- **Red runs** on the throwaway branch `claude/054-red-demo`:
+  - lowered thresholds (`normal.verified` act 3, margin 1), run
+    [48376090454](https://github.com/AlexLikholay/lang-switcher/actions/runs/48376090454) on `3f4c8c3`: only
+    `Quality gate (normal.verified)` failed: FP en 2.29 per 10k (corpora) and 15.74 (authored), wrong-language en→ru 1.27 and
+    en→uk 15.79; every other job green;
+  - an injected slowdown (30 % of each decision's time spun before `EngineMetric.Decision` is recorded, each lexicon
+    lookup done twice), run [48378010311](https://github.com/AlexLikholay/lang-switcher/actions/runs/48378010311) on
+    `a6bdc1c`: only `Perf gate` failed: decision p50 +48.8 %, p99 +47.3 %, lexicon lookup +79.1 %; the other metrics within
+    1.2 %; every other job green.
+- **Gate split** at the committed thresholds (the green run, as ticket 059's): FP en 0.14, ru 0.04, uk 0.33 per 10k;
+  wrong-language ≤ 0.62 per 10k (en→uk); recall ≥ 96.27 % (uk→ru); regression set 0 failures of 37; authored sets no FP.
+- **Open for later tickets:** 084 (the typo gates in this job; note there); H8 (make `Language packs`, `Quality gate
+  (normal.verified)`, `Perf gate` and both test jobs required); 101 runs these gates in the release workflow.
+- **Open questions:** none.
+

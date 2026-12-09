@@ -12,7 +12,7 @@ namespace EvalHarness;
 /// <param name="Max">The highest round.</param>
 internal sealed record PerfMetric(string Name, string Unit, double Median, double Min, double Max);
 
-/// <summary>What a perf run measured, and on what (ticket 053; the format of <c>perf.json</c> and of <c>data/perf/baseline.json</c>).</summary>
+/// <summary>What a perf run measured, and on what (ticket 053; the format of <c>perf.json</c>).</summary>
 /// <param name="RunnerClass">The class of machine it ran on, as given (<c>--runner-class</c>): only runs of one class compare.</param>
 /// <param name="Runs">The measured rounds (N), after one warm-up round.</param>
 /// <param name="WordsPerLanguage">The words of each language's slice of the gate split.</param>
@@ -201,7 +201,7 @@ internal static class PerfComparator
     internal static string Number(double value) => value.ToString("0.0##", CultureInfo.InvariantCulture);
 }
 
-/// <summary>The JSON of a perf run (<c>perf.json</c>, <c>data/perf/baseline.json</c>), format 1.</summary>
+/// <summary>The JSON of a perf run (<c>perf.json</c>), format 1.</summary>
 internal static class PerfJson
 {
     /// <summary>Writes a result.</summary>
