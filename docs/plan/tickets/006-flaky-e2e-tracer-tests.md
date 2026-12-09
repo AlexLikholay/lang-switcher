@@ -1,4 +1,4 @@
-# 006 — Intermittent E2E tracer failures on `windows-latest` [cloud]
+# 006 — Intermittent E2E tracer and other failures on `windows-latest` [cloud]
 
 | Field | Value |
 |---|---|
@@ -25,8 +25,22 @@ From ticket 005 (`docs/plan/tickets/005-flaky-ci-tests.md`):
 | [47381695963](https://github.com/AlexLikholay/lang-switcher/actions/runs/47381695963) | `TracerHostTests.Latency_OfCorrectionsAndNoActions_IsMeasured` | one `ghbdtn` let through (a held boundary delayed past the 150 ms watchdog by the lexicon benchmark beside it; 041 made LanguagePacks.Tests take the desktop session lock) |
 | [47368048835](https://github.com/AlexLikholay/lang-switcher/actions/runs/47368048835) | `TracerHostTests.WhenADecisionFaults_…` | "The host did not arm the gate for the test window." |
 
-005 measured 92 Windows runs of the test step on unchanged commits (2026-12-09): no E2E failure. The rate is under about
-3 % per run, too low to catch on demand at the CI minutes one measurement costs.
+005 measured 92 Windows runs of the test step on unchanged commits (2026-12-09), on the private repository's runners: no E2E
+failure. After the repository became public (larger runners: 4 vCPUs instead of 2, and a newer `windows-latest` image),
+005's measurement after its change ([run 48336655943](https://github.com/AlexLikholay/lang-switcher/actions/runs/48336655943),
+100 Windows runs, artifacts and job summary) found, with the diagnostics below:
+
+| Test | Failed runs | What the run says |
+|---|---|---|
+| `TracerHostTests.RuddshchAndSpace_OnRussian_BecomesHello_AndTheLayoutSwitchesToUs` | 18 of 100 | The session's only decision took 57–77 ms (0.2–0.4 ms when it passes); the watchdog opened the held boundary at 150 ms (`GateForceOpened`, `NoActionReason.GateTimeout`); the word stayed as typed. All 18 ran beside `Core.Tests` or `Architecture.Tests`; none of the 30 runs with no other project beside it failed |
+| `TracerHostTests.GhbdtnRfrTypedFast_BecomesPrivetKak_AndTheLayoutEndsInRussian` | 2 of 100 | The second boundary was held 150 ms and force-opened; injection 47–119 ms, `SwitchUnconfirmed` |
+| `TracerHostTests.Latency_OfCorrectionsAndNoActions_IsMeasured` | 1 of 100 | 3 force-openings, one `GateTimeout` |
+| `ForegroundProcessWatcherTests.Dispose_EndsTheNotifications` | 2 of 100 | a notification counted after `Dispose` (a defect, or a notification already on its way?) |
+| `Core.Tests.EngineTests.EngineWorkAndAwaitedContinuations_RunOnTheEngineThread` | 1 of 100 | "The engine did not stop within 00:00:10." |
+| `LanguagePacks.Tests.LexiconTests.ALookup_AllocatesNothing` | 1 of 100 | bytes allocated on the test's thread during the lookups |
+
+With CI as a required check (human task H8), the `RuddshchAndSpace` rate alone makes about one Windows run in five red:
+this ticket comes before H8.
 
 Since 005 every tracer session writes its state to the test's output when it ends, and a session whose gate was never
 armed puts it into its failure message: whether the test window has the foreground and which process does, whether the
@@ -43,6 +57,8 @@ gate is armed and the engine runs, the layouts of the window's threads and the c
   can show it).
 - No retry, no skip, no loosened timeout or watchdog (CLAUDE.md); a change to the watchdog's 150 ms is an ADR.
 
+- The three non-E2E failures above: a cause each, fixed (a defect with a test first).
+
 **Out:** the timing budgets (005).
 
 ## References
@@ -53,8 +69,8 @@ CLAUDE.md; ARCHITECTURE §5.1 (input gate), §11.3; ADR-0011, ADR-0016, ADR-0020
 `tests/LangSwitcher.E2E.Tests` (`TracerSession`, `TracerHostTests`); `src/LangSwitcher.App/Tracer`; `tests/Shared/Desktop`.
 
 ## Acceptance criteria
-- [ ] Each E2E failure seen in CI since 005 has a named cause from its diagnostics (or the ticket records that none
-      recurred in the runs watched, with their count).
+- [ ] Each failure above has a named cause, from its diagnostics where it has them.
+- [ ] The repeated runs (`flake-rate.yml`, 100 Windows runs) after the change: none of these tests fails.
 - [ ] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup.
 - [ ] No test skipped, retried or loosened.
 
