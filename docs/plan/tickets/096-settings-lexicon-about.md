@@ -32,6 +32,14 @@ Users can review and manage everything the app stores about them, and see all li
   `ToString` prints no content (ADR-0011); display the fields themselves. Add Microsoft.Data.Sqlite (MIT), SQLitePCLRaw
   (Apache-2.0) and SQLite (public domain) to the third-party notices.
 
+- **From 062:** export with `UserDataTransfer.Export(store, stream, hint)`: `hint` renders an exception's keys (lower
+  case, in the source language's layout) for the file's comment; import with `UserDataTransfer.Import(store, stream)`,
+  whose `UserDataImportReport` gives a `Failure` (nothing imported: `Unreadable`, `NotUtf8`, `TooLarge`) or the counts
+  `Added` and `AlreadyPresent` and the `Errors` (line number and `UserDataLineError`): localise the kinds. "Delete all my
+  data" is `UserDataEraser.DeleteAll(dataDirectory, userStore, settingsStore)`; it raises `SettingsStore.Changed` (the
+  defaults), and `DeleteAllResult.IsComplete` is false when a file could not be deleted (say so; trying again is safe).
+  It did not add `RemoveWord` / `RemoveException`: removing records one by one is still this ticket's.
+
 **Out:** —
 
 ## References

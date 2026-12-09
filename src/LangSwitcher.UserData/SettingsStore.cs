@@ -134,6 +134,33 @@ public sealed class SettingsStore
     }
 
     /// <summary>
+    /// Deletes the store's files (<c>settings.json</c>, its temporary file and the files set aside) and returns to the
+    /// defaults, raising <see cref="Changed"/> when they differ from the settings before; for "delete all my data"
+    /// (<see cref="UserDataEraser"/>). The next <see cref="Save"/> writes a new file.
+    /// </summary>
+    /// <returns>The number of its files that could not be deleted.</returns>
+    internal int DeleteAll()
+    {
+        UserSettings previous;
+        int left;
+        lock (_gate)
+        {
+            left = UserDataFiles.Delete(Path.GetDirectoryName(_path)!, [FileName, FileName + ".tmp"], [FileName + ".corrupt-", FileName + ".newer-"]);
+            previous = _current;
+            _document = [];
+            _invalid.Clear();
+            Volatile.Write(ref _current, UserSettings.Default);
+        }
+
+        if (previous != UserSettings.Default)
+        {
+            Changed?.Invoke(this, new SettingsChangedEventArgs(previous, UserSettings.Default));
+        }
+
+        return left;
+    }
+
+    /// <summary>
     /// Reads the file: the document, or null for the defaults; and whether the store may write the file (not when it could
     /// not be read or set aside).
     /// </summary>

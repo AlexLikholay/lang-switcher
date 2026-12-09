@@ -29,13 +29,18 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     private readonly ConcurrentDictionary<string, UserException> _exceptions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, UserLexiconEntry>.AlternateLookup<ReadOnlySpan<char>> _wordLookup;
     private readonly ConcurrentDictionary<string, UserException>.AlternateLookup<ReadOnlySpan<char>> _exceptionLookup;
+    private readonly string _directory;
     private readonly TimeProvider _timeProvider;
     private readonly UserStoreWriter? _writer;
+
+    /// <summary>Taken by each add and by <see cref="DeleteAll"/>, never across I/O: so that a record is in memory exactly when it is queued for disk.</summary>
+    private readonly Lock _mutation = new();
     private ImmutableList<UserLexiconEntry> _wordList = [];
     private ImmutableList<UserException> _exceptionList = [];
 
-    private SqliteUserStore(TimeProvider timeProvider, UserStoreWriter? writer)
+    private SqliteUserStore(string directory, TimeProvider timeProvider, UserStoreWriter? writer)
     {
+        _directory = directory;
         _wordLookup = _words.GetAlternateLookup<ReadOnlySpan<char>>();
         _exceptionLookup = _exceptions.GetAlternateLookup<ReadOnlySpan<char>>();
         _timeProvider = timeProvider;
@@ -66,7 +71,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
 
         string path = Path.Combine(dataDirectory, FileName);
         (List<UserLexiconEntry> Words, List<UserException> Exceptions)? loaded = Load(dataDirectory, path, diagnostics, timeProvider);
-        var store = new SqliteUserStore(timeProvider, loaded is null ? null : new UserStoreWriter(path, diagnostics, beforeEachWrite));
+        var store = new SqliteUserStore(dataDirectory, timeProvider, loaded is null ? null : new UserStoreWriter(path, diagnostics, beforeEachWrite));
         if (loaded is { } records)
         {
             foreach (UserLexiconEntry entry in records.Words)
@@ -107,12 +112,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(language);
         ArgumentException.ThrowIfNullOrEmpty(word);
-
-        var entry = new UserLexiconEntry(language, word, source, _timeProvider.GetUtcNow());
-        if (TryCache(entry))
-        {
-            _writer?.Enqueue(entry);
-        }
+        _ = TryAddWord(language, word, source);
     }
 
     /// <inheritdoc/>
@@ -125,12 +125,44 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
             throw new ArgumentException("An exception needs at least one key.", nameof(keySequence));
         }
 
-        var exception = new UserException(KeySequenceForms.Of(keySequence), fromLanguage, toLanguage, source, _timeProvider.GetUtcNow());
-        if (TryCache(exception))
-        {
-            _writer?.Enqueue(exception);
-        }
+        _ = TryAddException(KeySequenceForms.Of(keySequence), fromLanguage, toLanguage, source);
     }
+
+    /// <summary>Adds a user-lexicon entry, as <see cref="AddWord"/> does (an import).</summary>
+    /// <returns><see langword="true"/> if it was added; <see langword="false"/> if it matches an entry.</returns>
+    internal bool TryAddWord(string language, string word, UserLexiconSource source) =>
+        TryAdd(new UserLexiconEntry(language, word, source, _timeProvider.GetUtcNow()), TryCache);
+
+    /// <summary>Adds an exception by its key-sequence form, as <see cref="AddException"/> does (an import).</summary>
+    /// <returns><see langword="true"/> if it was added; <see langword="false"/> if it exists.</returns>
+    internal bool TryAddException(string form, string fromLanguage, string toLanguage, ExceptionSource source) =>
+        TryAdd(new UserException(form, fromLanguage, toLanguage, source, _timeProvider.GetUtcNow()), TryCache);
+
+    /// <summary>
+    /// Empties the store and deletes its files (<c>user.db</c>, its journal and the databases set aside), after what was
+    /// queued for them is written; for "delete all my data" (<see cref="UserDataEraser"/>). The store goes on: what is added
+    /// afterwards is persisted in a new database.
+    /// </summary>
+    /// <returns>The number of its files that could not be deleted.</returns>
+    internal int DeleteAll()
+    {
+        UserStoreWriter.Deletion? deletion;
+        lock (_mutation)
+        {
+            _words.Clear();
+            _exceptions.Clear();
+            Volatile.Write(ref _wordList, []);
+            Volatile.Write(ref _exceptionList, []);
+            deletion = _writer?.EnqueueDeletion();
+        }
+
+        return deletion is null ? DeleteFiles(_directory) : deletion.Wait();
+    }
+
+    /// <summary>Deletes the store's files in a data directory.</summary>
+    /// <returns>The number that could not be deleted.</returns>
+    internal static int DeleteFiles(string directory) =>
+        UserDataFiles.Delete(directory, [FileName, FileName + "-journal"], [FileName + ".corrupt-", FileName + ".newer-"]);
 
     /// <summary>The user-lexicon entries, in the order they were added: a snapshot, for the UI.</summary>
     /// <returns>Every entry.</returns>
@@ -207,6 +239,20 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         if (File.Exists(path + "-journal"))
         {
             File.Move(path + "-journal", target + "-journal");
+        }
+    }
+
+    private bool TryAdd<TRecord>(TRecord record, Func<TRecord, bool> tryCache) where TRecord : class
+    {
+        lock (_mutation)
+        {
+            if (!tryCache(record))
+            {
+                return false;
+            }
+
+            _writer?.Enqueue(record);
+            return true;
         }
     }
 

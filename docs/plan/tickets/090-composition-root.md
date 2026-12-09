@@ -44,6 +44,11 @@
 - **From 046:** the real packs (`<language>.lspack`) come from CI's `language-packs` artifact or `LangPackBuilder build`; loaded through the provider each takes 4–17 ms (Release, file in the OS cache) and maps its whole file (2.8, 7.9 and 10.3 MB for en, ru, uk: the body checksum reads every page), with about 10 KB of managed heap (`docs/packs/README.md`). Packs ship in the installer with 100.
 - **From 061:** open the settings with `SettingsStore.Open(dataDirectory, diagnostics, TimeProvider.System)` (same data directory as the user store; never throws for the file: `SettingsDiagnostic`, content-free). Hand the engine `new HashSet<string>(Current.EnabledLanguages)` and `EngineSettings { RetroactivePairCorrection, Profiles = AppProfiles.WithUserOverrides(Current.ProfileOverrides, sink) }`; the autostart toggle reads `Current.Autostart`.
 
+- **From 062:** the diagnostics log goes in `Path.Combine(dataDirectory, UserDataEraser.LogsDirectoryName)` (`logs`).
+  "Delete all my data" (`UserDataEraser.DeleteAll(dataDirectory, userStore, settingsStore)`) deletes that folder: close
+  the log file before the call and open a new one after it (Windows refuses to delete an open file; such a file is
+  counted in `DeleteAllResult.EntriesLeft`). The stores need no reopening: they go on, empty and at the defaults.
+
 **Out:** tray and windows (091+).
 
 ## References

@@ -30,6 +30,14 @@ Persist typo exceptions like the other user data: SQLite, cache, listing, import
   mind for the release notes. The cache pattern to follow: a `ConcurrentDictionary` with a span alternate lookup (no
   allocation per read), an `ImmutableList` snapshot for the listings, the record queued to `UserStoreWriter`.
 
+- **From 062:** the format is in `docs/user-data-format.md` and `UserDataTransfer` (UserData): add `typo` to the kinds
+  `Parse` knows (4 fields, then an optional `#` comment), write the typo exceptions after the exceptions, and document the
+  kind (the page already names it under "Kinds added later"; until then its lines are `UnknownKind` errors). Validate as
+  the `lexicon` kind does (`LanguageSubtags.IsPrimarySubtag`; a word with no white space or control character) plus the
+  sources `manual`, `undo`, `ignored`; add through an internal `TryAddTypoException` that returns whether it added, under
+  the store's `_mutation` lock as `TryAdd` does. "Delete all": `SqliteUserStore.DeleteAll` empties the caches under that
+  lock: clear the new cache and its list there too; the files go with `user.db`.
+
 **Out:** UI (096).
 
 ## References
