@@ -1,0 +1,260 @@
+using System.Collections.Concurrent;
+using System.Collections.Immutable;
+using System.Globalization;
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
+using Microsoft.Data.Sqlite;
+
+namespace LangSwitcher.UserData;
+
+/// <summary>
+/// The user store (ADR-0013, ADR-0027, ARCHITECTURE §8; ticket 060): the user lexicon and the exceptions, in
+/// <c>user.db</c> in the data directory the App gives it. Everything is loaded into memory when it opens; reads are
+/// lock-free and allocation-free, from any thread; a write updates memory at once and is persisted by a background
+/// writer, so neither ever waits on SQLite. A corrupt database, or one from a newer version, is set aside and the store
+/// starts empty, with a content-free diagnostic (fail-open). Dispose it to write what is queued.
+/// </summary>
+public sealed class SqliteUserStore : IUserStore, IDisposable
+{
+    /// <summary>The database's file name in the data directory.</summary>
+    public const string FileName = "user.db";
+
+    /// <summary>SQLite's result codes for a file that is damaged (<c>SQLITE_CORRUPT</c>) or no database (<c>SQLITE_NOTADB</c>).</summary>
+    private const int SqliteCorrupt = 11, SqliteNotADatabase = 26;
+
+    /// <summary>Keys up to this length are built on the stack.</summary>
+    private const int StackKeyLength = 256;
+
+    private readonly ConcurrentDictionary<string, UserLexiconEntry> _words = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, UserException> _exceptions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, UserLexiconEntry>.AlternateLookup<ReadOnlySpan<char>> _wordLookup;
+    private readonly ConcurrentDictionary<string, UserException>.AlternateLookup<ReadOnlySpan<char>> _exceptionLookup;
+    private readonly TimeProvider _timeProvider;
+    private readonly UserStoreWriter? _writer;
+    private ImmutableList<UserLexiconEntry> _wordList = [];
+    private ImmutableList<UserException> _exceptionList = [];
+
+    private SqliteUserStore(TimeProvider timeProvider, UserStoreWriter? writer)
+    {
+        _wordLookup = _words.GetAlternateLookup<ReadOnlySpan<char>>();
+        _exceptionLookup = _exceptions.GetAlternateLookup<ReadOnlySpan<char>>();
+        _timeProvider = timeProvider;
+        _writer = writer;
+    }
+
+    /// <summary>The schema version this build writes.</summary>
+    public static int SchemaVersion => UserDatabase.SchemaVersion;
+
+    /// <summary>
+    /// Opens the store of a data directory (<c>%LOCALAPPDATA%\LangSwitcher\</c> in the App), creating the directory and the
+    /// database if needed, and loads it. Never fails for the database: one it cannot read is set aside
+    /// (<c>user.db.corrupt-*</c>, <c>user.db.newer-*</c>), and one it cannot open leaves the store in memory only.
+    /// </summary>
+    /// <param name="dataDirectory">The data directory.</param>
+    /// <param name="diagnostics">Where the store counts its content-free diagnostics (<see cref="UserStoreDiagnostic"/>).</param>
+    /// <param name="timeProvider">The time records are created at.</param>
+    /// <returns>The store.</returns>
+    public static SqliteUserStore Open(string dataDirectory, IDiagnosticsSink diagnostics, TimeProvider timeProvider) =>
+        Open(dataDirectory, diagnostics, timeProvider, beforeEachWrite: null);
+
+    /// <summary><see cref="Open(string, IDiagnosticsSink, TimeProvider)"/>, with a hook the writer calls before each write (tests).</summary>
+    internal static SqliteUserStore Open(string dataDirectory, IDiagnosticsSink diagnostics, TimeProvider timeProvider, Action? beforeEachWrite)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(dataDirectory);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
+        string path = Path.Combine(dataDirectory, FileName);
+        (List<UserLexiconEntry> Words, List<UserException> Exceptions)? loaded = Load(dataDirectory, path, diagnostics, timeProvider);
+        var store = new SqliteUserStore(timeProvider, loaded is null ? null : new UserStoreWriter(path, diagnostics, beforeEachWrite));
+        if (loaded is { } records)
+        {
+            foreach (UserLexiconEntry entry in records.Words)
+            {
+                _ = store.TryCache(entry);
+            }
+
+            foreach (UserException exception in records.Exceptions)
+            {
+                _ = store.TryCache(exception);
+            }
+        }
+
+        return store;
+    }
+
+    /// <inheritdoc/>
+    public bool ContainsWord(string language, ReadOnlySpan<char> word)
+    {
+        int length = language.Length + 1 + word.Length;
+        Span<char> key = length <= StackKeyLength ? stackalloc char[length] : new char[length];
+        WriteWordKey(language, word, key);
+        return _wordLookup.ContainsKey(key);
+    }
+
+    /// <inheritdoc/>
+    public bool HasException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage)
+    {
+        int length = fromLanguage.Length + toLanguage.Length + 2 + KeySequenceForms.Length(keySequence.Length);
+        Span<char> key = length <= StackKeyLength ? stackalloc char[length] : new char[length];
+        WriteExceptionKey(fromLanguage, toLanguage, key);
+        KeySequenceForms.Write(keySequence, key[(fromLanguage.Length + toLanguage.Length + 2)..]);
+        return _exceptionLookup.ContainsKey(key);
+    }
+
+    /// <inheritdoc/>
+    public void AddWord(string language, string word, UserLexiconSource source)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(language);
+        ArgumentException.ThrowIfNullOrEmpty(word);
+
+        var entry = new UserLexiconEntry(language, word, source, _timeProvider.GetUtcNow());
+        if (TryCache(entry))
+        {
+            _writer?.Enqueue(entry);
+        }
+    }
+
+    /// <inheritdoc/>
+    public void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(fromLanguage);
+        ArgumentException.ThrowIfNullOrEmpty(toLanguage);
+        if (keySequence.IsEmpty)
+        {
+            throw new ArgumentException("An exception needs at least one key.", nameof(keySequence));
+        }
+
+        var exception = new UserException(KeySequenceForms.Of(keySequence), fromLanguage, toLanguage, source, _timeProvider.GetUtcNow());
+        if (TryCache(exception))
+        {
+            _writer?.Enqueue(exception);
+        }
+    }
+
+    /// <summary>The user-lexicon entries, in the order they were added: a snapshot, for the UI.</summary>
+    /// <returns>Every entry.</returns>
+    public IReadOnlyList<UserLexiconEntry> Words() => Volatile.Read(ref _wordList);
+
+    /// <summary>The user-lexicon entries of one source (manual or learned), in the order they were added, for the UI.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The entries of that source.</returns>
+    public IReadOnlyList<UserLexiconEntry> Words(UserLexiconSource source) => [.. Words().Where(entry => entry.Source == source)];
+
+    /// <summary>The exceptions, in the order they were added: a snapshot, for the UI.</summary>
+    /// <returns>Every exception.</returns>
+    public IReadOnlyList<UserException> Exceptions() => Volatile.Read(ref _exceptionList);
+
+    /// <summary>Waits until every write asked for before the call has been persisted or has failed (tests).</summary>
+    internal void Flush() => _writer?.Flush();
+
+    /// <summary>
+    /// Persists what is queued and closes the database. The store still answers from memory afterwards; what is added
+    /// then is not persisted (<see cref="UserStoreDiagnostic.WriteFailed"/>).
+    /// </summary>
+    public void Dispose() => _writer?.Dispose();
+
+    /// <summary>
+    /// Loads the database, setting aside one that is corrupt or from a newer version; <see langword="null"/> when no
+    /// database is available (any other failure, e.g. a file locked by another process, which is left as it is).
+    /// </summary>
+    private static (List<UserLexiconEntry> Words, List<UserException> Exceptions)? Load(string directory, string path, IDiagnosticsSink diagnostics, TimeProvider timeProvider)
+    {
+        UserStoreDiagnostic reason;
+        try
+        {
+            _ = Directory.CreateDirectory(directory);
+            return UserDatabase.Load(path);
+        }
+        catch (UnreadableDatabaseException unreadable)
+        {
+            reason = unreadable.Reason;
+        }
+        catch (SqliteException corrupt) when (corrupt.SqliteErrorCode is SqliteCorrupt or SqliteNotADatabase)
+        {
+            reason = UserStoreDiagnostic.DatabaseCorrupt;
+        }
+        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Count(UserStoreDiagnostic.DatabaseUnavailable);
+            return null;
+        }
+
+        diagnostics.Count(reason);
+        try
+        {
+            SetAside(path, reason == UserStoreDiagnostic.DatabaseFromNewerVersion ? "newer" : "corrupt", timeProvider);
+            return UserDatabase.Load(path);
+        }
+        catch (Exception exception) when (exception is UnreadableDatabaseException or SqliteException or IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Count(UserStoreDiagnostic.DatabaseUnavailable);
+            return null;
+        }
+    }
+
+    /// <summary>Renames a database file, and its rollback journal if any, to a name of its own beside it.</summary>
+    private static void SetAside(string path, string kind, TimeProvider timeProvider)
+    {
+        string stem = $"{path}.{kind}-{timeProvider.GetUtcNow().UtcDateTime.ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture)}";
+        string target = stem;
+        for (int n = 2; File.Exists(target); n++)
+        {
+            target = stem + "-" + n.ToString(CultureInfo.InvariantCulture);
+        }
+
+        File.Move(path, target);
+        if (File.Exists(path + "-journal"))
+        {
+            File.Move(path + "-journal", target + "-journal");
+        }
+    }
+
+    private bool TryCache(UserLexiconEntry entry)
+    {
+        char[] key = new char[entry.Language.Length + 1 + entry.Word.Length];
+        WriteWordKey(entry.Language, entry.Word, key);
+        if (!_words.TryAdd(new string(key), entry))
+        {
+            return false;
+        }
+
+        ImmutableInterlocked.Update(ref _wordList, (list, added) => list.Add(added), entry);
+        return true;
+    }
+
+    private bool TryCache(UserException exception)
+    {
+        char[] key = new char[exception.FromLanguage.Length + exception.ToLanguage.Length + 2 + exception.Form.Length];
+        WriteExceptionKey(exception.FromLanguage, exception.ToLanguage, key);
+        exception.Form.CopyTo(key.AsSpan(exception.FromLanguage.Length + exception.ToLanguage.Length + 2));
+        if (!_exceptions.TryAdd(new string(key), exception))
+        {
+            return false;
+        }
+
+        ImmutableInterlocked.Update(ref _exceptionList, (list, added) => list.Add(added), exception);
+        return true;
+    }
+
+    /// <summary>The cache key of a word: its language, a NUL, then its lower-cased lookup form (<see cref="LexiconForms.Lowered"/>).</summary>
+    private static void WriteWordKey(string language, ReadOnlySpan<char> word, Span<char> key)
+    {
+        language.CopyTo(key);
+        key[language.Length] = '\0';
+        Span<char> form = key[(language.Length + 1)..];
+        for (int i = 0; i < word.Length; i++)
+        {
+            form[i] = LexiconForms.Lowered(word[i]);
+        }
+    }
+
+    /// <summary>The start of an exception's cache key: its languages, each followed by a NUL; the key-sequence form follows.</summary>
+    private static void WriteExceptionKey(string fromLanguage, string toLanguage, Span<char> key)
+    {
+        fromLanguage.CopyTo(key);
+        key[fromLanguage.Length] = '\0';
+        toLanguage.CopyTo(key[(fromLanguage.Length + 1)..]);
+        key[fromLanguage.Length + toLanguage.Length + 1] = '\0';
+    }
+}

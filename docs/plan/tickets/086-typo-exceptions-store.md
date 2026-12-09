@@ -24,6 +24,12 @@ Persist typo exceptions like the other user data: SQLite, cache, listing, import
   `docs/user-data-format.md`.
 - "Delete all my data" removes them with the rest (062).
 
+- **From 060:** migrations are `UserDatabase._migrations` (UserData), one SQL script per version, forward only; add
+  this table as version 2 (`SqliteUserStore.SchemaVersion` follows), and a test that a version-1 database with records
+  is migrated with them kept. A database from a newer version is set aside, so a downgrade starts empty: keep that in
+  mind for the release notes. The cache pattern to follow: a `ConcurrentDictionary` with a span alternate lookup (no
+  allocation per read), an `ImmutableList` snapshot for the listings, the record queued to `UserStoreWriter`.
+
 **Out:** UI (096).
 
 ## References

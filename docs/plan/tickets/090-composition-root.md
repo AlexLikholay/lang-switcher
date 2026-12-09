@@ -35,6 +35,12 @@
 - **From 031:** pass the app profiles in `EngineSettings.Profiles` (`AppProfiles.WithUserOverrides(overrides from 061, sink)`; the built-ins are embedded in Core, nothing to copy next to the app). The tray follows `Engine.State` and `Engine.StateChanged` (raised on the engine thread: marshal it to the UI thread) and calls `Engine.Pause()` / `Engine.Resume()`. `Degraded` comes from an enabled language without a pack, found when the engine starts; an invalid thresholds file is still 090's to treat as `Degraded`, as the engine cannot be created without thresholds.
 - **From 040:** load the packs with `PackLexiconProvider.Load(pathsByLanguage, sectionReaders, diagnostics)`, keep it for the process's lifetime (disposing it unmaps the packs) and surface `LoadFailures` (a rejected pack leaves its language `Degraded`).
 - **From 042:** the production section readers are `new PackSectionReaders()` (lexicon and character model over the mapped sections): pass them to `PackLexiconProvider.Load`.
+- **From 060:** create the store with `SqliteUserStore.Open(dataDirectory, diagnostics, TimeProvider.System)`, the
+  data directory `%LOCALAPPDATA%\LangSwitcher\` (`Environment.SpecialFolder.LocalApplicationData`); it creates the
+  directory and never throws for the database (a corrupt or newer database is set aside, an unavailable one leaves it in
+  memory: `UserStoreDiagnostic`, content-free). Pass it to the engine for `TracerUserData`, keep it for the process's
+  lifetime and `Dispose` it at shutdown, after the engine stopped, so that queued writes are persisted. Opening reads
+  the whole database on the calling thread, and may wait up to 1 s for a database another process holds locked.
 - **From 046:** the real packs (`<language>.lspack`) come from CI's `language-packs` artifact or `LangPackBuilder build`; loaded through the provider each takes 4–17 ms (Release, file in the OS cache) and maps its whole file (2.8, 7.9 and 10.3 MB for en, ru, uk: the body checksum reads every page), with about 10 KB of managed heap (`docs/packs/README.md`). Packs ship in the installer with 100.
 
 **Out:** tray and windows (091+).

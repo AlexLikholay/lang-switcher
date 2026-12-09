@@ -8,4 +8,9 @@
     <ProjectReference Include="..\..\src\LangSwitcher.UserData\LangSwitcher.UserData.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 060: the store's created_at on fake time. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+  </ItemGroup>
+
 </Project>

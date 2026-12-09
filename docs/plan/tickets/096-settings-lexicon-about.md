@@ -25,6 +25,13 @@ Users can review and manage everything the app stores about them, and see all li
   as the words their keys type), *typo exceptions* (086; source shown: manual, undo, ignored) and the *user lexicon*.
   A typo exception offers "add to my words" in one click (a user-lexicon entry, `manual`).
 
+- **From 060:** the store (`SqliteUserStore`) lists manual and learned entries (`Words(UserLexiconSource)`) and the
+  exceptions (`Exceptions()`, keys as `ExceptionKey(ScanCode, ModifierState)` to render through a layout map: Shift and
+  Caps Lock are not stored, so show the lower-case rendering), in the order added, with `CreatedAt`. It has no removal
+  API: add `RemoveWord` / `RemoveException` there (cache first, then a queued `DELETE`), unless 062 did. The records'
+  `ToString` prints no content (ADR-0011); display the fields themselves. Add Microsoft.Data.Sqlite (MIT), SQLitePCLRaw
+  (Apache-2.0) and SQLite (public domain) to the third-party notices.
+
 **Out:** —
 
 ## References

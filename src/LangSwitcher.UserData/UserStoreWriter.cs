@@ -1,0 +1,150 @@
+using System.Collections.Concurrent;
+using LangSwitcher.Platform.Abstractions;
+using Microsoft.Data.Sqlite;
+
+namespace LangSwitcher.UserData;
+
+/// <summary>
+/// The user store's background writer (ADR-0027, ticket 060): a thread of its own that owns the database connection and
+/// inserts the records it is given, in order, those that wait together in one transaction. Enqueueing never blocks.
+/// A record that cannot be written is counted (<see cref="UserStoreDiagnostic.WriteFailed"/>) and stays in memory only.
+/// </summary>
+internal sealed class UserStoreWriter : IDisposable
+{
+    private readonly BlockingCollection<object> _queue = [];
+    private readonly string _path;
+    private readonly IDiagnosticsSink _diagnostics;
+    private readonly Action? _beforeEachWrite;
+    private readonly Thread _thread;
+    private SqliteConnection? _connection;
+
+    internal UserStoreWriter(string path, IDiagnosticsSink diagnostics, Action? beforeEachWrite)
+    {
+        _path = path;
+        _diagnostics = diagnostics;
+        _beforeEachWrite = beforeEachWrite;
+        _thread = new Thread(Run) { IsBackground = true, Name = "LangSwitcher user store writer" };
+        _thread.Start();
+    }
+
+    /// <summary>Queues a record to insert: a <see cref="UserLexiconEntry"/> or a <see cref="UserException"/>.</summary>
+    internal void Enqueue(object record)
+    {
+        if (!TryAdd(record))
+        {
+            _diagnostics.Count(UserStoreDiagnostic.WriteFailed);
+        }
+    }
+
+    /// <summary>Waits until every record queued before the call has been written or has failed.</summary>
+    internal void Flush()
+    {
+        using var flushed = new ManualResetEventSlim();
+        if (TryAdd(flushed))
+        {
+            flushed.Wait();
+        }
+    }
+
+    /// <summary>Writes what is queued, then stops the thread and closes the database.</summary>
+    public void Dispose()
+    {
+        _queue.CompleteAdding();
+        _thread.Join();
+    }
+
+    /// <summary>Queues an item; <see langword="false"/> once the writer has stopped.</summary>
+    private bool TryAdd(object item)
+    {
+        try
+        {
+            return _queue.TryAdd(item);
+        }
+        catch (InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private void Run()
+    {
+        try
+        {
+            foreach (object first in _queue.GetConsumingEnumerable())
+            {
+                List<object> batch = [first];
+                while (batch[^1] is not ManualResetEventSlim && _queue.TryTake(out object? next))
+                {
+                    batch.Add(next);
+                }
+
+                List<object> records = [.. batch.Where(item => item is not ManualResetEventSlim)];
+                if (records.Count > 0)
+                {
+                    _beforeEachWrite?.Invoke();
+                    Write(records);
+                }
+
+                if (batch[^1] is ManualResetEventSlim flushed)
+                {
+                    flushed.Set();
+                }
+            }
+        }
+        finally
+        {
+            _connection?.Dispose();
+        }
+    }
+
+    /// <summary>Writes records in one transaction; if that fails, one by one, so that one bad record loses no other.</summary>
+    private void Write(List<object> records)
+    {
+        if (records.Count > 1 && TryWrite(records))
+        {
+            return;
+        }
+
+        foreach (object record in records)
+        {
+            if (!TryWrite([record]))
+            {
+                _diagnostics.Count(UserStoreDiagnostic.WriteFailed);
+            }
+        }
+    }
+
+    private bool TryWrite(List<object> records)
+    {
+        try
+        {
+            _connection ??= UserDatabase.Connect(_path, SqliteOpenMode.ReadWrite);
+            using SqliteTransaction transaction = _connection.BeginTransaction();
+            foreach (object record in records)
+            {
+                switch (record)
+                {
+                    case UserLexiconEntry entry:
+                        UserDatabase.Insert(_connection, entry);
+                        break;
+                    case UserException exception:
+                        UserDatabase.Insert(_connection, exception);
+                        break;
+                    default:
+                        throw new InvalidOperationException("The writer writes user-lexicon entries and exceptions only.");
+                }
+            }
+
+            transaction.Commit();
+            return true;
+        }
+        catch (Exception exception) when (exception is SqliteException or IOException or UnauthorizedAccessException)
+        {
+            // Content-free (ADR-0011): the message may name the database; only the count is kept. A connection that
+            // failed is opened again for the next write.
+            _connection?.Dispose();
+            _connection = null;
+            return false;
+        }
+    }
+}

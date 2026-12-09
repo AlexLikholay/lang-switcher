@@ -8,4 +8,14 @@
     <ProjectReference Include="..\LangSwitcher.Core\LangSwitcher.Core.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 060: the user store's database (ADR-0013). -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.Sqlite" />
+  </ItemGroup>
+
+  <!-- Ticket 060: the tests delay the background writer and wait for it (SqliteUserStore.Open's internal overload, Flush). -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LangSwitcher.UserData.Tests" />
+  </ItemGroup>
+
 </Project>
