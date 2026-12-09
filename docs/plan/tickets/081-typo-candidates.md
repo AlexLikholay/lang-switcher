@@ -43,6 +43,11 @@ under every hard rule of ADR-0035 and within the latency budget. Nothing is scor
   `IsWordOfAnotherEnabledLanguage(language, core)` applies it to every other enabled language with a pack (ADR-0036):
   "no word of any enabled language" is `!IsWordOf(source, core) && !IsWordOfAnotherEnabledLanguage(…)`.
 
+- **From 058 (2026-12-09):** `ILanguageInfo.SpellingVariants` maps each variant letter, lower and upper case, to its
+  base letter of the same case (ru `ё→е`, `Ё→Е`; uk `ґ→г`, `Ґ→Г`; en none; empty for a pack built before 058). The
+  lexicon has both spellings of every form with a variant letter, and both share one class (the join key folds them:
+  uk `ґрати` 17, as `грати`). Test fixtures: `TestLanguages` in Core.Tests carries the same pairs.
+
 **Out:** scoring, sets, applying (082); combined candidates (083); modes and hints (085).
 
 ## References
