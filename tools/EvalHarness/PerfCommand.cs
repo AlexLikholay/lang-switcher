@@ -12,8 +12,8 @@ namespace EvalHarness;
 /// <summary>
 /// <c>eval perf</c> and <c>eval perf-check</c> (ticket 053): the engine-side performance measurements and the comparator of
 /// the perf gate (ADR-0023). <c>perf</c> measures one warm-up round, then N rounds, and writes the median, lowest and highest
-/// round of each metric to <c>perf.json</c> and <c>perf.md</c>; <c>perf-check</c> compares a <c>perf.json</c> with the
-/// baseline (<c>data/perf/baseline.json</c>). Exit codes: 0 done (or passed), 1 the inputs cannot be used, 2 a usage error,
+/// round of each metric to <c>perf.json</c> and <c>perf.md</c>; <c>perf-check</c> compares a <c>perf.json</c> with a
+/// baseline, or runs measured in pairs with the perf reference's (ADR-0039). Exit codes: 0 done (or passed), 1 the inputs cannot be used, 2 a usage error,
 /// 3 the comparison failed.
 /// </summary>
 internal static class PerfCommand
@@ -73,13 +73,13 @@ internal static class PerfCommand
     }
 
     /// <summary>Compares a run with the baseline; writes the Markdown to <paramref name="outFile"/> when given, and to the output.</summary>
+    /// <remarks>Each of <paramref name="baselineFile"/> and <paramref name="currentFile"/> may be a comma-separated list of files
+    /// measured in pairs, in turn (ADR-0039).</remarks>
     internal static int Check(string baselineFile, string currentFile, string? outFile, TextWriter output, TextWriter error)
     {
         try
         {
-            PerfComparison comparison = PerfComparator.Compare(
-                PerfJson.Parse(File.ReadAllText(baselineFile)),
-                PerfJson.Parse(File.ReadAllText(currentFile)));
+            PerfComparison comparison = PerfComparator.Compare(Read(baselineFile), Read(currentFile));
             string markdown = PerfComparator.Markdown(comparison);
             if (outFile is not null)
             {
@@ -94,6 +94,8 @@ internal static class PerfCommand
             error.WriteLine(exception.Message);
             return 1;
         }
+
+        static PerfResult[] Read(string files) => [.. files.Split(',').Select(file => PerfJson.Parse(File.ReadAllText(file)))];
     }
 
     /// <summary>One round: every metric, by name.</summary>

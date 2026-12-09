@@ -1,0 +1,5 @@
+{
+  "format": 1,
+  "commit": "cec9062e31fead6145ee894c2719af1cefa9302a",
+  "reason": "Ticket 054 (ADR-0039): master when the perf gate was made, with the packs of ticket 058 and the thresholds of ticket 059."
+}
