@@ -185,16 +185,35 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public void AFailedRead_GivesTheSnapshotFromWin32Alone_AndIsCounted()
+    public void AFailedRead_IsReadAgain_AndCounted()
     {
+        // UIA's first query to an application costs 14–72 ms (spike 016), against its 50 ms timeouts: on a busy machine it
+        // fails, and the focus would stay unclassified until the next focus change (CI run 48526633828).
         using var test = Harness.Started(_a, _fieldA);
         test.Reader.Fail();
+        test.Reader.Answer(_fieldB);
+
+        test.MoveTo(_b);
+
+        _ = test.Until(FocusClassification.FromElement(_b, _fieldB));
+        Assert.Equal(3, test.Reader.Reads);
+        Assert.Equal(1, test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed));
+    }
+
+    [Fact]
+    public void AReaderThatAlwaysFails_GivesTheSnapshotFromWin32Alone_OnceTheRetriesEnd()
+    {
+        var timings = _timings with { RetryFor = TimeSpan.FromMilliseconds(120) };
+        using var test = Harness.Started(_a, _fieldA, timings);
+        test.Reader.FailAlways();
 
         test.MoveTo(_b);
 
         Assert.Equal(default, test.Next());
         Assert.Equal(FocusClassification.FromWindow(_b), test.Next());
-        Assert.Equal(1, test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed));
+        test.AssertNothingMore();
+        Assert.InRange(test.Reader.Reads, 3, 12);
+        Assert.Equal(test.Reader.Reads - 1, test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed));
     }
 
     [Fact]
@@ -482,6 +501,8 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
         internal void AnswerAlways(FocusedElement element) => _always = () => ReadOf(element);
 
         internal void Fail() => _answers.Enqueue(() => FocusRead.Failed);
+
+        internal void FailAlways() => _always = () => FocusRead.Failed;
 
         internal Hang Hang(TimeSpan duration, FocusedElement element)
         {

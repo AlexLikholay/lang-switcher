@@ -6,7 +6,10 @@ public enum FocusDiagnostic
     /// <summary>The UI Automation client could not be created or its timeouts set: every focus is classified from Win32 alone.</summary>
     UiaUnavailable,
 
-    /// <summary>A read of the focused element failed or passed UIA's timeout: the focus got the snapshot from Win32 alone.</summary>
+    /// <summary>
+    /// A read of the focused element failed or passed UIA's timeout: it is read again for up to 500 ms after the focus
+    /// change, then the focus keeps the snapshot from Win32 alone. Counted for each failed read.
+    /// </summary>
     ReadFailed,
 
     /// <summary>UIA had not answered at the provider's deadline: the snapshot from Win32 alone was published (ADR-0032).</summary>

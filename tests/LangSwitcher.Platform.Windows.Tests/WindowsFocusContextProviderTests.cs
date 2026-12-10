@@ -132,15 +132,16 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
         int deadlines = test.Diagnostics.CountOf(FocusDiagnostic.DeadlinePassed);
         int failedReads = test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed);
         output.WriteLine($"Published by the deadline: {deadlines == 1}; UIA's failed reads by then: {failedReads}.");
-        Assert.True(deadlines == 1 || failedReads == 1, "Neither the deadline nor UIA's timeout published the snapshot.");
+        Assert.True(deadlines == 1 || failedReads >= 1, "Neither the deadline nor UIA's timeout published the snapshot.");
         AssertOnTime(untilUnclassified, _deadline);
         AssertOnTime(untilDeadline, _deadline + _lateAfterTheDeadline);
 
         long readAt = Stopwatch.GetTimestamp();
         Assert.Equal(fromWin32, test.Provider.Current);
         TimeSpan currentTook = Stopwatch.GetElapsedTime(readAt);
+        // A failed read is read again for up to 500 ms (each failure counted), so the window may have failed more than once.
         Assert.True(
-            SpinWait.SpinUntil(() => test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed) == 1, TimeSpan.FromSeconds(1)),
+            SpinWait.SpinUntil(() => test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed) >= 1, TimeSpan.FromSeconds(1)),
             "UIA's read did not end by its timeout while the window hung.");
         TimeSpan untilReadFailed = Stopwatch.GetElapsedTime(changedAt);
         long sentAt = Stopwatch.GetTimestamp();
@@ -243,7 +244,10 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
                 }
             }
 
-            throw new TimeoutException($"No matching snapshot was published; the current one is {Provider.Current}.");
+            throw new TimeoutException(
+                $"No matching snapshot was published; the current one is {Provider.Current}. Failed reads "
+                + $"{Diagnostics.CountOf(FocusDiagnostic.ReadFailed)}, deadlines passed {Diagnostics.CountOf(FocusDiagnostic.DeadlinePassed)}, "
+                + $"UIA unavailable {Diagnostics.CountOf(FocusDiagnostic.UiaUnavailable)}.");
         }
 
         public void Dispose()

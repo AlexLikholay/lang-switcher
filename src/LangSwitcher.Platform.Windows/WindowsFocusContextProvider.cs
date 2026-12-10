@@ -382,15 +382,23 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     }
 
     /// <summary>
-    /// On the UIA thread: reads the focused element, again while it has no keyboard focus and the retry time lasts
-    /// (spike 016); stops at once when the focus moves on. A read that is not returned is released.
+    /// On the UIA thread: reads the focused element, again while the read fails or the element has no keyboard focus and
+    /// the retry time lasts: Chromium answers with its pane before its field, and UIA's first query to an application
+    /// (14–72 ms, spike 016) can pass its 50 ms timeouts. Stops at once when the focus moves on. Each failed read is
+    /// counted; a read that is not returned is released.
     /// </summary>
     private FocusRead ReadSettled(IFocusElementReader reader, long generation, long changedAt)
     {
         while (true)
         {
             FocusRead read = reader.Read();
-            if (read.Element is not { HasKeyboardFocus: false }
+            if (read.Status == FocusReadStatus.Failed)
+            {
+                _diagnostics.Count(FocusDiagnostic.ReadFailed);
+            }
+
+            bool settled = read.Status == FocusReadStatus.Read && read.Element is not { HasKeyboardFocus: false };
+            if (settled
                 || Stopwatch.GetElapsedTime(changedAt) + _timings.RetryInterval > _timings.RetryFor
                 || !IsCurrent(generation))
             {
@@ -411,11 +419,6 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     /// <summary>On the UIA thread: publishes the classification if the focus is still the one read, and keeps its text pattern.</summary>
     private void Complete(IFocusElementReader? reader, long generation, Win32Focus focus, FocusRead read, long changedAt)
     {
-        if (reader is not null && read.Status == FocusReadStatus.Failed)
-        {
-            _diagnostics.Count(FocusDiagnostic.ReadFailed);
-        }
-
         FocusSnapshot snapshot = read.Element is { } element ? FocusClassification.FromElement(focus, element) : FocusClassification.FromWindow(focus);
         FocusRead released = read;
         lock (_publishing)
