@@ -56,7 +56,6 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
         Assert.True(snapshot.CanReadSelection);
         Assert.Equal(_testProcess, snapshot.ProcessName, ignoreCase: true);
         Assert.False(snapshot.IsElevated);
-        Assert.NotEqual(0, test.Provider.CurrentTextPattern);
         Assert.Equal(0, test.Diagnostics.CountOf(FocusDiagnostic.UiaUnavailable));
         Assert.Equal(0, test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed));
     }

@@ -31,6 +31,9 @@ internal enum TestEdit
     /// 015, ADR-0031): the keyboard focus, and the keyboard layout the keys are typed in, are that thread's.
     /// </summary>
     SingleLineOnItsOwnThread,
+
+    /// <summary>A single-line RichEdit control (<c>RICHEDIT50W</c>), which has a UI Automation provider of its own (ticket 071).</summary>
+    RichEdit,
 }
 
 /// <summary>
@@ -48,6 +51,9 @@ internal sealed unsafe class TestWindow : IDisposable
     /// <summary>Wakes the Edit control's own thread for the work queued for it.</summary>
     private const uint EditWorkMessage = TestInterop.WindowMessageApp + 4;
 
+    /// <summary>Blocks the window's thread for the milliseconds in its <c>wParam</c> (ticket 071).</summary>
+    private const uint HangMessage = TestInterop.WindowMessageApp + 5;
+
     [ThreadStatic]
     private static TestWindow? _current;
 
@@ -59,6 +65,7 @@ internal sealed unsafe class TestWindow : IDisposable
     private readonly Lock _lock = new();
     private readonly List<ReceivedKey> _keys = [];
     private readonly StringBuilder _text = new();
+    private readonly ManualResetEventSlim _hanging = new();
     private Thread? _editThread;
     private nint _edit;
     private uint _threadId;
@@ -122,6 +129,34 @@ internal sealed unsafe class TestWindow : IDisposable
         if (!SpinWait.SpinUntil(() => TestInterop.GetForegroundWindow() == Handle, TimeSpan.FromSeconds(2)))
         {
             throw new InvalidOperationException("The test window could not take the foreground (ADR-0020).");
+        }
+    }
+
+    /// <summary>
+    /// Sets the text of the window's Edit control as the application would (<c>WM_SETTEXT</c>) and puts the caret at its
+    /// end (ticket 071).
+    /// </summary>
+    internal void SetEditText(string text)
+    {
+        fixed (char* chars = text)
+        {
+            _ = TestInterop.SendMessage(_edit, TestInterop.WindowMessageSetText, 0, (nint)chars);
+        }
+
+        _ = TestInterop.SendMessage(_edit, TestInterop.EditSetSelection, (nuint)text.Length, text.Length);
+    }
+
+    /// <summary>
+    /// Blocks the window's thread, which owns its Edit control, for <paramref name="duration"/> (ticket 071): a UI
+    /// Automation client that asks the control anything meanwhile gets no answer. Returns once the thread blocks.
+    /// </summary>
+    internal void Hang(TimeSpan duration)
+    {
+        _hanging.Reset();
+        _ = TestInterop.PostMessage(Handle, HangMessage, (nuint)duration.TotalMilliseconds, 0);
+        if (!_hanging.Wait(TimeSpan.FromSeconds(2)))
+        {
+            throw new InvalidOperationException("The test window's thread did not start to hang.");
         }
     }
 
@@ -270,6 +305,8 @@ internal sealed unsafe class TestWindow : IDisposable
             _ = NativeMethods.PostThreadMessage(_editThreadId, NativeMethods.QuitMessage, 0, 0);
             _editThread.Join();
         }
+
+        _hanging.Dispose();
     }
 
     [UnmanagedCallersOnly]
@@ -324,7 +361,27 @@ internal sealed unsafe class TestWindow : IDisposable
             return;
         }
 
-        if (_editKind is TestEdit.SingleLine or TestEdit.MultiLine or TestEdit.Password)
+        if (_editKind == TestEdit.RichEdit)
+        {
+            // RICHEDIT50W is registered by Msftedit.dll, loaded once for the process.
+            if (TestInterop.LoadLibrary("Msftedit.dll") == 0)
+            {
+                _created.SetException(new InvalidOperationException($"Msftedit.dll could not be loaded ({Marshal.GetLastPInvokeError()})."));
+                return;
+            }
+
+            _edit = TestInterop.CreateWindowEx(
+                0, "RICHEDIT50W", string.Empty, TestInterop.VisibleBorderedChild | TestInterop.EditAutoHorizontalScroll, 8, 8, 448, 24,
+                handle, 1, instance, 0);
+            if (_edit == 0)
+            {
+                _created.SetException(new InvalidOperationException($"CreateWindowEx failed for the RichEdit control ({Marshal.GetLastPInvokeError()})."));
+                return;
+            }
+
+            _ = TestInterop.SetFocus(_edit);
+        }
+        else if (_editKind is TestEdit.SingleLine or TestEdit.MultiLine or TestEdit.Password)
         {
             uint style = TestInterop.VisibleBorderedChild | _editKind switch
             {
@@ -439,6 +496,10 @@ internal sealed unsafe class TestWindow : IDisposable
                 return TestInterop.GetKeyState(TestInterop.VirtualKeyCapital) & 1;
             case TakeForegroundMessage:
                 TakeForeground(window);
+                return 0;
+            case HangMessage:
+                _hanging.Set();
+                Thread.Sleep((int)wParam);
                 return 0;
             case TestInterop.WindowMessageDestroy:
                 TestInterop.PostQuitMessage(0);

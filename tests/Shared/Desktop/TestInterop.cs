@@ -25,6 +25,7 @@ internal static unsafe partial class TestInterop
 
     internal const uint WindowMessageDestroy = 0x0002;
     internal const uint WindowMessageSetFocus = 0x0007;
+    internal const uint WindowMessageSetText = 0x000C;
     internal const uint WindowMessageGetText = 0x000D;
     internal const uint WindowMessageGetTextLength = 0x000E;
     internal const uint WindowMessageClose = 0x0010;
@@ -50,6 +51,9 @@ internal static unsafe partial class TestInterop
 
     /// <summary><c>ES_PASSWORD</c>: an Edit control that shows a placeholder for every character (ticket 070).</summary>
     internal const uint EditPassword = 0x0020;
+
+    /// <summary><c>EM_SETSEL</c>: selects the characters from <c>wParam</c> to <c>lParam</c>; equal, it puts the caret there.</summary>
+    internal const uint EditSetSelection = 0x00B1;
 
     /// <summary><c>ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN</c>: an Edit control that takes Enter as a new line.</summary>
     internal const uint EditMultiLine = 0x0004 | 0x0040 | 0x1000;
@@ -99,6 +103,9 @@ internal static unsafe partial class TestInterop
 
     [LibraryImport("user32.dll", SetLastError = true)]
     internal static partial uint SendInput(uint count, Input* inputs, int size);
+
+    [LibraryImport("kernel32.dll", EntryPoint = "LoadLibraryW", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    internal static partial nint LoadLibrary(string fileName);
 
     [LibraryImport("user32.dll", EntryPoint = "RegisterClassExW", SetLastError = true)]
     internal static partial ushort RegisterClassEx(WindowClass* windowClass);

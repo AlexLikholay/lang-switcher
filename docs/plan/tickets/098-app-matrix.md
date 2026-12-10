@@ -33,6 +33,7 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   profiles, with its evidence in `docs/testing/app-matrix.md`.
 
 - **From 070:** check in real use how often the focus provider finds a change by polling (`ChangeFoundByPolling`: no WinEvent reported it) and passes its deadline (`DeadlinePassed`); whether a classic console's process name is the shell (`cmd.exe`, expected from spike 017, not checked by hand); an ordinary Windows Terminal reads as read-only to UIA, so it is `Unknown` (no automatic correction there, as `verification: required` decides anyway). Chromium browsers give their page's read-only document (`Unknown`) for a moment on the first click into a page.
+- **From 071:** count in real use how often the verifier reads again for the last keys (`ReadAgain`), ends at its deadline (`DeadlinePassed`) and finds the focus moved on (`FocusMovedOn`) when typing by hand; spike 016's question on VS Code (verification always mismatches in its editor). Word was measured with a Microsoft 365 trial on the dev machine: cancel it once Word is checked here.
 
 **Out:** UI polish (091–097).
 
