@@ -73,6 +73,30 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public void TheDeadline_IsCountedBeforeItsSnapshotReachesTheHandlers()
+    {
+        // A handler that reads the counters when it gets the snapshot sees the deadline counted (main's CI run 48532132958
+        // read them a moment too early).
+        using var test = Harness.Started(_a, _fieldA);
+        using Hang hang = test.Reader.Hang(TimeSpan.FromSeconds(5), _fieldB);
+        int countedWhenSeen = -1;
+        using var seen = new ManualResetEventSlim();
+        test.Provider.Changed += (_, snapshot) =>
+        {
+            if (snapshot == FocusClassification.FromWindow(_b))
+            {
+                countedWhenSeen = test.Diagnostics.CountOf(FocusDiagnostic.DeadlinePassed);
+                seen.Set();
+            }
+        };
+
+        test.MoveTo(_b);
+
+        Assert.True(seen.Wait(_timeout, TestContext.Current.CancellationToken), "The deadline's snapshot was not published.");
+        Assert.Equal(1, countedWhenSeen);
+    }
+
+    [Fact]
     public void ALateAnswer_ForTheSameFocus_IsPublishedWhenItComes()
     {
         using var test = Harness.Started(_a, _fieldA);
