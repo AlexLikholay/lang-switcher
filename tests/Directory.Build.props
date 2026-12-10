@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <!--
-    Tickets 015, 041, 006: every test project holds the test run lock while it runs its tests, in the way its TestRunLock
+    Tickets 015, 041, 006, 071: every test project holds the test run lock while it runs its tests, in the way its TestRunLock
     property names (empty: beside any project but one that runs alone; Desktop: beside no other Desktop project; Alone:
     beside no other project). It holds nothing off Windows.
   -->

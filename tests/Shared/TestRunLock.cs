@@ -13,14 +13,18 @@ namespace LangSwitcher.Tests.Shared;
 /// (the <c>TestRunLock</c> property: empty, <c>Desktop</c> or <c>Alone</c>):
 /// <list type="bullet">
 /// <item>Every project holds one permit of a session-wide semaphore.</item>
-/// <item><c>Desktop</c>: the projects that install global hooks, inject input, take the foreground or load keyboard
-/// layouts would see each other's keys and change each other's session state (ticket 015), and LanguagePacks.Tests'
-/// lexicon benchmark loads the CPU (ticket 041): each of them also holds a session-wide mutex, so they run one after the
-/// other.</item>
-/// <item><c>Alone</c>: E2E.Tests holds every permit at once, so no other test project runs beside it. The tracer fails
-/// open: a held boundary the engine has not decided on within the gate's 150 ms watchdog is let through as typed, and on
-/// a hosted runner the other projects' load delayed its decisions, injections and switches past it (ticket 006: 21 of
-/// 21 failures in 100 runs ran beside another project, none of the runs without one failed).</item>
+/// <item><c>Desktop</c>: also holds a session-wide mutex, so such projects run one after the other. The projects that
+/// install global hooks, inject input, take the foreground or load keyboard layouts would see each other's keys and
+/// change each other's session state (ticket 015), and LanguagePacks.Tests' lexicon benchmark loads the CPU (ticket
+/// 041); since tickets 006 and 071 the projects that type into the session run <c>Alone</c>, and LanguagePacks.Tests is
+/// the one <c>Desktop</c> project.</item>
+/// <item><c>Alone</c>: E2E.Tests and Platform.Windows.Tests hold every permit at once, so no other test project runs
+/// beside them; they type into the session, so they never run beside each other either. The tracer fails open: a held
+/// boundary the engine has not decided on within the gate's 150 ms watchdog is let through as typed, and on a hosted
+/// runner the other projects' load delayed its decisions, injections and switches past it (ticket 006: 21 of 21 failures
+/// in 100 runs ran beside another project, none of the runs without one failed). Platform.Windows.Tests hold the text
+/// verifier's 30 ms deadline to 35 ms: the verifier answered on time, but beside the other projects' load the tests' own
+/// continuations waited for a CPU (ticket 071: 2 of 3 full runs on the dev machine, medians of 41 ms).</item>
 /// </list>
 /// Off Windows no test project types into the session and none runs alone (ADR-0020): the lock holds nothing there.
 /// </summary>

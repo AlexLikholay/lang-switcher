@@ -94,8 +94,9 @@ tests/
                                        which on Windows keeps the projects that type into the session from
                                        running at the same time (Platform.Windows.Tests, E2E.Tests; ticket 015,
                                        and LanguagePacks.Tests, whose lexicon benchmark loads the CPU; ticket
-                                       041) and runs E2E.Tests with no other project beside it (ticket 006); in
-                                       Desktop/ the test window and test input; in Golden/ the golden runner and the
+                                       041) and runs E2E.Tests and Platform.Windows.Tests with no other project
+                                       beside them (tickets 006, 071); in Desktop/ the test window and test input;
+                                       in Golden/ the golden runner and the
                                        test support it needs, linked into Core.Tests and EvalHarness (ticket 050)
 data/
   sources/                             download scripts with pinned versions + SHA-256 (no raw data)

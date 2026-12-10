@@ -7,8 +7,13 @@
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
     <!-- Ticket 011: the test window and SendInput use pointers; [LibraryImport] marshalling code uses them too (SYSLIB1062). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Ticket 015: the tests type into the session; never beside another project that does (tests/Shared/TestRunLock.cs). -->
-    <TestRunLock>Desktop</TestRunLock>
+    <!--
+      Ticket 015: the tests type into the session; never beside another project that does. Ticket 071 (2026-12-10): the
+      verifier's 30 ms deadline was answered on time, but beside the other test projects' load the tests' own continuations
+      waited for a CPU, and 2 of 3 full runs on the dev machine missed the 35 ms bound. They run with no other test project
+      beside them (tests/Shared/TestRunLock.cs).
+    -->
+    <TestRunLock>Alone</TestRunLock>
   </PropertyGroup>
 
   <ItemGroup>
