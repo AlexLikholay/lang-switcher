@@ -313,10 +313,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             focus = _focus;
         }
 
-        if (Publish(generation, FocusClassification.FromWindow(focus), classified: false))
-        {
-            _diagnostics.Count(FocusDiagnostic.DeadlinePassed);
-        }
+        _ = Publish(generation, FocusClassification.FromWindow(focus), classified: false, FocusDiagnostic.DeadlinePassed);
     }
 
     private void RunUia()
@@ -437,9 +434,11 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     /// <summary>
     /// Publishes a snapshot of the focus change <paramref name="generation"/> unless the focus moved on or the provider
     /// stopped, or the deadline's snapshot comes after the classification; an unchanged snapshot is not raised again.
+    /// <paramref name="counted"/>, the event the publication stands for, is counted once it is decided and before the
+    /// handlers run, so a handler that reads the counters sees it.
     /// </summary>
     /// <returns>Whether the snapshot is the current one now.</returns>
-    private bool Publish(long generation, FocusSnapshot snapshot, bool classified)
+    private bool Publish(long generation, FocusSnapshot snapshot, bool classified, FocusDiagnostic? counted = null)
     {
         lock (_publishing)
         {
@@ -454,6 +453,11 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
                 {
                     _classifiedGeneration = generation;
                 }
+            }
+
+            if (counted is FocusDiagnostic diagnostic)
+            {
+                _diagnostics.Count(diagnostic);
             }
 
             if (snapshot == _current)
