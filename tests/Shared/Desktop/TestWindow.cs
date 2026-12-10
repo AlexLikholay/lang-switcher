@@ -23,6 +23,9 @@ internal enum TestEdit
     /// <summary>A multiline Edit control, in which Enter starts a new line.</summary>
     MultiLine,
 
+    /// <summary>A single-line Edit control with <c>ES_PASSWORD</c>: a password field (ticket 070).</summary>
+    Password,
+
     /// <summary>
     /// A single-line Edit control created by a thread of its own, as the text control of Notepad on Windows 11 is (ticket
     /// 015, ADR-0031): the keyboard focus, and the keyboard layout the keys are typed in, are that thread's.
@@ -61,6 +64,7 @@ internal sealed unsafe class TestWindow : IDisposable
     private uint _threadId;
     private uint _editThreadId;
     private bool _rejectsLayoutRequests;
+    private int _hangOnFocusMilliseconds;
     private int _layoutRequests;
     private bool _disposed;
 
@@ -72,6 +76,9 @@ internal sealed unsafe class TestWindow : IDisposable
 
     /// <summary>The window handle.</summary>
     internal nint Handle { get; private set; }
+
+    /// <summary>The window's Edit control; 0 without one.</summary>
+    internal nint EditHandle => Volatile.Read(ref _edit);
 
     /// <summary>The active layout of the thread of the window's Edit control: the window's own thread unless the control has one.</summary>
     internal Hkl EditLayout => Hkl.FromHandle(NativeMethods.GetKeyboardLayout(_editThread is null ? _threadId : _editThreadId));
@@ -99,6 +106,23 @@ internal sealed unsafe class TestWindow : IDisposable
     {
         get => Volatile.Read(ref _rejectsLayoutRequests);
         set => Volatile.Write(ref _rejectsLayoutRequests, value);
+    }
+
+    /// <summary>
+    /// Takes the foreground and the focus, and then hangs (ticket 070): the window's thread blocks for
+    /// <paramref name="duration"/> as soon as the window receives the focus, so a UI Automation client that asks it about
+    /// the new focus gets no answer meanwhile, however it asks. Returns once the window is in the foreground, without
+    /// waiting for the hang to end.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The window did not take the foreground.</exception>
+    internal void TakeForegroundAndHang(TimeSpan duration)
+    {
+        Volatile.Write(ref _hangOnFocusMilliseconds, (int)duration.TotalMilliseconds);
+        _ = TestInterop.PostMessage(Handle, TakeForegroundMessage, 0, 0);
+        if (!SpinWait.SpinUntil(() => TestInterop.GetForegroundWindow() == Handle, TimeSpan.FromSeconds(2)))
+        {
+            throw new InvalidOperationException("The test window could not take the foreground (ADR-0020).");
+        }
     }
 
     /// <summary>How many requests to switch its layout the window received.</summary>
@@ -300,10 +324,14 @@ internal sealed unsafe class TestWindow : IDisposable
             return;
         }
 
-        if (_editKind is TestEdit.SingleLine or TestEdit.MultiLine)
+        if (_editKind is TestEdit.SingleLine or TestEdit.MultiLine or TestEdit.Password)
         {
-            uint style = TestInterop.VisibleBorderedChild
-                | (_editKind == TestEdit.MultiLine ? TestInterop.EditMultiLine : TestInterop.EditAutoHorizontalScroll);
+            uint style = TestInterop.VisibleBorderedChild | _editKind switch
+            {
+                TestEdit.MultiLine => TestInterop.EditMultiLine,
+                TestEdit.Password => TestInterop.EditAutoHorizontalScroll | TestInterop.EditPassword,
+                _ => TestInterop.EditAutoHorizontalScroll,
+            };
             int height = _editKind == TestEdit.MultiLine ? 96 : 24;
             _edit = TestInterop.CreateWindowEx(0, "EDIT", string.Empty, style, 8, 8, 448, height, handle, 1, instance, 0);
             if (_edit == 0)
@@ -390,6 +418,9 @@ internal sealed unsafe class TestWindow : IDisposable
                 }
 
                 return 0;
+            case TestInterop.WindowMessageSetFocus when Volatile.Read(ref _hangOnFocusMilliseconds) > 0:
+                Thread.Sleep(Interlocked.Exchange(ref _hangOnFocusMilliseconds, 0));
+                break;
             case TestInterop.WindowMessageSetFocus when _edit != 0:
                 // The window takes the foreground, and so the focus, as soon as it is created: the Edit control takes it on.
                 _ = TestInterop.SetFocus(_edit);

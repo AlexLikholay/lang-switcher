@@ -48,6 +48,9 @@ internal static unsafe partial class TestInterop
     /// <summary><c>ES_AUTOHSCROLL</c>: a single-line Edit control takes text beyond its width.</summary>
     internal const uint EditAutoHorizontalScroll = 0x0080;
 
+    /// <summary><c>ES_PASSWORD</c>: an Edit control that shows a placeholder for every character (ticket 070).</summary>
+    internal const uint EditPassword = 0x0020;
+
     /// <summary><c>ES_MULTILINE | ES_AUTOVSCROLL | ES_WANTRETURN</c>: an Edit control that takes Enter as a new line.</summary>
     internal const uint EditMultiLine = 0x0004 | 0x0040 | 0x1000;
 
