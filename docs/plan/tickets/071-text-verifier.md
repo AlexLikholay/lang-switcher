@@ -24,6 +24,8 @@
   - **The last key** can be missing from the read for up to 79 ms (Discord). Open question: re-read within the deadline?
 - **From 026:** the engine asks `ITextVerifier.VerifyAsync(expectedText, 30 ms)` only where the focus snapshot says `CanReadText`; the expected text is the as-typed token (`ReplacementPlan.ExpectedText`), which must end the text before the caret. `Mismatch` aborts every conversion; `Unavailable` (including no answer within 30 ms) aborts one a verified set decided. An answer that comes after the gate's watchdog has replayed the boundary should mismatch.
 
+- **From 070:** the provider keeps the text pattern of the element its latest classified snapshot came from (`WindowsFocusContextProvider.CurrentTextPattern`, an `IUIAutomationTextPattern` of the provider's MTA UIA thread, released when another classification replaces it). Use it only while `Current` is that snapshot, and read on the provider's UIA thread (one client, one thread; a verification while that thread is inside a call is `Unavailable` at once, ADR-0032): give the provider a way to run the read there. An ordinary Windows Terminal is `Unknown` with no capabilities (its `TermControl` reports read-only), so the engine never asks there.
+
 **Out:** focus (070); selection (072).
 
 ## References

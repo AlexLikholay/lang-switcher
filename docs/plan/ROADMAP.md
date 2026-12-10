@@ -144,7 +144,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [060](tickets/060-user-store.md) | SQLite user store | M5 | cloud | M | 027, 028 | Done |
 | [061](tickets/061-settings-store.md) | Settings store | M5 | cloud | S | 031 | Done |
 | [062](tickets/062-import-export-delete.md) | Import/export, delete all my data | M5 | cloud | S | 060 | Done |
-| [070](tickets/070-focus-provider.md) | Focus context provider | M6 | win | M | 011, 016, 031 | Todo |
+| [070](tickets/070-focus-provider.md) | Focus context provider | M6 | win | M | 011, 016, 031 | Done |
 | [071](tickets/071-text-verifier.md) | UIA text verifier | M6 | win | M | 016, 070 | Todo |
 | [072](tickets/072-selection-clipboard.md) | Selection reader + clipboard bridge | M6 | win | M | 029, 070 | Todo |
 | [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Todo |

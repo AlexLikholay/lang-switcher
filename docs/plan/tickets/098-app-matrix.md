@@ -32,6 +32,8 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   AutoCorrect, Telegram, browsers' spell check). A conflict found gets `typo: hint` or `typo: off` in the built-in
   profiles, with its evidence in `docs/testing/app-matrix.md`.
 
+- **From 070:** check in real use how often the focus provider finds a change by polling (`ChangeFoundByPolling`: no WinEvent reported it) and passes its deadline (`DeadlinePassed`); whether a classic console's process name is the shell (`cmd.exe`, expected from spike 017, not checked by hand); an ordinary Windows Terminal reads as read-only to UIA, so it is `Unknown` (no automatic correction there, as `verification: required` decides anyway). Chromium browsers give their page's read-only document (`Unknown`) for a moment on the first click into a page.
+
 **Out:** UI polish (091–097).
 
 ## References
