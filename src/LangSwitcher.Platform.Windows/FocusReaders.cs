@@ -27,6 +27,63 @@ internal interface IFocusElementReader : IDisposable
     /// in-memory comparison only (ADR-0011).
     /// </summary>
     CaretText ReadBeforeCaret(FocusedElement element, int length);
+
+    /// <summary>
+    /// Reads at most <paramref name="length"/> characters of the selection of the focused element, found anew, when it is
+    /// <paramref name="element"/> (the same runtime id), through its text pattern's <c>GetSelection</c> (ticket 072). As
+    /// for <see cref="ReadBeforeCaret"/>, nothing is kept between reads. The text is typed content: never logged.
+    /// </summary>
+    SelectionText ReadSelection(FocusedElement element, int length);
+}
+
+/// <summary>How a read of the selection ended (ticket 072).</summary>
+internal enum SelectionTextStatus
+{
+    /// <summary>The selected text was read.</summary>
+    Read,
+
+    /// <summary>A call failed, UIA's timeout included: nothing is known.</summary>
+    Failed,
+
+    /// <summary>The calls succeeded but gave no range: nothing is known.</summary>
+    NoRange,
+
+    /// <summary>Nothing is selected: the selection is one empty range at the caret.</summary>
+    Empty,
+
+    /// <summary>The selection is more than one range: no one text is the selection.</summary>
+    MultipleRanges,
+
+    /// <summary>The focused element is no longer the one the snapshot was classified from: the focus moved on.</summary>
+    OtherElement,
+}
+
+/// <summary>The selection, as read for a selection's conversion (ticket 072); never logged, never kept.</summary>
+/// <param name="Status">How the read ended.</param>
+/// <param name="Text">The text read; empty unless <see cref="SelectionTextStatus.Read"/>.</param>
+internal readonly record struct SelectionText(SelectionTextStatus Status, string Text)
+{
+    /// <summary>A read that failed.</summary>
+    internal static SelectionText Failed => new(SelectionTextStatus.Failed, string.Empty);
+
+    /// <summary>A read that gave no range.</summary>
+    internal static SelectionText NoRange => new(SelectionTextStatus.NoRange, string.Empty);
+
+    /// <summary>Nothing selected.</summary>
+    internal static SelectionText Empty => new(SelectionTextStatus.Empty, string.Empty);
+
+    /// <summary>A selection of more than one range.</summary>
+    internal static SelectionText MultipleRanges => new(SelectionTextStatus.MultipleRanges, string.Empty);
+
+    /// <summary>Another element has the focus.</summary>
+    internal static SelectionText OtherElement => new(SelectionTextStatus.OtherElement, string.Empty);
+
+    /// <summary>Text that was read.</summary>
+    internal static SelectionText Of(string text) => new(SelectionTextStatus.Read, text);
+
+    /// <inheritdoc/>
+    /// <remarks>Content-free: the length only (ADR-0011).</remarks>
+    public override string ToString() => $"SelectionText {{ Status = {Status}, Length = {Text.Length} }}";
 }
 
 /// <summary>How a read of the text before the caret ended (ticket 071).</summary>

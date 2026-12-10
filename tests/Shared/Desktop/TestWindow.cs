@@ -34,6 +34,9 @@ internal enum TestEdit
 
     /// <summary>A single-line RichEdit control (<c>RICHEDIT50W</c>), which has a UI Automation provider of its own (ticket 071).</summary>
     RichEdit,
+
+    /// <summary>A multiline RichEdit control (<c>RICHEDIT50W</c>), in which Enter starts a new paragraph (ticket 072).</summary>
+    MultiLineRichEdit,
 }
 
 /// <summary>
@@ -145,6 +148,10 @@ internal sealed unsafe class TestWindow : IDisposable
 
         _ = TestInterop.SendMessage(_edit, TestInterop.EditSetSelection, (nuint)text.Length, text.Length);
     }
+
+    /// <summary>Selects <paramref name="length"/> characters of the Edit control's text from <paramref name="start"/> (<c>EM_SETSEL</c>; ticket 072).</summary>
+    internal void SelectEditText(int start, int length) =>
+        _ = TestInterop.SendMessage(_edit, TestInterop.EditSetSelection, (nuint)start, start + length);
 
     /// <summary>
     /// Blocks the window's thread, which owns its Edit control, for <paramref name="duration"/> (ticket 071): a UI
@@ -361,7 +368,7 @@ internal sealed unsafe class TestWindow : IDisposable
             return;
         }
 
-        if (_editKind == TestEdit.RichEdit)
+        if (_editKind is TestEdit.RichEdit or TestEdit.MultiLineRichEdit)
         {
             // RICHEDIT50W is registered by Msftedit.dll, loaded once for the process.
             if (TestInterop.LoadLibrary("Msftedit.dll") == 0)
@@ -371,7 +378,9 @@ internal sealed unsafe class TestWindow : IDisposable
             }
 
             _edit = TestInterop.CreateWindowEx(
-                0, "RICHEDIT50W", string.Empty, TestInterop.VisibleBorderedChild | TestInterop.EditAutoHorizontalScroll, 8, 8, 448, 24,
+                0, "RICHEDIT50W", string.Empty,
+                TestInterop.VisibleBorderedChild | (_editKind == TestEdit.MultiLineRichEdit ? TestInterop.EditMultiLine : TestInterop.EditAutoHorizontalScroll),
+                8, 8, 448, _editKind == TestEdit.MultiLineRichEdit ? 96 : 24,
                 handle, 1, instance, 0);
             if (_edit == 0)
             {

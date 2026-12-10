@@ -15,6 +15,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     private readonly HighResolutionTimer _timer;
     private readonly InputGate _gate;
     private readonly HookThread _hook;
+    private readonly IDiagnosticsSink _diagnostics;
 
     /// <summary>Installs the hook; keys are reported from now on, and nothing is held until <see cref="SetArming"/>.</summary>
     /// <param name="diagnostics">Where hook faults, forced openings and hold durations are reported (content-free).</param>
@@ -36,6 +37,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(classifier);
+        _diagnostics = diagnostics;
         _timer = new HighResolutionTimer();
         try
         {
@@ -99,6 +101,13 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
         _hook.Dispose();
         _timer.Dispose();
         _events.Complete();
+    }
+
+    /// <summary>A plan refused before anything was sent (ticket 072): <see cref="InjectionStatus.NotInserted"/>, its reason counted.</summary>
+    internal Task<InjectionResult> Refuse(int requestedEvents, KeyboardHookDiagnostic reason)
+    {
+        _diagnostics.Count(reason);
+        return Task.FromResult(new InjectionResult(InjectionStatus.NotInserted, requestedEvents, 0));
     }
 
     /// <summary>The posted work of <see cref="InjectAsync"/>, on the hook thread.</summary>

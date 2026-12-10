@@ -13,7 +13,10 @@ namespace LangSwitcher.Platform.Windows;
 /// Nothing is sent, and the result says so, for a stale closing (<see cref="InjectionStatus.GateTimeout"/>), and
 /// (<see cref="InjectionStatus.NotInserted"/>) for a closing held behind another, after foreign input reached the target
 /// ahead of held keys, when the foreground window is no longer the one the closing key was typed in, or while Windows has
-/// Ctrl, Alt or Win down, which would turn the keys into shortcuts (decisions of 2026-11-29).
+/// Ctrl, Alt or Win down, which would turn the keys into shortcuts (decisions of 2026-11-29); and for a plan whose text
+/// has a line break (<c>\r</c> or <c>\n</c>): typed as Unicode it is no line break in an Edit control (two) or a RichEdit
+/// control (none), and Enter would send a chat's message (decision of 2026-12-10, ticket 072). Only a selection's
+/// conversion types one, so a selection over lines stays as it is.
 /// </remarks>
 public sealed class WindowsTextInjector : ITextInjector
 {
@@ -32,6 +35,9 @@ public sealed class WindowsTextInjector : ITextInjector
     public Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate)
     {
         ArgumentNullException.ThrowIfNull(plan);
-        return _keyboardSource.InjectAsync(CorrectionEvents.Of(plan), heldGate);
+        NativeMethods.Input[] events = CorrectionEvents.Of(plan);
+        return plan.Text.AsSpan().IndexOfAny('\r', '\n') >= 0
+            ? _keyboardSource.Refuse(events.Length, KeyboardHookDiagnostic.InjectionRefusedLineBreak)
+            : _keyboardSource.InjectAsync(events, heldGate);
     }
 }

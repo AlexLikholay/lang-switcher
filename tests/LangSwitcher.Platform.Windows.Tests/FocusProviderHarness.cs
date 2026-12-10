@@ -88,6 +88,7 @@ internal sealed class FocusProviderHarness : IDisposable
         Provider?.Dispose();
         Reader.ReleaseHangs();
         Reader.Caret.ReleaseHangs();
+        Reader.Selection.ReleaseHangs();
         Recorder.Dispose();
     }
 }
@@ -238,6 +239,22 @@ internal sealed class ScriptedElementReader : IFocusElementReader
         return Caret.Next();
     }
 
+    /// <summary>
+    /// The reads of the selection (ticket 072): answered from <see cref="Selection"/>, each with the element, the length
+    /// asked for and the thread it ran on recorded.
+    /// </summary>
+    public SelectionText ReadSelection(FocusedElement element, int length)
+    {
+        SelectionReads.Enqueue((element, length, Environment.CurrentManagedThreadId));
+        return Selection.Next();
+    }
+
+    /// <summary>What the reads of the selection answer.</summary>
+    internal ScriptedSelection Selection { get; } = new();
+
+    /// <summary>Each read of the selection: the element it was to read, the length asked for, its thread.</summary>
+    internal ConcurrentQueue<(FocusedElement Element, int Length, int Thread)> SelectionReads { get; } = new();
+
     /// <summary>The thread the latest <see cref="Read"/> ran on.</summary>
     internal int ReadThread { get; private set; }
 
@@ -259,23 +276,21 @@ internal sealed class ScriptedElementReader : IFocusElementReader
 }
 
 /// <summary>
-/// The scripted answers to reads of the text before the caret (ticket 071): each read takes the next one, the last one
-/// again once they run out; a hang holds its read up until it is disposed.
+/// Scripted answers to the reads of one kind (tickets 071, 072): each read takes the next one, the last one again once
+/// they run out; a hang holds its read up until it is disposed.
 /// </summary>
-internal sealed class ScriptedCaret
+internal class ScriptedAnswers<T>(T failed)
 {
-    private readonly ConcurrentQueue<Func<CaretText>> _answers = new();
+    private readonly ConcurrentQueue<Func<T>> _answers = new();
     private readonly ConcurrentBag<Hang> _hangs = [];
-    private Func<CaretText> _last = () => CaretText.Failed;
+    private Func<T> _last = () => failed;
 
-    internal void Answer(string text) => _answers.Enqueue(() => CaretText.Of(text));
-
-    internal void Answer(CaretText answer) => _answers.Enqueue(() => answer);
+    internal void Answer(T answer) => _answers.Enqueue(() => answer);
 
     /// <summary>A read that throws, as a fault in the reader would.</summary>
     internal void Throw() => _answers.Enqueue(() => throw new InvalidOperationException("A faulty read."));
 
-    internal Hang Hang(TimeSpan duration, CaretText answer)
+    internal Hang Hang(TimeSpan duration, T answer)
     {
         var hang = new Hang(duration);
         _hangs.Add(hang);
@@ -295,13 +310,25 @@ internal sealed class ScriptedCaret
         }
     }
 
-    internal CaretText Next()
+    internal T Next()
     {
-        if (_answers.TryDequeue(out Func<CaretText>? next))
+        if (_answers.TryDequeue(out Func<T>? next))
         {
             _last = next;
         }
 
         return _last();
     }
+}
+
+/// <summary>The scripted answers to reads of the text before the caret (ticket 071).</summary>
+internal sealed class ScriptedCaret() : ScriptedAnswers<CaretText>(CaretText.Failed)
+{
+    internal void Answer(string text) => Answer(CaretText.Of(text));
+}
+
+/// <summary>The scripted answers to reads of the selection (ticket 072).</summary>
+internal sealed class ScriptedSelection() : ScriptedAnswers<SelectionText>(SelectionText.Failed)
+{
+    internal void Answer(string text) => Answer(SelectionText.Of(text));
 }

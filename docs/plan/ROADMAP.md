@@ -146,7 +146,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [062](tickets/062-import-export-delete.md) | Import/export, delete all my data | M5 | cloud | S | 060 | Done |
 | [070](tickets/070-focus-provider.md) | Focus context provider | M6 | win | M | 011, 016, 031 | Done |
 | [071](tickets/071-text-verifier.md) | UIA text verifier | M6 | win | M | 016, 070 | Done |
-| [072](tickets/072-selection-clipboard.md) | Selection reader + clipboard bridge | M6 | win | M | 029, 070 | Todo |
+| [072](tickets/072-selection-clipboard.md) | Selection reader + clipboard bridge | M6 | win | M | 029, 070 | Done |
 | [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Todo |
 | [074](tickets/074-hotkeys-platform.md) | Hotkeys and swallowing | M6 | win | S | 012, 027, 028 | Todo |
 | [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Todo |

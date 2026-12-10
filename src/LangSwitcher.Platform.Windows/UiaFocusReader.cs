@@ -171,6 +171,92 @@ internal sealed class UiaFocusReader : IFocusElementReader
         }
     }
 
+    /// <inheritdoc/>
+    /// <remarks>
+    /// The focused element and its text pattern are found anew, as for <see cref="ReadBeforeCaret"/>. The selection is
+    /// one range or none: an empty range at the caret is nothing selected, more than one range is no one text.
+    /// </remarks>
+    public SelectionText ReadSelection(FocusedElement element, int length)
+    {
+        nint focused = 0;
+        nint pattern = 0;
+        nint ranges = 0;
+        nint range = 0;
+        try
+        {
+            if (Uia.GetFocusedElement(_automation, out focused) < 0 || focused == 0 || Uia.GetRuntimeId(focused, out int[] runtimeId) < 0)
+            {
+                return SelectionText.Failed;
+            }
+
+            if (runtimeId.Length == 0 || !runtimeId.AsSpan().SequenceEqual(element.RuntimeId))
+            {
+                return SelectionText.OtherElement;
+            }
+
+            if (Uia.GetTextPattern(focused, out pattern) < 0)
+            {
+                return SelectionText.Failed;
+            }
+
+            if (pattern == 0)
+            {
+                return SelectionText.NoRange;
+            }
+
+            if (Uia.GetSelection(pattern, out ranges) < 0)
+            {
+                return SelectionText.Failed;
+            }
+
+            if (ranges == 0)
+            {
+                return SelectionText.NoRange;
+            }
+
+            if (Uia.GetLength(ranges, out int count) < 0)
+            {
+                return SelectionText.Failed;
+            }
+
+            if (count == 0)
+            {
+                return SelectionText.Empty;
+            }
+
+            if (count > 1)
+            {
+                return SelectionText.MultipleRanges;
+            }
+
+            if (Uia.GetElement(ranges, 0, out range) < 0)
+            {
+                return SelectionText.Failed;
+            }
+
+            if (range == 0)
+            {
+                return SelectionText.NoRange;
+            }
+
+            if (Uia.IsDegenerate(range, out bool degenerate) < 0)
+            {
+                return SelectionText.Failed;
+            }
+
+            return degenerate ? SelectionText.Empty
+                : Uia.GetText(range, length, out string text) < 0 ? SelectionText.Failed
+                : SelectionText.Of(text);
+        }
+        finally
+        {
+            Uia.Release(range);
+            Uia.Release(ranges);
+            Uia.Release(pattern);
+            Uia.Release(focused);
+        }
+    }
+
     /// <summary>
     /// The element's text pattern: its <c>TextPattern2</c>, which derives from it, where it has one, for the caret range
     /// (ticket 071); else its <c>TextPattern</c>; 0 when it has neither.

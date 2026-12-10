@@ -47,6 +47,13 @@ internal enum KeyboardHookDiagnostic
     /// (decision of 2026-11-29, ticket 013).
     /// </summary>
     InjectionRefusedShortcutModifier,
+
+    /// <summary>
+    /// A plan was refused, nothing sent: its text has a line break, which typed as Unicode is no line break in an Edit or a
+    /// RichEdit control, and as Enter would send a chat's message (decision of 2026-12-10, ticket 072). Only a selection's
+    /// conversion types one.
+    /// </summary>
+    InjectionRefusedLineBreak,
 }
 
 /// <summary>Content-free durations of the keyboard hook and its input gate, recorded through <c>IDiagnosticsSink</c> (ADR-0011).</summary>

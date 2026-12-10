@@ -19,6 +19,12 @@ internal sealed class RecordingDiagnosticsSink : IDiagnosticsSink
     internal int CountOf<TEvent>(TEvent diagnostic)
         where TEvent : struct, Enum => _counts.GetValueOrDefault(diagnostic);
 
+    /// <summary>Every event counted, once each.</summary>
+    internal Enum[] CountedEvents => [.. _counts.Keys];
+
+    /// <summary>Every metric a duration was recorded for, once for each duration.</summary>
+    internal Enum[] RecordedMetrics => [.. _durations.Select(entry => entry.Metric)];
+
     /// <summary>The durations recorded for <paramref name="metric"/>, in order.</summary>
     internal TimeSpan[] DurationsOf<TMetric>(TMetric metric)
         where TMetric : struct, Enum => [.. _durations.Where(entry => entry.Metric.Equals(metric)).Select(entry => entry.Duration)];
