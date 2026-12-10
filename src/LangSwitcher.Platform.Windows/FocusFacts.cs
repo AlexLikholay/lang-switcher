@@ -53,6 +53,7 @@ internal readonly record struct Win32Focus(
 /// <param name="ValueIsReadOnly"><c>ValuePattern.IsReadOnly</c>; <see langword="null"/> without the value pattern.</param>
 /// <param name="LegacyState">The MSAA state (<c>LegacyIAccessible.State</c>); <see langword="null"/> when it cannot be read.</param>
 /// <param name="ClassName">The element's class name (e.g. <c>TermControl</c>); empty when it has none.</param>
+/// <param name="HasCaretRange">Whether its text pattern is a <c>TextPattern2</c>, whose caret range the verifier reads (ticket 071, spike 016).</param>
 internal sealed record FocusedElement(
     int[] RuntimeId,
     int ControlType,
@@ -62,7 +63,8 @@ internal sealed record FocusedElement(
     int TextSelection,
     bool? ValueIsReadOnly,
     int? LegacyState,
-    string ClassName);
+    string ClassName,
+    bool HasCaretRange = false);
 
 /// <summary>How a read of the focused element ended.</summary>
 internal enum FocusReadStatus
@@ -74,12 +76,11 @@ internal enum FocusReadStatus
     Failed,
 }
 
-/// <summary>A read of the focused element, with the element's text pattern kept for the verifier (071).</summary>
+/// <summary>A read of the focused element.</summary>
 /// <param name="Status">How the read ended.</param>
 /// <param name="Element">The element's properties; <see langword="null"/> unless read.</param>
-/// <param name="TextPattern">The element's <c>IUIAutomationTextPattern</c>, owned by the read; 0 when it has none.</param>
-internal readonly record struct FocusRead(FocusReadStatus Status, FocusedElement? Element, nint TextPattern)
+internal readonly record struct FocusRead(FocusReadStatus Status, FocusedElement? Element)
 {
     /// <summary>A read that failed.</summary>
-    internal static FocusRead Failed => new(FocusReadStatus.Failed, null, 0);
+    internal static FocusRead Failed => new(FocusReadStatus.Failed, null);
 }

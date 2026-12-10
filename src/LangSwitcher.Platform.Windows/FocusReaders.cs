@@ -16,11 +16,61 @@ internal interface IWin32FocusReader
 /// </summary>
 internal interface IFocusElementReader : IDisposable
 {
-    /// <summary>The focused element's properties, with its text pattern, which the caller hands back to <see cref="Release"/>.</summary>
+    /// <summary>The focused element's properties.</summary>
     FocusRead Read();
 
-    /// <summary>Releases what a <see cref="Read"/> handed out.</summary>
-    void Release(FocusRead read);
+    /// <summary>
+    /// Reads at most <paramref name="length"/> characters before the caret of the focused element, found anew, when it is
+    /// <paramref name="element"/> (the same runtime id), through its text pattern (ticket 071): the caret range where it
+    /// has one, else the first range of the selection. A kept element or pattern can answer with text the application has
+    /// since changed (UIA's proxy of a Win32 Edit control), so nothing is kept between reads. The text is for an
+    /// in-memory comparison only (ADR-0011).
+    /// </summary>
+    CaretText ReadBeforeCaret(FocusedElement element, int length);
+}
+
+/// <summary>How a read of the text before the caret ended (ticket 071).</summary>
+internal enum CaretTextStatus
+{
+    /// <summary>The text was read.</summary>
+    Read,
+
+    /// <summary>A call failed, UIA's timeout included: nothing is known.</summary>
+    Failed,
+
+    /// <summary>The calls succeeded but gave no range (Firefox's page document, spike 016): nothing is known.</summary>
+    NoRange,
+
+    /// <summary>The selection is not empty, so where the caret is in it is unknown: the text before the caret is not the token.</summary>
+    SelectionNotEmpty,
+
+    /// <summary>The focused element is no longer the one the snapshot was classified from: the focus moved on.</summary>
+    OtherElement,
+}
+
+/// <summary>The text before the caret, as read for a verification (ticket 071); never logged, never kept.</summary>
+/// <param name="Status">How the read ended.</param>
+/// <param name="Text">The text read; empty unless <see cref="CaretTextStatus.Read"/>.</param>
+internal readonly record struct CaretText(CaretTextStatus Status, string Text)
+{
+    /// <summary>A read that failed.</summary>
+    internal static CaretText Failed => new(CaretTextStatus.Failed, string.Empty);
+
+    /// <summary>A read that gave no range.</summary>
+    internal static CaretText NoRange => new(CaretTextStatus.NoRange, string.Empty);
+
+    /// <summary>A selection that is not empty.</summary>
+    internal static CaretText SelectionNotEmpty => new(CaretTextStatus.SelectionNotEmpty, string.Empty);
+
+    /// <summary>Another element has the focus.</summary>
+    internal static CaretText OtherElement => new(CaretTextStatus.OtherElement, string.Empty);
+
+    /// <summary>Text that was read.</summary>
+    internal static CaretText Of(string text) => new(CaretTextStatus.Read, text);
+
+    /// <inheritdoc/>
+    /// <remarks>Content-free: the length only (ADR-0011).</remarks>
+    public override string ToString() => $"CaretText {{ Status = {Status}, Length = {Text.Length} }}";
 }
 
 /// <summary>The provider's times (ticket 070).</summary>
@@ -38,9 +88,16 @@ internal interface IFocusElementReader : IDisposable
 /// How often the event thread reads the foreground and focus windows again, for a change no WinEvent reported: Windows
 /// raises no foreground event when the foreground moves between threads that share their input state (ticket 070).
 /// </param>
-internal readonly record struct FocusTimings(TimeSpan Deadline, TimeSpan RetryInterval, TimeSpan RetryFor, TimeSpan PollInterval)
+/// <param name="ReadAgainInterval">
+/// The pause before the text before the caret is read again when it lacks the token's last keys: an application can show
+/// the last key through UIA up to 79 ms after it was typed (spike 016), so the verifier reads again until its deadline
+/// (ticket 071, decision of 2026-12-10).
+/// </param>
+internal readonly record struct FocusTimings(
+    TimeSpan Deadline, TimeSpan RetryInterval, TimeSpan RetryFor, TimeSpan PollInterval, TimeSpan ReadAgainInterval)
 {
-    /// <summary>The product's times: 50 ms (ADR-0032), 25 ms, 500 ms, 100 ms.</summary>
+    /// <summary>The product's times: 50 ms (ADR-0032), 25 ms, 500 ms, 100 ms, 2 ms.</summary>
     internal static FocusTimings Default => new(
-        TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(25), TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(100));
+        TimeSpan.FromMilliseconds(50), TimeSpan.FromMilliseconds(25), TimeSpan.FromMilliseconds(500), TimeSpan.FromMilliseconds(100),
+        TimeSpan.FromMilliseconds(2));
 }

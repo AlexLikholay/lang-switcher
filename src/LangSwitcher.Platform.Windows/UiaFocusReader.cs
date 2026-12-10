@@ -48,27 +48,145 @@ internal sealed class UiaFocusReader : IFocusElementReader
                 || Uia.GetHasKeyboardFocus(element, out bool hasKeyboardFocus) < 0
                 || Uia.GetIsPassword(element, out bool isPassword) < 0
                 || Uia.GetClassName(element, out string className) < 0
-                || Uia.GetTextPattern(element, out pattern) < 0
+                || !TryGetTextPattern(element, out pattern, out bool hasCaretRange)
                 || (pattern != 0 && Uia.GetSupportedTextSelection(pattern, out textSelection) < 0)
                 || Uia.GetPropertyBoolean(element, Uia.ValueIsReadOnlyPropertyId, out bool? valueIsReadOnly) < 0
                 || Uia.GetPropertyInt32(element, Uia.LegacyIAccessibleStatePropertyId, out int? legacyState) < 0)
             {
-                Uia.Release(pattern);
                 return FocusRead.Failed;
             }
 
             var facts = new FocusedElement(
-                runtimeId, controlType, hasKeyboardFocus, isPassword, pattern != 0, textSelection, valueIsReadOnly, legacyState, className);
-            return new FocusRead(FocusReadStatus.Read, facts, pattern);
+                runtimeId, controlType, hasKeyboardFocus, isPassword, pattern != 0, textSelection, valueIsReadOnly, legacyState, className,
+                hasCaretRange);
+            return new FocusRead(FocusReadStatus.Read, facts);
         }
         finally
         {
+            Uia.Release(pattern);
             Uia.Release(element);
         }
     }
 
     /// <inheritdoc/>
-    public void Release(FocusRead read) => Uia.Release(read.TextPattern);
+    /// <remarks>
+    /// The focused element and its text pattern are found anew: UIA's proxy of a Win32 Edit control answers a kept
+    /// element or pattern with the text it had, not the text an application set since (found in ticket 071). Then the
+    /// caret range of <c>TextPattern2</c> where the element has it, else the first range of the selection, which is
+    /// degenerate at the caret when nothing is selected (spike 016); its start is moved back by
+    /// <paramref name="length"/> characters and the text read.
+    /// </remarks>
+    public CaretText ReadBeforeCaret(FocusedElement element, int length)
+    {
+        nint focused = 0;
+        nint pattern = 0;
+        nint ranges = 0;
+        nint range = 0;
+        try
+        {
+            if (Uia.GetFocusedElement(_automation, out focused) < 0 || focused == 0 || Uia.GetRuntimeId(focused, out int[] runtimeId) < 0)
+            {
+                return CaretText.Failed;
+            }
+
+            if (runtimeId.Length == 0 || !runtimeId.AsSpan().SequenceEqual(element.RuntimeId))
+            {
+                return CaretText.OtherElement;
+            }
+
+            int hr = element.HasCaretRange ? Uia.GetTextPattern2(focused, out pattern) : Uia.GetTextPattern(focused, out pattern);
+            if (hr < 0)
+            {
+                return CaretText.Failed;
+            }
+
+            if (pattern == 0)
+            {
+                return CaretText.NoRange;
+            }
+
+            if (element.HasCaretRange)
+            {
+                if (Uia.GetCaretRange(pattern, out range) < 0)
+                {
+                    return CaretText.Failed;
+                }
+            }
+            else
+            {
+                if (Uia.GetSelection(pattern, out ranges) < 0)
+                {
+                    return CaretText.Failed;
+                }
+
+                if (ranges == 0)
+                {
+                    return CaretText.NoRange;
+                }
+
+                if (Uia.GetLength(ranges, out int count) < 0)
+                {
+                    return CaretText.Failed;
+                }
+
+                if (count == 0)
+                {
+                    return CaretText.NoRange;
+                }
+
+                if (Uia.GetElement(ranges, 0, out range) < 0)
+                {
+                    return CaretText.Failed;
+                }
+
+                if (range != 0)
+                {
+                    if (Uia.IsDegenerate(range, out bool degenerate) < 0)
+                    {
+                        return CaretText.Failed;
+                    }
+
+                    if (!degenerate)
+                    {
+                        return CaretText.SelectionNotEmpty;
+                    }
+                }
+            }
+
+            if (range == 0)
+            {
+                return CaretText.NoRange;
+            }
+
+            return Uia.MoveStartBack(range, length) < 0 || Uia.GetText(range, length, out string text) < 0
+                ? CaretText.Failed
+                : CaretText.Of(text);
+        }
+        finally
+        {
+            Uia.Release(range);
+            Uia.Release(ranges);
+            Uia.Release(pattern);
+            Uia.Release(focused);
+        }
+    }
+
+    /// <summary>
+    /// The element's text pattern: its <c>TextPattern2</c>, which derives from it, where it has one, for the caret range
+    /// (ticket 071); else its <c>TextPattern</c>; 0 when it has neither.
+    /// </summary>
+    private static bool TryGetTextPattern(nint element, out nint pattern, out bool hasCaretRange)
+    {
+        // A failed TextPattern2 query costs the caret range only, not the classification ticket 070 made without it.
+        hasCaretRange = Uia.GetTextPattern2(element, out pattern) >= 0 && pattern != 0;
+        if (hasCaretRange)
+        {
+            return true;
+        }
+
+        Uia.Release(pattern);
+        return Uia.GetTextPattern(element, out pattern) >= 0;
+    }
 
     /// <summary>Releases the client.</summary>
     public void Dispose()

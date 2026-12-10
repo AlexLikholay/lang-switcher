@@ -10,6 +10,7 @@ namespace LangSwitcher.Platform.Windows;
 internal static unsafe class Uia
 {
     internal const int TextPatternId = 10014;
+    internal const int TextPattern2Id = 10024;
     internal const int ValueIsReadOnlyPropertyId = 30046;
     internal const int LegacyIAccessibleStatePropertyId = 30096;
 
@@ -31,6 +32,11 @@ internal static unsafe class Uia
     private const ushort VariantInt32 = 3;
     private const ushort VariantBoolean = 11;
 
+    // TextPatternRangeEndpoint and TextUnit.
+    private const int EndpointStart = 0;
+    private const int EndpointEnd = 1;
+    private const int UnitCharacter = 0;
+
     // IUIAutomationElement getters (slots).
     private const int ElementControlType = 21;
     private const int ElementHasKeyboardFocus = 26;
@@ -40,6 +46,7 @@ internal static unsafe class Uia
     private static readonly Guid _classCuiAutomation8 = new("e22ad333-b25f-460c-83d0-0581107395c9");
     private static readonly Guid _interfaceAutomation2 = new("34723aff-0c9d-49d0-9896-7ab52df8cd8a");
     private static readonly Guid _interfaceTextPattern = new("32eba289-3583-42c9-9c59-3b6d9a1e9b6a");
+    private static readonly Guid _interfaceTextPattern2 = new("506a921a-fcc9-409f-b23b-37eb74106872");
 
     internal static void Release(nint instance)
     {
@@ -132,7 +139,7 @@ internal static unsafe class Uia
         return hr;
     }
 
-    /// <summary>A Boolean property; <see langword="null"/> when the element does not support it (UIA's "not supported" value).</summary>
+    /// <summary>A Boolean property; <see langword="null"/> when the element does not support it (UIA's "not supported" value, not its default).</summary>
     internal static int GetPropertyBoolean(nint element, int propertyId, out bool? value)
     {
         NativeMethods.Variant variant = default;
@@ -153,24 +160,99 @@ internal static unsafe class Uia
     }
 
     /// <summary>The element's text pattern (<c>IUIAutomationTextPattern</c>); 0 with success when it has none.</summary>
-    internal static int GetTextPattern(nint element, out nint pattern)
-    {
-        Guid interfaceId = _interfaceTextPattern;
-        nint result = 0;
-        int hr = ((delegate* unmanaged[Stdcall]<nint, int, Guid*, nint*, int>)Slot(element, 14))(element, TextPatternId, &interfaceId, &result);
-        pattern = result;
-        return hr;
-    }
+    internal static int GetTextPattern(nint element, out nint pattern) => GetPattern(element, TextPatternId, _interfaceTextPattern, out pattern);
+
+    /// <summary>
+    /// The element's <c>IUIAutomationTextPattern2</c>, which derives from the text pattern and adds the caret range; 0
+    /// with success when it has none (Chromium, spike 016).
+    /// </summary>
+    internal static int GetTextPattern2(nint element, out nint pattern) => GetPattern(element, TextPattern2Id, _interfaceTextPattern2, out pattern);
 
     // IUIAutomationTextPattern
 
     /// <summary><c>SupportedTextSelection</c>: 0 none, 1 single, 2 multiple.</summary>
     internal static int GetSupportedTextSelection(nint textPattern, out int value) => GetInt32(textPattern, 8, out value);
 
+    /// <summary>The selection's ranges (<c>IUIAutomationTextRangeArray</c>); at the caret, one degenerate range.</summary>
+    internal static int GetSelection(nint textPattern, out nint ranges) => GetPointer(textPattern, 5, out ranges);
+
+    // IUIAutomationTextPattern2
+
+    /// <summary>The degenerate range at the caret.</summary>
+    internal static int GetCaretRange(nint textPattern2, out nint range)
+    {
+        int isActive = 0;
+        nint result = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, int*, nint*, int>)Slot(textPattern2, 10))(textPattern2, &isActive, &result);
+        range = result;
+        return hr;
+    }
+
+    // IUIAutomationTextRangeArray
+
+    internal static int GetLength(nint ranges, out int length) => GetInt32(ranges, 3, out length);
+
+    internal static int GetElement(nint ranges, int index, out nint range)
+    {
+        nint result = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)Slot(ranges, 4))(ranges, index, &result);
+        range = result;
+        return hr;
+    }
+
+    // IUIAutomationTextRange
+
+    /// <summary>Whether the range is empty: its start compared with its end.</summary>
+    internal static int IsDegenerate(nint range, out bool degenerate)
+    {
+        int comparison = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, int, nint, int, int*, int>)Slot(range, 5))(range, EndpointStart, range, EndpointEnd, &comparison);
+        degenerate = comparison == 0;
+        return hr;
+    }
+
+    /// <summary>At most <paramref name="maxLength"/> characters of the range's text.</summary>
+    internal static int GetText(nint range, int maxLength, out string text)
+    {
+        nint result = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, int, nint*, int>)Slot(range, 12))(range, maxLength, &result);
+        text = result != 0 ? Marshal.PtrToStringBSTR(result) : string.Empty;
+        Marshal.FreeBSTR(result);
+        return hr;
+    }
+
+    /// <summary>Moves the range's start back by <paramref name="characters"/> characters, fewer at the start of the text.</summary>
+    internal static int MoveStartBack(nint range, int characters)
+    {
+        int moved = 0;
+        return ((delegate* unmanaged[Stdcall]<nint, int, int, int, int*, int>)Slot(range, 14))(range, EndpointStart, UnitCharacter, -characters, &moved);
+    }
+
     private static void* Slot(nint instance, int slot) => (*(void***)instance)[slot];
 
+    private static int GetPattern(nint element, int patternId, Guid interfaceId, out nint pattern)
+    {
+        nint result = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, int, Guid*, nint*, int>)Slot(element, 14))(element, patternId, &interfaceId, &result);
+        pattern = result;
+        return hr;
+    }
+
+    private static int GetPointer(nint instance, int slot, out nint value)
+    {
+        nint result = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, nint*, int>)Slot(instance, slot))(instance, &result);
+        value = result;
+        return hr;
+    }
+
+    /// <summary>
+    /// <c>GetCurrentPropertyValueEx</c> with <c>ignoreDefaultValue</c>: a property the element does not support is UIA's
+    /// "not supported" value, not the property's default. Without it, an element without the value pattern reads
+    /// <c>ValueIsReadOnly</c> as its default, true (found in ticket 071: Word's document).
+    /// </summary>
     private static int GetPropertyValue(nint element, int propertyId, NativeMethods.Variant* variant) =>
-        ((delegate* unmanaged[Stdcall]<nint, int, NativeMethods.Variant*, int>)Slot(element, 10))(element, propertyId, variant);
+        ((delegate* unmanaged[Stdcall]<nint, int, int, NativeMethods.Variant*, int>)Slot(element, 11))(element, propertyId, 1, variant);
 
     private static int GetUInt32(nint instance, int slot, out uint value)
     {

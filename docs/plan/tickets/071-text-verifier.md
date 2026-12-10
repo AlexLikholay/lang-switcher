@@ -5,7 +5,7 @@
 | Milestone | M6 — Full Platform.Windows |
 | Environment | `windows-local` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 016, 070 |
 | Blocks | 090 |
 
@@ -35,19 +35,55 @@ ARCHITECTURE §5.5 step 2, §11.2; ADR-0002, ADR-0008; spike 016.
 `Platform.Windows` (`ITextVerifier`), `Platform.Windows.Tests`.
 
 ## Acceptance criteria
-- [ ] `RequiresDesktop`: Edit and RichEdit test windows → `Ok` when the text matches, `Mismatch` when it does not (e.g. the app changed it).
-- [ ] A slow test provider → `Unavailable` within 30 ms (+ 5 ms tolerance).
-- [ ] Manual results for the spike-016 app list recorded (Ok / Mismatch / Unavailable and timing).
+- [x] `RequiresDesktop`: Edit and RichEdit test windows → `Ok` when the text matches, `Mismatch` when it does not (e.g. the app changed it) (`WindowsTextVerifierTests`: Edit `Ok` in 4.4 ms, `Mismatch` in 3.9 ms; RichEdit 2.5 and 1.8 ms).
+- [x] A slow test provider → `Unavailable` within 30 ms (+ 5 ms tolerance): a fake read that hangs, median of five rounds 30.5 ms (`TextVerificationTests`); a test window whose thread hangs, 30.5–32.0 ms, and the next verification `Unavailable` at once (0.005 ms) while UIA's call lasts.
+- [x] Manual results for the spike-016 app list recorded (below, 2026-12-10).
 
 ## Test plan
 `RequiresDesktop` integration tests; timing assertions; manual checklist.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (RISKS R5, ticket status, ROADMAP board); commit message references `#071`
-- [ ] Report: what was done, test counts, timings, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (31 with `NotImplementedException` before the code; the Edit control's `Mismatch` after the application's change, the busy race and Word's read-only default each before their fix, below)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`: 3321 of 3321 in 11 projects
+- [x] EvalHarness gates: n/a (no decision change)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (RISKS R5 and R7, ticket status, ROADMAP board, ARCHITECTURE §4.1, §5.5 and §6, CONTEXT; notes for 072, 090, 098); commit message references `#071`
+- [x] Report: what was done, test counts, timings, deferred items, open questions
+
+## Implementation notes (2026-12-10)
+- **Design** (Platform.Windows; public `WindowsTextVerifier`, `VerificationDiagnostic`, the rest internal):
+  - *Where it reads.* `WindowsTextVerifier` asks the focus provider (`WindowsFocusContextProvider.VerifyTextBeforeCaretAsync`), which reads on its UIA thread (one client, one thread) and runs the 30 ms deadline on a second high-resolution timer that its event thread waits on beside its own (ADR-0032). A verification is accepted only while `Current` is a classified snapshot with `CanReadText` and the element it came from has the text pattern (else `Unavailable`, `NotReadable`), and only while the UIA thread is not at work (else `Unavailable` at once, `Busy`).
+  - *The read.* For each read the focused element is found anew and must be the classified one (same runtime id; else `Mismatch`, `FocusMovedOn`); then `TextPattern2.GetCaretRange` where the element has `TextPattern2`, else the first range of `TextPattern.GetSelection` (a selection that is not empty: `Mismatch`); the start is moved back `len(expected) + 1` characters and the text read and compared ordinally (`CaretTextComparison`). The text lives only in that comparison.
+  - *Results.* `Ok` when the text ends with the expected text; `Mismatch` when it differs, when the focus moved on during the verification (the correction must not reach another field), or when a selection is not empty; `Unavailable` for a failed call (UIA's timeout included), a fault, `S_OK` with no range, or no read ended by the deadline. Nothing to check is `Ok`; no time is `Unavailable`. The engine's own results are counted by the engine; `VerificationDiagnostic` counts why.
+  - *The last key* (decision of 2026-12-10): when the text ends with the token without its last keys (one or more, not all), it is read again every 2 ms until the deadline; `Ok` only once it ends with the token, `Mismatch` at the deadline (`ReadAgain`, `DeadlinePassed`).
+  - *The focus provider keeps no text pattern any more* (decision of the user, 2026-12-10): 070 kept the classified element's text pattern for this ticket, but UIA's proxy of a Win32 Edit control answers a kept element, or a pattern taken anew from a kept element, with the text it had, not the text the application set since (`WM_SETTEXT`; keys typed refresh it). So the provider keeps the classified element's facts only (`FocusedElement`, now with `HasCaretRange`), the reader releases its pattern after the classification, `CurrentTextPattern` and `IFocusElementReader.Release` are gone, and with them the test of the kept pattern (`TheTextPattern_OfThePublishedElement_IsKept_UntilAnotherReplacesIt`) and the release counts of the fake reader. A full read takes 2.6–5.6 ms at p95 by spike 016, Word 19 ms: within the deadline.
+- **Found while testing:**
+  - *A kept Edit element answered stale text* (above): the desktop test's `Mismatch` after the application's change came back `Ok` with the kept pattern; a probe showed kept element and pattern both stale and a new element right.
+  - *A verification asked as soon as the previous one answered was refused as busy* (manual round: KeePassXC, 1 of 30): the UIA thread answered before it marked itself free. It now frees itself first (`AVerificationRightAfterAnother_IsNotRefusedAsBusy`, 2000 rounds, failing 2 of 3 runs before).
+  - *Word's document was never resolved* (a defect of 070's reader, fixed here with the user's agreement): `GetCurrentPropertyValue` gives a property an element does not support its default, and `ValueIsReadOnly` defaults to true, so every element without the value pattern (Word's `_WwG` document) read as read-only and its MSAA state was never asked: `Unknown`, no capabilities, no automatic correction in Word. The reader now uses `GetCurrentPropertyValueEx` with `ignoreDefaultValue` for the value pattern's `IsReadOnly` and the MSAA state, so an unsupported property is `null` as ADR-0033 intends. Word's document (MSAA state focusable and focused) is now `NotPassword` with text and selection readable; Chrome's password field is still `Password`.
+  - *The deadline tests failed once in the first full `dotnet test`* (55 and 64 ms for the whole test), and passed in every later run, also beside other test projects' load: they now hold the median of five rounds to 30 + 5 ms, as the project's other budgets do (RISKS R22, decision of 2026-12-09), and print every round.
+- **Manual results** (2026-12-10, dev machine; a throwaway probe that types `ghbdtn` as Unicode in one `SendInput`, verifies right after it, then 150 ms later the token and another text, ten rounds per application, content-free output; times include the probe's own continuation):
+
+  | Application | Token, 150 ms later | Other text | Right after the last key | Notes |
+  |---|---|---|---|---|
+  | Notepad | Ok 10, p95 3.6 ms | Mismatch 10 | Ok 4, Mismatch 5, Unavailable 1; p95 36.7 ms | read again until the deadline |
+  | Word (Microsoft 365 trial) | Ok 10, p95 19.3 ms | Mismatch 10 | Ok 7, Mismatch 2, Unavailable 1; p95 36.2 ms | after the fix above; before it `Unknown`, not asked |
+  | Chrome | Ok 10, p95 3.4 ms | Mismatch 10 | Ok 10, p95 25.5 ms | the last keys came while it read again |
+  | Edge | Ok 10, p95 3.9 ms | Mismatch 10 | Ok 10, p95 24.9 ms | as Chrome |
+  | Firefox | Ok 10, p95 4.0 ms | Mismatch 10 | Mismatch 10 | no key of the token shown yet |
+  | Telegram | Ok 10, p95 4.2 ms | Mismatch 10 | Ok 10, p95 20.4 ms | |
+  | VS Code | **Mismatch 10** | Mismatch 10 | Mismatch 10 | its text area never holds the text (spike 016) |
+  | Slack | Ok 10, p95 6.7 ms | Mismatch 10 | Mismatch 10 | no key shown yet |
+  | Discord | Ok 10, p95 4.0 ms | Mismatch 10 | Mismatch 10 | no key shown yet |
+  | KeePassXC | Ok 10, p95 4.0 ms | Mismatch 9, Unavailable 1 | Ok 10, p95 6.5 ms | the `Unavailable` was the busy race, fixed |
+  | Windows Terminal, cmd | `Unknown`, not readable: `Unavailable` at once (not asked by the engine) | | | `verification: required` |
+  | Java Swing | `Unknown`, not readable: `Unavailable` at once | | | the frame answers (spike 016) |
+
+  The probe types the whole token in one batch, so right after it the applications that show keys late show none of them yet and verification mismatches at once; typed by hand, only the last key lags, which the reads again wait for (Chrome, Edge, Notepad, Word). No `Ok` was ever given for other text.
+- **Tests:** `Platform.Windows.Tests` 476 (+39): `TextVerificationTests` 20 (fake readers: results, reads again, the deadline, busy, focus moves, faults, arguments), `CaretTextComparisonTests` 14, `WindowsTextVerifierTests` 6 (`RequiresDesktop`: Edit and RichEdit, Cyrillic, a hanging window, a window without UIA support); the focus provider's fakes moved to `FocusProviderHarness.cs`; `TestWindow` gained a RichEdit control, `SetEditText` and `Hang`. Time bounds are asserted on the dev machine and reported on the CI runner (RISKS R22).
+- **Open for later tickets** (also noted in those tickets):
+  - **072:** read the selection the same way: on the provider's UIA thread, from the focused element found anew (a kept Edit element is stale).
+  - **090:** compose `new WindowsTextVerifier(focusProvider)` for the engine in place of `TracerVerifier`; log the `VerificationDiagnostic` counts.
+  - **098:** how often `ReadAgain`, `DeadlinePassed` and `FocusMovedOn` happen when typing by hand; VS Code (always `Mismatch`, spike 016's open question 1); the Microsoft 365 trial on the dev machine is to be cancelled once 098 has measured Word.
