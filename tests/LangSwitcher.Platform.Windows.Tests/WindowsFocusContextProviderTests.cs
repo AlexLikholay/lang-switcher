@@ -126,7 +126,13 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
         Assert.False(fromWin32.CanReadText);
         Assert.False(fromWin32.CanReadSelection);
         Assert.Equal(_testProcess, fromWin32.ProcessName, ignoreCase: true);
-        Assert.Equal(1, test.Diagnostics.CountOf(FocusDiagnostic.DeadlinePassed));
+        // The provider's deadline and UIA's own 50 ms timeout end at about the same time: whichever comes first publishes
+        // this snapshot, and the other finds it published (on the CI runner the failed read came first once; decision of
+        // 2026-12-10).
+        int deadlines = test.Diagnostics.CountOf(FocusDiagnostic.DeadlinePassed);
+        int failedReads = test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed);
+        output.WriteLine($"Published by the deadline: {deadlines == 1}; UIA's failed reads by then: {failedReads}.");
+        Assert.True(deadlines == 1 || failedReads == 1, "Neither the deadline nor UIA's timeout published the snapshot.");
         AssertOnTime(untilUnclassified, _deadline);
         AssertOnTime(untilDeadline, _deadline + _lateAfterTheDeadline);
 
