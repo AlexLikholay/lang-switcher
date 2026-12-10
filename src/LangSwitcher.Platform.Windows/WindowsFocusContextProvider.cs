@@ -19,7 +19,8 @@ namespace LangSwitcher.Platform.Windows;
 /// element without the keyboard focus (a Chromium pane before its field) is read again for up to 500 ms (spike 016).</item>
 /// </list>
 /// Snapshots are published in order, from either thread; <see cref="Changed"/> handlers must return quickly. The text
-/// verifier (ticket 071) reads the current snapshot's element on the UIA thread, and the event thread runs its deadline.
+/// verifier (ticket 071) and the selection reader (ticket 072) read the current snapshot's element on the UIA thread, one
+/// request at a time, and the event thread runs their deadline.
 /// </summary>
 public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, IDisposable
 {
@@ -42,8 +43,8 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     private readonly Thread _uiaThread;
     private readonly HighResolutionTimer _deadline = new();
 
-    /// <summary>The verifier's deadline (ticket 071), which the event thread waits on beside the provider's own.</summary>
-    private readonly HighResolutionTimer _verificationDeadline = new();
+    /// <summary>The deadline of a verification or a selection's read (tickets 071, 072), which the event thread waits on beside the provider's own.</summary>
+    private readonly HighResolutionTimer _requestDeadline = new();
     private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     /// <summary>Guards the focus state below and wakes the UIA thread.</summary>
@@ -63,14 +64,14 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     private Win32Focus _focus;
     private bool _stopping;
 
-    /// <summary>Whether the UIA thread is at work (a classification or a verification), so a verification would wait behind it.</summary>
+    /// <summary>Whether the UIA thread is at work (a classification or a request), so a request would wait behind it.</summary>
     private bool _uiaBusy;
 
-    /// <summary>The verification accepted and not yet done by the UIA thread, also once its deadline answered it.</summary>
-    private Verification? _verification;
+    /// <summary>The request (a verification or a selection's read) accepted and not yet done by the UIA thread, also once its deadline answered it.</summary>
+    private UiaRequest? _request;
 
-    /// <summary>The verification the UIA thread has not taken yet.</summary>
-    private Verification? _verificationToTake;
+    /// <summary>The request the UIA thread has not taken yet.</summary>
+    private UiaRequest? _requestToTake;
 
     // Under _publishing.
     private FocusSnapshot _current;
@@ -111,7 +112,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
         {
             StopUiaThread();
             _deadline.Dispose();
-            _verificationDeadline.Dispose();
+            _requestDeadline.Dispose();
             throw;
         }
     }
@@ -152,37 +153,18 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             return Task.FromResult(VerifyResult.Unavailable);
         }
 
-        var verification = new Verification(expected, Stopwatch.GetTimestamp() + (long)(timeout.TotalSeconds * Stopwatch.Frequency));
-        VerificationDiagnostic? refused = null;
-        lock (_publishing)
+        var verification = new Verification(expected, DeadlineAt(timeout));
+        switch (TryAccept(verification))
         {
-            lock (_state)
-            {
-                if (_uiaBusy || _verification is not null)
-                {
-                    refused = VerificationDiagnostic.Busy;
-                }
-                else if (_stopping || _classifiedGeneration != _generation || !_current.CanReadText || _classifiedElement is not { HasTextPattern: true })
-                {
-                    refused = VerificationDiagnostic.NotReadable;
-                }
-                else
-                {
-                    verification.Generation = _generation;
-                    verification.Element = _classifiedElement;
-                    _verification = _verificationToTake = verification;
-                    Monitor.PulseAll(_state);
-                }
-            }
+            case Acceptance.Busy:
+                _diagnostics.Count(VerificationDiagnostic.Busy);
+                return Task.FromResult(VerifyResult.Unavailable);
+            case Acceptance.NotReadable:
+                _diagnostics.Count(VerificationDiagnostic.NotReadable);
+                return Task.FromResult(VerifyResult.Unavailable);
         }
 
-        if (refused is VerificationDiagnostic reason)
-        {
-            _diagnostics.Count(reason);
-            return Task.FromResult(VerifyResult.Unavailable);
-        }
-
-        if (!_verificationDeadline.Start(timeout))
+        if (!_requestDeadline.Start(timeout))
         {
             // Without its deadline a read stuck in UIA would hold the engine: nothing is verified.
             Finish(verification, VerifyResult.Unavailable, VerificationDiagnostic.DeadlinePassed);
@@ -191,14 +173,83 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
         return verification.Task;
     }
 
-    /// <summary>Whether the UIA thread is at work or a verification is not done yet: a verification now would be refused as busy.</summary>
+    /// <summary>
+    /// Reads the selection of the current snapshot's element on the UIA thread, twice, within <paramref name="timeout"/>,
+    /// the reader's own deadline (ticket 072, ADR-0032).
+    /// </summary>
+    /// <remarks>
+    /// No selection at once while the UIA thread is at work (ADR-0032) or the current snapshot cannot read its selection;
+    /// none for no time.
+    /// </remarks>
+    internal Task<string?> ReadSelectionAsync(TimeSpan timeout)
+    {
+        if (timeout <= TimeSpan.Zero)
+        {
+            return Task.FromResult<string?>(null);
+        }
+
+        var read = new SelectionRead(DeadlineAt(timeout));
+        switch (TryAccept(read))
+        {
+            case Acceptance.Busy:
+                _diagnostics.Count(SelectionDiagnostic.Busy);
+                return Task.FromResult<string?>(null);
+            case Acceptance.NotReadable:
+                _diagnostics.Count(SelectionDiagnostic.NotReadable);
+                return Task.FromResult<string?>(null);
+        }
+
+        if (!_requestDeadline.Start(timeout))
+        {
+            // Without its deadline a read stuck in UIA would hold the engine: no selection.
+            Finish(read, selection: null, SelectionDiagnostic.DeadlinePassed);
+        }
+
+        return read.Task;
+    }
+
+    /// <summary>When a request asked now with <paramref name="timeout"/> must be answered (<see cref="Stopwatch"/> timestamp).</summary>
+    private static long DeadlineAt(TimeSpan timeout) => Stopwatch.GetTimestamp() + (long)(timeout.TotalSeconds * Stopwatch.Frequency);
+
+    /// <summary>
+    /// Hands <paramref name="request"/> to the UIA thread for the element the current snapshot was classified from, when
+    /// that snapshot is classified and can read what the request reads (its text, or its selection), its element has the
+    /// text pattern, and the UIA thread is free.
+    /// </summary>
+    private Acceptance TryAccept(UiaRequest request)
+    {
+        lock (_publishing)
+        {
+            lock (_state)
+            {
+                if (_uiaBusy || _request is not null)
+                {
+                    return Acceptance.Busy;
+                }
+
+                bool readable = request is SelectionRead ? _current.CanReadSelection : _current.CanReadText;
+                if (_stopping || _classifiedGeneration != _generation || !readable || _classifiedElement is not { HasTextPattern: true })
+                {
+                    return Acceptance.NotReadable;
+                }
+
+                request.Generation = _generation;
+                request.Element = _classifiedElement;
+                _request = _requestToTake = request;
+                Monitor.PulseAll(_state);
+                return Acceptance.Accepted;
+            }
+        }
+    }
+
+    /// <summary>Whether the UIA thread is at work or a request is not done yet: a request now would be refused as busy.</summary>
     internal bool IsUiaThreadAtWork
     {
         get
         {
             lock (_state)
             {
-                return _uiaBusy || _verification is not null;
+                return _uiaBusy || _request is not null;
             }
         }
     }
@@ -221,7 +272,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
         _eventThread.Join();
         StopUiaThread();
         _deadline.Dispose();
-        _verificationDeadline.Dispose();
+        _requestDeadline.Dispose();
     }
 
     [UnmanagedCallersOnly]
@@ -288,7 +339,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     /// </summary>
     private void PumpUntilQuit()
     {
-        nint* timers = stackalloc nint[] { _deadline.Handle, _verificationDeadline.Handle };
+        nint* timers = stackalloc nint[] { _deadline.Handle, _requestDeadline.Handle };
         long nextPoll = Environment.TickCount64 + (long)_timings.PollInterval.TotalMilliseconds;
         while (true)
         {
@@ -302,7 +353,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             }
             else if (woken == NativeMethods.WaitObject0 + 1)
             {
-                OnVerificationDeadline();
+                OnRequestDeadline();
             }
             else if (woken == NativeMethods.WaitTimeout)
             {
@@ -392,21 +443,32 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     }
 
     /// <summary>
-    /// On the event thread: the verifier's deadline (ADR-0032). <c>Mismatch</c> when the token's last keys were still
-    /// awaited, else <c>Unavailable</c>; a read still running is left to end, and its answer dropped.
+    /// On the event thread: a request's deadline (ADR-0032). A verification is <c>Mismatch</c> when the token's last keys
+    /// were still awaited, else <c>Unavailable</c>; a selection's read gives no selection. A read still running is left to
+    /// end, and its answer dropped.
     /// </summary>
-    private void OnVerificationDeadline()
+    private void OnRequestDeadline()
     {
-        Verification? verification;
+        UiaRequest? request;
         lock (_state)
         {
-            verification = _verification;
+            request = _request;
         }
 
-        // The timer of a verification that ended early may fire during the next one: only a deadline that passed counts.
-        if (verification is not null && Stopwatch.GetTimestamp() >= verification.DeadlineAt - (Stopwatch.Frequency / 2000))
+        // The timer of a request that ended early may fire during the next one: only a deadline that passed counts.
+        if (request is null || Stopwatch.GetTimestamp() < request.DeadlineAt - (Stopwatch.Frequency / 2000))
         {
-            Finish(verification, verification.AwaitingLastKeys ? VerifyResult.Mismatch : VerifyResult.Unavailable, VerificationDiagnostic.DeadlinePassed);
+            return;
+        }
+
+        switch (request)
+        {
+            case Verification verification:
+                Finish(verification, verification.AwaitingLastKeys ? VerifyResult.Mismatch : VerifyResult.Unavailable, VerificationDiagnostic.DeadlinePassed);
+                break;
+            case SelectionRead read:
+                Finish(read, selection: null, SelectionDiagnostic.DeadlinePassed);
+                break;
         }
     }
 
@@ -426,11 +488,21 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
 
         try
         {
-            while (TakeRequest(out long generation, out Win32Focus focus, out long changedAt, out Verification? verification))
+            while (TakeRequest(out long generation, out Win32Focus focus, out long changedAt, out UiaRequest? request))
             {
-                if (verification is not null)
+                if (request is not null)
                 {
-                    Verify(reader, verification, readAgainPause);
+                    switch (request)
+                    {
+                        case Verification verification:
+                            Verify(reader, verification, readAgainPause);
+                            break;
+                        case SelectionRead selectionRead:
+                            ReadSelection(reader, selectionRead);
+                            break;
+                    }
+
+                    Done(request);
                     continue;
                 }
 
@@ -454,23 +526,23 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     }
 
     /// <summary>
-    /// On the UIA thread: waits for work, a verification first, else a focus to classify, the latest;
+    /// On the UIA thread: waits for work, a request first, else a focus to classify, the latest;
     /// <see langword="false"/> once the provider stops.
     /// </summary>
-    private bool TakeRequest(out long generation, out Win32Focus focus, out long changedAt, out Verification? verification)
+    private bool TakeRequest(out long generation, out Win32Focus focus, out long changedAt, out UiaRequest? request)
     {
         lock (_state)
         {
             _uiaBusy = false;
-            while (!_stopping && _verificationToTake is null && (_takenGeneration == _generation || _focus.ForegroundWindow == 0))
+            while (!_stopping && _requestToTake is null && (_takenGeneration == _generation || _focus.ForegroundWindow == 0))
             {
                 _ = Monitor.Wait(_state);
             }
 
             _uiaBusy = !_stopping;
-            verification = _verificationToTake;
-            _verificationToTake = null;
-            if (verification is not null)
+            request = _requestToTake;
+            _requestToTake = null;
+            if (request is not null)
             {
                 generation = 0;
                 focus = default;
@@ -551,12 +623,72 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
                     break;
             }
         }
+    }
 
+    /// <summary>
+    /// On the UIA thread: reads the selection of the classified element twice, each from the element found anew; the
+    /// selection is the text only when both reads give it (spike 016: some reads in Edge, Discord and Slack were not the
+    /// selection). No selection once the focus moved on, for a read without text, or for one longer than the reader
+    /// reads. A fault is a failed read (ADR-0016).
+    /// </summary>
+    private void ReadSelection(IFocusElementReader? reader, SelectionRead read)
+    {
+        string? first = null;
+        while (!read.IsFinished)
+        {
+            SelectionText text = SelectionText.Failed;
+            if (IsCurrent(read.Generation))
+            {
+                try
+                {
+                    text = reader?.ReadSelection(read.Element!, WindowsSelectionReader.MaxLength + 1) ?? SelectionText.Failed;
+                }
+                catch (Exception)
+                {
+                    // A fault is a failed read: no selection.
+                }
+            }
+
+            if (!IsCurrent(read.Generation) || text.Status == SelectionTextStatus.OtherElement)
+            {
+                Conclude(read, selection: null, SelectionDiagnostic.FocusMovedOn);
+                break;
+            }
+
+            SelectionDiagnostic? none = text.Status switch
+            {
+                SelectionTextStatus.Read when text.Text.Length > WindowsSelectionReader.MaxLength => SelectionDiagnostic.TooLong,
+                SelectionTextStatus.Read => null,
+                SelectionTextStatus.Empty => SelectionDiagnostic.NothingSelected,
+                SelectionTextStatus.MultipleRanges => SelectionDiagnostic.MultipleRanges,
+                SelectionTextStatus.NoRange => SelectionDiagnostic.NoRange,
+                _ => SelectionDiagnostic.ReadFailed,
+            };
+            if (none is not null)
+            {
+                Conclude(read, selection: null, none);
+                break;
+            }
+
+            if (first is null)
+            {
+                first = text.Text;
+                continue;
+            }
+
+            bool agree = string.Equals(first, text.Text, StringComparison.Ordinal);
+            Conclude(read, agree ? first : null, agree ? null : SelectionDiagnostic.ReadsDisagree);
+        }
+    }
+
+    /// <summary>On the UIA thread: the request is done, whether its answer was given here or by its deadline.</summary>
+    private void Done(UiaRequest request)
+    {
         lock (_state)
         {
-            if (_verification == verification)
+            if (_request == request)
             {
-                _verification = null;
+                _request = null;
             }
         }
     }
@@ -567,16 +699,28 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     /// </summary>
     private void Conclude(Verification verification, VerifyResult result, VerificationDiagnostic? reason)
     {
+        Free(verification);
+        Finish(verification, result, reason);
+    }
+
+    /// <summary>On the UIA thread: answers a selection's read it decided, once the thread is free for the next request.</summary>
+    private void Conclude(SelectionRead read, string? selection, SelectionDiagnostic? reason)
+    {
+        Free(read);
+        Finish(read, selection, reason);
+    }
+
+    /// <summary>On the UIA thread: the thread is free for the next request before this one is answered.</summary>
+    private void Free(UiaRequest request)
+    {
         lock (_state)
         {
-            if (_verification == verification)
+            if (_request == request)
             {
-                _verification = null;
+                _request = null;
                 _uiaBusy = false;
             }
         }
-
-        Finish(verification, result, reason);
     }
 
     /// <summary>Answers a verification once, from whichever thread comes first; the reason is counted before the answer.</summary>
@@ -593,6 +737,22 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
         }
 
         verification.SetResult(result);
+    }
+
+    /// <summary>Answers a selection's read once, from whichever thread comes first; the reason is counted before the answer.</summary>
+    private void Finish(SelectionRead read, string? selection, SelectionDiagnostic? reason)
+    {
+        if (!read.TryFinish())
+        {
+            return;
+        }
+
+        if (reason is SelectionDiagnostic diagnostic)
+        {
+            _diagnostics.Count(diagnostic);
+        }
+
+        read.SetResult(selection);
     }
 
     /// <summary>
@@ -713,7 +873,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
 
     private void StopUiaThread()
     {
-        Verification? verification;
+        UiaRequest? request;
 
         // Under the publishing lock too, so that no publication is still raising its handlers once this returns.
         lock (_publishing)
@@ -721,30 +881,38 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             lock (_state)
             {
                 _stopping = true;
-                verification = _verification;
-                _verificationToTake = null;
+                request = _request;
+                _requestToTake = null;
                 Monitor.PulseAll(_state);
             }
         }
 
-        // The event thread, which runs the verifier's deadline, has ended: a verification still waiting is answered here.
-        if (verification is not null)
+        // The event thread, which runs the requests' deadline, has ended: a request still waiting is answered here.
+        switch (request)
         {
-            Finish(verification, VerifyResult.Unavailable, reason: null);
+            case Verification verification:
+                Finish(verification, VerifyResult.Unavailable, reason: null);
+                break;
+            case SelectionRead read:
+                Finish(read, selection: null, reason: null);
+                break;
         }
 
         _ = _uiaThread.Join(_uiaThreadJoin);
     }
 
-    /// <summary>One verification (ticket 071): its token, its deadline and its answer, given once.</summary>
-    private sealed class Verification(string expected, long deadlineAt)
+    /// <summary>Whether a request was handed to the UIA thread.</summary>
+    private enum Acceptance
     {
-        private readonly TaskCompletionSource<VerifyResult> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        private int _finished;
-        private int _awaitingLastKeys;
+        Accepted,
+        Busy,
+        NotReadable,
+    }
 
-        /// <summary>The token the text before the caret must end with.</summary>
-        internal string Expected { get; } = expected;
+    /// <summary>A request to the UIA thread (tickets 071, 072): what it reads, its deadline, and its answer, given once.</summary>
+    private abstract class UiaRequest(long deadlineAt)
+    {
+        private int _finished;
 
         /// <summary>When the deadline passes (<see cref="Stopwatch"/> timestamp).</summary>
         internal long DeadlineAt { get; } = deadlineAt;
@@ -755,6 +923,31 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
         /// <summary>The element that snapshot was classified from.</summary>
         internal FocusedElement? Element { get; set; }
 
+        internal bool IsFinished => Volatile.Read(ref _finished) != 0;
+
+        /// <summary>Claims the right to answer; <see langword="false"/> when another thread answered first.</summary>
+        internal bool TryFinish() => Interlocked.Exchange(ref _finished, 1) == 0;
+    }
+
+    /// <summary>One selection's read (ticket 072).</summary>
+    private sealed class SelectionRead(long deadlineAt) : UiaRequest(deadlineAt)
+    {
+        private readonly TaskCompletionSource<string?> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal Task<string?> Task => _result.Task;
+
+        internal void SetResult(string? selection) => _result.SetResult(selection);
+    }
+
+    /// <summary>One verification (ticket 071): its token and whether the token's last keys are awaited.</summary>
+    private sealed class Verification(string expected, long deadlineAt) : UiaRequest(deadlineAt)
+    {
+        private readonly TaskCompletionSource<VerifyResult> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _awaitingLastKeys;
+
+        /// <summary>The token the text before the caret must end with.</summary>
+        internal string Expected { get; } = expected;
+
         /// <summary>Whether a read found the token without its last keys, so the deadline answers <c>Mismatch</c>.</summary>
         internal bool AwaitingLastKeys
         {
@@ -762,12 +955,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             set => Volatile.Write(ref _awaitingLastKeys, value ? 1 : 0);
         }
 
-        internal bool IsFinished => Volatile.Read(ref _finished) != 0;
-
         internal Task<VerifyResult> Task => _result.Task;
-
-        /// <summary>Claims the right to answer; <see langword="false"/> when another thread answered first.</summary>
-        internal bool TryFinish() => Interlocked.Exchange(ref _finished, 1) == 0;
 
         internal void SetResult(VerifyResult result) => _result.SetResult(result);
     }
