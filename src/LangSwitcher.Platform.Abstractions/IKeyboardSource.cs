@@ -25,4 +25,14 @@ public interface IKeyboardSource
     /// </summary>
     /// <param name="release">Which closing to open and how.</param>
     void OpenGate(GateRelease release);
+
+    /// <summary>
+    /// Assigns the hotkey chords (ADR-0040), replacing those assigned before; none are assigned at first. The key of an
+    /// assigned chord pressed with exactly its modifiers is swallowed with its auto-repeat and release and reported as
+    /// <see cref="HotkeyPressed"/> once the chord's keys are up; every other chord is ordinary input. Returns at once;
+    /// never blocks on the hook.
+    /// </summary>
+    /// <param name="bindings">The bindings; a chord at most once.</param>
+    /// <exception cref="ArgumentException">A chord is assigned twice.</exception>
+    void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings);
 }

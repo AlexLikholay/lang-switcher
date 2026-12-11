@@ -170,6 +170,19 @@ public sealed class KeystrokeScript
     }
 
     /// <summary>
+    /// The user presses and releases the chord assigned to a hotkey (ADR-0040): the keyboard source swallows it and reports
+    /// <see cref="HotkeyPressed"/>; nothing reaches the surface, the count and undo pending stay. The chord must be assigned
+    /// (<see cref="FakeKeyboardSource.SetHotkeys"/>) and its condition, if any, active: an ordinary chord is not modelled.
+    /// </summary>
+    /// <param name="hotkey">The hotkey.</param>
+    /// <returns>This script.</returns>
+    public KeystrokeScript PressHotkey(Hotkey hotkey)
+    {
+        _steps.Add(new HotkeyStep(hotkey));
+        return this;
+    }
+
+    /// <summary>
     /// The platform publishes a focus snapshot: the focus moved, or its classification finished (ticket 021). The keyboard
     /// source publishes it through the fake focus provider; its count goes on, since the hook does not see the focus. The
     /// surface stays the same: the fake platform has one text input.

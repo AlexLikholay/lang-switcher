@@ -203,6 +203,14 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", EntryPoint = "MapVirtualKeyExW")]
     internal static partial uint MapVirtualKeyEx(uint uCode, uint uMapType, nint dwhkl);
 
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool RegisterHotKey(nint hWnd, int id, uint fsModifiers, uint vk);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool UnregisterHotKey(nint hWnd, int id);
+
     [LibraryImport("user32.dll", StringMarshalling = StringMarshalling.Utf16)]
     internal static partial int ToUnicodeEx(
         uint wVirtKey, uint wScanCode, ReadOnlySpan<byte> lpKeyState, Span<char> pwszBuff, int cchBuff, uint wFlags, nint dwhkl);

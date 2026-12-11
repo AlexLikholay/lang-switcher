@@ -13,4 +13,6 @@ internal sealed class AlwaysArmedKeyboard(IKeyboardSource inner) : IKeyboardSour
     public void SetArming(GateArming arming) => inner.SetArming(arming with { IsArmed = true });
 
     public void OpenGate(GateRelease release) => inner.OpenGate(release);
+
+    public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
 }

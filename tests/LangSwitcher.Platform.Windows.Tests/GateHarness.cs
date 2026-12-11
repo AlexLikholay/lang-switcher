@@ -12,6 +12,10 @@ internal readonly record struct HookKey(uint VirtualKey, uint ScanCode, bool Ext
     internal static readonly HookKey E = new(0x45, 0x12);
     internal static readonly HookKey F = new(0x46, 0x21);
     internal static readonly HookKey G = new(0x47, 0x22);
+    internal static readonly HookKey J = new(0x4A, 0x24);
+    internal static readonly HookKey K = new(0x4B, 0x25);
+    internal static readonly HookKey F5 = new(0x74, 0x3F);
+    internal static readonly HookKey RightCtrl = new(0xA3, 0x1D, Extended: true);
     internal static readonly HookKey Ghe = new(0x55, 0x16); // г in Ukrainian; AltGr+г types ґ in Ukrainian (Enhanced)
     internal static readonly HookKey Space = new(0x20, 0x39);
     internal static readonly HookKey Enter = new(0x0D, 0x1C);
@@ -29,6 +33,9 @@ internal readonly record struct HookKey(uint VirtualKey, uint ScanCode, bool Ext
     internal static readonly HookKey Pause = new(0x13, 0x45);
     internal static readonly HookKey NumLock = new(0x90, 0x45, Extended: true);
     internal static readonly HookKey Numpad0 = new(0x60, 0x52); // with Num Lock on
+
+    /// <summary>The key's scan code, as a keystroke and a chord name it.</summary>
+    internal ScanCode Code => new((byte)ScanCode, Extended);
 
     internal HookKeyEvent Down => new(this, IsUp: false, Injected: false, Marker: 0);
 
@@ -206,6 +213,7 @@ internal sealed class FaultyClassifier : IKeyEventClassifier
 /// </summary>
 internal sealed class GateHarness
 {
+    private readonly List<Action> _posted = [];
     private uint _time;
 
     internal GateHarness(IKeyEventClassifier? classifier = null, bool graveKeySwitchesLayouts = false) =>
@@ -219,9 +227,17 @@ internal sealed class GateHarness
             Time,
             Diagnostics,
             Layouts,
-            graveKeySwitchesLayouts);
+            graveKeySwitchesLayouts,
+            work =>
+            {
+                _posted.Add(work);
+                return true;
+            });
 
     internal InputGate Gate { get; }
+
+    /// <summary>The work the gate posted to the hook thread and the test has not run yet (<see cref="RunPosted"/>).</summary>
+    internal IReadOnlyList<Action> Posted => _posted;
 
     internal RecordingEventWriter Events { get; } = new();
 
@@ -248,6 +264,17 @@ internal sealed class GateHarness
 
     internal HookAction[] Send(params HookKeyEvent[] keyEvents) => [.. keyEvents.Select(Send)];
 
+    /// <summary>Runs the work the gate posted, as the hook thread does outside the callback.</summary>
+    internal void RunPosted()
+    {
+        Action[] work = [.. _posted];
+        _posted.Clear();
+        foreach (Action posted in work)
+        {
+            posted();
+        }
+    }
+
     internal void Arm(bool undoPending = false) => Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: undoPending));
 
     internal void Open(GateEpoch epoch, bool replayClosingKey = true) => Gate.Open(new GateRelease(epoch, replayClosingKey, Layout: null));
@@ -271,6 +298,7 @@ internal sealed class GateHarness
         BoundaryHeld held => $"BoundaryHeld {held.Epoch.Value} {held.Keystroke.Code}",
         UndoRequested undo => $"UndoRequested {undo.Epoch.Value}",
         GateForceOpened forced => $"GateForceOpened {forced.Epoch.Value}",
+        HotkeyPressed { Hotkey: var hotkey } => $"HotkeyPressed {hotkey}",
         _ => inputEvent.GetType().Name,
     };
 

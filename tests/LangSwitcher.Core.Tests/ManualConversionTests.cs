@@ -629,6 +629,8 @@ public sealed class ManualConversionTests
 
         public void OpenGate(GateRelease release) => inner.OpenGate(release);
 
+        public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
+
         private async IAsyncEnumerable<InputEvent> Play()
         {
             await foreach (InputEvent inputEvent in inner.Events)

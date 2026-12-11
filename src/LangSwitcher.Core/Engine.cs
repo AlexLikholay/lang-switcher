@@ -106,8 +106,11 @@ public sealed class Engine
     /// <summary>How many undo windows the engine opened: the last one's number.</summary>
     private long _undoWindows;
 
-    /// <summary>The detector of double Right Ctrl, the manual conversion hotkey (ADR-0014, ticket 028).</summary>
-    private readonly ManualConversionHotkey _hotkey = new(ManualConversionHotkey.DefaultInterval);
+    /// <summary>
+    /// The detector of the manual conversion hotkey's double tap (ADR-0014, ticket 028): double Right Ctrl by default, the key
+    /// and the interval of the engine settings (ADR-0040).
+    /// </summary>
+    private readonly ManualConversionHotkey _hotkey;
 
     /// <summary>The counters of implicit learning from manual conversions, in memory only (ADR-0027).</summary>
     private readonly LearningCounters _learning = new();
@@ -216,6 +219,9 @@ public sealed class Engine
     /// <exception cref="ArgumentNullException">
     /// A port, the user data, the set of enabled languages, the thresholds, the sink or the clock is null.
     /// </exception>
+    /// <exception cref="ArgumentException">
+    /// The settings' manual conversion key is neither Right Ctrl nor Right Shift, or their double-tap interval is not positive.
+    /// </exception>
     public Engine(
         IKeyboardSource keyboard,
         ILayoutService layouts,
@@ -255,6 +261,17 @@ public sealed class Engine
         _lexicons = lexicons;
         _userData = userData;
         settings ??= EngineSettings.Default;
+        if (settings.ManualConversionKey is { } doubleTapKey && !ManualConversionHotkey.IsDoubleTapKey(doubleTapKey))
+        {
+            throw new ArgumentException("The manual conversion key is Right Ctrl or Right Shift, or none.", nameof(settings));
+        }
+
+        if (settings.DoubleTapInterval <= TimeSpan.Zero)
+        {
+            throw new ArgumentException("The double-tap interval is positive.", nameof(settings));
+        }
+
+        _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
         _retroactivePair = settings.RetroactivePairCorrection;
         _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
         _policy = new DecisionPolicy(
@@ -473,23 +490,15 @@ public sealed class Engine
                 return ConvertSelectionAsync();
 
             case PauseCommand:
-                if (_states.Pause())
-                {
-                    // An undo belongs to automatic correction, which a pause stops.
-                    DisposeUndoWindow();
-                    PublishArming();
-                }
-
-                PublishState();
-
+                PauseEngine();
                 return Task.CompletedTask;
 
             case ResumeCommand:
-                _ = _states.Resume();
-                PublishArming();
-                PublishState();
-
+                ResumeEngine();
                 return Task.CompletedTask;
+
+            case KeyboardInput { Event: HotkeyPressed { Hotkey: var hotkey } }:
+                return OnHotkeyAsync(hotkey);
 
             case FocusInput { Snapshot: var snapshot }:
                 Follow(snapshot);
@@ -533,6 +542,63 @@ public sealed class Engine
             default:
                 throw new UnreachableException($"An unknown engine input: {input.GetType().Name}.");
         }
+    }
+
+    /// <summary>
+    /// A hotkey chord the keyboard source reported (ADR-0040): acted on as the matching command, in its place among the keys.
+    /// It is no key: it ends no token, conversion cycle or undo window by itself.
+    /// </summary>
+    private Task OnHotkeyAsync(Hotkey hotkey)
+    {
+        switch (hotkey)
+        {
+            case Hotkey.ManualConversion:
+                return ConvertManuallyAsync();
+
+            case Hotkey.ConvertSelection:
+                return ConvertSelectionAsync();
+
+            case Hotkey.Pause:
+                if (_states.State == EngineState.Paused)
+                {
+                    ResumeEngine();
+                }
+                else
+                {
+                    PauseEngine();
+                }
+
+                return Task.CompletedTask;
+
+            case Hotkey.AddLastWord:
+                AddLastWord();
+                return Task.CompletedTask;
+
+            default:
+                // Accept typo fix: the command comes with typo correction (ticket 085); until then the hotkey does nothing.
+                return Task.CompletedTask;
+        }
+    }
+
+    /// <summary>The user's pause (ticket 031): automatic correction stops, and with it the undo window.</summary>
+    private void PauseEngine()
+    {
+        if (_states.Pause())
+        {
+            // An undo belongs to automatic correction, which a pause stops.
+            DisposeUndoWindow();
+            PublishArming();
+        }
+
+        PublishState();
+    }
+
+    /// <summary>The user's resume: the state is the focus's again.</summary>
+    private void ResumeEngine()
+    {
+        _ = _states.Resume();
+        PublishArming();
+        PublishState();
     }
 
     /// <summary>

@@ -18,6 +18,14 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
 - Key capture via 074's raw capture mode; conflict detection via 074's helper and against our own assignments.
 - Reset to defaults.
 - **From 028:** the double-tap interval is `ManualConversionHotkey`'s constructor parameter (`DefaultInterval` 300 ms); the engine creates it with the default until the settings pass one.
+- **From 074 (ADR-0040):** the engine takes the double-tap key and interval as `EngineSettings.ManualConversionKey`
+  (`RightCtrl`, `RightShift`, or null for Pause) and `EngineSettings.DoubleTapInterval`; Pause and the chords are bindings
+  of `IKeyboardSource.SetHotkeys` (090 composes them). Capture keys with `WindowsKeyboardSource.Capture()`: a `KeyCapture`
+  whose `Keys` give each physical keystroke with the modifiers held (scan code, kind, direction), swallowed from every
+  window and the engine, no hotkey firing meanwhile; dispose it when the editor stops listening (it ends by itself after
+  30 s, `CaptureLongestDuration`). A chord is the modifiers held at a non-modifier key-down and that key; translate its scan
+  code to the settings' key name. Check conflicts with `HotkeyRegistration.Check(chord)` (`Free`, `Taken`,
+  `Unavailable`); our own chords are not registered, so check them against each other too.
 
 - **From ADR-0035 (2026-12-08):** the *accept typo fix* hotkey (unassigned by default), a swallowed chord of 074 that
   sends `Engine.AcceptTypoFix()` (085). The manual-conversion hotkey also accepts a typo hint (its text comes first

@@ -39,6 +39,10 @@ steps 5–8).
 - **Accept typo fix** command (`Engine.AcceptTypoFix()`, any thread; an engine input, which 074's swallowed chord
   gives): types the hint's text in place of its word (verified where the focus can read text) and ends the hint;
   nothing without a hint.
+- **From 074 (ADR-0040):** the chord arrives as `HotkeyPressed(Hotkey.AcceptTypoFix)` among the keyboard events;
+  `Engine.OnHotkeyAsync` does nothing for it yet: make it do what `AcceptTypoFix()` does (the test
+  `HotkeyTests.TheAcceptTypoFixHotkey_ChangesNothing_UntilTypoCorrectionComes` then changes). The event is no key: it
+  does not end the hint's word or a conversion cycle by itself.
 - **Undo** of an automatic typo correction: `AddTypoException(…, Undo)` for the as-typed word. Undo of a combined one
   records layout exceptions (083).
 - **Journal:** `CorrectionJournalEntry.Kind` (`Layout`, `Typo`). "Never like this" for a typo entry records a typo

@@ -9,7 +9,8 @@ namespace LangSwitcher.Platform.Windows;
 /// the engine opens the gate or the watchdog does after 150 ms; no key is lost. Its <see cref="WindowsTextInjector"/>
 /// sends corrections on the same thread, under the gate (ticket 013). A low-level mouse hook on the same thread reports
 /// a mouse button going down, and the thread reports the changes of its layout service's current layout among the keys
-/// (ticket 073).
+/// (ticket 073). Assigned hotkey chords are swallowed and reported as <see cref="HotkeyPressed"/>, and a key capture takes
+/// the keyboard while it is open (ADR-0040, ticket 074).
 /// </summary>
 public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 {
@@ -61,7 +62,8 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
                 time ?? TimeProvider.System,
                 diagnostics,
                 _layoutWatch,
-                SwitchHotkeys.GraveAccentSwitchesLayouts());
+                SwitchHotkeys.GraveAccentSwitchesLayouts(),
+                work => _hook?.Post(work) ?? false);
             _hook = HookThread.Start(_gate, _timer);
         }
         catch
@@ -75,7 +77,8 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     /// <inheritdoc/>
     /// <remarks>
     /// Keystrokes (queued ones too, at once), held boundaries and undo requests, foreign input, mouse buttons going down,
-    /// layout changes and forced openings, in the order the hook saw them; own input (corrections, replays) is left out.
+    /// layout changes, forced openings and fired hotkeys, in the order the hook saw them; own input (corrections, replays,
+    /// mask keys) is left out.
     /// A layout change comes before the key-down at which the hook first saw it, or at the hook thread's next tick
     /// (every 250 ms).
     /// </remarks>
@@ -96,6 +99,23 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     /// every closing was force-opened then.
     /// </remarks>
     public void OpenGate(GateRelease release) => _ = _hook.Post(() => _gate.Open(release));
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Where the chord has Ctrl, Alt or Win, a mask key goes to the target while they are down (ADR-0040). A chord typed
+    /// while the gate holds keys is not held; its mask key is held in its place.
+    /// </remarks>
+    public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => _gate.SetHotkeys(bindings);
+
+    /// <summary>
+    /// Opens a key capture (ticket 074), ending the one open before: from the next key on, every physical key goes to it and
+    /// to no window or engine, until it is disposed or <see cref="CaptureLongestDuration"/> has passed. Any thread.
+    /// </summary>
+    /// <returns>The capture.</returns>
+    public KeyCapture Capture() => _gate.OpenCapture(CaptureLongestDuration);
+
+    /// <summary>How long a key capture stays open at most (ADR-0040): 30 s.</summary>
+    public static TimeSpan CaptureLongestDuration { get; } = TimeSpan.FromSeconds(30);
 
     /// <summary>
     /// Sends a correction's events on the hook thread (ticket 013): after the work posted before it, such as the openings

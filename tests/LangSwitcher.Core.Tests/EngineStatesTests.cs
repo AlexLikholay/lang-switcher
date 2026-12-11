@@ -341,6 +341,8 @@ public sealed class EngineStatesTests
 
         public void OpenGate(GateRelease release) => inner.OpenGate(release);
 
+        public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
+
         private async IAsyncEnumerable<InputEvent> Play()
         {
             int next = 0;

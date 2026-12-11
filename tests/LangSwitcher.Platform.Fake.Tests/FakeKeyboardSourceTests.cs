@@ -303,6 +303,62 @@ public sealed class FakeKeyboardSourceTests
     }
 
     [Fact]
+    public async Task AHotkeyStep_IsReportedInOrder_ReachesNothing_AndLeavesTheCountAndUndoPending()
+    {
+        // ADR-0040: the chord is swallowed whole; "ab" and "c" are one token of three printable keys, so its Space is held.
+        var chord = new KeyChord(ModifierState.Ctrl, new ScanCode(0x25, IsExtended: false));
+        FakePlatform platform = Armed(new KeystrokeScript().Type("ab", Snapshots.Us).PressHotkey(Hotkey.AddLastWord).Type("c ", Snapshots.Us));
+        platform.Keyboard.SetHotkeys([new HotkeyBinding(Hotkey.AddLastWord, chord)]);
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.Equal(new HotkeyPressed(Hotkey.AddLastWord), events[4]);
+        Assert.Single(events, inputEvent => inputEvent is BoundaryHeld);
+        Assert.Equal("abc ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public async Task AHotkeyStep_LeavesUndoPending()
+    {
+        var chord = new KeyChord(ModifierState.Ctrl, new ScanCode(0x25, IsExtended: false));
+        FakePlatform platform = Platform(new KeystrokeScript().Type("ab", Snapshots.Us).PressHotkey(Hotkey.Pause).Press(KeyKind.Backspace));
+        platform.Keyboard.SetHotkeys([new HotkeyBinding(Hotkey.Pause, chord)]);
+        await using var events = new EventReader(platform.Keyboard);
+        await events.NextAsync(4);
+        platform.Keyboard.SetArming(new GateArming(IsArmed: false, IsUndoPending: true));
+
+        List<InputEvent> rest = await events.ToEndAsync();
+
+        Assert.Contains(rest, inputEvent => inputEvent is UndoRequested);
+    }
+
+    [Fact]
+    public async Task AHotkeyStep_WithoutAnActiveChord_Throws()
+    {
+        var chord = new KeyChord(ModifierState.Ctrl, new ScanCode(0x25, IsExtended: false));
+        FakePlatform unassigned = Platform(new KeystrokeScript().PressHotkey(Hotkey.Pause));
+        FakePlatform inactive = Platform(new KeystrokeScript().PressHotkey(Hotkey.Pause));
+        inactive.Keyboard.SetHotkeys([new HotkeyBinding(Hotkey.Pause, chord, new HotkeyCondition(isActive: false))]);
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EventReader.PlayAsync(unassigned.Keyboard));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => EventReader.PlayAsync(inactive.Keyboard));
+    }
+
+    [Fact]
+    public void SetHotkeys_KeepsTheBindings_AndRejectsAChordAssignedTwice()
+    {
+        var chord = new KeyChord(ModifierState.Ctrl, new ScanCode(0x25, IsExtended: false));
+        FakePlatform platform = Platform(new KeystrokeScript());
+        HotkeyBinding[] bindings = [new(Hotkey.Pause, chord)];
+
+        platform.Keyboard.SetHotkeys(bindings);
+
+        Assert.Equal(bindings, platform.Keyboard.Hotkeys);
+        Assert.Throws<ArgumentException>(() => platform.Keyboard.SetHotkeys([new(Hotkey.Pause, chord), new(Hotkey.AddLastWord, chord)]));
+        Assert.Equal(bindings, platform.Keyboard.Hotkeys);
+    }
+
+    [Fact]
     public async Task AFocusStep_PublishesItsSnapshot_InOrder_AndTheCountGoesOn()
     {
         var editor = new FocusSnapshot(new FocusContextId("editor"), "editor.exe", PasswordStatus.NotPassword, false, true, true);
