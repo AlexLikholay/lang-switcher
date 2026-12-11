@@ -21,6 +21,9 @@ The Avalonia tray shell: current language and engine state at a glance, correcti
 - Windows are unloaded when closed (memory target).
 
 - **From 015:** `App` is a console application (`OutputType Exe`) for the tracer host; the tray makes it a Windows application (`WinExe`) again.
+- **From 073:** the current language to show follows `ILayoutService.Changed` (every change of the current layout: the
+  user's, the engine's, and a foreground change that brings another layout; raised off the hook thread, marshal it to the
+  UI thread) and `WindowsLayoutService.InstalledChanged` (the layout list changed).
 - **From 028:** the tray menu's "Add last word to dictionary" calls `Engine.AddLastWordToDictionary()` (any thread; an engine input). The engine keeps the last word apart from the token buffer, so the menu's own click and focus change do not lose it.
 
 **Out:** journal and settings windows (092–096); onboarding (097).

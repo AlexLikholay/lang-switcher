@@ -38,6 +38,21 @@ public sealed class TracerHostTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AClickInTheMiddleOfAWord_LeavesItAsTyped()
+    {
+        // From 015: without the mouse reset the tracer took the keys before and after a click for one word. The click
+        // resets the token, so dtn is decided alone, and no word of the tracer's.
+        await using TracerSession session = TracerSession.Start();
+
+        session.Type("ghb");
+        TestInput.Click(session.Window);
+        session.Type("dtn ");
+
+        Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
     public async Task GhbdtnAndSpace_InAControlOnAThreadOfItsOwn_IsCorrected_AndThatThreadsLayoutSwitches()
     {
         // As in Notepad on Windows 11 (ADR-0031): the text control runs on a thread of its own, which the user switched to

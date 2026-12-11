@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Collections.Frozen;
 using System.Diagnostics;
 using LangSwitcher.Platform.Abstractions;
@@ -5,37 +6,49 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Platform.Windows;
 
 /// <summary>
-/// <see cref="ILayoutService"/> on Windows: the installed layouts with their maps (ticket 010), the layout the user types
-/// in and switching it (ticket 013): that of the thread with the keyboard focus in the foreground (ADR-0031); change
-/// notifications arrive with ticket 073.
+/// <see cref="ILayoutService"/> on Windows: the installed layouts with their maps (ticket 010), rebuilt when the list
+/// changes, the layout the user types in and switching it (ticket 013): that of the thread with the keyboard focus in the
+/// foreground (ADR-0031), a classic console's host thread included (ticket 073). Its layout changes are reported by the
+/// keyboard source made with it (<see cref="WindowsKeyboardSource(IDiagnosticsSink, WindowsLayoutService)"/>), among the
+/// keys, and raised through <see cref="Changed"/> (ticket 073).
 /// </summary>
-public sealed unsafe class WindowsLayoutService : ILayoutService
+public sealed class WindowsLayoutService : ILayoutService, IDisposable
 {
+    /// <summary>How often the layout list is read, and the maps a pending dead key left empty are built again (ticket 073).</summary>
+    internal static readonly TimeSpan RefreshInterval = TimeSpan.FromMilliseconds(250);
+
     /// <summary>How often a switch is checked for confirmation: the switched thread usually follows within 1–3 ms.</summary>
     private static readonly TimeSpan _confirmationPoll = TimeSpan.FromMilliseconds(1);
 
-    private readonly IReadOnlyDictionary<ushort, string> _variantKlids;
-    private readonly FrozenDictionary<Hkl, LayoutId> _idsByHkl;
-    private readonly FrozenDictionary<LayoutId, Hkl> _hklsById;
+    private readonly LayoutChangeTracker _tracker = new(TimeProvider.System);
+    private readonly ConcurrentQueue<LayoutChanged> _changes = new();
+    private readonly Lock _refreshing = new();
+    private readonly Timer _refresh;
 
-    /// <summary>Builds the maps of the layouts installed now.</summary>
+    private Snapshot _snapshot;
+    private LayoutWatch? _watch;
+    private int _raising;
+    private int _disposed;
+
+    /// <summary>Builds the maps of the layouts installed now, and from now on reads the list every 250 ms.</summary>
     public WindowsLayoutService()
     {
-        IReadOnlyList<Hkl> handles = Hkl.Installed();
-
-        // Read always: Current names a variant installed later by the same rule (ARCHITECTURE §5.2).
-        _variantKlids = KeyboardLayoutRegistry.VariantKlids();
-        LayoutInfo[] layouts =
-        [
-            .. handles.Select(hkl => new LayoutInfo(
-                IdOf(hkl),
-                LanguageTags.PackLanguageOf(hkl.LanguageId),
-                LayoutMapBuilder.Build(new ToUnicodeExTranslator(hkl)) ?? new LayoutMap([]))),
-        ];
-        Installed = Array.AsReadOnly(layouts);
-        _idsByHkl = handles.Zip(layouts, (hkl, layout) => KeyValuePair.Create(hkl, layout.Id)).ToFrozenDictionary();
-        _hklsById = handles.Zip(layouts, (hkl, layout) => KeyValuePair.Create(layout.Id, hkl)).ToFrozenDictionary();
+        _snapshot = Snapshot.Build(Hkl.Installed(), previous: null);
+        _refresh = new Timer(_ => Refresh(), state: null, RefreshInterval, RefreshInterval);
     }
+
+    /// <summary>
+    /// The layout list changed and <see cref="Installed"/> was replaced, or a map that a pending dead key had left empty
+    /// was built (ticket 073). Raised on a thread-pool thread; a handler's exception is dropped.
+    /// </summary>
+    public event EventHandler? InstalledChanged;
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Raised on a thread-pool thread, one change at a time in the order the keyboard source reported them; a handler's
+    /// exception is dropped. Nothing is raised until a keyboard source is made with this service.
+    /// </remarks>
+    public event EventHandler<LayoutChanged>? Changed;
 
     /// <summary>
     /// Whether "Let me use a different input method for each app window" is on (<c>SPI_GETTHREADLOCALINPUTSETTINGS</c>);
@@ -52,22 +65,23 @@ public sealed unsafe class WindowsLayoutService : ILayoutService
 
     /// <inheritdoc/>
     /// <remarks>
-    /// One entry per installed HKL, in the order Windows lists them. A layout in which a dead key was pending while
-    /// its map was built gets an empty map, so the engine stays silent for it (decision of 2026-11-29, ticket 010).
+    /// One entry per installed HKL, in the order Windows lists them. A layout in which a dead key was pending while its
+    /// map was built gets an empty map, so the engine stays silent for it (decision of 2026-11-29, ticket 010), until a
+    /// later read finds no dead key pending there (ticket 073). Replaced when the list changes: Windows tells no other
+    /// process, so the list is read every 250 ms (<see cref="InstalledChanged"/>).
     /// </remarks>
-    public IReadOnlyList<LayoutInfo> Installed { get; }
+    public IReadOnlyList<LayoutInfo> Installed => Volatile.Read(ref _snapshot).Installed;
 
     /// <inheritdoc/>
     /// <remarks>
     /// The layout of the thread with the keyboard focus in the foreground (ADR-0031): the thread of the focus window of
     /// the foreground window's thread, which may be another thread of the same process (Notepad's text control on Windows
-    /// 11 is one), or the foreground window's thread when no window has the focus. It is the id of its
+    /// 11 is one), or the foreground window's thread when no window has the focus; in a classic console window the
+    /// console host's thread (ticket 073). It is the id of its
     /// <see cref="Installed"/> entry, or for a layout installed since, the id the same rule gives it (ARCHITECTURE §5.2);
     /// the default value without a foreground window.
     /// </remarks>
-    public LayoutId Current => LayoutOf(FocusTarget().Thread) is not Hkl hkl ? default
-        : _idsByHkl.TryGetValue(hkl, out LayoutId id) ? id
-        : IdOf(hkl);
+    public LayoutId Current => FocusInput.Read().Layout is Hkl hkl ? IdOf(hkl) : default;
 
     /// <inheritdoc/>
     /// <remarks>
@@ -76,9 +90,11 @@ public sealed unsafe class WindowsLayoutService : ILayoutService
     /// the user's own switch, or to the foreground window when no window has the focus (ADR-0031); the window accepts it
     /// by passing it to <c>DefWindowProc</c>. It then polls the layout of that window's thread about every millisecond
     /// until it is <paramref name="target"/> or the timeout ends; the switch is confirmed at once if the layout is active
-    /// already. It returns <see langword="false"/> for a layout that is not installed, without a foreground window, for a
-    /// window that refuses the request, does not read its messages or runs at a higher integrity level (UIPI drops the
-    /// request), and when the timeout ends. Measured in a test window: confirmed after 1–3 ms.
+    /// already. In a classic console window it polls the console host's thread (ticket 073). It returns
+    /// <see langword="false"/> for a layout that is not installed, without a foreground window, for a window that refuses
+    /// the request, does not read its messages or runs at a higher integrity level (UIPI drops the request), and when the
+    /// timeout ends. Measured in a test window: confirmed after 1–3 ms. The change it brings is reported as not
+    /// user-initiated, also when it comes after the timeout, within a second.
     /// </para>
     /// <para>
     /// "Let me use a different input method for each app window" (<see cref="InputMethodPerAppWindow"/>), measured on
@@ -93,71 +109,146 @@ public sealed unsafe class WindowsLayoutService : ILayoutService
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(confirmTimeout, TimeSpan.Zero);
         long start = Stopwatch.GetTimestamp();
-        return _hklsById.TryGetValue(target, out Hkl hkl)
+        return Volatile.Read(ref _snapshot).HklsById.TryGetValue(target, out Hkl hkl)
             ? Task.Run(() => SwitchTo(hkl, start, confirmTimeout))
             : Task.FromResult(false);
     }
 
-    /// <inheritdoc/>
-    /// <exception cref="NotSupportedException">Always: ticket 073 implements it.</exception>
-    public event EventHandler<LayoutChanged>? Changed
+    /// <summary>Stops reading the layout list.</summary>
+    public void Dispose()
     {
-        add => throw new NotSupportedException("Layout change notifications arrive with ticket 073.");
-        remove => throw new NotSupportedException("Layout change notifications arrive with ticket 073.");
+        if (Interlocked.Exchange(ref _disposed, 1) == 0)
+        {
+            _refresh.Dispose();
+        }
     }
 
     /// <summary>
-    /// The window with the keyboard focus in the foreground and its thread, whose layout the user types in (ADR-0031):
-    /// the focus window of the foreground window's thread, which may belong to another thread sharing its input, or the
-    /// foreground window and its thread when no window has the focus; (0, 0) without a foreground window.
+    /// The watch a keyboard source reads the layout changes with, on its hook thread; one at a time, until it is detached.
     /// </summary>
-    private static (nint Window, uint Thread) FocusTarget()
+    /// <exception cref="InvalidOperationException">Another keyboard source watches this service.</exception>
+    internal LayoutWatch Watch()
     {
-        nint foreground = NativeMethods.GetForegroundWindow();
-        uint foregroundThread = foreground == 0 ? 0 : NativeMethods.GetWindowThreadProcessId(foreground, 0);
-        if (foregroundThread == 0)
+        var watch = new LayoutWatch(this);
+        return Interlocked.CompareExchange(ref _watch, watch, null) is null
+            ? watch
+            : throw new InvalidOperationException("Another keyboard source reports this layout service's changes already.");
+    }
+
+    /// <summary>
+    /// Reads the layout list and builds what changed: the maps of new layouts, and those a pending dead key left empty
+    /// (ticket 073). Raises <see cref="InstalledChanged"/> when <see cref="Installed"/> was replaced.
+    /// </summary>
+    internal void Refresh()
+    {
+        if (!_refreshing.TryEnter())
         {
-            return (0, 0);
+            return;
         }
 
-        var input = new NativeMethods.GuiThreadInfo { Size = (uint)sizeof(NativeMethods.GuiThreadInfo) };
-        uint focusThread = NativeMethods.GetGUIThreadInfo(foregroundThread, &input) && input.Focus != 0
-            ? NativeMethods.GetWindowThreadProcessId(input.Focus, 0)
-            : 0;
-        return focusThread != 0 ? (input.Focus, focusThread) : (foreground, foregroundThread);
+        try
+        {
+            Snapshot current = _snapshot;
+            IReadOnlyList<Hkl> handles = Hkl.Installed();
+            if (handles.SequenceEqual(current.Handles) && current.Pending.Count == 0)
+            {
+                return;
+            }
+
+            Snapshot next = Snapshot.Build(handles, current);
+            if (next.Handles.SequenceEqual(current.Handles) && next.Pending.SetEquals(current.Pending))
+            {
+                // A dead key is still pending where it was.
+                return;
+            }
+
+            Volatile.Write(ref _snapshot, next);
+            Raise(InstalledChanged);
+        }
+        catch (Exception)
+        {
+            // Never throws on the timer's thread (ADR-0016): the list is read again at the next tick.
+        }
+        finally
+        {
+            _refreshing.Exit();
+        }
     }
 
-    /// <summary>The active layout of a thread; <see langword="null"/> for no thread.</summary>
-    private static Hkl? LayoutOf(uint thread)
+    /// <summary>The id of a layout (ARCHITECTURE §5.2): that of its <see cref="Installed"/> entry, else the same rule's.</summary>
+    internal LayoutId IdOf(Hkl hkl)
     {
-        // Thread 0 would be the calling thread.
-        nint hkl = thread == 0 ? 0 : NativeMethods.GetKeyboardLayout(thread);
-        return hkl == 0 ? null : Hkl.FromHandle(hkl);
+        Snapshot snapshot = Volatile.Read(ref _snapshot);
+        return snapshot.IdsByHkl.TryGetValue(hkl, out LayoutId id) ? id : snapshot.IdOf(hkl);
     }
 
-    /// <summary>Asks the window with the focus to switch and polls its thread for the confirmation, on a thread-pool thread.</summary>
-    private static bool SwitchTo(Hkl target, long start, TimeSpan confirmTimeout)
+    /// <summary>Raises <see cref="Changed"/> for a change the watch reported, after those before it, off the hook thread.</summary>
+    private void Publish(LayoutChanged change)
+    {
+        _changes.Enqueue(change);
+        if (Interlocked.Exchange(ref _raising, 1) == 0)
+        {
+            _ = ThreadPool.UnsafeQueueUserWorkItem(static service => service.RaiseChanges(), this, preferLocal: false);
+        }
+    }
+
+    private void RaiseChanges()
+    {
+        do
+        {
+            while (_changes.TryDequeue(out LayoutChanged? change))
+            {
+                try
+                {
+                    Changed?.Invoke(this, change);
+                }
+                catch (Exception)
+                {
+                    // A handler's fault must not stop the changes after it (ADR-0016).
+                }
+            }
+
+            Volatile.Write(ref _raising, 0);
+        }
+        while (!_changes.IsEmpty && Interlocked.Exchange(ref _raising, 1) == 0);
+    }
+
+    private void Raise(EventHandler? handler)
     {
         try
         {
-            (nint window, uint thread) = FocusTarget();
-            if (window == 0)
+            handler?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception)
+        {
+            // A handler's fault must not stop the refresh (ADR-0016).
+        }
+    }
+
+    /// <summary>Asks the window with the focus to switch and polls its thread for the confirmation, on a thread-pool thread.</summary>
+    private bool SwitchTo(Hkl target, long start, TimeSpan confirmTimeout)
+    {
+        try
+        {
+            FocusInput focus = FocusInput.Read();
+            if (focus.Window == 0)
             {
                 return false;
             }
 
-            if (LayoutOf(thread) == target)
+            if (focus.Layout == target)
             {
                 return true;
             }
 
-            if (!NativeMethods.PostMessage(window, NativeMethods.InputLanguageChangeRequestMessage, 0, target.Handle))
+            _tracker.ExpectOwnSwitch(target);
+            if (!NativeMethods.PostMessage(focus.Window, NativeMethods.InputLanguageChangeRequestMessage, 0, target.Handle))
             {
                 return false;
             }
 
             using var poll = new HighResolutionTimer();
-            while (LayoutOf(thread) != target)
+            while (focus.Layout != target)
             {
                 TimeSpan left = confirmTimeout - Stopwatch.GetElapsedTime(start);
                 if (left <= TimeSpan.Zero)
@@ -177,6 +268,107 @@ public sealed unsafe class WindowsLayoutService : ILayoutService
         }
     }
 
-    /// <summary>The id of a layout (ARCHITECTURE §5.2).</summary>
-    private LayoutId IdOf(Hkl hkl) => KeyboardLayoutIds.LayoutIdOf(hkl, KeyboardLayoutIds.KlidOf(hkl, _variantKlids));
+    /// <summary>
+    /// What a keyboard source reads the layout changes with (ticket 073): on its hook thread, at each physical key-down and
+    /// at each tick, the layout of the input with the keyboard focus, told apart by the service's tracker.
+    /// </summary>
+    internal sealed class LayoutWatch(WindowsLayoutService service) : ILayoutWatch
+    {
+        /// <inheritdoc/>
+        /// <remarks>About a microsecond (measured: p50 1.1 µs, ticket 073); in a console a few more.</remarks>
+        public LayoutChanged? Check()
+        {
+            FocusInput focus = FocusInput.Read();
+            Hkl? layout = focus.Layout;
+            LayoutChangeKind kind = service._tracker.Observe(focus.Thread, layout);
+            if (kind == LayoutChangeKind.None || layout is not Hkl hkl)
+            {
+                return null;
+            }
+
+            var change = new LayoutChanged(service.IdOf(hkl), kind == LayoutChangeKind.UserInitiated);
+            service.Publish(change);
+            return change;
+        }
+
+        /// <summary>The keyboard source no longer reads with it: another may watch the service.</summary>
+        internal void Detach() => _ = Interlocked.CompareExchange(ref service._watch, null, this);
+    }
+
+    /// <summary>The installed layouts with the maps of each, and what the service looks them up by; immutable.</summary>
+    private sealed class Snapshot
+    {
+        private readonly IReadOnlyDictionary<ushort, string> _variantKlids;
+
+        private Snapshot(
+            Hkl[] handles,
+            IReadOnlyList<LayoutInfo> installed,
+            HashSet<Hkl> pending,
+            IReadOnlyDictionary<ushort, string> variantKlids)
+        {
+            Handles = handles;
+            Installed = installed;
+            Pending = pending;
+            _variantKlids = variantKlids;
+            IdsByHkl = handles.Zip(installed, (hkl, layout) => KeyValuePair.Create(hkl, layout.Id)).ToFrozenDictionary();
+            HklsById = handles.Zip(installed, (hkl, layout) => KeyValuePair.Create(layout.Id, hkl)).ToFrozenDictionary();
+        }
+
+        internal Hkl[] Handles { get; }
+
+        internal IReadOnlyList<LayoutInfo> Installed { get; }
+
+        /// <summary>The layouts whose maps are empty because a dead key was pending while they were built.</summary>
+        internal HashSet<Hkl> Pending { get; }
+
+        internal FrozenDictionary<Hkl, LayoutId> IdsByHkl { get; }
+
+        internal FrozenDictionary<LayoutId, Hkl> HklsById { get; }
+
+        /// <summary>
+        /// The snapshot of the layouts installed now: the maps of <paramref name="previous"/> are kept, those of new
+        /// layouts and those a pending dead key left empty are built.
+        /// </summary>
+        internal static Snapshot Build(IReadOnlyList<Hkl> handles, Snapshot? previous)
+        {
+            // Read always: Current names a variant installed later by the same rule (ARCHITECTURE §5.2).
+            IReadOnlyDictionary<ushort, string> variantKlids = previous is not null && handles.All(previous.IdsByHkl.ContainsKey)
+                ? previous._variantKlids
+                : KeyboardLayoutRegistry.VariantKlids();
+            HashSet<Hkl> pending = [];
+            var installed = new LayoutInfo[handles.Count];
+            for (int i = 0; i < handles.Count; i++)
+            {
+                Hkl hkl = handles[i];
+                if (previous?.Kept(hkl) is LayoutInfo kept)
+                {
+                    installed[i] = kept;
+                    continue;
+                }
+
+                LayoutMap? map = LayoutMapBuilder.Build(new ToUnicodeExTranslator(hkl));
+                if (map is null)
+                {
+                    _ = pending.Add(hkl);
+                }
+
+                installed[i] = new LayoutInfo(
+                    KeyboardLayoutIds.LayoutIdOf(hkl, KeyboardLayoutIds.KlidOf(hkl, variantKlids)),
+                    LanguageTags.PackLanguageOf(hkl.LanguageId),
+                    map ?? new LayoutMap([]));
+            }
+
+            return new Snapshot([.. handles], Array.AsReadOnly(installed), pending, variantKlids);
+        }
+
+        /// <summary>The id of a layout that is not installed, by the rule of ARCHITECTURE §5.2.</summary>
+        internal LayoutId IdOf(Hkl hkl) => KeyboardLayoutIds.LayoutIdOf(hkl, KeyboardLayoutIds.KlidOf(hkl, _variantKlids));
+
+        /// <summary>The entry of a layout whose map was built, to be kept; <see langword="null"/> otherwise.</summary>
+        private LayoutInfo? Kept(Hkl hkl)
+        {
+            int index = Array.IndexOf(Handles, hkl);
+            return index >= 0 && !Pending.Contains(hkl) ? Installed[index] : null;
+        }
+    }
 }

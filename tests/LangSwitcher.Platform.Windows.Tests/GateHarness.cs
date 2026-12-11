@@ -20,6 +20,9 @@ internal readonly record struct HookKey(uint VirtualKey, uint ScanCode, bool Ext
     internal static readonly HookKey LeftShift = new(0xA0, 0x2A);
     internal static readonly HookKey RightShift = new(0xA1, 0x36, Extended: true); // flagged extended, as Windows reports it
     internal static readonly HookKey LeftCtrl = new(0xA2, 0x1D);
+    internal static readonly HookKey LeftAlt = new(0xA4, 0x38);
+    internal static readonly HookKey LeftWin = new(0x5B, 0x5B, Extended: true);
+    internal static readonly HookKey Grave = new(0xC0, 0x29); // ` on US, ё on Russian
     internal static readonly HookKey RightAlt = new(0xA5, 0x38, Extended: true);
     internal static readonly HookKey AltGrLeftCtrl = new(0xA2, 0x21D); // the Left Ctrl Windows sends with AltGr
     internal static readonly HookKey CapsLock = new(0x14, 0x3A);
@@ -149,6 +152,24 @@ internal sealed class FakeCorrectionSender : ICorrectionSender
     }
 }
 
+/// <summary>Stands in for the layout watch (ticket 073): reports the change the test sets at the next check.</summary>
+internal sealed class FakeLayoutWatch : ILayoutWatch
+{
+    /// <summary>What the next check reports; reported once.</summary>
+    internal LayoutChanged? Next { get; set; }
+
+    /// <summary>How often the gate checked.</summary>
+    internal int Checks { get; private set; }
+
+    public LayoutChanged? Check()
+    {
+        Checks++;
+        LayoutChanged? next = Next;
+        Next = null;
+        return next;
+    }
+}
+
 /// <summary>Records the events the gate reports to the engine.</summary>
 internal sealed class RecordingEventWriter : IInputEventWriter
 {
@@ -187,9 +208,18 @@ internal sealed class GateHarness
 {
     private uint _time;
 
-    internal GateHarness(IKeyEventClassifier? classifier = null) =>
+    internal GateHarness(IKeyEventClassifier? classifier = null, bool graveKeySwitchesLayouts = false) =>
         Gate = new InputGate(
-            classifier ?? new KeyEventClassifier(acceptsTestInput: false), ReadKeyStates, Events, Replayer, Corrections, Timer, Time, Diagnostics);
+            classifier ?? new KeyEventClassifier(acceptsTestInput: false),
+            ReadKeyStates,
+            Events,
+            Replayer,
+            Corrections,
+            Timer,
+            Time,
+            Diagnostics,
+            Layouts,
+            graveKeySwitchesLayouts);
 
     internal InputGate Gate { get; }
 
@@ -204,6 +234,9 @@ internal sealed class GateHarness
     internal ManualTimeProvider Time { get; } = new();
 
     internal RecordingDiagnosticsSink Diagnostics { get; } = new();
+
+    /// <summary>The layout of the input with the keyboard focus, as the gate reads it (ticket 073).</summary>
+    internal FakeLayoutWatch Layouts { get; } = new();
 
     /// <summary>What Windows' key state says; the gate reads it only while it holds nothing.</summary>
     internal KeyStates WindowsState { get; set; }

@@ -11,8 +11,20 @@ namespace LangSwitcher.Tests.Shared;
 /// </summary>
 internal static unsafe partial class TestInterop
 {
+    /// <summary><c>INPUT_MOUSE</c>.</summary>
+    internal const uint InputMouse = 0;
+
     /// <summary><c>INPUT_KEYBOARD</c>.</summary>
     internal const uint InputKeyboard = 1;
+
+    /// <summary><c>MOUSEEVENTF_MOVE</c>: a relative move.</summary>
+    internal const uint MouseEventMove = 0x0001;
+
+    /// <summary><c>MOUSEEVENTF_LEFTDOWN</c>.</summary>
+    internal const uint MouseEventLeftDown = 0x0002;
+
+    /// <summary><c>MOUSEEVENTF_LEFTUP</c>.</summary>
+    internal const uint MouseEventLeftUp = 0x0004;
 
     /// <summary><c>KEYEVENTF_EXTENDEDKEY</c>: the scan code has the E0 prefix.</summary>
     internal const uint KeyEventExtendedKey = 0x0001;
@@ -72,7 +84,29 @@ internal static unsafe partial class TestInterop
         internal nuint ExtraInfo;
     }
 
-    /// <summary><c>INPUT</c> for a keyboard event: 40 bytes on 64-bit Windows, sized by its largest member, <c>MOUSEINPUT</c>.</summary>
+    /// <summary><c>MOUSEINPUT</c> (ticket 073).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct MouseInput
+    {
+        internal int X;
+        internal int Y;
+        internal uint Data;
+        internal uint Flags;
+        internal uint Time;
+        internal nuint ExtraInfo;
+    }
+
+    /// <summary><c>RECT</c>.</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct Rectangle
+    {
+        internal int Left;
+        internal int Top;
+        internal int Right;
+        internal int Bottom;
+    }
+
+    /// <summary><c>INPUT</c> for a keyboard or a mouse event: 40 bytes on 64-bit Windows, sized by its largest member, <c>MOUSEINPUT</c>.</summary>
     [StructLayout(LayoutKind.Explicit, Size = 40)]
     internal struct Input
     {
@@ -81,6 +115,9 @@ internal static unsafe partial class TestInterop
 
         [FieldOffset(8)]
         internal KeyboardInput Keyboard;
+
+        [FieldOffset(8)]
+        internal MouseInput Mouse;
     }
 
     /// <summary><c>WNDCLASSEXW</c>.</summary>
@@ -162,6 +199,14 @@ internal static unsafe partial class TestInterop
 
     [LibraryImport("user32.dll")]
     internal static partial nint ActivateKeyboardLayout(nint hkl, uint flags);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetWindowRect(nint window, Rectangle* rectangle);
+
+    [LibraryImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetCursorPos(int x, int y);
 
     [LibraryImport("user32.dll")]
     internal static partial short GetKeyState(int virtualKey);

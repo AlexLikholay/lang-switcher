@@ -40,14 +40,15 @@ internal sealed class TracerSession : IAsyncDisposable
         try
         {
             _previousLayout = Window.ActivateLayout(us.Hkl.Handle);
-            Keyboard = new WindowsKeyboardSource(Log, new KeyEventClassifier(acceptsTestInput: true));
+            Keyboard = new WindowsKeyboardSource(Log, new KeyEventClassifier(acceptsTestInput: true), time: null, Layouts);
 
             // The host owns the keyboard source from here on, and disposes it if it cannot start.
-            Host = TracerHost.Start(Keyboard, lexicons, allowlist ?? TestProcess, Log);
+            Host = TracerHost.Start(Keyboard, Layouts, lexicons, allowlist ?? TestProcess, Log);
         }
         catch
         {
             Window.Dispose();
+            Layouts.Dispose();
             throw;
         }
     }
@@ -88,7 +89,8 @@ internal sealed class TracerSession : IAsyncDisposable
         try
         {
             // A second Russian layout would be a second candidate: load one only where none is installed (the CI runner).
-            russian = new WindowsLayoutService().Installed.Any(layout => layout.Language == "ru") ? null : TemporaryKeyboardLayout.Load("00000419");
+            using var layouts = new WindowsLayoutService();
+            russian = layouts.Installed.Any(layout => layout.Language == "ru") ? null : TemporaryKeyboardLayout.Load("00000419");
         }
         catch
         {
@@ -201,6 +203,7 @@ internal sealed class TracerSession : IAsyncDisposable
         }
         finally
         {
+            Layouts.Dispose();
             _russianLoaded?.Dispose();
             _us.Dispose();
         }

@@ -7,7 +7,8 @@ namespace LangSwitcher.Core;
 /// token being typed, and the previous token, the one the last word boundary ended, with that boundary's kind. Printable
 /// keys append, Backspace takes the last key back, a word boundary ends the token; every buffer reset trigger empties
 /// both, while modifier-only presses and key-ups change nothing (ADR-0021). It buffers only for a classified focus that
-/// is no password field (ADR-0010), and marks a token it did not see whole incomplete. It gives the count of the hook's
+/// is no password field (ADR-0010), and marks a token it did not see whole incomplete, or one in which the user switched
+/// the layout (ticket 073). It gives the count of the hook's
 /// spec table (tests/Shared/PrintableKeyCountSpec.cs, ticket 012).
 /// </summary>
 /// <remarks>It starts with no focus classified: nothing is buffered until a focus snapshot classifies one.</remarks>
@@ -65,8 +66,14 @@ internal sealed class TokenBuffer
                 return false;
 
             // Buffer reset triggers (CONTEXT).
-            case MouseDown or ForeignInput or LayoutChanged { IsUserInitiated: true }:
+            case MouseDown or ForeignInput:
                 Reset(incomplete: false);
+                return false;
+
+            // The platform sees the user's switch only once Windows has made it, which may be after keys typed after the
+            // hotkey: the rest of a token being typed is incomplete, as after a focus change (decision of 2026-12-11).
+            case LayoutChanged { IsUserInitiated: true }:
+                Reset(incomplete: _count > 0 || _incomplete);
                 return false;
 
             // The engine's own layout switch and a forced gate opening (which replays what the engine saw) change nothing.

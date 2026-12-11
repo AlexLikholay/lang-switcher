@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using LangSwitcher.Platform.Abstractions;
 
@@ -5,7 +6,8 @@ namespace LangSwitcher.Platform.Windows.Tests;
 
 /// <summary>
 /// <see cref="ILayoutService"/> on Windows: the installed layouts (ticket 010), the current layout and switching (ticket
-/// 013). The switching tests post requests to a test window in the foreground: they need an unlocked session (ADR-0020).
+/// 013), list changes, the changes of the current layout and console windows (ticket 073). The switching tests post
+/// requests to a test window in the foreground: they need an unlocked session (ADR-0020).
 /// </summary>
 [Collection(KeyboardLayoutCollection.Name)]
 public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
@@ -16,6 +18,24 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     /// <summary>How soon after its timeout a switch that is not confirmed returns: the last poll and the thread's wake-up.</summary>
     private static readonly TimeSpan _lateAfterTheTimeout = TimeSpan.FromMilliseconds(25);
 
+    /// <summary>How long a list change may take to be seen: the list is read every 250 ms.</summary>
+    private static readonly TimeSpan _listTimeout = TimeSpan.FromSeconds(5);
+
+    /// <summary>How long a change of the current layout may take to be reported: at the next key-down or tick (250 ms).</summary>
+    private static readonly TimeSpan _changeTimeout = TimeSpan.FromSeconds(5);
+
+    private static readonly ScanCode _leftAlt = new(0x38, IsExtended: false);
+    private static readonly ScanCode _leftShift = new(0x2A, IsExtended: false);
+
+    /// <summary>The languages of the keyboards a test loads when they are not installed.</summary>
+    private static readonly Dictionary<string, string> _languages = new()
+    {
+        ["00000415"] = "pl",
+        ["0000040C"] = "fr",
+        ["00000407"] = "de",
+        ["00000410"] = "it",
+    };
+
     /// <summary>US and Russian, each under its own language.</summary>
     private static readonly LayoutId _us = new("00000409");
     private static readonly LayoutId _russian = new("00000419");
@@ -23,7 +43,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     [Fact]
     public void Installed_HasOneEntryPerInstalledLayout()
     {
-        IReadOnlyList<LayoutInfo> installed = new WindowsLayoutService().Installed;
+        IReadOnlyList<LayoutInfo> installed = InstalledNow();
 
         Assert.Equal(Hkl.Installed().Count, installed.Count);
         Assert.Equal(installed.Count, installed.Select(layout => layout.Id).Distinct().Count());
@@ -37,7 +57,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         using TemporaryKeyboardLayout russian = TemporaryKeyboardLayout.Load("00000419");
         using TemporaryKeyboardLayout ukrainian = TemporaryKeyboardLayout.Load("00000422");
 
-        IReadOnlyList<LayoutInfo> installed = new WindowsLayoutService().Installed;
+        IReadOnlyList<LayoutInfo> installed = InstalledNow();
 
         Assert.Equal(installed.Count, installed.Select(layout => layout.Id).Distinct().Count());
         Assert.Equal(("en", "q"), LanguageAndQ(installed, "00000409"));
@@ -48,7 +68,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     [Fact]
     public void Installed_CannotBeChanged()
     {
-        var installed = (IList<LayoutInfo>)new WindowsLayoutService().Installed;
+        var installed = (IList<LayoutInfo>)InstalledNow();
 
         Assert.Throws<NotSupportedException>(() => installed[0] = installed[0]);
     }
@@ -56,7 +76,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     [Fact]
     public async Task SwitchToAsync_ToALayoutThatIsNotInstalled_ReturnsFalseAtOnce()
     {
-        var service = new WindowsLayoutService();
+        using var service = new WindowsLayoutService();
 
         long start = Stopwatch.GetTimestamp();
         bool unknown = await service.SwitchToAsync(new LayoutId("hkl:0000FFFF"), _budget);
@@ -70,7 +90,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     [Fact]
     public void SwitchToAsync_WithANegativeTimeout_Throws()
     {
-        var service = new WindowsLayoutService();
+        using var service = new WindowsLayoutService();
 
         // Thrown by the call itself, not by the task it would return.
         Assert.Throws<ArgumentOutOfRangeException>(() => { _ = service.SwitchToAsync(service.Installed[0].Id, TimeSpan.FromMilliseconds(-1)); });
@@ -193,7 +213,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     {
         IReadOnlyList<Hkl> before = Hkl.Installed();
         string klid = InstalledLayouts.FirstBaseKeyboardNotInstalled("00000415", "0000040C", "00000407", "00000410");
-        var service = new WindowsLayoutService();
+        using var service = new WindowsLayoutService();
         LayoutId current;
         using (TestWindow window = TestWindow.Open())
         {
@@ -206,6 +226,95 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         Assert.DoesNotContain(service.Installed, installed => installed.Id == new LayoutId(klid));
         Assert.Equal(new LayoutId(klid), current);
         Assert.Equal(before, Hkl.Installed());
+    }
+
+    [Fact]
+    public async Task ALayoutLoadedAndThenUnloaded_ReplacesInstalledEachTime_WithItsMap()
+    {
+        // Ticket 073: Windows tells no other process, so the service reads the list every 250 ms.
+        string klid = InstalledLayouts.FirstBaseKeyboardNotInstalled("00000415", "0000040C", "00000407", "00000410");
+        using var service = new WindowsLayoutService();
+        using var changed = new SemaphoreSlim(0);
+        service.InstalledChanged += (_, _) => changed.Release();
+        LayoutInfo? loaded;
+        bool changedOnLoad;
+        using (TemporaryKeyboardLayout.Load(klid))
+        {
+            changedOnLoad = await changed.WaitAsync(_listTimeout, TestContext.Current.CancellationToken);
+            loaded = service.Installed.SingleOrDefault(layout => layout.Id == new LayoutId(klid));
+        }
+
+        bool changedOnUnload = await changed.WaitAsync(_listTimeout, TestContext.Current.CancellationToken);
+
+        Assert.True(changedOnLoad, "No change when the layout was loaded.");
+        Assert.NotNull(loaded);
+        Assert.Equal(_languages[klid], loaded.Language);
+        Assert.NotEmpty(loaded.Map.Entries);
+        Assert.True(changedOnUnload, "No change when the layout was unloaded.");
+        Assert.DoesNotContain(service.Installed, layout => layout.Id == new LayoutId(klid));
+        Assert.Equal(Hkl.Installed().Count, service.Installed.Count);
+    }
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task TheUsersSwitchHotkey_IsReportedAsTheUsers_AndTheServicesOwnSwitchIsNot() => WithUsAndRussianAsync(async test =>
+    {
+        // Ticket 073: Alt+Shift as test input, which the source made for tests takes for the user's keys; Windows switches
+        // the window's thread, which has the keyboard focus, to the next layout in its list.
+        var raised = new ConcurrentQueue<LayoutChanged>();
+        test.Service.Changed += (_, change) => raised.Enqueue(change);
+        using var source = new WindowsKeyboardSource(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), time: null, test.Service);
+        await using var reader = new InputEventReader(source);
+
+        TestInput.Send(test.Window, TestKey.Down(_leftAlt), TestKey.Down(_leftShift), TestKey.Up(_leftShift), TestKey.Up(_leftAlt));
+        List<InputEvent> afterHotkey = await reader.ReadUntilAsync(e => e is LayoutChanged, _changeTimeout);
+        LayoutId switchedTo = test.Service.Current;
+        bool confirmed = await test.Service.SwitchToAsync(_us, _budget);
+        List<InputEvent> afterSwitch = await reader.ReadUntilAsync(e => e is LayoutChanged, _changeTimeout);
+        bool bothRaised = SpinWait.SpinUntil(() => raised.Count >= 2, _changeTimeout);
+        output.WriteLine($"Alt+Shift switched US to {switchedTo.Value}; a different input method for each app window: {WindowsLayoutService.InputMethodPerAppWindow}.");
+
+        Assert.NotEqual(_us, switchedTo);
+        Assert.Equal(new LayoutChanged(switchedTo, IsUserInitiated: true), afterHotkey[^1]);
+        Assert.True(confirmed);
+        Assert.Equal(new LayoutChanged(_us, IsUserInitiated: false), afterSwitch[^1]);
+        Assert.True(bothRaised, $"Raised: {raised.Count}.");
+        Assert.Equal([afterHotkey[^1], afterSwitch[^1]], raised);
+    });
+
+    [Fact]
+    [Trait("Category", TestCategory.RequiresDesktop)]
+    public Task InAClassicConsoleWindow_CurrentIsTheConsolesLayout_AndASwitchIsConfirmed() => WithUsAndRussianAsync(async test =>
+    {
+        // From 017: Windows names a thread of cmd.exe as the console window's, which has no layout; the service reads
+        // and confirms on conhost's thread.
+        LayoutId onUs;
+        LayoutId onRussian;
+        bool toUs;
+        bool toRussian;
+        using (TestConsole console = TestConsole.Open(test.Window))
+        {
+            toUs = await test.Service.SwitchToAsync(_us, _budget);
+            onUs = test.Service.Current;
+            long start = Stopwatch.GetTimestamp();
+            toRussian = await test.Service.SwitchToAsync(_russian, _budget);
+            TimeSpan took = Stopwatch.GetElapsedTime(start);
+            onRussian = test.Service.Current;
+            output.WriteLine($"Switched the console to Russian: {toRussian}, after {took.TotalMilliseconds:F2} ms.");
+            _ = await test.Service.SwitchToAsync(_us, _budget);
+        }
+
+        Assert.True(toUs);
+        Assert.Equal(_us, onUs);
+        Assert.True(toRussian);
+        Assert.Equal(_russian, onRussian);
+    });
+
+    /// <summary>The layouts a service lists right after it was built.</summary>
+    private static IReadOnlyList<LayoutInfo> InstalledNow()
+    {
+        using var service = new WindowsLayoutService();
+        return service.Installed;
     }
 
     /// <summary>Whether the tests run on the CI runner of <c>ci.yml</c>: GitHub Actions sets <c>GITHUB_ACTIONS</c> there.</summary>
@@ -234,7 +343,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         using (TestWindow window = TestWindow.Open(edit))
         {
             nint previous = window.ActivateLayout(us.Hkl.Handle);
-            var service = new WindowsLayoutService();
+            using var service = new WindowsLayoutService();
             try
             {
                 await test(new SwitchTest(service, window, us.Hkl, russian.Hkl));

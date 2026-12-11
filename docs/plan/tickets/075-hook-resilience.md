@@ -26,6 +26,11 @@ The hook survives everything Windows and the .NET runtime can do to it: silent r
 - **From 015:** `CallbackTimingHistogram` and `WindowsKeyboardSource.CallbackTimings` are public (read side only; the tracer host logs them). In a fresh process the first callbacks of each path pay the JIT: the tracer's manual run in Notepad measured p99 0.74 ms over 407 callbacks (max 3.3 ms), the E2E latency test p99 0.17–0.24 ms over 825 (max 3.6–4.9 ms); a warm-up or the publish mode (100) removes it.
 
 - **From 006:** the first decision of a process is far slower than 015 measured (5.8–8.7 ms on the dev machine): on `windows-latest` (4 vCPUs) the E2E session's first decision took 45–105 ms over 100 runs, 47–58 ms with no other test process beside it, and every later one 0.2–0.4 ms (flake-rate run 48336655943). The gate's watchdog opens a held boundary after 150 ms, so after a start under load the first word can be let through as typed (fail-open), and even unloaded its boundary is held about 50 ms. A warm-up of the decision path before the gate is armed, or the publish mode (ReadyToRun, Native AOT), removes it; measure the first decision too.
+- **From 073:** the hook thread installs `WH_MOUSE_LL` too (a button down only reaches the gate) and runs a 250 ms USER
+  timer, its tick, which reads the layout of the input with the keyboard focus; a hook watchdog that reinstalls the
+  keyboard hook must reinstall the mouse hook as well (Windows removes either for the same timeout). The mouse
+  callbacks are timed apart (`WindowsKeyboardSource.MouseCallbackTimings`: p99 1 µs measured); the keyboard callback now
+  reads the layout at each physical key-down (p99 140 µs over 1,000 callbacks, 87 µs without).
 
 **Out:** gate watchdog (012, done).
 

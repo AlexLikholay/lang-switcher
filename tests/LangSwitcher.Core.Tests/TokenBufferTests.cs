@@ -35,8 +35,12 @@ public sealed class TokenBufferTests
 
     public static TheoryData<string> ResetTriggers => [.. _resetTriggers.Keys];
 
-    /// <summary>The reset triggers that leave no doubt about the token after them: all but a focus change.</summary>
-    public static TheoryData<string> ResetTriggersOtherThanAFocusChange => [.. _resetTriggers.Keys.Where(trigger => trigger != "focus change")];
+    /// <summary>
+    /// The reset triggers that leave no doubt about the token after them: all but a focus change and the user's layout
+    /// switch, which the platform may report after keys typed after it (decision of 2026-12-11, ticket 073).
+    /// </summary>
+    public static TheoryData<string> ResetTriggersThatLeaveNoDoubt =>
+        [.. _resetTriggers.Keys.Where(trigger => trigger is not ("focus change" or "the user's layout switch"))];
 
     public static TheoryData<KeyKind> ModifierKeys =>
     [
@@ -117,7 +121,7 @@ public sealed class TokenBufferTests
     }
 
     [Theory]
-    [MemberData(nameof(ResetTriggersOtherThanAFocusChange))]
+    [MemberData(nameof(ResetTriggersThatLeaveNoDoubt))]
     public void AResetTrigger_StartsACompleteToken(string trigger)
     {
         // The token is incomplete: a Backspace deleted the Space before it (decision of 2026-12-01).
@@ -481,6 +485,63 @@ public sealed class TokenBufferTests
 
         AssertKeys("cd", buffer.Current.Keys);
         Assert.True(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void TheUsersLayoutSwitchBetweenTokens_StartsACompleteToken()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space)]);
+
+        buffer.Apply(new LayoutChanged(Layouts.Russian.Id, IsUserInitiated: true));
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void TheUsersLayoutSwitchInTheMiddleOfAToken_LeavesTheRestOfItIncomplete()
+    {
+        // Windows switches after the hotkey, and the platform sees the switch only then: keys of ab may have been typed
+        // after it, in the new layout (decision of 2026-12-11, ticket 073).
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        buffer.Apply(new LayoutChanged(Layouts.Russian.Id, IsUserInitiated: true));
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("cd", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsIncomplete);
+        AssertNoPreviousToken(buffer);
+    }
+
+    [Fact]
+    public void TheUsersLayoutSwitchAfterAnIncompleteTokenWasEmptied_LeavesTheRestOfItIncomplete()
+    {
+        // A Backspace deleted the Space before cd, which then took both keys back: the text before the caret is still
+        // one the buffer never saw.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "c"), .. Typing.Tap(KeyKind.Backspace)]);
+
+        buffer.Apply(new LayoutChanged(Layouts.Russian.Id, IsUserInitiated: true));
+        Apply(buffer, Typing.Stream(Layouts.Us, "d"));
+
+        Assert.True(buffer.Current.IsIncomplete);
+    }
+
+    [Fact]
+    public void TheEnginesOwnLayoutSwitchInTheMiddleOfAToken_ChangesNothing()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "ab"));
+
+        buffer.Apply(new LayoutChanged(Layouts.Russian.Id, IsUserInitiated: false));
+        Apply(buffer, Typing.Stream(Layouts.Us, "cd"));
+
+        AssertKeys("abcd", buffer.Current.Keys);
+        Assert.False(buffer.Current.IsIncomplete);
     }
 
     [Fact]
