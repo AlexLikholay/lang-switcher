@@ -28,8 +28,8 @@ public sealed class PrintableKeyCounterTests
 
     /// <summary>
     /// What the hook does with each event of the stream: its keystrokes, held boundaries and undo requests are observed;
-    /// foreign input resets the count (the gate, ticket 012), and so will a mouse button down and the user's layout
-    /// switch once the hook sees them (ticket 073).
+    /// foreign input (ticket 012), a mouse button down and the user's layout switch (ticket 073) reset the count, as the
+    /// gate does (<c>InputGateResetTests</c>).
     /// </summary>
     private static void Apply(PrintableKeyCounter counter, InputEvent inputEvent)
     {

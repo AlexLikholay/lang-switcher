@@ -54,6 +54,12 @@ internal enum KeyboardHookDiagnostic
     /// conversion types one.
     /// </summary>
     InjectionRefusedLineBreak,
+
+    /// <summary>
+    /// A correction was refused, nothing sent: a mouse button went down while the gate held keys, so the caret may have
+    /// moved before them (ticket 073).
+    /// </summary>
+    InjectionRefusedMouseDown,
 }
 
 /// <summary>Content-free durations of the keyboard hook and its input gate, recorded through <c>IDiagnosticsSink</c> (ADR-0011).</summary>

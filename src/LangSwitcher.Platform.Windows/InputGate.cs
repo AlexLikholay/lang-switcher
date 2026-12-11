@@ -9,7 +9,8 @@ namespace LangSwitcher.Platform.Windows;
 /// releases it or after 150 ms (the watchdog); its held keys are then replayed in order, marked as our replay. A closing
 /// key typed while the gate is closed is a closing of its own: the replay stops before it, and its 150 ms start when it
 /// comes first (decision of 2026-11-29). A correction is sent under the first closing, in place of its closing key
-/// (<see cref="Inject"/>, ticket 013).
+/// (<see cref="Inject"/>, ticket 013). A mouse button down and the user's layout switch, which the gate reads at each
+/// physical key-down and on the thread's tick, are buffer reset triggers too (ticket 073).
 /// </summary>
 /// <remarks>
 /// <see cref="SetArming"/> may be called from any thread; every other member runs on the hook thread, one at a time.
@@ -27,7 +28,15 @@ internal sealed class InputGate : IHookThreadHandler
     /// <summary>The printable keys a token needs before its boundary is held (ADR-0021).</summary>
     private const int HeldTokenLength = 3;
 
+    /// <summary>The modifier keys that make a chord with another key (Caps Lock does not).</summary>
+    private const KeyStates ChordModifierKeys = KeyStates.LeftShift | KeyStates.RightShift | KeyStates.LeftCtrl | KeyStates.RightCtrl
+        | KeyStates.LeftAlt | KeyStates.RightAlt | KeyStates.LeftWin | KeyStates.RightWin;
+
     private static readonly ForeignInput _foreignInput = new();
+    private static readonly MouseDown _mouseDown = new();
+
+    /// <summary>The grave accent key (<c>`</c> on US, <c>ё</c> on Russian), which Windows can be set to switch layouts with.</summary>
+    private static readonly ScanCode _graveKey = new(0x29, IsExtended: false);
 
     /// <summary>How long the engine has to open a closing before the watchdog does (ARCHITECTURE §4.1).</summary>
     private static readonly TimeSpan _watchdogTimeout = TimeSpan.FromMilliseconds(150);
@@ -40,6 +49,8 @@ internal sealed class InputGate : IHookThreadHandler
     private readonly IGateTimer _timer;
     private readonly TimeProvider _time;
     private readonly IDiagnosticsSink _diagnostics;
+    private readonly ILayoutWatch? _layouts;
+    private readonly bool _graveKeySwitchesLayouts;
     private readonly PrintableKeyCounter _counter = new();
 
     /// <summary>Closings and held keys in the order they came; <see cref="_first"/> is the next one to open or replay.</summary>
@@ -67,10 +78,19 @@ internal sealed class InputGate : IHookThreadHandler
     private bool _capsLockKeyDown;
 
     /// <summary>
-    /// Input the engine did not see (foreign input, a key whose callback failed) reached the target while the gate held
-    /// keys, ahead of them: until the gate holds nothing, no correction is sent under a closing (decision of 2026-11-29).
+    /// Why no correction is sent under a closing until the gate holds nothing: input the engine did not see (foreign
+    /// input, a key whose callback failed) reached the target while the gate held keys, ahead of them (decision of
+    /// 2026-11-29), or a mouse button went down then and may have moved the caret (ticket 073); <see langword="null"/>
+    /// while neither happened.
     /// </summary>
-    private bool _passedAheadOfHeldKeys;
+    private KeyboardHookDiagnostic? _aheadOfHeldKeys;
+
+    /// <summary>
+    /// The gate holds a chord that could switch the layout (<see cref="CouldSwitchLayouts"/>): no boundary is held until
+    /// the gate holds nothing, since the switch happens only once the chord is replayed and a token typed after it must
+    /// not be decided in the layout read before (decision of 2026-12-11).
+    /// </summary>
+    private bool _holdsSwitchChord;
 
     /// <summary>Creates the gate; it holds nothing until armed (<see cref="SetArming"/>).</summary>
     /// <param name="classifier">Classifies the key events.</param>
@@ -81,6 +101,8 @@ internal sealed class InputGate : IHookThreadHandler
     /// <param name="timer">The watchdog's timer, which fires <see cref="OnTimer"/>.</param>
     /// <param name="time">The clock of the watchdog and of the hold durations.</param>
     /// <param name="diagnostics">Where faults, forced openings, refused corrections and hold durations are reported (content-free).</param>
+    /// <param name="layouts">Reads the layout of the input with the keyboard focus (ticket 073); none, no layout change is reported.</param>
+    /// <param name="graveKeySwitchesLayouts">Whether Windows switches layouts with the grave accent key (<see cref="SwitchHotkeys"/>).</param>
     internal InputGate(
         IKeyEventClassifier classifier,
         Func<KeyStates> readKeyStates,
@@ -89,7 +111,9 @@ internal sealed class InputGate : IHookThreadHandler
         ICorrectionSender corrections,
         IGateTimer timer,
         TimeProvider time,
-        IDiagnosticsSink diagnostics)
+        IDiagnosticsSink diagnostics,
+        ILayoutWatch? layouts = null,
+        bool graveKeySwitchesLayouts = false)
     {
         _classifier = classifier;
         _readKeyStates = readKeyStates;
@@ -99,6 +123,8 @@ internal sealed class InputGate : IHookThreadHandler
         _timer = timer;
         _time = time;
         _diagnostics = diagnostics;
+        _layouts = layouts;
+        _graveKeySwitchesLayouts = graveKeySwitchesLayouts;
     }
 
     /// <summary>How the engine opened a closing, or that it has not yet.</summary>
@@ -214,6 +240,12 @@ internal sealed class InputGate : IHookThreadHandler
             bool holding = IsHolding;
             KeyStates heldBefore = holding ? _modelled : _readKeyStates();
             KeyEventClassification classification = _classifier.Classify(keyEvent, heldBefore);
+            if (classification.Source == KeyEventSource.Physical && classification.Keystroke.Direction == KeyDirection.Down)
+            {
+                // A switch Windows made since: reported before the key, which it may have typed in the new layout.
+                CheckLayout();
+            }
+
             return classification.Source switch
             {
                 KeyEventSource.Physical => OnPhysical(keyEvent, classification.Keystroke, heldBefore, holding),
@@ -226,13 +258,32 @@ internal sealed class InputGate : IHookThreadHandler
         {
             // Fail-open (ADR-0016): the key passes on, even ahead of held keys, but the engine never saw it, so its
             // token buffer no longer matches the text; foreign input resets it (decision of 2026-11-29, ticket 011).
-            _counter.Reset();
-            _undoPending = false;
-            _passedAheadOfHeldKeys |= IsHolding;
+            ResetForTrigger(KeyboardHookDiagnostic.InjectionRefusedForeignInput);
             _events.Enqueue(_foreignInput);
             _diagnostics.Count(KeyboardHookDiagnostic.CallbackFault);
             return HookAction.Pass;
         }
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// A buffer reset trigger, which also closes the undo window (ADR-0025); while keys are held it may move the caret
+    /// before them, so no correction is sent under a closing until the gate holds nothing (from ticket 013).
+    /// </remarks>
+    public void OnMouseButtonDown()
+    {
+        // Undo pending ends with it: the publication it ends must be taken first, or the next key would take it afresh.
+        ReadArming();
+        ResetForTrigger(KeyboardHookDiagnostic.InjectionRefusedMouseDown);
+        _events.Enqueue(_mouseDown);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>Reads the layout, so that a switch without a key after it is reported too.</remarks>
+    public void OnTick()
+    {
+        ReadArming();
+        CheckLayout();
     }
 
     /// <summary>The watchdog fired: force-opens the first closing once it has waited 150 ms.</summary>
@@ -314,10 +365,12 @@ internal sealed class InputGate : IHookThreadHandler
                 }
             }
 
-            if (_armed && keystroke.Kind.IsBoundary() && !keystroke.IsShortcut() && _counter.Count >= HeldTokenLength)
+            if (_armed && !_holdsSwitchChord && keystroke.Kind.IsBoundary() && !keystroke.IsShortcut() && _counter.Count >= HeldTokenLength)
             {
                 return Close(keyEvent, keystroke, heldBefore, holding, isUndo: false);
             }
+
+            _holdsSwitchChord |= holding && CouldSwitchLayouts(keystroke, heldBefore);
         }
         else if (FindClosingKeyUp(keystroke.Code) is int index)
         {
@@ -416,9 +469,9 @@ internal sealed class InputGate : IHookThreadHandler
             return KeyboardHookDiagnostic.InjectionRefusedLaterClosing;
         }
 
-        if (_passedAheadOfHeldKeys)
+        if (_aheadOfHeldKeys is KeyboardHookDiagnostic ahead)
         {
-            return KeyboardHookDiagnostic.InjectionRefusedForeignInput;
+            return ahead;
         }
 
         nint foreground = _held[index].Foreground;
@@ -436,11 +489,56 @@ internal sealed class InputGate : IHookThreadHandler
     private HookAction OnForeignInput()
     {
         // A buffer reset trigger, which also closes the undo window (ADR-0025). It passes ahead of held keys (ticket 012).
-        _counter.Reset();
-        _undoPending = false;
-        _passedAheadOfHeldKeys |= IsHolding;
+        ResetForTrigger(KeyboardHookDiagnostic.InjectionRefusedForeignInput);
         _events.Enqueue(_foreignInput);
         return HookAction.Pass;
+    }
+
+    /// <summary>
+    /// A buffer reset trigger that is no key the gate holds: the count starts again and undo pending ends (ADR-0025);
+    /// while keys are held, it reached the target ahead of them, and no correction is sent under a closing until the gate
+    /// holds nothing.
+    /// </summary>
+    private void ResetForTrigger(KeyboardHookDiagnostic refusal)
+    {
+        _counter.Reset();
+        _undoPending = false;
+        if (IsHolding)
+        {
+            _aheadOfHeldKeys ??= refusal;
+        }
+    }
+
+    /// <summary>
+    /// Reports a change of the layout of the input with the keyboard focus since the last check (ticket 073). The user's
+    /// switch is a buffer reset trigger, which also closes undo pending.
+    /// </summary>
+    private void CheckLayout()
+    {
+        if (_layouts?.Check() is not LayoutChanged change)
+        {
+            return;
+        }
+
+        if (change.IsUserInitiated)
+        {
+            _counter.Reset();
+            _undoPending = false;
+        }
+
+        _events.Enqueue(change);
+    }
+
+    /// <summary>
+    /// Whether a key-down could be (part of) Windows' layout-switch hotkey: a modifier key pressed while another is down
+    /// (Alt+Shift, Ctrl+Shift), a shortcut (Win+Space, Ctrl+Shift+digit), or the grave accent key where Windows switches
+    /// with it. Generous on purpose: it costs only boundaries left unheld (decision of 2026-12-11).
+    /// </summary>
+    private bool CouldSwitchLayouts(in Keystroke keystroke, KeyStates heldBefore)
+    {
+        KeyStates key = ModifierKeyOf(keystroke.Kind);
+        return key != KeyStates.None ? (heldBefore & ChordModifierKeys & ~key) != 0
+            : keystroke.IsShortcut() || (_graveKeySwitchesLayouts && keystroke.Code == _graveKey);
     }
 
     /// <summary>
@@ -517,7 +615,7 @@ internal sealed class InputGate : IHookThreadHandler
     /// <summary>The gate holds nothing any more: it is open.</summary>
     private void HoldNothing()
     {
-        (_first, _capsLockKeyDown, _passedAheadOfHeldKeys) = (0, false, false);
+        (_first, _capsLockKeyDown, _aheadOfHeldKeys, _holdsSwitchChord) = (0, false, null, false);
         _held.Clear();
     }
 

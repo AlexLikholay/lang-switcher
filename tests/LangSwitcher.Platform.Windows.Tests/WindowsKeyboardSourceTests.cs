@@ -84,10 +84,69 @@ public sealed class WindowsKeyboardSourceTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AClickInTheTestWindow_IsAMouseDown_AndMovesAreNothing()
+    {
+        // Ticket 073: the mouse hook reports a button going down, never a move.
+        using TestWindow window = TestWindow.Open();
+        using WindowsKeyboardSource source = TestSource();
+        await using var reader = new InputEventReader(source);
+
+        TestInput.MoveMouse(window, 20);
+        TestInput.Click(window);
+        TestInput.MoveMouse(window, 20);
+        TestInput.Send(window, TestKey.Tap(_f24));
+        List<InputEvent> events = await reader.ReadUntilAsync(IsF24Release, _timeout);
+
+        Assert.Equal(["MouseDown", "0x0076 Function Down None", "0x0076 Function Up None"], events.Select(Summary));
+    }
+
+    [Fact]
+    public void TheMouseCallback_TakesLessThanHalfAMillisecond_AtP99()
+    {
+        using TestWindow window = TestWindow.Open();
+        using WindowsKeyboardSource source = TestSource();
+
+        for (int i = 0; i < 10; i++)
+        {
+            TestInput.MoveMouse(window, 100);
+            TestInput.Click(window);
+        }
+
+        CallbackTimingHistogram timings = source.MouseCallbackTimings;
+        output.WriteLine(
+            $"{timings.Count} mouse callbacks: p50 {timings.Percentile(0.5).TotalMicroseconds} µs, p99 {timings.Percentile(0.99).TotalMicroseconds} µs, "
+            + $"max {timings.Max.TotalMicroseconds} µs.");
+        Assert.True(timings.Count >= 1_020, $"{timings.Count} mouse callbacks.");
+        Assert.True(timings.Percentile(0.99) < TimeSpan.FromMilliseconds(0.5), $"p99 {timings.Percentile(0.99).TotalMicroseconds} µs.");
+    }
+
+    [Fact]
+    public void TheKeyboardCallback_ReadingTheLayout_TakesLessThanHalfAMillisecond_AtP99()
+    {
+        // Ticket 073: every physical key-down reads the layout of the input with the keyboard focus (ARCHITECTURE §11.2).
+        using TestWindow window = TestWindow.Open();
+        using var layouts = new WindowsLayoutService();
+        using var source = new WindowsKeyboardSource(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), time: null, layouts);
+
+        for (int i = 0; i < 10; i++)
+        {
+            TestInput.Send(window, [.. Enumerable.Range(0, 50).SelectMany(_ => TestKey.Tap(_f24))]);
+        }
+
+        CallbackTimingHistogram timings = source.CallbackTimings;
+        output.WriteLine(
+            $"{timings.Count} keyboard callbacks: p50 {timings.Percentile(0.5).TotalMicroseconds} µs, p99 {timings.Percentile(0.99).TotalMicroseconds} µs, "
+            + $"max {timings.Max.TotalMicroseconds} µs.");
+        Assert.True(timings.Count >= 1_000, $"{timings.Count} keyboard callbacks.");
+        Assert.True(timings.Percentile(0.99) < TimeSpan.FromMilliseconds(0.5), $"p99 {timings.Percentile(0.99).TotalMicroseconds} µs.");
+    }
+
+    [Fact]
     public async Task TestInput_IsForeignForTheProductSource()
     {
         using TestWindow window = TestWindow.Open();
-        using var source = new WindowsKeyboardSource(new RecordingDiagnosticsSink());
+        using var layouts = new WindowsLayoutService();
+        using var source = new WindowsKeyboardSource(new RecordingDiagnosticsSink(), layouts);
         await using var reader = new InputEventReader(source);
 
         TestInput.Send(window, TestKey.Tap(_a));

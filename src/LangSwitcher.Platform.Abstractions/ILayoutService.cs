@@ -28,6 +28,9 @@ public interface ILayoutService
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="confirmTimeout"/> is negative.</exception>
     Task<bool> SwitchToAsync(LayoutId target, TimeSpan confirmTimeout);
 
-    /// <summary>The active layout changed. The same changes reach the engine through <see cref="IKeyboardSource.Events"/>.</summary>
+    /// <summary>
+    /// The active layout changed: the user's switch, the engine's, or the focus moving to an input with another layout.
+    /// The same changes reach the engine through <see cref="IKeyboardSource.Events"/>.
+    /// </summary>
     event EventHandler<LayoutChanged>? Changed;
 }

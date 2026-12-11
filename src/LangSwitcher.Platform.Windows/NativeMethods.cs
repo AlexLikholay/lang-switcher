@@ -29,6 +29,24 @@ internal static partial class NativeMethods
     /// <summary><c>WH_KEYBOARD_LL</c>: the low-level keyboard hook.</summary>
     internal const int LowLevelKeyboardHook = 13;
 
+    /// <summary><c>WH_MOUSE_LL</c>: the low-level mouse hook (ticket 073).</summary>
+    internal const int LowLevelMouseHook = 14;
+
+    /// <summary><c>WM_LBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint LeftButtonDownMessage = 0x0201;
+
+    /// <summary><c>WM_RBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint RightButtonDownMessage = 0x0204;
+
+    /// <summary><c>WM_MBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint MiddleButtonDownMessage = 0x0207;
+
+    /// <summary><c>WM_XBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint ExtraButtonDownMessage = 0x020B;
+
+    /// <summary><c>WM_TIMER</c>: a timer of <see cref="SetTimer"/> is due.</summary>
+    internal const uint TimerMessage = 0x0113;
+
     /// <summary><c>WM_QUIT</c>: ends a message loop.</summary>
     internal const uint QuitMessage = 0x0012;
 
@@ -210,6 +228,17 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool UnhookWindowsHookEx(nint hhk);
+
+    /// <summary>
+    /// <c>SetTimer</c> without a window or a callback: <see cref="TimerMessage"/> is posted to the calling thread every
+    /// <paramref name="uElapse"/> milliseconds; the timer's id, or 0 when Windows did not set it.
+    /// </summary>
+    [LibraryImport("user32.dll", SetLastError = true)]
+    internal static partial nuint SetTimer(nint hWnd, nuint nIDEvent, uint uElapse, nint lpTimerFunc);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool KillTimer(nint hWnd, nuint uIDEvent);
 
     [LibraryImport("user32.dll")]
     internal static partial nint CallNextHookEx(nint hhk, int nCode, nint wParam, nint lParam);

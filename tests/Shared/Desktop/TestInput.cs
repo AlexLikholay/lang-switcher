@@ -25,6 +25,31 @@ internal readonly record struct TestKey(ScanCode Code, KeyDirection Direction)
 /// </summary>
 internal static unsafe class TestInput
 {
+    /// <summary>
+    /// Clicks the left mouse button in the middle of the test window, or of its Edit control if it has one, as test input
+    /// (ticket 073): the cursor is put there first, then the press and the release are one batch.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The test window is not in the foreground, so nothing is sent.</exception>
+    /// <exception cref="Win32Exception">Windows did not insert both events.</exception>
+    internal static void Click(TestWindow window)
+    {
+        window.EnsureForeground();
+        TestInterop.Rectangle bounds;
+        if (!TestInterop.GetWindowRect(window.EditHandle != 0 ? window.EditHandle : window.Handle, &bounds)
+            || !TestInterop.SetCursorPos((bounds.Left + bounds.Right) / 2, (bounds.Top + bounds.Bottom) / 2))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "The cursor could not be put on the test window.");
+        }
+
+        SendMouse(window, [TestInterop.MouseEventLeftDown, TestInterop.MouseEventLeftUp]);
+    }
+
+    /// <summary>Moves the mouse by one pixel back and forth <paramref name="moves"/> times, as test input (ticket 073).</summary>
+    /// <exception cref="InvalidOperationException">The test window is not in the foreground, so nothing is sent.</exception>
+    /// <exception cref="Win32Exception">Windows did not insert every move.</exception>
+    internal static void MoveMouse(TestWindow window, int moves) =>
+        SendMouse(window, [.. Enumerable.Repeat(TestInterop.MouseEventMove, moves)], alternate: true);
+
     /// <summary>Sends keys as test input (<see cref="InputMarkers.Test"/>).</summary>
     internal static void Send(TestWindow window, params ReadOnlySpan<TestKey> keys) => Send(window, InputMarkers.Test, keys);
 
@@ -53,12 +78,35 @@ internal static unsafe class TestInput
 
         // Keys sent while another window is in the foreground would type into it.
         window.EnsureForeground();
+        Insert(inputs);
+    }
+
+    /// <summary>Sends mouse events of the given flags, each with the test marker; moves alternate right and left.</summary>
+    private static void SendMouse(TestWindow window, uint[] flags, bool alternate = false)
+    {
+        ulong marker = InputMarkers.Test;
+        var inputs = new TestInterop.Input[flags.Length];
+        for (int i = 0; i < flags.Length; i++)
+        {
+            inputs[i] = new TestInterop.Input
+            {
+                Type = TestInterop.InputMouse,
+                Mouse = new TestInterop.MouseInput { X = alternate ? (i % 2 == 0 ? 1 : -1) : 0, Flags = flags[i], ExtraInfo = (nuint)marker },
+            };
+        }
+
+        window.EnsureForeground();
+        Insert(inputs);
+    }
+
+    private static void Insert(TestInterop.Input[] inputs)
+    {
         fixed (TestInterop.Input* first = inputs)
         {
             uint inserted = TestInterop.SendInput((uint)inputs.Length, first, sizeof(TestInterop.Input));
             if (inserted != inputs.Length)
             {
-                throw new Win32Exception(Marshal.GetLastPInvokeError(), $"SendInput inserted {inserted} of {inputs.Length} keys.");
+                throw new Win32Exception(Marshal.GetLastPInvokeError(), $"SendInput inserted {inserted} of {inputs.Length} events.");
             }
         }
     }

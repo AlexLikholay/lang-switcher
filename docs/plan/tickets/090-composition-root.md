@@ -51,6 +51,12 @@
   "Delete all my data" (`UserDataEraser.DeleteAll(dataDirectory, userStore, settingsStore)`) deletes that folder: close
   the log file before the call and open a new one after it (Windows refuses to delete an open file; such a file is
   counted in `DeleteAllResult.EntriesLeft`). The stores need no reopening: they go on, empty and at the defaults.
+- **From 073:** create `new WindowsLayoutService()` first (it reads the layout list every 250 ms: dispose it after the
+  engine stops) and make the keyboard source with it, `new WindowsKeyboardSource(diagnostics, layouts)`, which reports its
+  layout changes among the keys and raises them through `layouts.Changed` (one source per service); pass the same service
+  to the engine. The source also installs the mouse hook. `WindowsLayoutService.InstalledChanged` tells when `Installed`
+  was replaced (the engine needs nothing: it reads `Installed` at each decision). Log
+  `KeyboardHookDiagnostic.InjectionRefusedMouseDown` with the hook's other diagnostics.
 
 **Out:** tray and windows (091+).
 

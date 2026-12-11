@@ -41,6 +41,16 @@ public sealed class HookThreadTests
     }
 
     [Fact]
+    public void TheHandlersTick_ComesEvery250Ms()
+    {
+        var handler = new RecordingHandler();
+        using HookThread hook = HookThread.Start(handler);
+
+        Assert.True(SpinWait.SpinUntil(() => handler.Ticks >= 2, _timeout), "No tick came.");
+        Assert.Equal(TimeSpan.FromMilliseconds(250), HookThread.TickInterval);
+    }
+
+    [Fact]
     public void Post_AfterDispose_IsRefused_AndTheWorkNeverRuns()
     {
         var handler = new RecordingHandler();
@@ -58,6 +68,8 @@ public sealed class HookThreadTests
     /// <summary>Records the hook thread's calls to its handler; passes every key on.</summary>
     private sealed class RecordingHandler : IHookThreadHandler
     {
+        private int _ticks;
+
         internal ConcurrentQueue<string> Calls { get; } = new();
 
         internal ManualResetEventSlim Stopped { get; } = new();
@@ -78,6 +90,15 @@ public sealed class HookThreadTests
         }
 
         public void OnFault() => Calls.Enqueue("fault");
+
+        /// <summary>Counted apart from <see cref="Calls"/>: they come whenever the thread runs long enough.</summary>
+        internal int Ticks => Volatile.Read(ref _ticks);
+
+        public void OnMouseButtonDown()
+        {
+        }
+
+        public void OnTick() => Interlocked.Increment(ref _ticks);
 
         public void OnStopping()
         {

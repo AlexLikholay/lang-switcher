@@ -7,7 +7,9 @@ namespace LangSwitcher.Platform.Windows;
 /// input gate (ticket 012). Each key event is classified (keystroke, own input, foreign input) and queued for the engine
 /// without a lock. An armed boundary, or the Backspace of an undo request, is held with the keys typed after it until
 /// the engine opens the gate or the watchdog does after 150 ms; no key is lost. Its <see cref="WindowsTextInjector"/>
-/// sends corrections on the same thread, under the gate (ticket 013).
+/// sends corrections on the same thread, under the gate (ticket 013). A low-level mouse hook on the same thread reports
+/// a mouse button going down, and the thread reports the changes of its layout service's current layout among the keys
+/// (ticket 073).
 /// </summary>
 public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 {
@@ -16,16 +18,22 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     private readonly InputGate _gate;
     private readonly HookThread _hook;
     private readonly IDiagnosticsSink _diagnostics;
+    private readonly WindowsLayoutService.LayoutWatch? _layoutWatch;
 
-    /// <summary>Installs the hook; keys are reported from now on, and nothing is held until <see cref="SetArming"/>.</summary>
+    /// <summary>Installs the hooks; keys are reported from now on, and nothing is held until <see cref="SetArming"/>.</summary>
     /// <param name="diagnostics">Where hook faults, forced openings and hold durations are reported (content-free).</param>
-    /// <exception cref="System.ComponentModel.Win32Exception">Windows did not install the hook, or create the watchdog's timer.</exception>
-    public WindowsKeyboardSource(IDiagnosticsSink diagnostics)
-        : this(diagnostics, new KeyEventClassifier(acceptsTestInput: false))
+    /// <param name="layouts">
+    /// The layout service whose layout changes the source reports (<see cref="LayoutChanged"/>), and which raises them
+    /// through <see cref="ILayoutService.Changed"/>; one source per service.
+    /// </param>
+    /// <exception cref="System.ComponentModel.Win32Exception">Windows did not install a hook, or create the watchdog's timer.</exception>
+    /// <exception cref="InvalidOperationException">Another keyboard source reports the service's changes already.</exception>
+    public WindowsKeyboardSource(IDiagnosticsSink diagnostics, WindowsLayoutService layouts)
+        : this(diagnostics, new KeyEventClassifier(acceptsTestInput: false), time: null, layouts ?? throw new ArgumentNullException(nameof(layouts)))
     {
     }
 
-    /// <summary>Installs the hook with a classifier of the caller's: test input, fault injection (ticket 011).</summary>
+    /// <summary>Installs the hooks with a classifier of the caller's: test input, fault injection (ticket 011).</summary>
     /// <param name="diagnostics">Where hook faults, forced openings and hold durations are reported (content-free).</param>
     /// <param name="classifier">Classifies the key events.</param>
     /// <param name="time">
@@ -33,7 +41,8 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     /// timer still fires in real time, but the watchdog opens a closing only once this clock says 150 ms have passed: a
     /// test that drives the gate by hand on a clock of its own is not raced by it.
     /// </param>
-    internal WindowsKeyboardSource(IDiagnosticsSink diagnostics, IKeyEventClassifier classifier, TimeProvider? time = null)
+    /// <param name="layouts">The layout service whose changes the source reports; none, no layout change is reported.</param>
+    internal WindowsKeyboardSource(IDiagnosticsSink diagnostics, IKeyEventClassifier classifier, TimeProvider? time = null, WindowsLayoutService? layouts = null)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(classifier);
@@ -41,26 +50,42 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
         _timer = new HighResolutionTimer();
         try
         {
+            _layoutWatch = layouts?.Watch();
             _gate = new InputGate(
-                classifier, KeyboardStateReader.Read, _events, new SendInputReplayer(), new SendInputCorrectionSender(), _timer, time ?? TimeProvider.System, diagnostics);
+                classifier,
+                KeyboardStateReader.Read,
+                _events,
+                new SendInputReplayer(),
+                new SendInputCorrectionSender(),
+                _timer,
+                time ?? TimeProvider.System,
+                diagnostics,
+                _layoutWatch,
+                SwitchHotkeys.GraveAccentSwitchesLayouts());
             _hook = HookThread.Start(_gate, _timer);
         }
         catch
         {
             _timer.Dispose();
+            _layoutWatch?.Detach();
             throw;
         }
     }
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Keystrokes (queued ones too, at once), held boundaries and undo requests, foreign input and forced openings, in
-    /// the order the hook saw them; own input (corrections, replays) is left out.
+    /// Keystrokes (queued ones too, at once), held boundaries and undo requests, foreign input, mouse buttons going down,
+    /// layout changes and forced openings, in the order the hook saw them; own input (corrections, replays) is left out.
+    /// A layout change comes before the key-down at which the hook first saw it, or at the hook thread's next tick
+    /// (every 250 ms).
     /// </remarks>
     public IAsyncEnumerable<InputEvent> Events => _events;
 
-    /// <summary>How long the hook callbacks took (content-free; the tracer host logs it, ticket 015).</summary>
+    /// <summary>How long the keyboard hook's callbacks took (content-free; the tracer host logs it, ticket 015).</summary>
     public CallbackTimingHistogram CallbackTimings => _hook.Timings;
+
+    /// <summary>How long the mouse hook's callbacks took, every mouse event's (content-free; ticket 073).</summary>
+    public CallbackTimingHistogram MouseCallbackTimings => _hook.MouseTimings;
 
     /// <inheritdoc/>
     public void SetArming(GateArming arming) => _gate.SetArming(arming);
@@ -100,6 +125,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     {
         _hook.Dispose();
         _timer.Dispose();
+        _layoutWatch?.Detach();
         _events.Complete();
     }
 

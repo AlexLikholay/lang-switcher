@@ -147,7 +147,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [070](tickets/070-focus-provider.md) | Focus context provider | M6 | win | M | 011, 016, 031 | Done |
 | [071](tickets/071-text-verifier.md) | UIA text verifier | M6 | win | M | 016, 070 | Done |
 | [072](tickets/072-selection-clipboard.md) | Selection reader + clipboard bridge | M6 | win | M | 029, 070 | Done |
-| [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Todo |
+| [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Done |
 | [074](tickets/074-hotkeys-platform.md) | Hotkeys and swallowing | M6 | win | S | 012, 027, 028 | Todo |
 | [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Todo |
 | [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Not needed (ADR-0034) |

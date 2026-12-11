@@ -46,6 +46,14 @@ internal sealed class KeyEventObserver : IHookThreadHandler, IDisposable
     {
     }
 
+    public void OnMouseButtonDown()
+    {
+    }
+
+    public void OnTick()
+    {
+    }
+
     public void OnStopping()
     {
     }

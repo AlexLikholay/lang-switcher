@@ -16,8 +16,9 @@ internal static class Program
         Console.WriteLine("Ctrl+C stops it and prints the latency log (content-free).");
 
         var log = new LatencyLog();
-        var keyboard = new WindowsKeyboardSource(log);
-        using TracerHost host = TracerHost.Start(keyboard, TracerLexicon.Instance, TracerAllowlist.Notepad, log);
+        using var layouts = new WindowsLayoutService();
+        var keyboard = new WindowsKeyboardSource(log, layouts);
+        using TracerHost host = TracerHost.Start(keyboard, layouts, TracerLexicon.Instance, TracerAllowlist.Notepad, log);
         var stop = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         Console.CancelKeyPress += (_, e) =>
         {

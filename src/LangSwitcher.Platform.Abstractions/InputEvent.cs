@@ -61,7 +61,9 @@ public sealed record ForeignInput : InputEvent;
 /// <param name="Layout">The layout now active; not the default value.</param>
 /// <param name="IsUserInitiated">
 /// <see langword="true"/> when the user switched (a buffer reset trigger that feeds the last manual layout of its
-/// script); <see langword="false"/> for a switch the engine requested through <see cref="ILayoutService.SwitchToAsync"/>.
+/// script); <see langword="false"/> for a switch the engine requested through <see cref="ILayoutService.SwitchToAsync"/>,
+/// and for the focus moving to an input with another layout (decision of 2026-12-11, ticket 073). A platform may see
+/// the user's switch only after keys typed after it: those keys are reported first.
 /// </param>
 public sealed record LayoutChanged(LayoutId Layout, bool IsUserInitiated) : InputEvent
 {

@@ -44,7 +44,13 @@ internal sealed class TracerHost : IDisposable
     private ForegroundProcessWatcher? _foreground;
     private int _disposed;
 
-    private TracerHost(WindowsKeyboardSource keyboard, ILexiconProvider lexicons, Thresholds thresholds, TracerAllowlist allowlist, IDiagnosticsSink diagnostics)
+    private TracerHost(
+        WindowsKeyboardSource keyboard,
+        WindowsLayoutService layouts,
+        ILexiconProvider lexicons,
+        Thresholds thresholds,
+        TracerAllowlist allowlist,
+        IDiagnosticsSink diagnostics)
     {
         _keyboard = keyboard;
         _engineKeyboard = new TracerKeyboard(keyboard);
@@ -52,7 +58,7 @@ internal sealed class TracerHost : IDisposable
         var injector = new AllowlistedInjector(new WindowsTextInjector(keyboard), allowlist, ForegroundProcessWatcher.ReadForegroundProcessName);
         _engine = new Engine(
             _engineKeyboard,
-            new WindowsLayoutService(),
+            layouts,
             _focus,
             injector,
             TracerVerifier.Instance,
@@ -76,6 +82,7 @@ internal sealed class TracerHost : IDisposable
     /// app, starts the engine and arms the gate if the foreground window's process is on the allowlist.
     /// </summary>
     /// <param name="keyboard">The hook and its gate.</param>
+    /// <param name="layouts">The layout service the keyboard source was made with (ticket 073); the caller keeps it.</param>
     /// <param name="lexicons">The lexicons the engine decides with.</param>
     /// <param name="allowlist">The processes in which the gate is armed.</param>
     /// <param name="diagnostics">Where the engine's durations go; the keyboard source should report to it too.</param>
@@ -84,16 +91,18 @@ internal sealed class TracerHost : IDisposable
     /// <exception cref="UnauthorizedAccessException">The thresholds file may not be read.</exception>
     /// <exception cref="InvalidDataException">The thresholds file holds no valid thresholds.</exception>
     /// <exception cref="System.ComponentModel.Win32Exception">Windows did not set the foreground watcher's hook.</exception>
-    internal static TracerHost Start(WindowsKeyboardSource keyboard, ILexiconProvider lexicons, TracerAllowlist allowlist, IDiagnosticsSink diagnostics)
+    internal static TracerHost Start(
+        WindowsKeyboardSource keyboard, WindowsLayoutService layouts, ILexiconProvider lexicons, TracerAllowlist allowlist, IDiagnosticsSink diagnostics)
     {
         ArgumentNullException.ThrowIfNull(keyboard);
         TracerHost host;
         try
         {
+            ArgumentNullException.ThrowIfNull(layouts);
             ArgumentNullException.ThrowIfNull(lexicons);
             ArgumentNullException.ThrowIfNull(allowlist);
             ArgumentNullException.ThrowIfNull(diagnostics);
-            host = new TracerHost(keyboard, lexicons, TracerThresholds.Load(), allowlist, diagnostics);
+            host = new TracerHost(keyboard, layouts, lexicons, TracerThresholds.Load(), allowlist, diagnostics);
         }
         catch
         {
