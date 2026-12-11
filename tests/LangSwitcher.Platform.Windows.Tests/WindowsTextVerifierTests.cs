@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using LangSwitcher.Platform.Abstractions;
 
@@ -37,12 +38,10 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         window.SetEditText("x ghbdtm");
         (VerifyResult changed, TimeSpan tookChanged) = await test.VerifyTimed(Token);
         window.SetEditText(Token + " x");
-        (VerifyResult followedByMore, _) = await test.VerifyTimed(Token);
+        _ = await test.VerifyTimed(Token);
 
         output.WriteLine($"{edit}: {matching} in {tookMatching.TotalMilliseconds:F2} ms, then {changed} in {tookChanged.TotalMilliseconds:F2} ms.");
-        Assert.Equal(VerifyResult.Ok, matching);
-        Assert.Equal(VerifyResult.Mismatch, changed);
-        Assert.Equal(VerifyResult.Mismatch, followedByMore);
+        test.AssertResults(VerifyResult.Ok, VerifyResult.Mismatch, VerifyResult.Mismatch);
         AssertOnTime(tookMatching, _deadline);
         AssertOnTime(tookChanged, _deadline);
     }
@@ -57,9 +56,11 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         window.SetEditText("привет руддщ");
         using var test = new VerifierUnderTest(window);
 
-        Assert.Equal(VerifyResult.Ok, await test.Verifier.TextBeforeCaretEndsWithAsync("руддщ", _deadline));
-        Assert.Equal(VerifyResult.Ok, await test.Verifier.TextBeforeCaretEndsWithAsync("привет руддщ", _deadline));
-        Assert.Equal(VerifyResult.Mismatch, await test.Verifier.TextBeforeCaretEndsWithAsync("руддш", _deadline));
+        _ = await test.VerifyTimed("руддщ");
+        _ = await test.VerifyTimed("привет руддщ");
+        _ = await test.VerifyTimed("руддш");
+
+        test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
     }
 
     /// <summary>
@@ -120,20 +121,34 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         }
     }
 
-    /// <summary>The product's provider and verifier, once the window's Edit control is classified as readable.</summary>
+    /// <summary>
+    /// The product's provider and verifier, once the window's Edit control is classified as readable. It keeps, for the
+    /// failure message (ticket 007), each verification's result, time and whether the provider's UIA thread was at work
+    /// when it was asked, and when each snapshot was published, all content-free.
+    /// </summary>
     private sealed class VerifierUnderTest : IDisposable
     {
+        private readonly long _start = Stopwatch.GetTimestamp();
+        private readonly ConcurrentQueue<string> _published = new();
+        private readonly ConcurrentQueue<(VerifyResult Result, TimeSpan Took, double AskedAtMs, bool UiaThreadAtWork)> _verifications = new();
+        private readonly string _editId;
+        private readonly double _readableAtMs;
+
         internal VerifierUnderTest(TestWindow window)
         {
             Provider = new WindowsFocusContextProvider(Diagnostics);
+            _editId = WindowIdOf(window.EditHandle).Value + "/";
+            Provider.Changed += (_, snapshot) => _published.Enqueue(
+                $"{SinceStartMs():F1} ms: {(snapshot.Id.Value.StartsWith(_editId, StringComparison.Ordinal) ? "the Edit control" : "another element")}, readable: {snapshot.CanReadText}");
             Verifier = new WindowsTextVerifier(Provider);
-            string editId = WindowIdOf(window.EditHandle).Value + "/";
-            if (!SpinWait.SpinUntil(() => Provider.Current is { CanReadText: true } current && current.Id.Value.StartsWith(editId, StringComparison.Ordinal), _timeout))
+            if (!SpinWait.SpinUntil(() => Provider.Current is { CanReadText: true } current && current.Id.Value.StartsWith(_editId, StringComparison.Ordinal), _timeout))
             {
                 string current = Provider.Current.ToString();
                 Provider.Dispose();
                 throw new TimeoutException($"The Edit control was not classified as readable; the current snapshot is {current}.");
             }
+
+            _readableAtMs = SinceStartMs();
         }
 
         internal RecordingDiagnosticsSink Diagnostics { get; } = new();
@@ -144,10 +159,37 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
 
         internal async Task<(VerifyResult Result, TimeSpan Took)> VerifyTimed(string expected)
         {
+            double askedAtMs = SinceStartMs();
+            bool atWork = Provider.IsUiaThreadAtWork;
             long start = Stopwatch.GetTimestamp();
             VerifyResult result = await Verifier.TextBeforeCaretEndsWithAsync(expected, _deadline);
-            return (result, Stopwatch.GetElapsedTime(start));
+            TimeSpan took = Stopwatch.GetElapsedTime(start);
+            _verifications.Enqueue((result, took, askedAtMs, atWork));
+            return (result, took);
         }
+
+        /// <summary>Asserts the results of the verifications so far, in order; a failure says what the provider did meanwhile.</summary>
+        internal void AssertResults(params VerifyResult[] expected)
+        {
+            VerifyResult[] results = [.. _verifications.Select(verification => verification.Result)];
+            Assert.True(expected.SequenceEqual(results), $"Expected [{string.Join(", ", expected)}], got [{string.Join(", ", results)}]. {Describe()}");
+        }
+
+        /// <summary>What the provider did, content-free: the verifications, the publications, the counted diagnostics and the classifications' durations.</summary>
+        private string Describe()
+        {
+            static string Counts<TEvent>(RecordingDiagnosticsSink sink)
+                where TEvent : struct, Enum =>
+                string.Join(", ", Enum.GetValues<TEvent>().Where(e => sink.CountOf(e) > 0).Select(e => $"{e} {sink.CountOf(e)}"));
+            IEnumerable<string> verifications = _verifications.Select(verification =>
+                $"asked at {verification.AskedAtMs:F1} ms (UIA thread at work: {verification.UiaThreadAtWork}), {verification.Result} after {verification.Took.TotalMilliseconds:F2} ms");
+            return $"Times from the provider's start; readable seen at {_readableAtMs:F1} ms. Verifications: [{string.Join("; ", verifications)}]. "
+                + $"Published: [{string.Join("; ", _published)}]. Verification diagnostics: [{Counts<VerificationDiagnostic>(Diagnostics)}]. "
+                + $"Focus diagnostics: [{Counts<FocusDiagnostic>(Diagnostics)}]. "
+                + $"Classifications: [{string.Join(", ", Diagnostics.DurationsOf(FocusMetric.Classification).Select(took => $"{took.TotalMilliseconds:F1} ms"))}].";
+        }
+
+        private double SinceStartMs() => Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
 
         public void Dispose() => Provider.Dispose();
     }
