@@ -107,6 +107,9 @@ ARCHITECTURE §5.2, §5.5 step 4; ADR-0003, ADR-0009, ADR-0026, ADR-0031, ADR-00
   140 µs over 1,000 (87 µs without, 10,000); `SwitchToAsync` in a classic console confirmed after 1.1–2.9 ms.
 - **Not measured:** with the per-app setting off, how soon after activation a thread takes the session's layout; the
   tracker's 100 ms settling covers it, and the CI runner (setting off) runs the hotkey test.
+- **CI:** [run 48817283067](https://github.com/AlexLikholay/lang-switcher/actions/runs/48817283067) (push) on `3ed3c79`: every job green (Windows 3.1 min, Linux 2.8 min, the five quality gates and
+  the perf gate); on `windows-latest` 3457 tests, none failed or skipped, the `RequiresDesktop` ones included, so the
+  hotkey, mouse and console tests pass with the per-app setting off too; on `ubuntu-latest` 2768.
 - **Open for later tickets** (also noted in those tickets): 075 (reinstall the mouse hook with the keyboard hook; the
   tick), 090 (compose the source with the layout service, dispose the service), 091 (`Changed`, `InstalledChanged`).
 - **Open questions:** none.

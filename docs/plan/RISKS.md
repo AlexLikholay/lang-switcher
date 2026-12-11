@@ -100,3 +100,4 @@ Tickets append measured values here (date, ticket, metric, value, machine).
 | 2026-12-11 | 073 | Mouse hook callback, 1,000 moves and 20 clicks (`RequiresDesktop`) | p50 1 µs, p99 1 µs, max 8–73 µs | Same |
 | 2026-12-11 | 073 | conhost's thread of a classic console window | through its default IME window 0.004–0.007 ms (0.66 ms the first time); enumerating the threads of 7 console hosts 12 ms (`Process` API) and 38–63 ms (Toolhelp snapshot of every thread) | Same |
 | 2026-12-11 | 073 | `SwitchToAsync` in a classic console window (test console, conhost.exe started directly) | confirmed after 1.1–2.9 ms (5 runs) | Same |
+| 2026-12-11 | 073 | `RequiresDesktop` tests of 073 on the CI runner (per-app setting off) | all passed, 608 of 608 `Platform.Windows.Tests`, 14 of 14 E2E ([run 48817283067](https://github.com/AlexLikholay/lang-switcher/actions/runs/48817283067)) | GitHub-hosted `windows-latest` |
