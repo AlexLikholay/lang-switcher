@@ -100,7 +100,10 @@ ARCHITECTURE §5.6, §12; ADR-0014, ADR-0019, ADR-0025.
 - **Known limitations** (documented, not tracked as risks): the mask key is posted right after the chord key's callback,
   so a modifier released within the same `SendInput` batch (no human does) comes before it; a capture's key still down
   when it ends has its release swallowed, so the window never sees that key (its press was swallowed too).
-- **CI:** pending.
+- **CI:** [run 48885191424](https://github.com/AlexLikholay/lang-switcher/actions/runs/48885191424) (push) on `bb1a4ae`: every job green
+  (Windows 3.0 min, Linux 2.4 min, the five quality gates and the perf gate); on `windows-latest` 3528 tests, none
+  failed or skipped, the `RequiresDesktop` ones included (the chord, mask key, Pause and capture tests and the E2E
+  double Right Ctrl and Pause conversions); on `ubuntu-latest` 2807.
 - **Open for later tickets** (also noted in those tickets): 085 (`Hotkey.AcceptTypoFix` does nothing until the command
   exists), 090 (`SetHotkeys` from the settings, the engine settings for the double tap), 094 (capture, conflict check,
   translation of scan codes), 097 (the Right Ctrl check by capture).
