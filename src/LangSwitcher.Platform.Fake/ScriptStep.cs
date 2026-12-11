@@ -30,6 +30,10 @@ internal sealed record LayoutSwitchStep(LayoutId Layout) : ScriptStep;
 /// <summary>Another program injects input (foreign input); what it types is not modelled.</summary>
 internal sealed record ForeignInputStep : ScriptStep;
 
+/// <summary>The user presses and releases the chord assigned to a hotkey (ADR-0040).</summary>
+/// <param name="Hotkey">The hotkey.</param>
+internal sealed record HotkeyStep(Hotkey Hotkey) : ScriptStep;
+
 /// <summary>The platform publishes a focus snapshot: the focus moved, or its classification finished.</summary>
 /// <param name="Snapshot">The snapshot; the default one for a focus that is not classified.</param>
 internal sealed record FocusStep(FocusSnapshot Snapshot) : ScriptStep;

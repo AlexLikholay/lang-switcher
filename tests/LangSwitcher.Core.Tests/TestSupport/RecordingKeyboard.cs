@@ -21,4 +21,6 @@ internal sealed class RecordingKeyboard(IKeyboardSource inner) : IKeyboardSource
     }
 
     public void OpenGate(GateRelease release) => inner.OpenGate(release);
+
+    public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
 }

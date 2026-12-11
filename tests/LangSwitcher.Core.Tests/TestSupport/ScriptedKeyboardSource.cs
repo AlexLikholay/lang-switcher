@@ -41,6 +41,10 @@ internal sealed class ScriptedKeyboardSource(IReadOnlyList<InputEvent> script) :
 
     public void OpenGate(GateRelease release) => Openings.Enqueue((release, Environment.CurrentManagedThreadId));
 
+    public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings)
+    {
+    }
+
     private async IAsyncEnumerable<InputEvent> Deliver([EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
         try

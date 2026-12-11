@@ -10,7 +10,7 @@ namespace LangSwitcher.Core.Tests;
 /// </summary>
 public sealed class ManualConversionHotkeyTests
 {
-    private readonly ManualConversionHotkey _hotkey = new(ManualConversionHotkey.DefaultInterval);
+    private readonly ManualConversionHotkey _hotkey = new(KeyKind.RightCtrl, ManualConversionHotkey.DefaultInterval);
 
     [Fact]
     public void TwoQuickTaps_FireOnTheSecondRelease()
@@ -127,6 +127,36 @@ public sealed class ManualConversionHotkeyTests
         // Right Ctrl went down before the engine ran, or in a shortcut whose other key reset the detector.
         Assert.Equal([false, false, false, false, true], Observe(Up(0), Down(100), Up(150), Down(200), Up(250)));
         Assert.DoesNotContain(true, Observe(Down(1000), Key(KeyKind.Printable, 1010), Up(1050), Down(1100), Up(1150)));
+    }
+
+    [Fact]
+    public void AHotkeyThePlatformReported_BetweenTheTaps_IsNoHotkey()
+    {
+        // ADR-0040: a chord's event is no key, but the user pressed keys between the taps.
+        Assert.DoesNotContain(true, Observe(Down(0), Up(50), new HotkeyPressed(Hotkey.AddLastWord), Down(100), Up(150)));
+    }
+
+    [Fact]
+    public void WithRightShiftAsItsKey_RightShiftFires_AndRightCtrlDoesNot()
+    {
+        // Ticket 074 (ADR-0040): the key is the engine settings'.
+        var hotkey = new ManualConversionHotkey(KeyKind.RightShift, ManualConversionHotkey.DefaultInterval);
+        KeystrokeEvent Shift(KeyDirection direction, long at) => new(new Keystroke(
+            Code(KeyKind.RightShift), KeyKind.RightShift, direction == KeyDirection.Up ? ModifierState.Shift : ModifierState.None, direction, at));
+
+        bool[] rightShift = [.. new[] { Shift(KeyDirection.Down, 0), Shift(KeyDirection.Up, 50), Shift(KeyDirection.Down, 100), Shift(KeyDirection.Up, 150) }.Select(hotkey.Observe)];
+        bool[] rightCtrl = [.. new[] { Down(1000), Up(1050), Down(1100), Up(1150) }.Select(hotkey.Observe)];
+
+        Assert.Equal([false, false, false, true], rightShift);
+        Assert.DoesNotContain(true, rightCtrl);
+    }
+
+    [Fact]
+    public void WithoutAKey_NothingFires()
+    {
+        var hotkey = new ManualConversionHotkey(key: null, ManualConversionHotkey.DefaultInterval);
+
+        Assert.DoesNotContain(true, new[] { Down(0), Up(50), Down(100), Up(150) }.Select(hotkey.Observe));
     }
 
     public static TheoryData<string> ResetTriggers => ["mouse button down", "foreign input", "the user's layout switch", "a held boundary"];

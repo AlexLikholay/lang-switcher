@@ -27,4 +27,7 @@ internal sealed class TracerKeyboard(IKeyboardSource inner) : IKeyboardSource
 
     /// <inheritdoc/>
     public void OpenGate(GateRelease release) => _inner.OpenGate(release);
+
+    /// <inheritdoc/>
+    public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => _inner.SetHotkeys(bindings);
 }

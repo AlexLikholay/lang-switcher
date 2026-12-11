@@ -1,6 +1,7 @@
 using System.Globalization;
 using LangSwitcher.App.Tracer;
 using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.Platform.Windows;
 using Xunit.Sdk;
 using Xunit.v3;
@@ -35,6 +36,35 @@ public sealed class TracerHostTests(ITestOutputHelper output)
         Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
         Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
         Assert.Single(session.WaitForDurations(EngineMetric.LayoutSwitch, 1));
+    }
+
+    [Fact]
+    public async Task Ghbdtn_DoubleRightCtrl_BecomesPrivet()
+    {
+        // Ticket 074: Right Ctrl reaches the engine as keystrokes, which detects the double tap (ADR-0040).
+        await using TracerSession session = TracerSession.Start();
+        var rightCtrl = new ScanCode(0x1D, IsExtended: true);
+
+        session.Type("ghbdtn");
+        TestInput.Send(session.Window, [.. TestKey.Tap(rightCtrl), .. TestKey.Tap(rightCtrl)]);
+
+        Assert.Equal("привет", session.Window.WaitForEditText("привет", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+    }
+
+    [Fact]
+    public async Task Ghbdtn_ThePauseChord_BecomesPrivet_AndPauseReachesNoWindow()
+    {
+        // Ticket 074: Pause as the manual conversion chord is swallowed and reported in order with the keys (ADR-0040).
+        await using TracerSession session = TracerSession.Start();
+        var pause = new ScanCode(0x45, IsExtended: false);
+        session.Keyboard.SetHotkeys([new HotkeyBinding(Hotkey.ManualConversion, new KeyChord(ModifierState.None, pause))]);
+
+        session.Type("ghbdtn");
+        TestInput.Send(session.Window, TestKey.Tap(pause));
+
+        Assert.Equal("привет", session.Window.WaitForEditText("привет", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
     }
 
     [Fact]

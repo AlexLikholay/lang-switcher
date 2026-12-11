@@ -57,6 +57,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
 
     private bool _armed;
     private bool _undoPending;
+    private HotkeyBinding[] _hotkeys = [];
     private long _lastEpoch;
     private ITimer? _watchdog;
     private bool _played;
@@ -104,6 +105,22 @@ public sealed class FakeKeyboardSource : IKeyboardSource
 
     /// <inheritdoc/>
     public void SetArming(GateArming arming) => (_armed, _undoPending) = (arming.IsArmed, arming.IsUndoPending);
+
+    /// <summary>The hotkey chords assigned last (<see cref="SetHotkeys"/>); none at first.</summary>
+    public IReadOnlyList<HotkeyBinding> Hotkeys => _hotkeys;
+
+    /// <inheritdoc/>
+    /// <remarks>The script presses an assigned chord with <see cref="KeystrokeScript.PressHotkey"/>.</remarks>
+    public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings)
+    {
+        ArgumentNullException.ThrowIfNull(bindings);
+        if (bindings.GroupBy(binding => binding.Chord).Any(chord => chord.Count() > 1))
+        {
+            throw new ArgumentException("A chord is assigned at most once.", nameof(bindings));
+        }
+
+        _hotkeys = [.. bindings];
+    }
 
     /// <inheritdoc/>
     public void OpenGate(GateRelease release)
@@ -254,6 +271,15 @@ public sealed class FakeKeyboardSource : IKeyboardSource
                 break;
             case FocusStep focus:
                 _focus.Publish(focus.Snapshot);
+                break;
+            case HotkeyStep { Hotkey: var hotkey }:
+                // Swallowed whole, never held: the event comes in its place among the keys (ADR-0040).
+                if (!_hotkeys.Any(binding => binding.Hotkey == hotkey && binding.Condition?.IsActive != false))
+                {
+                    throw new InvalidOperationException($"No active chord is assigned to {hotkey}: the script cannot press it.");
+                }
+
+                _reported.Enqueue(new HotkeyPressed(hotkey));
                 break;
             default:
                 throw new UnreachableException($"An unknown script step: {step.GetType().Name}.");

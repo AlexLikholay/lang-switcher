@@ -81,3 +81,11 @@ public sealed record LayoutChanged(LayoutId Layout, bool IsUserInitiated) : Inpu
 /// </summary>
 /// <param name="Epoch">The closing that was force-opened.</param>
 public sealed record GateForceOpened(GateEpoch Epoch) : InputEvent;
+
+/// <summary>
+/// An assigned hotkey chord fired (ADR-0040): its key was swallowed, with its auto-repeat and release, and never reported
+/// as a keystroke; reported once every key of the chord is up, in order with the keys. No key and no buffer reset
+/// trigger.
+/// </summary>
+/// <param name="Hotkey">The hotkey of the chord.</param>
+public sealed record HotkeyPressed(Hotkey Hotkey) : InputEvent;

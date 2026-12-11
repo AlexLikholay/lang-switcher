@@ -57,6 +57,14 @@
   to the engine. The source also installs the mouse hook. `WindowsLayoutService.InstalledChanged` tells when `Installed`
   was replaced (the engine needs nothing: it reads `Installed` at each decision). Log
   `KeyboardHookDiagnostic.InjectionRefusedMouseDown` with the hook's other diagnostics.
+- **From 074 (ADR-0040):** hotkeys reach the engine through the keyboard source, not as engine commands: assign the chords
+  with `keyboard.SetHotkeys(bindings)` from `UserSettings.Hotkeys` (each assigned chord as a `KeyChord`: Ctrl, Alt, Shift,
+  Win and the key's scan code, its physical place, e.g. `K` → `0x25`; `Pause` → `0x45`), again on `SettingsStore.Changed`.
+  `ManualConversionTrigger.Pause` is the binding `(Hotkey.ManualConversion, KeyChord(None, 0x45))` with
+  `EngineSettings.ManualConversionKey = null`; `DoubleRightCtrl` and `DoubleRightShift` are `ManualConversionKey`
+  `RightCtrl` / `RightShift` with no binding; pass `DoubleTapInterval` as `EngineSettings.DoubleTapInterval`. The engine
+  reads its settings once, when it is created, so a changed trigger or interval needs a new engine (or a later ticket's
+  live update); the bindings change live. The tray keeps calling `Engine.Pause()` / `Resume()` / `AddLastWordToDictionary()`.
 
 **Out:** tray and windows (091+).
 

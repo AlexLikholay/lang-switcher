@@ -1,6 +1,6 @@
 # Lang Switcher — Architecture
 
-Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29), ADR-0032 and ADR-0033 (2026-11-30), ADR-0034 (2026-12-01), ADR-0035 (2026-12-08), ADR-0036 (2026-12-08), ADR-0037 (2026-12-08), ADR-0038 (2026-12-09), ADR-0039 (2026-12-09); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
+Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29), ADR-0032 and ADR-0033 (2026-11-30), ADR-0034 (2026-12-01), ADR-0035 (2026-12-08), ADR-0036 (2026-12-08), ADR-0037 (2026-12-08), ADR-0038 (2026-12-09), ADR-0039 (2026-12-09), ADR-0040 (2026-12-11); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
 
 ---
 
@@ -226,6 +226,11 @@ sequenceDiagram
   - *A mouse button down* is reported (`MouseDown`), resets the count and ends undo pending; while keys are held it may have moved the caret before them, so no correction is sent under a closing until the gate holds nothing (`InjectionRefusedMouseDown`, as after foreign input).
   - *Layout changes* are read at each physical key-down, before the key is reported, and at each tick: the layout of the thread with the keyboard focus (ADR-0031), told apart by the layout service (§5.5 step 4). A change is reported (`LayoutChanged`) where the hook first saw it; the user's switch resets the count and ends undo pending.
   - *A switch chord* held with the keys after it: a modifier key pressed while another is down (Alt+Shift, Ctrl+Shift), a shortcut (Win+Space, Ctrl+Shift+digit), or the grave accent key where Windows switches with it (`HKCU\Keyboard Layout\Toggle`). The switch happens in the target only once the chord is replayed, so a token typed after it must not be decided in the layout the engine reads before: the gate holds no boundary after a switch chord until it holds nothing, and such a boundary is held and replayed as an ordinary key, ending its token without a decision. Generous on purpose: it costs only those boundaries. Measured: a letter replayed right after Alt+Shift in one `SendInput` call is typed in the new layout (4 of 4).
+- **Hotkey chords and the key capture (ticket 074, ADR-0040).**
+  - *Chords:* `IKeyboardSource.SetHotkeys` assigns the bindings (any thread; replaced whole, read at each key). The key of an assigned chord pressed with exactly its modifiers (Ctrl, Alt, Shift, Win; AltGr is no Ctrl+Alt) and an active condition is swallowed with its auto-repeat and release, never reported as a keystroke, and leaves the printable-key count and undo pending as they were; `HotkeyPressed` is reported once no chord key is down and Windows has none of Ctrl, Alt, Shift and Win down, after the release that made it so. The modifiers pass. A chord typed while the gate holds keys is not held.
+  - *The mask key:* where the chord has Ctrl, Alt or Win, virtual key `E8` (unassigned) is pressed and released, marked as our replay, while they are still down: posted to the hook thread right after the callback (no `SendInput` inside one, ticket 012), or held in its place when the gate holds keys, so that the modifiers' release alone opens no menu or Start menu and switches no layout.
+  - *The key capture* (`WindowsKeyboardSource.Capture`, Platform.Windows only): while it is open every physical key-down, and the release of each, is swallowed, reported to no engine and handed to the capture with the modifiers held (Windows' key state plus the modifiers whose press it swallowed, which Windows' state lacks); no chord fires; the release of a key pressed before it opened passes. It ends when disposed, when another opens, when the source is disposed, or after 30 s on the gate's clock (checked at each key and tick). A key still down then has its auto-repeat and release swallowed.
+  - *The conflict check* (`HotkeyRegistration.Check`): `RegisterHotKey` with the chord's virtual key in the calling thread's layout (Pause's own, as its scan code maps to Num Lock), then `UnregisterHotKey`: `Free`, `Taken` (another program or Windows has it), `Unavailable`.
 
 ### 5.2 Layout maps (ADR-0003)
 
@@ -350,6 +355,7 @@ Output: `Convert(target, ReplacementPlan)` or `NoAction(reason)`. Reasons are co
   - *Selection reader* (`WindowsSelectionReader`): on the focus provider's UIA thread, only while `Current` is classified with `CanReadSelection` (consoles never) and that thread is free (else no selection at once), within the caller's deadline. Each read finds the focused element anew and checks its runtime id; `TextPattern.GetSelection` must give one range that is not empty, at most 1,024 UTF-16 units. The selection is read twice and given only when both reads agree (spike 016). Content-free counts: `SelectionDiagnostic`.
   - *Clipboard bridge* (`WindowsClipboardBridge`): on an STA thread of its own with a message-only window. Nothing where a console has the focus (a classic console, Windows Terminal) or Ctrl, Alt, Shift or Win is down. It saves every format byte for byte, but those Windows synthesizes again (`CF_BITMAP`, `CF_PALETTE` from a DIB, `CF_METAFILEPICT` from `CF_ENHMETAFILE`, which it copies) and OLE's bookkeeping (`DataObject`, `Ole Private Data`, `EnterpriseDataProtectionId`); where another format cannot be saved (owner-displayed, private or GDI handles, no data) it copies nothing. A clipboard another window keeps open is tried again until the deadline. It sends **Ctrl+Insert**, not Ctrl+C, which interrupts the program in a terminal inside an application; waits for the clipboard's sequence number to change by the deadline; reads the text and writes the saved formats back. A copy that comes later is watched for 500 ms more and undone. Content-free counts: `ClipboardDiagnostic`, the copy's duration `ClipboardMetric.Copy` (1.4–15 ms measured, within the engine's 100 ms).
 - **Pause**, **add last word to dictionary**: tray menu / journal; hotkeys unassigned by default.
+- **Ticket 074** (ADR-0040; decisions of 2026-12-11): the hotkey chords (convert selection, pause, add last word, accept typo fix, and Pause as the manual conversion hotkey) reach the engine as `HotkeyPressed`, in order with the keys, from the keyboard source that swallowed them (§5.1). The engine acts on each as on its command: manual conversion as double Right Ctrl does, convert selection as `ConvertSelection()`, pause pauses or resumes a paused engine, add last word as `AddLastWordToDictionary()`, accept typo fix nothing until ticket 085. The event is no key: it ends no token, conversion cycle or undo window by itself, and resets nothing. Pause as the manual conversion hotkey is a single press (amends ADR-0014). Double Right Ctrl and double Right Shift stay the engine's own detector's, on the keystrokes it sees, which the platform never swallows: the key and the interval are engine settings (`EngineSettings.ManualConversionKey`: Right Ctrl by default, Right Shift, or none where the hotkey is Pause; `DoubleTapInterval`, 300 ms).
 - Onboarding wizard asks the user to press Right Ctrl to confirm the key exists (Copilot-key laptops often lack it) and offers alternatives (double Right Shift, Pause).
 
 ### 5.7 Typo correction (ADR-0035; milestone M9)
@@ -538,7 +544,7 @@ Not implemented in v1, but the following ports exist from day one so phase 2 doe
 - `ICaretLocator` — caret rectangle (GetGUIThreadInfo / UIA / MSAA).
 - `IOverlayPresenter` — click-through, top-most, layered window drawing ghost text near the caret.
 - `ISuggestionProvider` — Core-side, fed by the same keystroke/token stream; backed by the word n-gram model (pack section `0x10`) + personal n-grams (DPAPI).
-- Input gate supports swallowing the accept hotkey only while a suggestion is visible.
+- Input gate supports swallowing the accept hotkey only while a suggestion is visible. Ticket 074 (ADR-0040): a hotkey binding's `HotkeyCondition`, a flag set from any thread; while it is inactive the chord is ordinary input.
 
 ---
 
@@ -595,12 +601,18 @@ public abstract record InputEvent;                             // closed family:
 //   MouseDown, ForeignInput                    buffer reset triggers, content-free
 //   LayoutChanged(LayoutId, bool IsUserInitiated)
 //   GateForceOpened(GateEpoch)                 watchdog replayed everything; the epoch is stale
+//   HotkeyPressed(Hotkey)                      an assigned chord fired, its keys up (ADR-0040)
+public enum Hotkey { ManualConversion, ConvertSelection, Pause, AddLastWord, AcceptTypoFix }
+public readonly record struct KeyChord(ModifierState Modifiers, ScanCode Key); // Ctrl/Alt/Shift/Win + a key that is no modifier
+public sealed class HotkeyCondition { bool IsActive { get; set; } }          // phase-2 seam: swallowed only while active
+public sealed record HotkeyBinding(Hotkey Hotkey, KeyChord Chord, HotkeyCondition? Condition = null);
 
 // LangSwitcher.Platform.Abstractions — ports
 public interface IKeyboardSource {            // hook + gate
     IAsyncEnumerable<InputEvent> Events { get; }
     void SetArming(GateArming arming);            // armed / undo pending (ADR-0021)
     void OpenGate(GateRelease release);           // closing key (if asked), then queued keys; text by scan code (ADR-0030)
+    void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings); // swallowed chords, reported as HotkeyPressed (ADR-0040)
 }
 public interface ILayoutService {
     IReadOnlyList<LayoutInfo> Installed { get; }  // immutable snapshot, replaced on change
@@ -702,3 +714,4 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 | [0037](adr/0037-wordfreq-frequencies-for-ru-and-uk.md) | wordfreq frequencies for Russian and Ukrainian |
 | [0038](adr/0038-shared-words-unseen-twins-calibration-headroom.md) | Shared words, unseen twins and calibration headroom |
 | [0039](adr/0039-perf-gate-reference-measured-in-the-same-job.md) | The perf gate measures its reference in the same job |
+| [0040](adr/0040-hotkeys-in-the-input-event-stream.md) | Hotkeys in the input event stream |

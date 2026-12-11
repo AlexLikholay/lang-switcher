@@ -1,3 +1,5 @@
+using LangSwitcher.Platform.Abstractions;
+
 namespace LangSwitcher.Core;
 
 /// <summary>
@@ -20,6 +22,19 @@ public sealed record EngineSettings
     /// (<see cref="AppProfiles.WithUserOverrides"/>); the built-in ones alone by default.
     /// </summary>
     public AppProfiles Profiles { get; init; } = AppProfiles.BuiltIn;
+
+    /// <summary>
+    /// The key whose double tap is the manual conversion hotkey (ADR-0014, ADR-0040): <see cref="KeyKind.RightCtrl"/> by
+    /// default, or <see cref="KeyKind.RightShift"/>; <see langword="null"/> where the hotkey is no double tap (Pause, a
+    /// chord the keyboard source reports as <see cref="HotkeyPressed"/>).
+    /// </summary>
+    public KeyKind? ManualConversionKey { get; init; } = KeyKind.RightCtrl;
+
+    /// <summary>
+    /// The double-tap interval of <see cref="ManualConversionKey"/> (ADR-0014): the longest tap, and the longest pause
+    /// between the taps; 300 ms by default.
+    /// </summary>
+    public TimeSpan DoubleTapInterval { get; init; } = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
     /// Sees every decision of the policy with the terms of its scores (ticket 052): EvalHarness's calibration, in process;

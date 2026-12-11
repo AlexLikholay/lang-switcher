@@ -3,18 +3,24 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The detector of the manual conversion hotkey, double Right Ctrl (ADR-0014, ticket 028; decision of 2026-12-04): two taps
-/// of Right Ctrl alone, each held at most the interval, the second pressed at most the interval after the first was released,
-/// with no other key-down and no buffer reset trigger between. It fires on the second release, when Ctrl is up again, since
-/// the platform refuses a plan while Ctrl is down (ticket 013). Right Ctrl is never held by the input gate: the detector only
-/// watches the keys the engine sees. Key-ups of other keys, Right Ctrl's own auto-repeat and the engine's own layout switches
-/// change nothing.
+/// The detector of the manual conversion hotkey's double tap, double Right Ctrl by default (ADR-0014, ticket 028; decision
+/// of 2026-12-04): two taps of the key alone, each held at most the interval, the second pressed at most the interval after
+/// the first was released, with no other key-down and no buffer reset trigger between. It fires on the second release,
+/// when the key is up again, since the platform refuses a plan while Ctrl is down (ticket 013). The key is never held or
+/// swallowed by the platform: the detector only watches the keys the engine sees. Key-ups of other keys, the key's own
+/// auto-repeat and the engine's own layout switches change nothing; a hotkey chord the platform reports between the taps
+/// ends the tap, as its keys were pressed. Ticket 074 (ADR-0040): the key is Right Ctrl or Right Shift, or none where the
+/// hotkey is a chord (Pause).
 /// </summary>
+/// <param name="key">The key tapped: <see cref="KeyKind.RightCtrl"/>, <see cref="KeyKind.RightShift"/>, or none.</param>
 /// <param name="interval">The longest tap, and the longest pause between the taps (300 ms by default, configurable).</param>
-internal sealed class ManualConversionHotkey(TimeSpan interval)
+internal sealed class ManualConversionHotkey(KeyKind? key, TimeSpan interval)
 {
     /// <summary>The default interval of ADR-0014.</summary>
     internal static readonly TimeSpan DefaultInterval = TimeSpan.FromMilliseconds(300);
+
+    /// <summary>Whether a key can be tapped twice for the hotkey: Right Ctrl or Right Shift (ADR-0014).</summary>
+    internal static bool IsDoubleTapKey(KeyKind kind) => kind is KeyKind.RightCtrl or KeyKind.RightShift;
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
@@ -23,8 +29,8 @@ internal sealed class ManualConversionHotkey(TimeSpan interval)
     {
         switch (inputEvent)
         {
-            case KeystrokeEvent { Keystroke: { Kind: KeyKind.RightCtrl } key }:
-                return key.Direction == KeyDirection.Down ? Press(key) : Release(key);
+            case KeystrokeEvent { Keystroke: var tapped } when tapped.Kind == key:
+                return tapped.Direction == KeyDirection.Down ? Press(tapped) : Release(tapped);
 
             case KeystrokeEvent { Keystroke.Direction: KeyDirection.Up }:
             case LayoutChanged { IsUserInitiated: false }:
@@ -51,7 +57,7 @@ internal sealed class ManualConversionHotkey(TimeSpan interval)
     /// <summary>When the first tap was released, until the second tap or something else comes.</summary>
     private long? _firstReleasedAt;
 
-    private bool Press(Keystroke key)
+    private bool Press(Keystroke tapped)
     {
         if (_pressedAt is not null)
         {
@@ -59,24 +65,24 @@ internal sealed class ManualConversionHotkey(TimeSpan interval)
             return false;
         }
 
-        if ((key.Modifiers & OtherModifiers) != 0)
+        if ((tapped.Modifiers & OtherModifiers) != 0)
         {
-            // Not Right Ctrl alone: another modifier is held.
+            // Not the key alone: another modifier is held.
             Reset();
             return false;
         }
 
-        if (_firstReleasedAt is { } released && key.TimestampMs - released > _interval)
+        if (_firstReleasedAt is { } released && tapped.TimestampMs - released > _interval)
         {
             // Too late to be the second tap: it may be the first of another.
             _firstReleasedAt = null;
         }
 
-        _pressedAt = key.TimestampMs;
+        _pressedAt = tapped.TimestampMs;
         return false;
     }
 
-    private bool Release(Keystroke key)
+    private bool Release(Keystroke tapped)
     {
         if (_pressedAt is not { } pressed)
         {
@@ -84,7 +90,7 @@ internal sealed class ManualConversionHotkey(TimeSpan interval)
         }
 
         _pressedAt = null;
-        if (key.TimestampMs - pressed > _interval)
+        if (tapped.TimestampMs - pressed > _interval)
         {
             // Held: no tap.
             Reset();
@@ -93,7 +99,7 @@ internal sealed class ManualConversionHotkey(TimeSpan interval)
 
         if (_firstReleasedAt is null)
         {
-            _firstReleasedAt = key.TimestampMs;
+            _firstReleasedAt = tapped.TimestampMs;
             return false;
         }
 

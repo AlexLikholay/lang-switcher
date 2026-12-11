@@ -648,6 +648,8 @@ public sealed class SelectionConversionTests
 
         public void OpenGate(GateRelease release) => inner.OpenGate(release);
 
+        public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
+
         private async IAsyncEnumerable<InputEvent> Play()
         {
             await foreach (InputEvent inputEvent in inner.Events)
@@ -686,6 +688,8 @@ public sealed class SelectionConversionTests
         public void SetArming(GateArming arming) => inner.SetArming(arming);
 
         public void OpenGate(GateRelease release) => inner.OpenGate(release);
+
+        public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
 
         private async IAsyncEnumerable<InputEvent> Play()
         {

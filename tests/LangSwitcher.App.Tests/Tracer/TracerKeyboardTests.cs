@@ -56,5 +56,9 @@ public sealed class TracerKeyboardTests
         public void SetArming(GateArming arming) => Armings.Add(arming);
 
         public void OpenGate(GateRelease release) => Releases.Add(release);
+
+        public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings)
+        {
+        }
     }
 }

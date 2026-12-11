@@ -10,7 +10,9 @@ namespace LangSwitcher.Platform.Windows;
 /// key typed while the gate is closed is a closing of its own: the replay stops before it, and its 150 ms start when it
 /// comes first (decision of 2026-11-29). A correction is sent under the first closing, in place of its closing key
 /// (<see cref="Inject"/>, ticket 013). A mouse button down and the user's layout switch, which the gate reads at each
-/// physical key-down and on the thread's tick, are buffer reset triggers too (ticket 073).
+/// physical key-down and on the thread's tick, are buffer reset triggers too (ticket 073). The key of an assigned hotkey
+/// chord is swallowed and reported as <see cref="HotkeyPressed"/> once the chord's keys are up, and a key capture takes
+/// every physical key while it is open (ADR-0040, ticket 074).
 /// </summary>
 /// <remarks>
 /// <see cref="SetArming"/> may be called from any thread; every other member runs on the hook thread, one at a time.
@@ -35,6 +37,25 @@ internal sealed class InputGate : IHookThreadHandler
     private static readonly ForeignInput _foreignInput = new();
     private static readonly MouseDown _mouseDown = new();
 
+    /// <summary>The events of the hotkeys, made once, so that the hook allocates nothing for them.</summary>
+    private static readonly HotkeyPressed[] _hotkeyEvents = [.. Enum.GetValues<Hotkey>().Select(hotkey => new HotkeyPressed(hotkey))];
+
+    /// <summary>
+    /// The mask key (ADR-0040): an unassigned virtual key, pressed and released while a fired chord's Ctrl, Alt or Win is
+    /// down, so that their release alone opens no menu or Start menu and switches no layout.
+    /// </summary>
+    private static readonly ReplayKey[] _maskKey =
+    [
+        new(MaskVirtualKey, default, KeyDirection.Down, ByScanCode: false),
+        new(MaskVirtualKey, default, KeyDirection.Up, ByScanCode: false),
+    ];
+
+    /// <summary>The mask key's virtual key, which Windows leaves unassigned.</summary>
+    private const uint MaskVirtualKey = 0xE8;
+
+    /// <summary>The modifiers whose release alone does something in Windows or in an application: Ctrl, Alt, Win.</summary>
+    private const ModifierState MaskedModifiers = ModifierState.Ctrl | ModifierState.Alt | ModifierState.Win;
+
     /// <summary>The grave accent key (<c>`</c> on US, <c>ё</c> on Russian), which Windows can be set to switch layouts with.</summary>
     private static readonly ScanCode _graveKey = new(0x29, IsExtended: false);
 
@@ -52,6 +73,31 @@ internal sealed class InputGate : IHookThreadHandler
     private readonly ILayoutWatch? _layouts;
     private readonly bool _graveKeySwitchesLayouts;
     private readonly PrintableKeyCounter _counter = new();
+    private readonly Func<Action, bool>? _post;
+
+    /// <summary>The hotkeys fired whose chord's keys are not all up yet, reported in order once they are (ADR-0040).</summary>
+    private readonly List<Hotkey> _fired = [];
+
+    /// <summary>
+    /// Keys whose press was swallowed for a chord or a capture, with the capture: their auto-repeat and release are
+    /// swallowed too, so that no window gets a release without its press.
+    /// </summary>
+    private readonly List<(ScanCode Code, KeyCapture? Capture)> _swallowed = [];
+
+    /// <summary>The hotkey chords assigned (<see cref="SetHotkeys"/>), replaced whole from any thread.</summary>
+    private HotkeyBinding[] _hotkeys = [];
+
+    /// <summary>The key capture opened last (<see cref="OpenCapture"/>), from any thread; the gate forgets it once it ends.</summary>
+    private KeyCapture? _capture;
+
+    /// <summary>
+    /// The modifier keys whose press a capture swallowed and that are still down: Windows' key state lacks them, so they are
+    /// added to it to classify the keys after them.
+    /// </summary>
+    private KeyStates _captureDown;
+
+    /// <summary>The capture swallowed AltGr's Left Ctrl: its release is swallowed with it.</summary>
+    private bool _captureHasAltGrControl;
 
     /// <summary>Closings and held keys in the order they came; <see cref="_first"/> is the next one to open or replay.</summary>
     private readonly List<Held> _held = new(capacity: 64);
@@ -113,8 +159,10 @@ internal sealed class InputGate : IHookThreadHandler
         TimeProvider time,
         IDiagnosticsSink diagnostics,
         ILayoutWatch? layouts = null,
-        bool graveKeySwitchesLayouts = false)
+        bool graveKeySwitchesLayouts = false,
+        Func<Action, bool>? post = null)
     {
+        _post = post;
         _classifier = classifier;
         _readKeyStates = readKeyStates;
         _events = events;
@@ -148,6 +196,38 @@ internal sealed class InputGate : IHookThreadHandler
     {
         long version = Interlocked.Increment(ref _publications);
         Volatile.Write(ref _published, (version << ArmingBits) | (arming.IsArmed ? ArmedBit : 0) | (arming.IsUndoPending ? UndoPendingBit : 0));
+    }
+
+    /// <summary>
+    /// Assigns the hotkey chords (ADR-0040), replacing those assigned before; the hook reads them at the next key. Any
+    /// thread; never blocks.
+    /// </summary>
+    /// <exception cref="ArgumentNullException"><paramref name="bindings"/> or one of them is null.</exception>
+    /// <exception cref="ArgumentException">A chord is assigned twice.</exception>
+    internal void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings)
+    {
+        ArgumentNullException.ThrowIfNull(bindings);
+        HotkeyBinding[] copy = [.. bindings];
+        if (copy.Any(binding => binding is null))
+        {
+            throw new ArgumentNullException(nameof(bindings), "A binding is null.");
+        }
+
+        if (copy.DistinctBy(binding => binding.Chord).Count() != copy.Length)
+        {
+            throw new ArgumentException("A chord is assigned at most once.", nameof(bindings));
+        }
+
+        Volatile.Write(ref _hotkeys, copy);
+    }
+
+    /// <summary>Opens a key capture (ticket 074), ending the one open before. Any thread; never blocks.</summary>
+    /// <param name="longest">How long the capture stays open at most.</param>
+    internal KeyCapture OpenCapture(TimeSpan longest)
+    {
+        var capture = new KeyCapture(_time, longest);
+        Interlocked.Exchange(ref _capture, capture)?.Dispose();
+        return capture;
     }
 
     /// <summary>
@@ -238,8 +318,15 @@ internal sealed class InputGate : IHookThreadHandler
         {
             ReadArming();
             bool holding = IsHolding;
-            KeyStates heldBefore = holding ? _modelled : _readKeyStates();
+            KeyStates heldBefore = (holding ? _modelled : _readKeyStates()) | _captureDown;
+            KeyCapture? capture = OpenCaptureNow();
             KeyEventClassification classification = _classifier.Classify(keyEvent, heldBefore);
+            if (classification.Source == KeyEventSource.Physical
+                && OnSwallowedOrCaptured(classification.Keystroke, heldBefore, capture, holding) is HookAction taken)
+            {
+                return taken;
+            }
+
             if (classification.Source == KeyEventSource.Physical && classification.Keystroke.Direction == KeyDirection.Down)
             {
                 // A switch Windows made since: reported before the key, which it may have typed in the new layout.
@@ -250,7 +337,7 @@ internal sealed class InputGate : IHookThreadHandler
             {
                 KeyEventSource.Physical => OnPhysical(keyEvent, classification.Keystroke, heldBefore, holding),
                 KeyEventSource.Foreign => OnForeignInput(),
-                KeyEventSource.AltGrControl => OnAltGrControl(keyEvent, holding),
+                KeyEventSource.AltGrControl => OnAltGrControl(keyEvent, holding, capture),
                 _ => HookAction.Pass,
             };
         }
@@ -284,6 +371,9 @@ internal sealed class InputGate : IHookThreadHandler
     {
         ReadArming();
         CheckLayout();
+
+        // A capture past its longest duration ends even while no key comes.
+        _ = OpenCaptureNow();
     }
 
     /// <summary>The watchdog fired: force-opens the first closing once it has waited 150 ms.</summary>
@@ -312,8 +402,12 @@ internal sealed class InputGate : IHookThreadHandler
         OpenAll();
     }
 
-    /// <summary>The hook is about to be removed: replays everything held, in order.</summary>
-    public void OnStopping() => OpenAll();
+    /// <summary>The hook is about to be removed: replays everything held, in order, and ends a capture.</summary>
+    public void OnStopping()
+    {
+        Volatile.Read(ref _capture)?.Dispose();
+        OpenAll();
+    }
 
     /// <summary>The key to replay for an event (ADR-0030): text by scan code, every other key as Windows reported it.</summary>
     private static ReplayKey ReplayKeyOf(in LowLevelKeyEvent keyEvent, in Keystroke keystroke) =>
@@ -396,6 +490,11 @@ internal sealed class InputGate : IHookThreadHandler
 
         _counter.Observe(keystroke);
         _events.Enqueue(keystroke);
+        if (keystroke.Direction == KeyDirection.Up)
+        {
+            ReportFiredHotkeysOnceUp(heldBefore & ~ModifierKeyOf(keystroke.Kind));
+        }
+
         if (!holding)
         {
             return HookAction.Pass;
@@ -545,9 +644,19 @@ internal sealed class InputGate : IHookThreadHandler
     /// AltGr's Left Ctrl goes with its Right Alt (from ticket 011): a physical one is held and dropped with it, since the
     /// replayed Right Alt makes Windows send a new one; an injected one belongs to an injected Right Alt, which passes.
     /// </summary>
-    private HookAction OnAltGrControl(in LowLevelKeyEvent keyEvent, bool holding)
+    private HookAction OnAltGrControl(in LowLevelKeyEvent keyEvent, bool holding, KeyCapture? capture)
     {
         bool injected = (keyEvent.Flags & LowLevelKeyFlags.Injected) != 0;
+        bool down = (keyEvent.Flags & LowLevelKeyFlags.Up) == 0;
+        if (!injected && (down ? capture is not null : _captureHasAltGrControl))
+        {
+            // A capture takes AltGr's Left Ctrl with its Right Alt, and the release of one it took; one pressed before it
+            // opened is released as usual.
+            _captureHasAltGrControl = down;
+            _captureDown = down ? _captureDown | KeyStates.LeftCtrl : _captureDown & ~KeyStates.LeftCtrl;
+            return HookAction.Swallow;
+        }
+
         if (!holding || (injected && _replaying))
         {
             // Passed through as before ticket 012, or Windows' own for a Right Alt we are replaying.
@@ -577,6 +686,161 @@ internal sealed class InputGate : IHookThreadHandler
 
             _capsLockKeyDown = down;
         }
+    }
+
+    /// <summary>
+    /// The capture open now, if one is: one disposed, replaced or past its longest duration is ended and forgotten.
+    /// </summary>
+    private KeyCapture? OpenCaptureNow()
+    {
+        KeyCapture? capture = Volatile.Read(ref _capture);
+        if (capture is null || capture.IsOpen)
+        {
+            return capture;
+        }
+
+        capture.Dispose();
+        _ = Interlocked.CompareExchange(ref _capture, null, capture);
+        return null;
+    }
+
+    /// <summary>
+    /// A physical key the gate takes from the target and the engine (ADR-0040): the auto-repeat or release of a key whose
+    /// press it swallowed, any key while a capture is open, and the key of an assigned chord pressed with exactly its
+    /// modifiers, which fires its hotkey. <see langword="null"/> for any other key, which the gate handles as before.
+    /// </summary>
+    private HookAction? OnSwallowedOrCaptured(in Keystroke keystroke, KeyStates heldBefore, KeyCapture? capture, bool holding)
+    {
+        int swallowed = IndexOfSwallowed(keystroke.Code);
+        if (swallowed >= 0)
+        {
+            KeyCapture? capturedBy = _swallowed[swallowed].Capture;
+            if (capturedBy is not null)
+            {
+                Capture(capturedBy == capture ? capture : null, keystroke);
+            }
+
+            if (keystroke.Direction == KeyDirection.Up)
+            {
+                _swallowed.RemoveAt(swallowed);
+                ReportFiredHotkeysOnceUp(heldBefore);
+            }
+
+            return HookAction.Swallow;
+        }
+
+        if (capture is not null)
+        {
+            if (keystroke.Direction == KeyDirection.Up)
+            {
+                // Pressed before the capture opened: the target has its press, so it gets its release.
+                return null;
+            }
+
+            _swallowed.Add((keystroke.Code, capture));
+            Capture(capture, keystroke);
+            return HookAction.Swallow;
+        }
+
+        if (keystroke.Direction == KeyDirection.Down && FiredHotkey(keystroke) is Hotkey hotkey)
+        {
+            _swallowed.Add((keystroke.Code, null));
+            _fired.Add(hotkey);
+            if ((keystroke.Modifiers & MaskedModifiers) != 0)
+            {
+                SendMaskKey(holding);
+            }
+
+            return HookAction.Swallow;
+        }
+
+        return null;
+    }
+
+    /// <summary>The hotkey whose chord a key-down completes, if one is assigned and active; AltGr is no Ctrl+Alt.</summary>
+    private Hotkey? FiredHotkey(in Keystroke keystroke)
+    {
+        if ((keystroke.Modifiers & ModifierState.AltGr) != 0)
+        {
+            return null;
+        }
+
+        ModifierState modifiers = keystroke.Modifiers & KeyChord.ChordModifiers;
+        foreach (HotkeyBinding binding in Volatile.Read(ref _hotkeys))
+        {
+            if (binding.Chord.Key == keystroke.Code && binding.Chord.Modifiers == modifiers && binding.Condition?.IsActive != false)
+            {
+                return binding.Hotkey;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Hands a key a capture swallowed to it while it is open (<paramref name="capture"/>), and follows the modifiers whose
+    /// press it swallowed, also once it ended.
+    /// </summary>
+    private void Capture(KeyCapture? capture, in Keystroke keystroke)
+    {
+        capture?.Write(keystroke);
+        KeyStates key = ModifierKeyOf(keystroke.Kind);
+        if (key != KeyStates.None)
+        {
+            _captureDown = keystroke.Direction == KeyDirection.Down ? _captureDown | key : _captureDown & ~key;
+        }
+    }
+
+    /// <summary>
+    /// Sends the mask key (ADR-0040): held in its place while the gate holds keys, since the chord's modifier is held too;
+    /// otherwise on the hook thread right after this callback, as <c>SendInput</c> is not called inside one (ticket 012).
+    /// </summary>
+    private void SendMaskKey(bool holding)
+    {
+        if (holding)
+        {
+            foreach (ReplayKey key in _maskKey)
+            {
+                _held.Add(new Held(key, Epoch: 0, IsClosing: false, ClosedAt: 0, Release.None, Foreground: 0));
+            }
+
+            return;
+        }
+
+        _ = _post?.Invoke(() => _replayer.Replay(_maskKey));
+    }
+
+    /// <summary>
+    /// Reports the hotkeys fired, in order, once every key of their chords is up: no chord key is still down and Windows
+    /// has none of Ctrl, Alt, Shift and Win down (the injector and the clipboard bridge refuse while one is, tickets 013, 072).
+    /// </summary>
+    /// <param name="heldAfter">The modifier keys down once the key just released is up.</param>
+    private void ReportFiredHotkeysOnceUp(KeyStates heldAfter)
+    {
+        if (_fired.Count == 0 || (heldAfter & ChordModifierKeys) != 0 || _swallowed.Exists(key => key.Capture is null))
+        {
+            return;
+        }
+
+        foreach (Hotkey hotkey in _fired)
+        {
+            _events.Enqueue(_hotkeyEvents[(int)hotkey]);
+        }
+
+        _fired.Clear();
+    }
+
+    private int IndexOfSwallowed(ScanCode code)
+    {
+        for (int i = 0; i < _swallowed.Count; i++)
+        {
+            if (_swallowed[i].Code == code)
+            {
+                return i;
+            }
+        }
+
+        return -1;
     }
 
     private void ForceOpenFirst()
