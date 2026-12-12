@@ -1,6 +1,8 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Globalization;
 using LangSwitcher.Platform.Abstractions;
+using Microsoft.Win32;
 
 namespace LangSwitcher.Platform.Windows.Tests;
 
@@ -266,13 +268,25 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         using var source = new WindowsKeyboardSource(new RecordingDiagnosticsSink(), new KeyEventClassifier(acceptsTestInput: true), time: null, test.Service);
         await using var reader = new InputEventReader(source);
 
+        // Ticket 007: a hotkey that brought no change says, content-free, what the session looked like before the keys
+        // and at the timeout.
+        string beforeHotkey = SwitchState(test);
         TestInput.Send(test.Window, TestKey.Down(_leftAlt), TestKey.Down(_leftShift), TestKey.Up(_leftShift), TestKey.Up(_leftAlt));
-        List<InputEvent> afterHotkey = await reader.ReadUntilAsync(e => e is LayoutChanged, _changeTimeout);
+        List<InputEvent> afterHotkey;
+        try
+        {
+            afterHotkey = await reader.ReadUntilAsync(e => e is LayoutChanged, _changeTimeout);
+        }
+        catch (TimeoutException timeout)
+        {
+            throw new TimeoutException($"{timeout.Message} Before the keys: {beforeHotkey}. At the timeout: {SwitchState(test)}.", timeout);
+        }
+
         LayoutId switchedTo = test.Service.Current;
         bool confirmed = await test.Service.SwitchToAsync(_us, _budget);
         List<InputEvent> afterSwitch = await reader.ReadUntilAsync(e => e is LayoutChanged, _changeTimeout);
         bool bothRaised = SpinWait.SpinUntil(() => raised.Count >= 2, _changeTimeout);
-        output.WriteLine($"Alt+Shift switched US to {switchedTo.Value}; a different input method for each app window: {WindowsLayoutService.InputMethodPerAppWindow}.");
+        output.WriteLine($"Alt+Shift switched US to {switchedTo.Value}; a different input method for each app window: {WindowsLayoutService.InputMethodPerAppWindow}. Before the keys: {beforeHotkey}.");
 
         Assert.NotEqual(_us, switchedTo);
         Assert.Equal(new LayoutChanged(switchedTo, IsUserInitiated: true), afterHotkey[^1]);
@@ -309,6 +323,57 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         Assert.True(toRussian);
         Assert.Equal(_russian, onRussian);
     });
+
+    /// <summary>
+    /// The state a switch depends on, content-free (ticket 007): whether the test window has the foreground and the
+    /// keyboard focus, the layouts of its thread and of the input with the focus, the service's current layout, the
+    /// modifiers and every virtual key Windows has down, the switch hotkeys of <c>HKCU\Keyboard Layout\Toggle</c>, the
+    /// user's preloaded layouts, substitutes and languages, the session's layout list and the Alt and Shift messages the window received.
+    /// </summary>
+    private static string SwitchState(SwitchTest test)
+    {
+        static string Of(Hkl? hkl) => hkl is Hkl value ? value.Value.ToString("X8", CultureInfo.InvariantCulture) : "none";
+        FocusInput focus = FocusInput.Read();
+        string modifiers = string.Join(
+            "+",
+            new (int Key, string Name)[] { (0x10, "Shift"), (0x11, "Ctrl"), (0x12, "Alt"), (0x5B, "LeftWin"), (0x5C, "RightWin") }
+                .Where(modifier => NativeMethods.GetAsyncKeyState(modifier.Key) < 0)
+                .Select(modifier => modifier.Name));
+        string down = string.Join(
+            " ",
+            Enumerable.Range(1, 254).Where(key => NativeMethods.GetAsyncKeyState(key) < 0).Select(key => key.ToString("X2", CultureInfo.InvariantCulture)));
+        string toggle;
+        using (RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Keyboard Layout\Toggle"))
+        {
+            toggle = string.Join(" ", new[] { "Hotkey", "Language Hotkey", "Layout Hotkey" }.Select(name => $"{name}={key?.GetValue(name) ?? "none"}"));
+        }
+
+        string preload = RegistryValues(@"Keyboard Layout\Preload");
+        string substitutes = RegistryValues(@"Keyboard Layout\Substitutes");
+        string languages;
+        using (RegistryKey? profile = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\User Profile"))
+        {
+            languages = profile?.GetValue("Languages") is string[] list ? string.Join(" ", list) : "none";
+        }
+
+        string received = string.Join(
+            " ",
+            test.Window.Keys.Where(key => key.Code == _leftAlt || key.Code == _leftShift)
+                .Select(key => $"{(key.Code == _leftAlt ? "Alt" : "Shift")}{(key.Direction == KeyDirection.Down ? "↓" : "↑")}"));
+        return $"foreground is the test window: {NativeMethods.GetForegroundWindow() == test.Window.Handle}, "
+            + $"focus in the test window: {focus.Window == test.Window.Handle}, window thread's layout {Of(test.Window.ActiveLayout)}, "
+            + $"focus thread's layout {Of(focus.Layout)}, service's current {test.Service.Current.Value}, "
+            + $"modifiers down [{modifiers}], virtual keys down [{down}], toggle [{toggle}], preload [{preload}], substitutes [{substitutes}], "
+            + $"user languages [{languages}], layouts [{string.Join(" ", Hkl.Installed().Select(hkl => Of(hkl)))}], "
+            + $"window received [{received}]";
+    }
+
+    /// <summary>The values of a key under <c>HKEY_CURRENT_USER</c>, name=value, content-free settings (ticket 007).</summary>
+    private static string RegistryValues(string path)
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path);
+        return key is null ? "none" : string.Join(" ", key.GetValueNames().Order(StringComparer.Ordinal).Select(name => $"{name}={key.GetValue(name)}"));
+    }
 
     /// <summary>The layouts a service lists right after it was built.</summary>
     private static IReadOnlyList<LayoutInfo> InstalledNow()

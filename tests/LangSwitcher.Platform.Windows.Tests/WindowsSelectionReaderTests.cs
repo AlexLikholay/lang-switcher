@@ -71,14 +71,17 @@ public sealed class WindowsSelectionReaderTests
     {
         internal ReaderUnderTest(TestWindow window)
         {
+            UiaReadWarmUp.Selection(window);
             Provider = new WindowsFocusContextProvider(Diagnostics);
             Reader = new WindowsSelectionReader(Provider);
-            string editId = WindowIdOf(window.EditHandle).Value + "/";
-            if (!SpinWait.SpinUntil(() => Provider.Current is { CanReadSelection: true } current && current.Id.Value.StartsWith(editId, StringComparison.Ordinal), _timeout))
+            try
             {
-                string current = Provider.Current.ToString();
+                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadSelection, "with a readable selection");
+            }
+            catch
+            {
                 Provider.Dispose();
-                throw new TimeoutException($"The Edit control was not classified with a readable selection; the current snapshot is {current}.");
+                throw;
             }
         }
 

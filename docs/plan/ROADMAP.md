@@ -88,7 +88,7 @@ graph LR
 
 ### Parallel lanes
 
-- **Cloud lane:** 002, 003 (→ 005 → 006), 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086 (from 052).
+- **Cloud lane:** 002, 003 (→ 005 → 006 → 007 → 008), 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086 (from 052).
 - **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104; 087 (from 085, 091).
 
 The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
@@ -103,6 +103,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [004](tickets/004-abstractions-contract.md) | OS-neutral primitives and ports | M0 | cloud | M | 001, 002 | Done |
 | [005](tickets/005-flaky-ci-tests.md) | Intermittent CI failures: timing budgets and desktop tests | M0 | cloud | M | 003 | Done |
 | [006](tickets/006-flaky-e2e-tracer-tests.md) | Intermittent E2E tracer and other failures on `windows-latest` | M0 | cloud | M | 005 | Done |
+| [007](tickets/007-flaky-windows-desktop-tests-after-074.md) | Intermittent Platform.Windows desktop failures since 074 | M0 | cloud | M | 006 | Done |
+| [008](tickets/008-intermittent-windows-tests-after-007.md) | Intermittent Platform.Windows failures left after 007 | M0 | cloud | M | 007 | Todo |
 | [010](tickets/010-layout-maps.md) | Runtime layout maps + snapshots | M1 | win | M | 004 | Done |
 | [011](tickets/011-keyboard-hook.md) | Low-level keyboard hook | M1 | win | M | 003, 004 | Done |
 | [012](tickets/012-input-gate.md) | Input gate: arming, hold, replay, watchdog | M1 | win | M | 011 | Done |
@@ -174,7 +176,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-76 tickets: 46 cloud, 30 win (058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+78 tickets: 48 cloud, 30 win (008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 

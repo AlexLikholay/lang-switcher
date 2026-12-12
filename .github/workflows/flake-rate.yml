@@ -2,7 +2,10 @@
 # runner (by default 100 times on windows-latest, where the intermittent failures were seen, and 40 on ubuntu-latest), then
 # one report (job summary) of every test that failed, per runner, with each failure's first line. At 20 jobs at a time,
 # 140 jobs take about half an hour. Runs on demand from master, and on a push that changes this file (how a branch
-# measures before and after its change).
+# measures before and after its change). Ticket 007: on demand it can measure another commit than the workflow's own
+# (`commit`, built and tested with this version of the workflow, so two commits are measured the same way) and one test
+# project alone (`project`, a path such as tests/LangSwitcher.Platform.Windows.Tests), with a test filter (`filter`), after
+# another project's tests (`before`, `before-filter`) to find out which of them disturbs it. `commit` is a full SHA.
 name: Flake rate
 
 on:
@@ -14,6 +17,21 @@ on:
       ubuntu-runs:
         description: Runs on ubuntu-latest
         default: '40'
+      commit:
+        description: Full SHA of the commit to measure (empty for the workflow's own)
+        default: ''
+      project:
+        description: Test project to build and run alone (empty for the solution)
+        default: ''
+      filter:
+        description: Test filter for that project (dotnet test --filter; empty for every test)
+        default: ''
+      before:
+        description: Test project whose tests run first, in the same session (empty for none)
+        default: ''
+      before-filter:
+        description: Test filter for the project run first (empty for every test)
+        default: ''
   push:
     paths:
       - .github/workflows/flake-rate.yml
@@ -21,8 +39,9 @@ on:
 permissions:
   contents: read
 
+# A push measures its branch's head again, cancelling the run before; each run on demand measures its own inputs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
@@ -63,6 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.commit || github.sha }}
           persist-credentials: false
 
       - name: Set up .NET SDK (global.json)
@@ -80,12 +100,32 @@ jobs:
           restore-keys: nuget-${{ runner.os }}-
 
       - name: Build
-        run: dotnet build -warnaserror
+        env:
+          PROJECT: ${{ inputs.project }}
+          BEFORE: ${{ inputs.before }}
+        shell: bash
+        run: |
+          dotnet build -warnaserror $PROJECT
+          if [ -n "$BEFORE" ]; then dotnet build -warnaserror "$BEFORE"; fi
+
+      - name: Test the project run first
+        if: ${{ inputs.before != '' }}
+        env:
+          BEFORE: ${{ inputs.before }}
+          BEFORE_FILTER: ${{ inputs.before-filter }}
+        shell: bash
+        run: dotnet test --no-build "$BEFORE" ${BEFORE_FILTER:+--filter "$BEFORE_FILTER"} --logger trx --results-directory TestResults
 
       # The same command as ci.yml's test step (RequiresDesktop included, ADR-0020).
+      # Also after a failure of the project run first: its effect on this one is what is measured.
       - name: Test
         id: test
-        run: dotnet test --no-build --logger trx --results-directory TestResults
+        if: ${{ !cancelled() }}
+        env:
+          PROJECT: ${{ inputs.project }}
+          FILTER: ${{ inputs.filter }}
+        shell: bash
+        run: dotnet test --no-build $PROJECT ${FILTER:+--filter "$FILTER"} --logger trx --results-directory TestResults
 
       - name: Upload test results
         if: ${{ !cancelled() && steps.test.outcome != 'skipped' }}
@@ -110,6 +150,8 @@ jobs:
       # (timings, counts), and a failed test's output (the E2E tracer sessions print their content-free state, ticket 006).
       - name: Failures per test and runner
         shell: python3 {0}
+        env:
+          MEASURED: ${{ inputs.commit || github.sha }} ${{ inputs.project || '(solution)' }} ${{ inputs.filter }} ${{ inputs.before && format('after {0} {1}', inputs.before, inputs.before-filter) || '' }}
         run: |
           import collections, os, pathlib, re, xml.etree.ElementTree as ET
           ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
@@ -133,7 +175,7 @@ jobs:
                           failures[(os_name, result.get("testName"))].append(
                               f"run {run}: {result.get('outcome')}: {message[0] if message else ''}"
                               + "".join(f"\n    {line}" for line in printed[:40]))
-          lines = ["## Flake rate", "", "| Runner | Runs with results |", "|---|---|"]
+          lines = ["## Flake rate", "", f"Measured: `{os.environ['MEASURED']}`", "", "| Runner | Runs with results |", "|---|---|"]
           lines += [f"| {name} | {count} |" for name, count in sorted(runs.items())]
           lines += ["", "| Runner | Test | Failed runs |", "|---|---|---|"]
           lines += [f"| {o} | `{t}` | {len(f)} of {runs[o]} |" for (o, t), f in sorted(failures.items())] or ["| — | none | — |"]
