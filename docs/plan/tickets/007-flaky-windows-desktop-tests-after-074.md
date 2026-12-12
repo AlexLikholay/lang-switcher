@@ -168,3 +168,6 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
   on `windows-latest`, past the 30 ms deadline: `Unavailable`, no conversion (fail-safe); noted there. 008: the rest.
 - **Tests:** `Platform.Windows.Tests` 638, unchanged in number (diagnostics and setup only; `UiaReadWarmUp`,
   `FocusClassificationWait` added as test support); E2E.Tests 16.
+- **CI of the finished change:** [run 48955909429](https://github.com/AlexLikholay/lang-switcher/actions/runs/48955909429)
+  at `83aa310`: every job green (the five quality gates and the perf gate); `windows-latest` 3,528 tests in 11 projects,
+  `ubuntu-latest` 2,807 in 8, none failed or skipped.
