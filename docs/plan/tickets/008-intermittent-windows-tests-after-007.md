@@ -1,4 +1,4 @@
-# 008 — Intermittent Platform.Windows failures left after 007 [cloud]
+# 008 — Intermittent test failures left after 007 [cloud]
 
 | Field | Value |
 |---|---|
@@ -12,7 +12,7 @@
 ## Goal
 Ticket 007 fixed the two failures it was opened for (the verifier's cold first read, the switch hotkey after E2E unloaded
 Russian). Its measurements found other `Platform.Windows.Tests` failing now and then, on 073's merge as on 074's, so not
-caused by either. Opened on 2026-12-12 by the user's decision when 007 was closed. Name the cause of each and fix it: in the
+caused by either, and the measurement after its merge one UserData timing test on `ubuntu-latest`. Opened on 2026-12-12 by the user's decision when 007 was closed. Name the cause of each and fix it: in the
 test's setup if the setup is wrong, in the code (with a test that fails before the fix) if it is a defect.
 
 ## Evidence
@@ -27,6 +27,14 @@ test's setup if the setup is wrong, in the code (with a test that fails before t
 | `SelectionReadingTests.AFocusWhoseSelectionCannotBeRead_IsNoSelection_WithoutARead(…)` | — | 1 | — | |
 | `WindowsFocusContextProviderTests.AHangingUiaProvider_GetsAnUnknownSnapshotAtTheDeadline_AndBlocksNothing`, `AFocusChangeWithoutAWinEvent_IsFoundByPolling_AndCounted` | 1 | — | — | 1 of 100 here and there |
 
+Also on `ubuntu-latest`, seen once after 007's merge ([run 48960151509](https://github.com/AlexLikholay/lang-switcher/actions/runs/48960151509),
+`master` at `be4ac4c`, 100 `windows-latest` and 40 `ubuntu-latest` runs; on Windows there the switch-hotkey and `CyrillicText`
+tests 0 of 100, `WithoutUia…` and `AWindowThatHangs…` 1 each):
+
+| Test | Runs | Failure |
+|---|---|---|
+| `UserData.Tests.NonBlockingTests.WithTheWriterDelayedBy1Second_EngineSideCallsReturnWithin1Millisecond` (ticket 060's budget) | 1 of 40 | "The median of the slowest rounds took 1.087 ms (attempts: 1.087, 1.498, 0.047, 0.007, 3.058 ms)": three of five attempts had a round over the 1 ms budget, none near the writer's 1 s delay, so not a wait on the writer; the medians of other runs were well under it |
+
 ## Scope
 **In**
 - Measure with `flake-rate.yml` (`project`, `filter`, `before` to bisect what disturbs a test).
@@ -36,16 +44,16 @@ test's setup if the setup is wrong, in the code (with a test that fails before t
 **Out:** the failures 007 fixed; R22's causes left open by 006 (`ALookup_AllocatesNothing`, the engine stop, the 467 ms injection).
 
 ## References
-CLAUDE.md; ARCHITECTURE §4.1, §6, §11.3; ADR-0011, ADR-0020, ADR-0032; tickets 006, 007, 070, 071, 072; RISKS R22;
+CLAUDE.md; ARCHITECTURE §4.1, §6, §11.3; ADR-0011, ADR-0020, ADR-0032; tickets 005, 006, 007, 060, 070, 071, 072; RISKS R22;
 `.github/workflows/flake-rate.yml`.
 
 ## Projects and interfaces
-`tests/LangSwitcher.Platform.Windows.Tests`; `src/LangSwitcher.Platform.Windows` if a defect.
+`tests/LangSwitcher.Platform.Windows.Tests`, `tests/LangSwitcher.UserData.Tests`; `src/LangSwitcher.Platform.Windows` or `src/LangSwitcher.UserData` if a defect.
 
 ## Acceptance criteria
 - [ ] Each failure above has a named cause, from diagnostics where needed.
 - [ ] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup.
-- [ ] Repeated runs after the change (`flake-rate.yml`, 100 Windows runs): none of these tests fails.
+- [ ] Repeated runs after the change (`flake-rate.yml`, 100 Windows and 40 Linux runs): none of these tests fails.
 - [ ] No test skipped, retried or loosened.
 
 ## Definition of Done (CLAUDE.md)
