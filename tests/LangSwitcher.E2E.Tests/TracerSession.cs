@@ -7,28 +7,33 @@ namespace LangSwitcher.E2E.Tests;
 
 /// <summary>
 /// One run of the tracer host against a test window (ticket 015): US and exactly one Russian layout installed (Russian
-/// is loaded for the session where none is), a test window with an Edit control in the foreground on US, and the host
-/// started on a keyboard source that takes test input as physical, with the test process on its allowlist unless the
-/// test gives another one. Disposing it stops the host, switches the test process back to US with a request (which
-/// every thread of the process follows, ticket 013), and unloads what the session loaded.
+/// is loaded where none is), a test window with an Edit control in the foreground on US, and the host started on a
+/// keyboard source that takes test input as physical, with the test process on its allowlist unless the test gives
+/// another one. Disposing it stops the host, switches the test process back to US with a request (which every thread of
+/// the process follows, ticket 013), and unloads US if it loaded it.
 /// </summary>
+/// <remarks>
+/// A Russian layout the session loaded stays loaded until the Windows session ends (ticket 007, decision of the user,
+/// 2026-12-12): after an E2E process had unloaded the Russian layout it loaded and used, Windows sometimes ignored the
+/// Alt+Shift switch hotkey in a later test process that loaded it again (Platform.Windows.Tests'
+/// <c>TheUsersSwitchHotkey_…</c>: 22–27 of 100 CI runs of the solution, 0 of 80 with Russian left loaded). Where Russian is
+/// installed, as on the dev machine, nothing changes; the CI runner's session ends with its job.
+/// </remarks>
 internal sealed class TracerSession : IAsyncDisposable
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
     private static readonly ScanCode _space = new(0x39, IsExtended: false);
 
     private readonly TemporaryKeyboardLayout _us;
-    private readonly TemporaryKeyboardLayout? _russianLoaded;
     private readonly nint _previousLayout;
 
     /// <summary>The process's garbage collections and their pauses when the session started (ticket 006).</summary>
     private readonly (TimeSpan Pause, int Gen0, int Gen1, int Gen2) _collectionsAtStart = Collections();
 
     private TracerSession(
-        TemporaryKeyboardLayout us, TemporaryKeyboardLayout? russianLoaded, TracerAllowlist? allowlist, ILexiconProvider lexicons, TestEdit edit)
+        TemporaryKeyboardLayout us, TracerAllowlist? allowlist, ILexiconProvider lexicons, TestEdit edit)
     {
         _us = us;
-        _russianLoaded = russianLoaded;
         Layouts = new WindowsLayoutService();
         Us = Assert.Single(Layouts.Installed, layout => layout.Id == new LayoutId("00000409"));
 
@@ -85,12 +90,15 @@ internal sealed class TracerSession : IAsyncDisposable
     internal static TracerSession Start(TracerAllowlist? allowlist = null, ILexiconProvider? lexicons = null, TestEdit edit = TestEdit.SingleLine)
     {
         TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
-        TemporaryKeyboardLayout? russian;
         try
         {
             // A second Russian layout would be a second candidate: load one only where none is installed (the CI runner).
+            // It is never unloaded (see the remarks).
             using var layouts = new WindowsLayoutService();
-            russian = layouts.Installed.Any(layout => layout.Language == "ru") ? null : TemporaryKeyboardLayout.Load("00000419");
+            if (!layouts.Installed.Any(layout => layout.Language == "ru"))
+            {
+                _ = TemporaryKeyboardLayout.Load("00000419");
+            }
         }
         catch
         {
@@ -101,11 +109,10 @@ internal sealed class TracerSession : IAsyncDisposable
         TracerSession session;
         try
         {
-            session = new TracerSession(us, russian, allowlist, lexicons ?? TracerLexicon.Instance, edit);
+            session = new TracerSession(us, allowlist, lexicons ?? TracerLexicon.Instance, edit);
         }
         catch
         {
-            russian?.Dispose();
             us.Dispose();
             throw;
         }
@@ -204,7 +211,6 @@ internal sealed class TracerSession : IAsyncDisposable
         finally
         {
             Layouts.Dispose();
-            _russianLoaded?.Dispose();
             _us.Dispose();
         }
     }

@@ -134,6 +134,6 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
   solution, 100 `windows-latest` runs): `CyrillicText` and the other verifier tests with results **0 of 100** (were 9–10),
   `ASelectionOverLines` 0 (was 1–2); still failing: the switch-hotkey test 27 (not fixed yet), `AWindowThatHangs…` 2 (1–2
   before, its window not classified in time), `ASynthesizedFormat_IsNotWrittenBack` 2, `AFocusChangeWithoutAWinEvent…` 1.
-- **Open, for the user's decision:** how to fix the switch-hotkey test's setup: E2E keeps the Russian layout it loaded
-  until the session ends (one line; 0 of 80 in the experiment), Russian loaded once per CI job before the tests, or the
-  mechanism examined on the dev machine first; and whether the other intermittent tests above get a ticket of their own.
+- **Fix of the switch-hotkey test (decision of the user, 2026-12-12):** `TracerSession` keeps a Russian layout it loaded
+  until the Windows session ends (where Russian is installed, as on the dev machine, nothing changes; the CI runner's session
+  ends with its job). The experiment above had 0 of 80 that way.
