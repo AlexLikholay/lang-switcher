@@ -20,6 +20,7 @@ public sealed class ClipboardBridgeTests : IDisposable
     private readonly FakeClipboard _clipboard = new();
     private readonly FakeCopyCommand _copy = new();
     private readonly RecordingDiagnosticsSink _diagnostics = new();
+    private readonly ProcessPauses _pauses = new();
     private readonly WindowsClipboardBridge _bridge;
 
     public ClipboardBridgeTests()
@@ -317,11 +318,12 @@ public sealed class ClipboardBridgeTests : IDisposable
     {
         _bridge.Dispose();
         _copy.Dispose();
+        _pauses.Dispose();
     }
 
     /// <summary>
     /// Asserts that <paramref name="copied"/> is the selection; a failure says, content-free, what the bridge counted, when
-    /// the application's copy ran after the copy command and how busy the thread pool, which runs it, was (ticket 008).
+    /// the application's copy ran after the copy command, how busy the thread pool was and what paused the process (ticket 008).
     /// </summary>
     private void AssertCopied(string? copied)
     {
@@ -338,7 +340,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         string counted = string.Join(", ", Enum.GetValues<ClipboardDiagnostic>().Where(e => _diagnostics.CountOf(e) > 0).Select(e => $"{e} {_diagnostics.CountOf(e)}"));
         Assert.Fail(
             $"Expected the selection, got {(copied is null ? "none" : "other text")}: {copy}; the bridge counted [{counted}]; "
-            + $"thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} work items pending.");
+            + $"thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} work items pending; the process {_pauses}.");
     }
 
     private void AssertContent((uint, byte[])[] expected)

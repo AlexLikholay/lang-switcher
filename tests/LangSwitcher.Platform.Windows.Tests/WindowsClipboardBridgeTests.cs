@@ -33,6 +33,7 @@ public sealed class WindowsClipboardBridgeTests(ITestOutputHelper output)
         var diagnostics = new RecordingDiagnosticsSink();
         using var bridge = new WindowsClipboardBridge(diagnostics);
         using var watch = new ClipboardWatch(window);
+        using var pauses = new ProcessPauses();
 
         string? copied = await bridge.CopySelectionAsync(_deadline);
 
@@ -42,7 +43,7 @@ public sealed class WindowsClipboardBridgeTests(ITestOutputHelper output)
             // Ticket 008: what the bridge counted, a late copy's watch included, and what the clipboard did meanwhile.
             bool watchEnded = SpinWait.SpinUntil(() => !bridge.IsAtWork, TimeSpan.FromSeconds(5));
             string counted = string.Join(", ", Enum.GetValues<ClipboardDiagnostic>().Where(e => diagnostics.CountOf(e) > 0).Select(e => $"{e} {diagnostics.CountOf(e)}"));
-            Assert.Fail($"{copies.Length} copies within the deadline, {(copied is null ? "no selection" : "a selection")}; the bridge counted [{counted}] (its work ended within 5 s: {watchEnded}). {watch.Describe()}");
+            Assert.Fail($"{copies.Length} copies within the deadline, {(copied is null ? "no selection" : "a selection")}; the bridge counted [{counted}] (its work ended within 5 s: {watchEnded}). {watch.Describe()} The process {pauses}.");
         }
 
         TimeSpan copy = copies[0];
