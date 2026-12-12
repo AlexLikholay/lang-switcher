@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using LangSwitcher.Platform.Abstractions;
+using Microsoft.Win32;
 
 namespace LangSwitcher.Platform.Windows.Tests;
 
@@ -326,7 +327,8 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     /// <summary>
     /// The state a switch depends on, content-free (ticket 007): whether the test window has the foreground and the
     /// keyboard focus, the layouts of its thread and of the input with the focus, the service's current layout, the
-    /// modifiers Windows has down, the session's layout list and the Alt and Shift messages the window received.
+    /// modifiers and every virtual key Windows has down, the switch hotkeys of <c>HKCU\Keyboard Layout\Toggle</c>, the
+    /// session's layout list and the Alt and Shift messages the window received.
     /// </summary>
     private static string SwitchState(SwitchTest test)
     {
@@ -337,6 +339,15 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
             new (int Key, string Name)[] { (0x10, "Shift"), (0x11, "Ctrl"), (0x12, "Alt"), (0x5B, "LeftWin"), (0x5C, "RightWin") }
                 .Where(modifier => NativeMethods.GetAsyncKeyState(modifier.Key) < 0)
                 .Select(modifier => modifier.Name));
+        string down = string.Join(
+            " ",
+            Enumerable.Range(1, 254).Where(key => NativeMethods.GetAsyncKeyState(key) < 0).Select(key => key.ToString("X2", CultureInfo.InvariantCulture)));
+        string toggle;
+        using (RegistryKey? key = Registry.CurrentUser.OpenSubKey(@"Keyboard Layout\Toggle"))
+        {
+            toggle = string.Join(" ", new[] { "Hotkey", "Language Hotkey", "Layout Hotkey" }.Select(name => $"{name}={key?.GetValue(name) ?? "none"}"));
+        }
+
         string received = string.Join(
             " ",
             test.Window.Keys.Where(key => key.Code == _leftAlt || key.Code == _leftShift)
@@ -344,7 +355,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         return $"foreground is the test window: {NativeMethods.GetForegroundWindow() == test.Window.Handle}, "
             + $"focus in the test window: {focus.Window == test.Window.Handle}, window thread's layout {Of(test.Window.ActiveLayout)}, "
             + $"focus thread's layout {Of(focus.Layout)}, service's current {test.Service.Current.Value}, "
-            + $"modifiers down [{modifiers}], layouts [{string.Join(" ", Hkl.Installed().Select(hkl => Of(hkl)))}], "
+            + $"modifiers down [{modifiers}], virtual keys down [{down}], toggle [{toggle}], layouts [{string.Join(" ", Hkl.Installed().Select(hkl => Of(hkl)))}], "
             + $"window received [{received}]";
     }
 

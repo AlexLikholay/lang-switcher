@@ -131,12 +131,14 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         private readonly long _start = Stopwatch.GetTimestamp();
         private readonly ConcurrentQueue<string> _published = new();
         private readonly ConcurrentQueue<(VerifyResult Result, TimeSpan Took, double AskedAtMs, bool UiaThreadAtWork)> _verifications = new();
+        private readonly ConcurrentQueue<string> _reads = new();
         private readonly string _editId;
         private readonly double _readableAtMs;
 
         internal VerifierUnderTest(TestWindow window)
         {
-            Provider = new WindowsFocusContextProvider(Diagnostics);
+            Provider = new WindowsFocusContextProvider(
+                Diagnostics, new Win32FocusReader(), () => new TimedReader(new UiaFocusReader(), _reads, _start), FocusTimings.Default, hookWinEvents: true);
             _editId = WindowIdOf(window.EditHandle).Value + "/";
             Provider.Changed += (_, snapshot) => _published.Enqueue(
                 $"{SinceStartMs():F1} ms: {(snapshot.Id.Value.StartsWith(_editId, StringComparison.Ordinal) ? "the Edit control" : "another element")}, readable: {snapshot.CanReadText}");
@@ -172,7 +174,12 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         internal void AssertResults(params VerifyResult[] expected)
         {
             VerifyResult[] results = [.. _verifications.Select(verification => verification.Result)];
-            Assert.True(expected.SequenceEqual(results), $"Expected [{string.Join(", ", expected)}], got [{string.Join(", ", results)}]. {Describe()}");
+            if (!expected.SequenceEqual(results))
+            {
+                // A read that outlived its verification's deadline is described once it ends (UIA's timeouts end it).
+                bool readEnded = SpinWait.SpinUntil(() => !Provider.IsUiaThreadAtWork, TimeSpan.FromSeconds(2));
+                Assert.Fail($"Expected [{string.Join(", ", expected)}], got [{string.Join(", ", results)}]. UIA thread free within 2 s: {readEnded}. {Describe()}");
+            }
         }
 
         /// <summary>What the provider did, content-free: the verifications, the publications, the counted diagnostics and the classifications' durations.</summary>
@@ -184,7 +191,7 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
             IEnumerable<string> verifications = _verifications.Select(verification =>
                 $"asked at {verification.AskedAtMs:F1} ms (UIA thread at work: {verification.UiaThreadAtWork}), {verification.Result} after {verification.Took.TotalMilliseconds:F2} ms");
             return $"Times from the provider's start; readable seen at {_readableAtMs:F1} ms. Verifications: [{string.Join("; ", verifications)}]. "
-                + $"Published: [{string.Join("; ", _published)}]. Verification diagnostics: [{Counts<VerificationDiagnostic>(Diagnostics)}]. "
+                + $"Published: [{string.Join("; ", _published)}]. Reads: [{string.Join("; ", _reads)}]. Verification diagnostics: [{Counts<VerificationDiagnostic>(Diagnostics)}]. "
                 + $"Focus diagnostics: [{Counts<FocusDiagnostic>(Diagnostics)}]. "
                 + $"Classifications: [{string.Join(", ", Diagnostics.DurationsOf(FocusMetric.Classification).Select(took => $"{took.TotalMilliseconds:F1} ms"))}].";
         }
@@ -192,5 +199,31 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         private double SinceStartMs() => Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
 
         public void Dispose() => Provider.Dispose();
+    }
+
+    /// <summary>
+    /// The product's UIA reader, with each read of the text before the caret timed (ticket 007): when it started, how
+    /// long it took (also when its verification had already passed its deadline), how it ended, and how many such reads
+    /// the test process had made before it. Content-free.
+    /// </summary>
+    private sealed class TimedReader(UiaFocusReader reader, ConcurrentQueue<string> reads, long start) : IFocusElementReader
+    {
+        private static int _readsInProcess;
+
+        public FocusRead Read() => reader.Read();
+
+        public CaretText ReadBeforeCaret(FocusedElement element, int length)
+        {
+            int before = Interlocked.Increment(ref _readsInProcess) - 1;
+            double startedAtMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+            long started = Stopwatch.GetTimestamp();
+            CaretText text = reader.ReadBeforeCaret(element, length);
+            reads.Enqueue($"started at {startedAtMs:F1} ms after {before} reads in the process, {text.Status} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F2} ms");
+            return text;
+        }
+
+        public SelectionText ReadSelection(FocusedElement element, int length) => reader.ReadSelection(element, length);
+
+        public void Dispose() => reader.Dispose();
     }
 }
