@@ -6,8 +6,11 @@ namespace LangSwitcher.Platform.Windows.Tests;
 /// The clipboard bridge on a clipboard in memory (ticket 072): it saves every format, sends the copy command, waits for
 /// the clipboard to change within the caller's deadline, reads the text and writes back what it saved; where it could not
 /// restore the clipboard it copies nothing; a copy that comes late is watched for 500 ms more and undone; it never
-/// throws, and the clipboard's content never reaches the diagnostics.
+/// throws, and the clipboard's content never reaches the diagnostics. Run with nothing else (timing bounds; ticket 008: in
+/// the project's parallel phase, beside tests that kept every CPU busy, the bridge did not see a copy made 28–55 ms after
+/// the copy command by its 100 ms deadline, 1–7 runs in 100).
 /// </summary>
+[Collection(KeyboardInputCollection.Name)]
 public sealed class ClipboardBridgeTests : IDisposable
 {
     private const string Selection = "ghbdtn vbh";
@@ -20,6 +23,7 @@ public sealed class ClipboardBridgeTests : IDisposable
     private readonly FakeClipboard _clipboard = new();
     private readonly FakeCopyCommand _copy = new();
     private readonly RecordingDiagnosticsSink _diagnostics = new();
+    private readonly ProcessPauses _pauses = new();
     private readonly WindowsClipboardBridge _bridge;
 
     public ClipboardBridgeTests()
@@ -36,7 +40,7 @@ public sealed class ClipboardBridgeTests : IDisposable
 
         string? copied = await _bridge.CopySelectionAsync(_deadline);
 
-        Assert.Equal(Selection, copied);
+        AssertCopied(copied);
         Assert.Equal(1, _copy.Sends);
         AssertContent(before);
         Assert.Equal(1, _clipboard.Writes);
@@ -50,7 +54,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         _clipboard.Change();
         _copy.CopiesAfter(TimeSpan.FromMilliseconds(5), _clipboard, Selection);
 
-        Assert.Equal(Selection, await _bridge.CopySelectionAsync(_deadline));
+        AssertCopied(await _bridge.CopySelectionAsync(_deadline));
         Assert.Empty(_clipboard.Content);
     }
 
@@ -95,7 +99,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         _clipboard.LockFor(TimeSpan.FromMilliseconds(20));
         _copy.CopiesAfter(TimeSpan.FromMilliseconds(5), _clipboard, Selection);
 
-        Assert.Equal(Selection, await _bridge.CopySelectionAsync(_deadline));
+        AssertCopied(await _bridge.CopySelectionAsync(_deadline));
     }
 
     [Theory]
@@ -125,7 +129,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         _clipboard.Change([(0xC009u, new byte[8]), .. FakeClipboard.TextHtmlAndBitmap, (0xC070u, []), (0xC013u, new byte[264])]);
         _copy.CopiesAfter(TimeSpan.FromMilliseconds(5), _clipboard, Selection);
 
-        Assert.Equal(Selection, await _bridge.CopySelectionAsync(_deadline));
+        AssertCopied(await _bridge.CopySelectionAsync(_deadline));
         AssertContent(FakeClipboard.TextHtmlAndBitmap);
     }
 
@@ -147,7 +151,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         _clipboard.Change([.. FakeClipboard.TextHtmlAndBitmap, (ClipboardFormats.Bitmap, [9, 9])]);
         _copy.CopiesAfter(TimeSpan.FromMilliseconds(5), _clipboard, Selection);
 
-        Assert.Equal(Selection, await _bridge.CopySelectionAsync(_deadline));
+        AssertCopied(await _bridge.CopySelectionAsync(_deadline));
         AssertContent(FakeClipboard.TextHtmlAndBitmap);
     }
 
@@ -216,7 +220,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         Assert.Null(whileWatching);
         Assert.Equal(1, _diagnostics.CountOf(ClipboardDiagnostic.Busy));
         Assert.True(took < TimeSpan.FromMilliseconds(20), $"Refused after {took.TotalMilliseconds:F1} ms.");
-        Assert.Equal(Selection, await _bridge.CopySelectionAsync(_deadline));
+        AssertCopied(await _bridge.CopySelectionAsync(_deadline));
     }
 
     [Fact]
@@ -275,7 +279,7 @@ public sealed class ClipboardBridgeTests : IDisposable
         Assert.Equal(0, _copy.Sends);
 
         _clipboard.Faulty = false;
-        Assert.Equal(Selection, await _bridge.CopySelectionAsync(_deadline));
+        AssertCopied(await _bridge.CopySelectionAsync(_deadline));
     }
 
     [Fact]
@@ -317,6 +321,29 @@ public sealed class ClipboardBridgeTests : IDisposable
     {
         _bridge.Dispose();
         _copy.Dispose();
+        _pauses.Dispose();
+    }
+
+    /// <summary>
+    /// Asserts that <paramref name="copied"/> is the selection; a failure says, content-free, what the bridge counted, when
+    /// the application's copy ran after the copy command, how busy the thread pool was and what paused the process (ticket 008).
+    /// </summary>
+    private void AssertCopied(string? copied)
+    {
+        if (copied == Selection)
+        {
+            return;
+        }
+
+        long sentAt = _copy.SentAt;
+        long copiedAt = _copy.CopiedAt;
+        string copy = sentAt == 0 ? "no copy command was sent"
+            : copiedAt == 0 ? $"the application had not copied {Stopwatch.GetElapsedTime(sentAt).TotalMilliseconds:F1} ms after the copy command (asked after {_copy.Delay.TotalMilliseconds} ms)"
+            : $"the application copied {Stopwatch.GetElapsedTime(sentAt, copiedAt).TotalMilliseconds:F1} ms after the copy command (asked after {_copy.Delay.TotalMilliseconds} ms)";
+        string counted = string.Join(", ", Enum.GetValues<ClipboardDiagnostic>().Where(e => _diagnostics.CountOf(e) > 0).Select(e => $"{e} {_diagnostics.CountOf(e)}"));
+        Assert.Fail(
+            $"Expected the selection, got {(copied is null ? "none" : "other text")}: {copy}; the bridge counted [{counted}]; "
+            + $"thread pool: {ThreadPool.ThreadCount} threads, {ThreadPool.PendingWorkItemCount} work items pending; the process {_pauses}.");
     }
 
     private void AssertContent((uint, byte[])[] expected)

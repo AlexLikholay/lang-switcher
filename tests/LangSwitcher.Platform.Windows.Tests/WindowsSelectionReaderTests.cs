@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+
 namespace LangSwitcher.Platform.Windows.Tests;
 
 /// <summary>
@@ -72,11 +75,14 @@ public sealed class WindowsSelectionReaderTests
         internal ReaderUnderTest(TestWindow window)
         {
             UiaReadWarmUp.Selection(window);
-            Provider = new WindowsFocusContextProvider(Diagnostics);
+            var reads = new ConcurrentQueue<string>();
+            long start = Stopwatch.GetTimestamp();
+            Provider = new WindowsFocusContextProvider(
+                Diagnostics, new Win32FocusReader(), () => new TimedUiaReader(reads, start), FocusTimings.Default, hookWinEvents: true);
             Reader = new WindowsSelectionReader(Provider);
             try
             {
-                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadSelection, "with a readable selection");
+                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadSelection, "with a readable selection", reads);
             }
             catch
             {

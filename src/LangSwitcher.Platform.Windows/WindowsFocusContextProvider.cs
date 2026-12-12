@@ -382,15 +382,18 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     private void Poll()
     {
         (nint foreground, nint focus) = _win32.ReadWindows();
-        if ((foreground != _identity.ForegroundWindow || focus != _identity.FocusWindow) && OnFocusEvent(FocusEvent.Foreground))
+        if (foreground != _identity.ForegroundWindow || focus != _identity.FocusWindow)
         {
-            _diagnostics.Count(FocusDiagnostic.ChangeFoundByPolling);
+            _ = OnFocusEvent(FocusEvent.Foreground, FocusDiagnostic.ChangeFoundByPolling);
         }
     }
 
-    /// <summary>On the event thread: reads the focus from Win32 and, if it changed, starts its classification.</summary>
+    /// <summary>
+    /// On the event thread: reads the focus from Win32 and, if it changed, starts its classification; <paramref name="counted"/>,
+    /// how the change was found, is counted with its first snapshot, before the handlers run (ticket 008).
+    /// </summary>
     /// <returns>Whether the focus changed.</returns>
-    private bool OnFocusEvent(FocusEvent winEvent)
+    private bool OnFocusEvent(FocusEvent winEvent, FocusDiagnostic? counted = null)
     {
         Win32Focus focus = _win32.Read();
         _identity = _identity.Follow(focus, winEvent, out bool changed);
@@ -407,7 +410,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             _focusChangedAt = Stopwatch.GetTimestamp();
         }
 
-        _ = Publish(generation, default, classified: false);
+        _ = Publish(generation, default, classified: false, counted);
         if (focus.ForegroundWindow == 0)
         {
             _deadline.Stop();

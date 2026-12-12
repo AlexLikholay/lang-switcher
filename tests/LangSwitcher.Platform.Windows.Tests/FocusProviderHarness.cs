@@ -34,13 +34,19 @@ internal sealed class FocusProviderHarness : IDisposable
     /// <summary>When the last <see cref="MoveTo"/> reported the change.</summary>
     internal long LastMoveAt { get; private set; }
 
-    /// <summary>A provider started on <paramref name="focus"/>, whose first classification (<paramref name="element"/>) was published.</summary>
+    /// <summary>
+    /// A provider started on <paramref name="focus"/>, whose first classification (<paramref name="element"/>) was
+    /// published, and whose UIA thread is free again: it publishes the classification before it takes its next work, and
+    /// until then a request is refused as busy (ADR-0032; ticket 008: a selection read asked in between was no selection,
+    /// counted <c>Busy</c>, 1 run in 100).
+    /// </summary>
     internal static FocusProviderHarness Started(Win32Focus focus, FocusedElement element, FocusTimings? timings = null)
     {
         var harness = new FocusProviderHarness(focus, timings);
         harness.Reader.Answer(element);
         harness.Start();
         Assert.True(harness.WaitUntilCurrentIs(FocusClassification.FromElement(focus, element)), "The start's classification was not published.");
+        Assert.True(SpinWait.SpinUntil(() => !harness.Provider.IsUiaThreadAtWork, FocusTestTimes.Timeout), "The UIA thread stayed at work after the start's classification.");
         harness.Recorder.Clear();
         return harness;
     }
