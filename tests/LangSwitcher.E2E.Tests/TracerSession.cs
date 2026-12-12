@@ -204,7 +204,7 @@ internal sealed class TracerSession : IAsyncDisposable
         finally
         {
             Layouts.Dispose();
-            // EXPERIMENT (ticket 007, reverted): Russian stays loaded.
+            _russianLoaded?.Dispose();
             _us.Dispose();
         }
     }
