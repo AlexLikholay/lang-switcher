@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (diagnosed through `windows-latest` CI runs and `flake-rate.yml`; a fix in the platform's code may need the dev machine) |
 | Size | M |
-| Status | Todo |
+| Status | In progress |
 | Blocked by | 006 |
 | Blocks | — (CI must be green on `master`; human task H8 makes it a required merge check) |
 
@@ -82,3 +82,42 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
 - [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [ ] Docs updated (ticket status, ROADMAP board, RISKS R22); commit message references `#007`
 - [ ] Report: what was done, the measurements, deferred items, open questions
+
+## Implementation notes (2026-12-12, in progress)
+- **Tooling:** `flake-rate.yml` takes `commit` (a full SHA, built and tested with the workflow's own steps), `project` and
+  `filter` (one test project, narrowed), and `before` / `before-filter` (another project's tests first, in the same
+  session). Runs on demand get a concurrency group of their own.
+- **Did 074 raise the rate? No.** `flake-rate` on `windows-latest`, 100 runs each:
+
+  | Measured | Switch-hotkey test | `CyrillicText` Edit / RichEdit |
+  |---|---|---|
+  | 073's merge `ea72a84`, `Platform.Windows.Tests` alone ([48893132863](https://github.com/AlexLikholay/lang-switcher/actions/runs/48893132863)) | 0 | 3 / 4 |
+  | 074's merge `b81009b`, alone ([48893135635](https://github.com/AlexLikholay/lang-switcher/actions/runs/48893135635)) | 0 | 6 / 3 |
+  | 074 + diagnostics `6a8e8e3`, alone ([48893247952](https://github.com/AlexLikholay/lang-switcher/actions/runs/48893247952)) | 0 | 8 / 5 |
+  | 073's merge, solution ([48909526310](https://github.com/AlexLikholay/lang-switcher/actions/runs/48909526310)) | 22 | 5 / 4 |
+  | 074 + diagnostics `1431096`, solution ([48909524311](https://github.com/AlexLikholay/lang-switcher/actions/runs/48909524311)) | 23 | 8 / 2 |
+
+  Both tests failed as often before 074; the eight green runs of 071–073 were luck (0.78⁸ ≈ 0.14 for the hotkey test).
+  Other tests that fail now and then, on 073 as on 074: `WindowsSelectionReaderTests.ASelectionOverLines_KeepsItsLineBreaks`
+  (1–7 %), `FocusSchedulingTests.WithoutUia_…` (1–3 %), `WindowsClipboardBridgeTests.TheSelection_IsCopied_…(richEdit: True)`
+  (1–3 %), `ClipboardBridgeTests.ASynthesizedFormat_IsNotWrittenBack` (0–7 %, project alone only), the hang tests (1–2 %).
+- **The verifier test: cause named, a setup fault.** In 17 of 17 failures with diagnostics the first verification found the
+  UIA thread free, its read outlived the 30 ms deadline (`DeadlinePassed`), and the two after it were `Busy`. Timed reads
+  (`1431096`): the first successful read through a control's text path in the test process took 30.7–58.3 ms (RichEdit's
+  own provider in `CyrillicText(richEdit: True)`, UIA's Win32 Edit proxy in `CyrillicText(richEdit: False)`, the first
+  tests after the hang test, which never completes a read), every later one 3–5 ms. `ASelectionOverLines` is the first
+  selection read and fails the same way (`null`). The busy-flag race between a classification's publication and the UIA
+  thread freeing itself was ruled out (the thread was free when asked). Fix (`275b031`): each verifier and selection test
+  reads its Edit control once on a provider of its own before it measures (`UiaReadWarmUp`); the deadline and the measured
+  provider's diagnostics are unchanged. The product's first verification after it starts would be `Unavailable` (fail-safe:
+  no conversion): noted for 075 and 100.
+- **The switch-hotkey test: the disturbing tests found, the mechanism in Windows not yet.** Diagnostics: the test window has
+  the foreground and the focus, receives Alt↓ Shift↓ Shift↑ Alt↑, no key is down, `HKCU\Keyboard Layout\Toggle` has no
+  values (Windows' default Alt+Shift), US and Russian are listed, and the thread stays on US for 5 s: Windows did not act on
+  the hotkey. It fails only after E2E.Tests ran in the same session (23 of 76 solution runs with E2E before
+  Platform.Windows.Tests, 0 of 24 with E2E after; 0 of 300 with the project alone). Bisected with `before`, 40 runs each, the
+  hotkey test alone after: nothing 0, all of E2E 15, either half 7; one test each: `SmokeTests` 0, `HelloAndSpace…` 0,
+  `InAProcessThatIsNot…` 0, `GhbdtnAndSpace_BecomesPrivet…` 0, `RuddshchAndSpace_OnRussian…` 9,
+  `AWordTypedSlowly_AfterAWordTypedOnRussian…` 13, `GhbdtnAndSpace_InAControlOnAThreadOfItsOwn…` 13. What the three have in
+  common and the others lack: they activate Russian on a test window's thread with `ActivateKeyboardLayout` (`ActivateLayout`
+  / `ActivateEditLayout`), a layout E2E loaded with `KLF_NOTELLSHELL` and unloads at the end.
