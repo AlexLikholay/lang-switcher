@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using LangSwitcher.Platform.Abstractions;
 
@@ -151,6 +152,31 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
         AssertOnTime(took, _timings.PollInterval + _lateAfterTheDeadline);
     }
 
+    /// <summary>
+    /// The count of a change found by polling is the publication's event, so it is counted before the handlers run, as
+    /// <c>Publish</c> promises for the events it stands for (ticket 008: counted after the publication, a test that read
+    /// the counter right after the snapshot found 0, 1 run in 100).
+    /// </summary>
+    [Fact]
+    public void AFocusChangeFoundByPolling_IsCountedBeforeItsSnapshotIsPublished()
+    {
+        using var test = FocusProviderHarness.Started(_a, _fieldA);
+        test.Reader.Answer(_fieldB);
+        var countedWhenPublished = new BlockingCollection<int>();
+        test.Provider.Changed += (_, snapshot) =>
+        {
+            if (snapshot == default)
+            {
+                countedWhenPublished.Add(test.Diagnostics.CountOf(FocusDiagnostic.ChangeFoundByPolling));
+            }
+        };
+
+        test.Win32.Focus = _b;
+
+        Assert.True(countedWhenPublished.TryTake(out int counted, FocusTestTimes.Timeout), "The change was not found by polling.");
+        Assert.Equal(1, counted);
+    }
+
     [Fact]
     public void Polling_WithoutAChange_PublishesNothing()
     {
@@ -243,12 +269,15 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
     {
         var win32 = new FakeWin32Reader(_a);
         var diagnostics = new RecordingDiagnosticsSink();
-        using var recorder = new SnapshotRecorder();
         using var provider = new WindowsFocusContextProvider(
             diagnostics, win32, () => throw new InvalidOperationException("No UIA."), _timings, hookWinEvents: false);
-        provider.Changed += recorder.Record;
 
-        Assert.Equal(FocusClassification.FromWindow(_a), recorder.Next());
+        // The start's snapshot is published by the provider's threads, which the constructor starts, so a handler added
+        // after it may miss it (ticket 008: 1–3 runs in 100 waited 5 s for it): the engine reads Current once it has
+        // subscribed (ticket 021), and so does this test, as the harness does.
+        Assert.True(
+            SpinWait.SpinUntil(() => provider.Current == FocusClassification.FromWindow(_a), FocusTestTimes.Timeout),
+            $"The snapshot from Win32 alone was not published; the current snapshot is {provider.Current}.");
         Assert.Equal(1, diagnostics.CountOf(FocusDiagnostic.UiaUnavailable));
     }
 

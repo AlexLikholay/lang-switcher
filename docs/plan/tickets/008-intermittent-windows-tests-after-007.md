@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (diagnosed through `windows-latest` runs of `flake-rate.yml`; a fix in the platform's code may need the dev machine) |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 007 |
 | Blocks | — (CI must be green on `master`; human task H8 makes it a required merge check) |
 
@@ -51,17 +51,76 @@ CLAUDE.md; ARCHITECTURE §4.1, §6, §11.3; ADR-0011, ADR-0020, ADR-0032; ticket
 `tests/LangSwitcher.Platform.Windows.Tests`, `tests/LangSwitcher.UserData.Tests`; `src/LangSwitcher.Platform.Windows` or `src/LangSwitcher.UserData` if a defect.
 
 ## Acceptance criteria
-- [ ] Each failure above has a named cause, from diagnostics where needed.
-- [ ] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup.
-- [ ] Repeated runs after the change (`flake-rate.yml`, 100 Windows and 40 Linux runs): none of these tests fails.
-- [ ] No test skipped, retried or loosened.
+- [x] Each failure above has a named cause, from diagnostics where needed (notes).
+- [x] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup. One defect (the
+      polling count), five setup faults.
+- [x] Repeated runs after the change (`flake-rate.yml`, 100 Windows and 40 Linux runs): none of these tests fails (0 of 140,
+      [48973876962](https://github.com/AlexLikholay/lang-switcher/actions/runs/48973876962)).
+- [x] No test skipped, retried or loosened.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first (for a defect) and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board, RISKS R22); commit message references `#008`
-- [ ] Report: what was done, the measurements, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first (for a defect) and observed failing for the right reason (CI [48969001811](https://github.com/AlexLikholay/lang-switcher/actions/runs/48969001811))
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop` (CI below)
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board, RISKS R22, notes for 075 and 100); commit message references `#008`
+- [x] Report: what was done, the measurements, deferred items, open questions
+
+## Implementation notes (2026-12-12)
+- **Method.** The failures' TRX files from 007's runs gave the full messages; where they did not name a cause, the failure
+  messages were extended (content-free) and measured with `flake-rate.yml` on this branch: diagnostics `c10ff8f`
+  ([48966640657](https://github.com/AlexLikholay/lang-switcher/actions/runs/48966640657), solution, 100 + 40), first fixes
+  `3bd8df9` ([48969619486](https://github.com/AlexLikholay/lang-switcher/actions/runs/48969619486), solution, 100 + 40),
+  pauses `1c4de0c` ([48971597631](https://github.com/AlexLikholay/lang-switcher/actions/runs/48971597631), project alone,
+  100), final `e92ee5a` ([48973876962](https://github.com/AlexLikholay/lang-switcher/actions/runs/48973876962), solution,
+  100 + 40: **no failure**).
+- **`FocusSchedulingTests.WithoutUia_…` — setup fault.** The provider's constructor starts its threads, and without UIA the
+  snapshot from Win32 alone is published at once, sometimes before the test added its handler, which then waited 5 s for
+  nothing. The test reads `Current`, as the engine (ticket 021) and the harness do. 0 of 300 since.
+- **`SelectionReadingTests.AFocusWhoseSelectionCannotBeRead_…` — setup fault.** `NotReadable` was 0 with no read and no
+  selection after 2 ms: the request was refused as `Busy`. The UIA thread publishes the start's classification and is free
+  only when it takes its next work; `FocusProviderHarness.Started` returned in between. It now also waits until the UIA
+  thread is free (as `TextVerificationTests` already did). ADR-0032's "busy answers at once" is unchanged.
+- **`FocusSchedulingTests.AFocusChangeWithoutAWinEvent_…` — defect.** Seen once in the diagnostics run (it was 1 of 100 on
+  073 too): the snapshot came, `ChangeFoundByPolling` was 0. The provider counted it after the publication, though
+  `Publish` counts the event a publication stands for before the handlers run. New test
+  `AFocusChangeFoundByPolling_IsCountedBeforeItsSnapshotIsPublished` (a handler reads the counter) failed in CI
+  [48969001811](https://github.com/AlexLikholay/lang-switcher/actions/runs/48969001811) (`Expected 1, Actual 0`), passes
+  after `OnFocusEvent` hands the count to `Publish`.
+- **Classification failures in `WindowsTextVerifierTests` (hang test, `CyrillicText(richEdit: True)` after it) — setup
+  fault, cold UIA.** Timed reads (`TimedUiaReader`, with a probe of each failed read): the warm-up's client took 201 ms to
+  create (0.3 ms otherwise) and its focus reads failed after 62–1,067 ms each, past UIA's 50 ms timeouts, while a probe's
+  `GetFocusedElement` succeeded; after 500 ms the provider stops reading again and classifies the focus once, without
+  capabilities. `WindowsTextVerifierTests` is the first class with real UIA in the process (the hang test its first test,
+  `CyrillicText(richEdit: True)` the first RichEdit); in 100 runs the hang test took 2.15 s, 2.49 and 3.50 s when cold
+  reads were long, and the test after it 0.15 s, 0.51 and 0.88 s then. `UiaReadWarmUp` now reads the focused element with a
+  client of its own until UIA answers for the window's Edit control (at most 10 s) before its provider classifies it.
+  0 of 200 since. Noted for 075 and 100.
+- **`ClipboardBridgeTests.ASynthesizedFormat_…` — setup fault, load.** The fake application's 5 ms copy came 28–91 ms after
+  the copy command, or the bridge did not see it by its 100 ms deadline; a thread of its own changed nothing (2 of 100), the
+  process was not stalled (longest gap between a 1 ms watcher's wake-ups 24–27 ms, GC paused 14–18 ms), and the test ran each
+  time at the densest moment of the project's parallel phase. The class was the only timing-bound test on fakes outside
+  `KeyboardInputCollection` (`SelectionReadingTests`, `TextVerificationTests`, `FocusSchedulingTests` are in it); it is in it
+  now, the fake back on its timer. 0 of 100 since.
+- **`WindowsClipboardBridgeTests.TheSelection_IsCopied_…(richEdit: True)` — setup fault, cold copy.** A clipboard watch:
+  foreground and focus right, no key down, nobody holding the clipboard; the RichEdit's own copy (OLE) changed the clipboard
+  110–314 ms after Ctrl+Insert (1–3 ms otherwise, the Edit's always), with the process not paused (no collection, no gap
+  over 17 ms). It is the process's first RichEdit copy. The test now copies the selection once, unmeasured, first. 0 of 100
+  since. Noted for 075 and 100.
+- **`NonBlockingTests` (`ubuntu-latest`) — setup fault, load.** An attempt takes about 0.5 ms, so the five attempts ran
+  within about 5 ms and one window of load (the migration, transfer and `Parallel.For` tests beside it, other test projects)
+  could hit three of them, as in the failure (1.087, 1.498, 0.047, 0.007, 3.058 ms). The class runs in a `TimingCollection`
+  of its own (as LanguagePacks' timing tests, ticket 005) and the attempts are 50 ms apart; the budget, rounds and attempts
+  are unchanged. It prints what it measured, with the GC's collections and pauses; `flake-rate.yml` lists it with the timing
+  tests. Final run: medians 0.051 ms typical, 0.066 ms at most; 2 of 200 attempts over 1 ms; no collection.
+- **Seen once each in the intermediate runs, outside this ticket's list:** `WindowsLayoutServiceTests.TheUsersSwitchHotkey_…`
+  (007's test) 1 of 100 at `c10ff8f`, with E2E after `Platform.Windows.Tests`, so not 007's cause; the test before it
+  (`ALayoutLoadedAndThenUnloaded_…`) loads and unloads a layout, as E2E did in 007; not reproduced since (0 of 300). And
+  `WindowsFocusContextProviderTests.AHangingUiaProvider_…` ("UIA's read did not end by its timeout while the window hung"),
+  1 of 100 at `3bd8df9`, as on 073; 0 of 200 since. Neither has a named cause; they are left open in RISKS R22.
+- **Tests:** `Platform.Windows.Tests` 639 (+1, the polling count); support added: `TimedUiaReader`, `ClipboardWatch`,
+  `ProcessPauses`; `UserData.Tests` 150 (`TimingCollection` added).
+- **CI of the change:** [run 48973878199](https://github.com/AlexLikholay/lang-switcher/actions/runs/48973878199) at
+  `e92ee5a`: every job green; `windows-latest` 3,529 tests in 11 projects, `ubuntu-latest` 2,807 in 8, none failed or skipped.
