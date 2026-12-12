@@ -71,6 +71,7 @@ public sealed class WindowsSelectionReaderTests
     {
         internal ReaderUnderTest(TestWindow window)
         {
+            UiaReadWarmUp.Selection(window);
             Provider = new WindowsFocusContextProvider(Diagnostics);
             Reader = new WindowsSelectionReader(Provider);
             string editId = WindowIdOf(window.EditHandle).Value + "/";

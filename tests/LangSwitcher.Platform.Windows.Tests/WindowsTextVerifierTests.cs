@@ -137,6 +137,7 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
 
         internal VerifierUnderTest(TestWindow window)
         {
+            UiaReadWarmUp.CaretText(window);
             Provider = new WindowsFocusContextProvider(
                 Diagnostics, new Win32FocusReader(), () => new TimedReader(new UiaFocusReader(), _reads, _start), FocusTimings.Default, hookWinEvents: true);
             _editId = WindowIdOf(window.EditHandle).Value + "/";
