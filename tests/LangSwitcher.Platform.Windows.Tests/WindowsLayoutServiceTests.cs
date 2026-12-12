@@ -328,7 +328,7 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
     /// The state a switch depends on, content-free (ticket 007): whether the test window has the foreground and the
     /// keyboard focus, the layouts of its thread and of the input with the focus, the service's current layout, the
     /// modifiers and every virtual key Windows has down, the switch hotkeys of <c>HKCU\Keyboard Layout\Toggle</c>, the
-    /// session's layout list and the Alt and Shift messages the window received.
+    /// user's preloaded layouts, substitutes and languages, the session's layout list and the Alt and Shift messages the window received.
     /// </summary>
     private static string SwitchState(SwitchTest test)
     {
@@ -348,6 +348,14 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
             toggle = string.Join(" ", new[] { "Hotkey", "Language Hotkey", "Layout Hotkey" }.Select(name => $"{name}={key?.GetValue(name) ?? "none"}"));
         }
 
+        string preload = RegistryValues(@"Keyboard Layout\Preload");
+        string substitutes = RegistryValues(@"Keyboard Layout\Substitutes");
+        string languages;
+        using (RegistryKey? profile = Registry.CurrentUser.OpenSubKey(@"Control Panel\International\User Profile"))
+        {
+            languages = profile?.GetValue("Languages") is string[] list ? string.Join(" ", list) : "none";
+        }
+
         string received = string.Join(
             " ",
             test.Window.Keys.Where(key => key.Code == _leftAlt || key.Code == _leftShift)
@@ -355,8 +363,16 @@ public sealed class WindowsLayoutServiceTests(ITestOutputHelper output)
         return $"foreground is the test window: {NativeMethods.GetForegroundWindow() == test.Window.Handle}, "
             + $"focus in the test window: {focus.Window == test.Window.Handle}, window thread's layout {Of(test.Window.ActiveLayout)}, "
             + $"focus thread's layout {Of(focus.Layout)}, service's current {test.Service.Current.Value}, "
-            + $"modifiers down [{modifiers}], virtual keys down [{down}], toggle [{toggle}], layouts [{string.Join(" ", Hkl.Installed().Select(hkl => Of(hkl)))}], "
+            + $"modifiers down [{modifiers}], virtual keys down [{down}], toggle [{toggle}], preload [{preload}], substitutes [{substitutes}], "
+            + $"user languages [{languages}], layouts [{string.Join(" ", Hkl.Installed().Select(hkl => Of(hkl)))}], "
             + $"window received [{received}]";
+    }
+
+    /// <summary>The values of a key under <c>HKEY_CURRENT_USER</c>, name=value, content-free settings (ticket 007).</summary>
+    private static string RegistryValues(string path)
+    {
+        using RegistryKey? key = Registry.CurrentUser.OpenSubKey(path);
+        return key is null ? "none" : string.Join(" ", key.GetValueNames().Order(StringComparer.Ordinal).Select(name => $"{name}={key.GetValue(name)}"));
     }
 
     /// <summary>The layouts a service lists right after it was built.</summary>
