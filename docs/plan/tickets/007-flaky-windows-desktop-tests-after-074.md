@@ -121,3 +121,12 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
   `AWordTypedSlowly_AfterAWordTypedOnRussian…` 13, `GhbdtnAndSpace_InAControlOnAThreadOfItsOwn…` 13. What the three have in
   common and the others lack: they activate Russian on a test window's thread with `ActivateKeyboardLayout` (`ActivateLayout`
   / `ActivateEditLayout`), a layout E2E loaded with `KLF_NOTELLSHELL` and unloads at the end.
+- **The trigger: E2E unloading Russian.** No difference in the user's settings between passing and failing runs (40 runs
+  after `AWordTypedSlowly_AfterAWordTypedOnRussian…`, 4 failed: `Preload` `1=00000409`, no substitutes, languages `en-US`
+  in all), so the state is Windows' own, not the registry's. Two experiments (commits on this branch, each reverted at once),
+  80 runs each, the hotkey test after that E2E test: E2E leaving Russian loaded at the end
+  ([48933812009](https://github.com/AlexLikholay/lang-switcher/actions/runs/48933812009), `1b46e53`) **0 of 80**; switching
+  to Russian by request instead of `ActivateKeyboardLayout`, still unloading it
+  ([48933952718](https://github.com/AlexLikholay/lang-switcher/actions/runs/48933952718), `e9c1a66`) 8 of 80. After an E2E
+  process unloaded the Russian layout it had loaded (`KLF_NOTELLSHELL`) and used, Windows sometimes ignores Alt+Shift in a
+  later process that loads it again. How Windows keeps that state is not known.
