@@ -140,11 +140,10 @@ public sealed class TracerHostTests(ITestOutputHelper output)
     {
         // The user's report: it happened after an attempt at руддщ → hello.
         await using TracerSession session = TracerSession.Start();
-        // EXPERIMENT (ticket 007, reverted): switch by request instead of ActivateKeyboardLayout.
-        _ = await session.Layouts.SwitchToAsync(session.Russian.Id, TimeSpan.FromSeconds(1));
+        _ = session.Window.ActivateEditLayout(session.RussianHkl.Handle);
         await session.TypeSlowlyAsync("hello ", TimeSpan.FromMilliseconds(150));
         string first = session.Window.WaitForEditText("hello ", TimeSpan.FromSeconds(2));
-        _ = await session.Layouts.SwitchToAsync(session.Us.Id, TimeSpan.FromSeconds(1));
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
         output.WriteLine($"After the Russian word: {first.Length} characters.");
 
         await session.TypeSlowlyAsync("lj,hjt", TimeSpan.FromMilliseconds(150));
