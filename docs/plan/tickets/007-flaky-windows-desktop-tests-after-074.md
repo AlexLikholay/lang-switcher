@@ -146,3 +146,14 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
   `ASynthesizedFormat…` 1, `WithoutUia…` 1, `AFocusWhoseSelectionCannotBeRead…` 1; `ubuntu-latest` `ALookup_AllocatesNothing`
   1 of 40 (R22, ticket 006). CI [48939937906](https://github.com/AlexLikholay/lang-switcher/actions/runs/48939937906) on
   `cc94443`: every job green.
+- **With the classification diagnostics** ([48942217023](https://github.com/AlexLikholay/lang-switcher/actions/runs/48942217023),
+  `1036734`, solution, 100 `windows-latest` runs): the switch-hotkey test 0, no verifier deadline failure (0 of 200 since the
+  warm-up). Two runs failed in the classification wait, the third cause (CI [48942218587](https://github.com/AlexLikholay/lang-switcher/actions/runs/48942218587): every job green):
+  - `CyrillicText(richEdit: True)`, right after the hang test: the snapshot is the Edit control's but without text
+    capabilities, after 5 failed UIA reads and one deadline (classification 735 ms); foreground and focus are the test
+    window's, the UIA thread idle. UIA's reads failed for a while after the window that hung, and the provider classifies a
+    focus once (by design: no capability, nothing verified), so the test's 5 s wait ends without a readable snapshot.
+  - `AWindowThatHangs…` itself: the snapshot is another window's (classification 2,101 ms, one failed read, one
+    deadline) while the test window has the foreground and its Edit control the focus. Not explained yet.
+  Seen 1–3 of 100 before the fixes too, on 073 as well. Others, as on 073: `TheSelection_IsCopied…(richEdit: True)` 3,
+  `WithoutUia…` 2.
