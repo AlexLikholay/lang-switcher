@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using LangSwitcher.Platform.Abstractions;
 
@@ -149,6 +150,31 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
         Assert.Equal(FocusClassification.FromElement(_b, _fieldB), test.Next());
         Assert.Equal(1, test.Diagnostics.CountOf(FocusDiagnostic.ChangeFoundByPolling));
         AssertOnTime(took, _timings.PollInterval + _lateAfterTheDeadline);
+    }
+
+    /// <summary>
+    /// The count of a change found by polling is the publication's event, so it is counted before the handlers run, as
+    /// <c>Publish</c> promises for the events it stands for (ticket 008: counted after the publication, a test that read
+    /// the counter right after the snapshot found 0, 1 run in 100).
+    /// </summary>
+    [Fact]
+    public void AFocusChangeFoundByPolling_IsCountedBeforeItsSnapshotIsPublished()
+    {
+        using var test = FocusProviderHarness.Started(_a, _fieldA);
+        test.Reader.Answer(_fieldB);
+        var countedWhenPublished = new BlockingCollection<int>();
+        test.Provider.Changed += (_, snapshot) =>
+        {
+            if (snapshot == default)
+            {
+                countedWhenPublished.Add(test.Diagnostics.CountOf(FocusDiagnostic.ChangeFoundByPolling));
+            }
+        };
+
+        test.Win32.Focus = _b;
+
+        Assert.True(countedWhenPublished.TryTake(out int counted, FocusTestTimes.Timeout), "The change was not found by polling.");
+        Assert.Equal(1, counted);
     }
 
     [Fact]
