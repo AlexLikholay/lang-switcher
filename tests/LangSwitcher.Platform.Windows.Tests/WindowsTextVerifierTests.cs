@@ -144,11 +144,14 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
             Provider.Changed += (_, snapshot) => _published.Enqueue(
                 $"{SinceStartMs():F1} ms: {(snapshot.Id.Value.StartsWith(_editId, StringComparison.Ordinal) ? "the Edit control" : "another element")}, readable: {snapshot.CanReadText}");
             Verifier = new WindowsTextVerifier(Provider);
-            if (!SpinWait.SpinUntil(() => Provider.Current is { CanReadText: true } current && current.Id.Value.StartsWith(_editId, StringComparison.Ordinal), _timeout))
+            try
             {
-                string current = Provider.Current.ToString();
+                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadText, "as readable");
+            }
+            catch
+            {
                 Provider.Dispose();
-                throw new TimeoutException($"The Edit control was not classified as readable; the current snapshot is {current}.");
+                throw;
             }
 
             _readableAtMs = SinceStartMs();

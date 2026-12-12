@@ -26,14 +26,9 @@ internal static class UiaReadWarmUp
 
     private static void WithReadableEdit(TestWindow window, Action<WindowsFocusContextProvider> read)
     {
-        using var provider = new WindowsFocusContextProvider(new RecordingDiagnosticsSink());
-        string editId = FocusClassification.FromWindow(
-            new Win32Focus(window.EditHandle, window.EditHandle, FocusWindowKind.Other, HasPasswordStyle: false, "x.exe", IsElevated: false)).Id.Value + "/";
-        if (!SpinWait.SpinUntil(() => provider.Current is { CanReadText: true } current && current.Id.Value.StartsWith(editId, StringComparison.Ordinal), _timeout))
-        {
-            throw new TimeoutException($"The Edit control was not classified as readable for the warm-up; the current snapshot is {provider.Current}.");
-        }
-
+        var diagnostics = new RecordingDiagnosticsSink();
+        using var provider = new WindowsFocusContextProvider(diagnostics);
+        FocusClassificationWait.UntilReadable(provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up");
         read(provider);
         if (!SpinWait.SpinUntil(() => !provider.IsUiaThreadAtWork, _timeout))
         {

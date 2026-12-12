@@ -137,3 +137,12 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
 - **Fix of the switch-hotkey test (decision of the user, 2026-12-12):** `TracerSession` keeps a Russian layout it loaded
   until the Windows session ends (where Russian is installed, as on the dev machine, nothing changes; the CI runner's session
   ends with its job). The experiment above had 0 of 80 that way.
+- **After both fixes** ([48939935898](https://github.com/AlexLikholay/lang-switcher/actions/runs/48939935898), `cc94443`,
+  solution, 100 `windows-latest` and 40 `ubuntu-latest` runs): the switch-hotkey test **0 of 100** (was 22–27).
+  `CyrillicText(richEdit: True)` 1 of 100, in another way, seen before the fixes too (1–3 of 100 in the verifier tests and
+  the hang test): the Edit control was not classified as readable within 5 s, here by the warm-up's provider, in the test
+  right after the hang test. Its message now gives the foreground and focus, the UIA thread's state and the provider's
+  diagnostics (`FocusClassificationWait`). Others, as on 073: `TheSelection_IsCopied…(richEdit: True)` 2,
+  `ASynthesizedFormat…` 1, `WithoutUia…` 1, `AFocusWhoseSelectionCannotBeRead…` 1; `ubuntu-latest` `ALookup_AllocatesNothing`
+  1 of 40 (R22, ticket 006). CI [48939937906](https://github.com/AlexLikholay/lang-switcher/actions/runs/48939937906) on
+  `cc94443`: every job green.
