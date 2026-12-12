@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (diagnosed through `windows-latest` CI runs and `flake-rate.yml`; a fix in the platform's code may need the dev machine) |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 006 |
 | Blocks | — (CI must be green on `master`; human task H8 makes it a required merge check) |
 
@@ -64,26 +64,31 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
 `WindowsHotkeyTests`); `src/LangSwitcher.Platform.Windows` if a defect; `.github/workflows/flake-rate.yml`.
 
 ## Acceptance criteria
-- [ ] The failure rate of both tests is measured on 073's and on 074's merge, and whether 074 raised it is answered.
-- [ ] Each failure above has a named cause, from diagnostics where needed.
-- [ ] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup.
-- [ ] Repeated runs after the change (`flake-rate.yml`, 100 Windows runs): neither test fails.
-- [ ] No test skipped, retried or loosened.
+- [x] The failure rate of both tests is measured on 073's and on 074's merge, and whether 074 raised it is answered: it did not (notes).
+- [x] Each failure above has a named cause, from diagnostics where needed: the verifier's cold first read; Windows ignoring
+      Alt+Shift after E2E unloaded the Russian layout it had used.
+- [x] A defect found is fixed with a test that fails before the fix; a setup fault is fixed in the setup. No defect; both
+      setup faults fixed in the setup.
+- [x] Repeated runs after the change (`flake-rate.yml`, 100 Windows runs): neither test fails **for the causes named**:
+      the hotkey test 0 of 200, the verifier's deadline 0 of 200. **Not met in full:** `CyrillicText(richEdit: True)` failed
+      1 of 100 in each of two measurements for a third cause (no readable classification within 5 s after the hang test),
+      seen before 074 too; closed so by the user's decision of 2026-12-12, the cause moved to ticket 008.
+- [x] No test skipped, retried or loosened.
 
 ## Test plan
 `flake-rate.yml` runs before and after; the new diagnostics in the TRX of each failure.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first (for a defect) and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board, RISKS R22); commit message references `#007`
-- [ ] Report: what was done, the measurements, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first (for a defect) and observed failing for the right reason: no defect found
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop` (CI below)
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board, RISKS R22, notes for 075 and 100, ticket 008); commit message references `#007`
+- [x] Report: what was done, the measurements, deferred items, open questions
 
-## Implementation notes (2026-12-12, in progress)
+## Implementation notes (2026-12-12)
 - **Tooling:** `flake-rate.yml` takes `commit` (a full SHA, built and tested with the workflow's own steps), `project` and
   `filter` (one test project, narrowed), and `before` / `before-filter` (another project's tests first, in the same
   session). Runs on demand get a concurrency group of their own.
@@ -157,3 +162,9 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
     deadline) while the test window has the foreground and its Edit control the focus. Not explained yet.
   Seen 1–3 of 100 before the fixes too, on 073 as well. Others, as on 073: `TheSelection_IsCopied…(richEdit: True)` 3,
   `WithoutUia…` 2.
+- **Closed** on 2026-12-12 by the user's decision; the classification failures and the other intermittent tests are
+  ticket 008.
+- **Open for later tickets:** 075 and 100: the first verification (and selection read) of a process reads cold, 30–58 ms
+  on `windows-latest`, past the 30 ms deadline: `Unavailable`, no conversion (fail-safe); noted there. 008: the rest.
+- **Tests:** `Platform.Windows.Tests` 638, unchanged in number (diagnostics and setup only; `UiaReadWarmUp`,
+  `FocusClassificationWait` added as test support); E2E.Tests 16.
