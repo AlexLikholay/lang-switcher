@@ -39,8 +39,9 @@ on:
 permissions:
   contents: read
 
+# A push measures its branch's head again, cancelling the run before; each run on demand measures its own inputs.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.commit }}-${{ inputs.project }}-${{ inputs.filter }}-${{ inputs.before }}-${{ inputs.before-filter }}
+  group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 env:
