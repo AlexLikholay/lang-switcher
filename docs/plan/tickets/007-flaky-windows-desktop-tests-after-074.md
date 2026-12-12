@@ -130,3 +130,10 @@ tickets 005, 006, 071, 073, 074; RISKS R22; `.github/workflows/flake-rate.yml`.
   ([48933952718](https://github.com/AlexLikholay/lang-switcher/actions/runs/48933952718), `e9c1a66`) 8 of 80. After an E2E
   process unloaded the Russian layout it had loaded (`KLF_NOTELLSHELL`) and used, Windows sometimes ignores Alt+Shift in a
   later process that loads it again. How Windows keeps that state is not known.
+- **After the warm-up** ([48935058947](https://github.com/AlexLikholay/lang-switcher/actions/runs/48935058947), `d85e3a3`,
+  solution, 100 `windows-latest` runs): `CyrillicText` and the other verifier tests with results **0 of 100** (were 9–10),
+  `ASelectionOverLines` 0 (was 1–2); still failing: the switch-hotkey test 27 (not fixed yet), `AWindowThatHangs…` 2 (1–2
+  before, its window not classified in time), `ASynthesizedFormat_IsNotWrittenBack` 2, `AFocusChangeWithoutAWinEvent…` 1.
+- **Open, for the user's decision:** how to fix the switch-hotkey test's setup: E2E keeps the Russian layout it loaded
+  until the session ends (one line; 0 of 80 in the experiment), Russian loaded once per CI job before the tests, or the
+  mechanism examined on the dev machine first; and whether the other intermittent tests above get a ticket of their own.
