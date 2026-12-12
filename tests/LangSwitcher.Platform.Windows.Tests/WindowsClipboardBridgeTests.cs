@@ -32,10 +32,20 @@ public sealed class WindowsClipboardBridgeTests(ITestOutputHelper output)
         Dictionary<uint, byte[]?> bytesBefore = inGlobalMemory.ToDictionary(format => format, TestClipboard.Read);
         var diagnostics = new RecordingDiagnosticsSink();
         using var bridge = new WindowsClipboardBridge(diagnostics);
+        using var watch = new ClipboardWatch(window);
 
         string? copied = await bridge.CopySelectionAsync(_deadline);
 
-        TimeSpan copy = Assert.Single(diagnostics.DurationsOf(ClipboardMetric.Copy));
+        TimeSpan[] copies = diagnostics.DurationsOf(ClipboardMetric.Copy);
+        if (copies.Length != 1)
+        {
+            // Ticket 008: what the bridge counted, a late copy's watch included, and what the clipboard did meanwhile.
+            bool watchEnded = SpinWait.SpinUntil(() => !bridge.IsAtWork, TimeSpan.FromSeconds(5));
+            string counted = string.Join(", ", Enum.GetValues<ClipboardDiagnostic>().Where(e => diagnostics.CountOf(e) > 0).Select(e => $"{e} {diagnostics.CountOf(e)}"));
+            Assert.Fail($"{copies.Length} copies within the deadline, {(copied is null ? "no selection" : "a selection")}; the bridge counted [{counted}] (its work ended within 5 s: {watchEnded}). {watch.Describe()}");
+        }
+
+        TimeSpan copy = copies[0];
         output.WriteLine($"The copy reached the clipboard {copy.TotalMilliseconds:F2} ms after Ctrl+Insert.");
         Assert.Equal("ghbdtn vbh", copied);
         // The formats Windows synthesized before are written back as they read: the same formats, maybe in another order.

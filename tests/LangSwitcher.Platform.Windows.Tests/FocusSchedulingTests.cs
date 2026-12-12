@@ -243,12 +243,15 @@ public sealed class FocusSchedulingTests(ITestOutputHelper output)
     {
         var win32 = new FakeWin32Reader(_a);
         var diagnostics = new RecordingDiagnosticsSink();
-        using var recorder = new SnapshotRecorder();
         using var provider = new WindowsFocusContextProvider(
             diagnostics, win32, () => throw new InvalidOperationException("No UIA."), _timings, hookWinEvents: false);
-        provider.Changed += recorder.Record;
 
-        Assert.Equal(FocusClassification.FromWindow(_a), recorder.Next());
+        // The start's snapshot is published by the provider's threads, which the constructor starts, so a handler added
+        // after it may miss it (ticket 008: 1–3 runs in 100 waited 5 s for it): the engine reads Current once it has
+        // subscribed (ticket 021), and so does this test, as the harness does.
+        Assert.True(
+            SpinWait.SpinUntil(() => provider.Current == FocusClassification.FromWindow(_a), FocusTestTimes.Timeout),
+            $"The snapshot from Win32 alone was not published; the current snapshot is {provider.Current}.");
         Assert.Equal(1, diagnostics.CountOf(FocusDiagnostic.UiaUnavailable));
     }
 

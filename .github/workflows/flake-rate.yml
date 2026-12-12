@@ -156,7 +156,7 @@ jobs:
           import collections, os, pathlib, re, xml.etree.ElementTree as ET
           ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
           # The timing tests print what they measured: every run's line is listed, passed or not.
-          timed = re.compile(r"PackLoadTimeTests|BenchmarkTests|Callback_P99|SwitchToAsync_.*(Within50Ms|TimeoutEnds|AtOnce)")
+          timed = re.compile(r"PackLoadTimeTests|BenchmarkTests|NonBlockingTests|Callback_P99|SwitchToAsync_.*(Within50Ms|TimeoutEnds|AtOnce)")
           runs = collections.Counter()
           failures = collections.defaultdict(list)
           timings = collections.defaultdict(list)

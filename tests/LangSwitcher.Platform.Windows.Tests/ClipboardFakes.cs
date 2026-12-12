@@ -172,6 +172,8 @@ internal sealed class FakeCopyCommand : IDisposable
 {
     private readonly List<Timer> _timers = [];
     private int _sends;
+    private long _sentAt;
+    private long _copiedAt;
 
     internal bool ConsoleFocused { get; set; }
 
@@ -185,6 +187,12 @@ internal sealed class FakeCopyCommand : IDisposable
     internal TimeSpan Delay { get; set; } = TimeSpan.FromMilliseconds(5);
 
     internal int Sends => Volatile.Read(ref _sends);
+
+    /// <summary>When the last copy command was sent (<see cref="Stopwatch"/> timestamp; 0 for none).</summary>
+    internal long SentAt => Volatile.Read(ref _sentAt);
+
+    /// <summary>When the application last did what the copy command asks (<see cref="Stopwatch"/> timestamp; 0 for never).</summary>
+    internal long CopiedAt => Volatile.Read(ref _copiedAt);
 
     internal ICopyCommand Command => new Port(this);
 
@@ -206,11 +214,20 @@ internal sealed class FakeCopyCommand : IDisposable
     private bool Send()
     {
         _ = Interlocked.Increment(ref _sends);
+        Volatile.Write(ref _sentAt, Stopwatch.GetTimestamp());
         if (Inserted && OnCopy is { } copy)
         {
             lock (_timers)
             {
-                _timers.Add(new Timer(_ => copy(), null, Delay, Timeout.InfiniteTimeSpan));
+                _timers.Add(new Timer(
+                    _ =>
+                    {
+                        Volatile.Write(ref _copiedAt, Stopwatch.GetTimestamp());
+                        copy();
+                    },
+                    null,
+                    Delay,
+                    Timeout.InfiniteTimeSpan));
             }
         }
 

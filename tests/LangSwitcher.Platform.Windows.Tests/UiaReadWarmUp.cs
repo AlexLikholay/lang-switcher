@@ -1,3 +1,6 @@
+using System.Collections.Concurrent;
+using System.Diagnostics;
+
 namespace LangSwitcher.Platform.Windows.Tests;
 
 /// <summary>
@@ -27,8 +30,11 @@ internal static class UiaReadWarmUp
     private static void WithReadableEdit(TestWindow window, Action<WindowsFocusContextProvider> read)
     {
         var diagnostics = new RecordingDiagnosticsSink();
-        using var provider = new WindowsFocusContextProvider(diagnostics);
-        FocusClassificationWait.UntilReadable(provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up");
+        var reads = new ConcurrentQueue<string>();
+        long start = Stopwatch.GetTimestamp();
+        using var provider = new WindowsFocusContextProvider(
+            diagnostics, new Win32FocusReader(), () => new TimedUiaReader(reads, start), FocusTimings.Default, hookWinEvents: true);
+        FocusClassificationWait.UntilReadable(provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up", reads);
         read(provider);
         if (!SpinWait.SpinUntil(() => !provider.IsUiaThreadAtWork, _timeout))
         {

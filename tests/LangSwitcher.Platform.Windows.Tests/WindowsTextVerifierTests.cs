@@ -139,14 +139,14 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         {
             UiaReadWarmUp.CaretText(window);
             Provider = new WindowsFocusContextProvider(
-                Diagnostics, new Win32FocusReader(), () => new TimedReader(new UiaFocusReader(), _reads, _start), FocusTimings.Default, hookWinEvents: true);
+                Diagnostics, new Win32FocusReader(), () => new TimedUiaReader(_reads, _start), FocusTimings.Default, hookWinEvents: true);
             _editId = WindowIdOf(window.EditHandle).Value + "/";
             Provider.Changed += (_, snapshot) => _published.Enqueue(
                 $"{SinceStartMs():F1} ms: {(snapshot.Id.Value.StartsWith(_editId, StringComparison.Ordinal) ? "the Edit control" : "another element")}, readable: {snapshot.CanReadText}");
             Verifier = new WindowsTextVerifier(Provider);
             try
             {
-                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadText, "as readable");
+                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadText, "as readable", _reads);
             }
             catch
             {
@@ -203,31 +203,5 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         private double SinceStartMs() => Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
 
         public void Dispose() => Provider.Dispose();
-    }
-
-    /// <summary>
-    /// The product's UIA reader, with each read of the text before the caret timed (ticket 007): when it started, how
-    /// long it took (also when its verification had already passed its deadline), how it ended, and how many such reads
-    /// the test process had made before it. Content-free.
-    /// </summary>
-    private sealed class TimedReader(UiaFocusReader reader, ConcurrentQueue<string> reads, long start) : IFocusElementReader
-    {
-        private static int _readsInProcess;
-
-        public FocusRead Read() => reader.Read();
-
-        public CaretText ReadBeforeCaret(FocusedElement element, int length)
-        {
-            int before = Interlocked.Increment(ref _readsInProcess) - 1;
-            double startedAtMs = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
-            long started = Stopwatch.GetTimestamp();
-            CaretText text = reader.ReadBeforeCaret(element, length);
-            reads.Enqueue($"started at {startedAtMs:F1} ms after {before} reads in the process, {text.Status} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F2} ms");
-            return text;
-        }
-
-        public SelectionText ReadSelection(FocusedElement element, int length) => reader.ReadSelection(element, length);
-
-        public void Dispose() => reader.Dispose();
     }
 }
