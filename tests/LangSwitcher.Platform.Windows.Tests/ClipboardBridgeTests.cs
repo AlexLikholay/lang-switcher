@@ -6,8 +6,11 @@ namespace LangSwitcher.Platform.Windows.Tests;
 /// The clipboard bridge on a clipboard in memory (ticket 072): it saves every format, sends the copy command, waits for
 /// the clipboard to change within the caller's deadline, reads the text and writes back what it saved; where it could not
 /// restore the clipboard it copies nothing; a copy that comes late is watched for 500 ms more and undone; it never
-/// throws, and the clipboard's content never reaches the diagnostics.
+/// throws, and the clipboard's content never reaches the diagnostics. Run with nothing else (timing bounds; ticket 008: in
+/// the project's parallel phase, beside tests that kept every CPU busy, the bridge did not see a copy made 28–55 ms after
+/// the copy command by its 100 ms deadline, 1–7 runs in 100).
 /// </summary>
+[Collection(KeyboardInputCollection.Name)]
 public sealed class ClipboardBridgeTests : IDisposable
 {
     private const string Selection = "ghbdtn vbh";

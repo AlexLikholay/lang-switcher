@@ -170,7 +170,7 @@ internal sealed class FakeClipboard : IClipboard
 /// <summary>The copy command for the bridge's tests (ticket 072): what the application does when it gets the copy command.</summary>
 internal sealed class FakeCopyCommand : IDisposable
 {
-    private readonly ManualResetEventSlim _disposed = new();
+    private readonly List<Timer> _timers = [];
     private int _sends;
     private long _sentAt;
     private long _copiedAt;
@@ -181,7 +181,7 @@ internal sealed class FakeCopyCommand : IDisposable
 
     internal bool Inserted { get; set; } = true;
 
-    /// <summary>What the application does with the copy command, run after <see cref="Delay"/> on a thread of its own; nothing when null.</summary>
+    /// <summary>What the application does with the copy command, run after <see cref="Delay"/> on a timer; nothing when null.</summary>
     internal Action? OnCopy { get; set; }
 
     internal TimeSpan Delay { get; set; } = TimeSpan.FromMilliseconds(5);
@@ -203,7 +203,13 @@ internal sealed class FakeCopyCommand : IDisposable
         OnCopy = () => clipboard.Change((FakeClipboard.Text, FakeClipboard.TextBytes(text)));
     }
 
-    public void Dispose() => _disposed.Set();
+    public void Dispose()
+    {
+        lock (_timers)
+        {
+            _timers.ForEach(timer => timer.Dispose());
+        }
+    }
 
     private bool Send()
     {
@@ -211,23 +217,18 @@ internal sealed class FakeCopyCommand : IDisposable
         Volatile.Write(ref _sentAt, Stopwatch.GetTimestamp());
         if (Inserted && OnCopy is { } copy)
         {
-            // A thread of the application's own, as another process has: on a timer, run by the thread pool that the tests
-            // beside it share, the copy had not run 91 ms after the copy command, asked after 5 ms (ticket 008).
-            TimeSpan delay = Delay;
-            var application = new Thread(() =>
+            lock (_timers)
             {
-                if (!_disposed.Wait(delay))
-                {
-                    Volatile.Write(ref _copiedAt, Stopwatch.GetTimestamp());
-                    copy();
-                }
-            })
-            {
-                IsBackground = true,
-                Name = "Fake application's copy",
-                Priority = ThreadPriority.AboveNormal,
-            };
-            application.Start();
+                _timers.Add(new Timer(
+                    _ =>
+                    {
+                        Volatile.Write(ref _copiedAt, Stopwatch.GetTimestamp());
+                        copy();
+                    },
+                    null,
+                    Delay,
+                    Timeout.InfiniteTimeSpan));
+            }
         }
 
         return Inserted;

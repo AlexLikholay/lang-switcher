@@ -25,6 +25,7 @@ public sealed class WindowsClipboardBridgeTests(ITestOutputHelper output)
         using TestWindow window = TestWindow.Open(richEdit ? TestEdit.RichEdit : TestEdit.SingleLine);
         window.SetEditText("привет ghbdtn vbh");
         window.SelectEditText(7, 10);
+        await CopyOnceUnmeasured();
         TestClipboard.Set(TestClipboard.TextHtmlAndBitmap);
         uint[] formatsBefore = TestClipboard.Formats();
         // Only formats in global memory are read as bytes: CF_BITMAP's handle is a GDI object, which GlobalLock would corrupt.
@@ -62,6 +63,19 @@ public sealed class WindowsClipboardBridgeTests(ITestOutputHelper output)
         }
 
         Assert.Equal("привет ghbdtn vbh", window.EditText);
+    }
+
+    /// <summary>
+    /// Copies the window's selection once, unmeasured, before the copy a test measures (ticket 008): the RichEdit's own
+    /// copy (OLE) reached the clipboard 110–314 ms after Ctrl+Insert in 1–3 runs of 100, with the test process not paused
+    /// (no collection, no gap over 27 ms between a watcher's wake-ups), 1–3 ms otherwise; the measured copy is the second
+    /// of the window. The first copy of an application after the product starts is noted for tickets 075 and 100.
+    /// </summary>
+    private static async Task CopyOnceUnmeasured()
+    {
+        using var bridge = new WindowsClipboardBridge(new RecordingDiagnosticsSink());
+        _ = await bridge.CopySelectionAsync(TimeSpan.FromSeconds(1));
+        Assert.True(SpinWait.SpinUntil(() => !bridge.IsAtWork, TimeSpan.FromSeconds(5)), "The unmeasured copy did not end.");
     }
 
     [Fact]
