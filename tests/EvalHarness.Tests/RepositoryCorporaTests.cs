@@ -13,12 +13,15 @@ public sealed class RepositoryCorporaTests
 
     private static readonly string _authored = Path.Combine(AppContext.BaseDirectory, "authored");
 
-    /// <summary>The authored categories of each language (decision of 2026-12-05: where they are meaningful).</summary>
+    /// <summary>
+    /// The authored categories of each language (decision of 2026-12-05: where they are meaningful); <c>oov-words</c> in each
+    /// (ticket 080: valid words the lexicon lacks, which typo correction must leave alone).
+    /// </summary>
     public static TheoryData<string, string> Categories { get; } = new()
     {
-        { "en", "code" }, { "en", "logs" }, { "en", "web" }, { "en", "names" }, { "en", "chat" }, { "en", "caps" },
-        { "ru", "names" }, { "ru", "chat" }, { "ru", "caps" }, { "ru", "shared" },
-        { "uk", "names" }, { "uk", "chat" }, { "uk", "caps" }, { "uk", "shared" },
+        { "en", "code" }, { "en", "logs" }, { "en", "web" }, { "en", "names" }, { "en", "chat" }, { "en", "caps" }, { "en", "oov-words" },
+        { "ru", "names" }, { "ru", "chat" }, { "ru", "caps" }, { "ru", "shared" }, { "ru", "oov-words" },
+        { "uk", "names" }, { "uk", "chat" }, { "uk", "caps" }, { "uk", "shared" }, { "uk", "oov-words" },
     };
 
     [Fact]
@@ -77,6 +80,26 @@ public sealed class RepositoryCorporaTests
 
         Assert.True(cases.Count >= 30, $"{cases.Count} regression cases.");
         Assert.All(cases, golden => Assert.StartsWith("authored/", golden.Id, StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("en", "00000409")]
+    [InlineData("ru", "00000419")]
+    [InlineData("uk", "00000422")]
+    public void TheRegressionSet_HoldsOovWordsOfEachLanguage_AsForbiddenCases_TakenFromItsAuthoredSet(string language, string layout)
+    {
+        string oovText = File.ReadAllText(Path.Combine(_authored, language, "oov-words.txt"));
+        LangSwitcher.Core.Tests.Golden.GoldenCase[] cases = [.. GoldenRegression.ReadFile(Path.Combine(AppContext.BaseDirectory, "regression", "authored.tsv"))
+            .Where(golden => golden.Id.StartsWith($"authored/oov-{language}-", StringComparison.Ordinal))];
+
+        Assert.True(cases.Length >= 10, $"{cases.Length} OOV cases of {language}.");
+        Assert.All(cases, golden =>
+        {
+            Assert.Equal(layout, golden.Layout);
+            Assert.Equal((golden.Typed + " ", layout), (golden.Expected.Text, golden.Expected.Layout));
+            Assert.True(golden.Typed.Length >= 5, $"{golden.Typed} has fewer than 5 letters.");
+            Assert.Contains(golden.Typed, oovText, StringComparison.Ordinal);
+        });
     }
 
     [Fact]

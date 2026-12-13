@@ -13,6 +13,7 @@ The lines are combinations of hand-written fragments. Categories and why: `docs/
 | `chat` | en, ru, uk | chat lines with abbreviations and words of another language (typed after the user's own switch) |
 | `caps` | en, ru, uk | notices in ALL CAPS |
 | `shared` | ru, uk | sentences of words Russian and Ukrainian share |
+| `oov-words` | en, ru, uk | valid words the lexicons lack (surnames in lower case, slang, brands, terms, neologisms), which typo correction must leave alone (ticket 080) |
 
 Run them as a corpus of their own: `dotnet run --project tools/EvalHarness -c Release -- run --corpus data/eval/authored …`.
 Their forbidden cases are `data/eval/regression/authored.tsv`.

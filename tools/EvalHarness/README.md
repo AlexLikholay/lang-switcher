@@ -173,3 +173,43 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
   harness refuses every switch).
 - Deterministic: one engine per document and mode, run on the harness's thread (`Engine.Run`) on fake time; only the
   decision latency is taken on the system's clock.
+
+## Typo and combined modes (ticket 080)
+
+Typo correction (ADR-0035) is measured before it exists: `run` types every document that has a synthetic typo twice more,
+beside clean and broken, and reports the metrics in the sections `typo` and `combined` of `report.json` (Markdown: *Typo
+correction*). With today's engine every typo metric is 0 corrections and 0 hints; the clean and broken metrics are those
+of a run without the typo modes (the modes are separate passes).
+
+- **Synthetic typos** (`TypoGenerator`). Of a document's tokens that its own layout types, each whose core is 5 letters or
+  more (letters only, one key each, no dead key) gets a typo with a chance of one in 4 (decision of 2026-12-13): one edit
+  of its core, never of its first letter: a *substitution* by a key that neighbours the letter's own (`IsoKeyboard`: the
+  scan-code positions of the ISO alphanumeric block, staggered as on a keyboard; side by side in a row, or less than one
+  key apart in the rows above and below), typed with the same modifiers so that case is kept; a *deletion*; an
+  *insertion* of a key neighbouring the letter before or after it; a *doubled letter*; a *swap* of two neighbouring
+  letters (not the first two). The kinds are tried in a random order, the edits of a kind in a random order, and the first
+  edit whose result is no word of an enabled language (any installed layout's language with a lexicon, at any frequency,
+  in its lookup forms) and does not only exchange spelling variants (ticket 058's pairs, folded) is taken. The random
+  choices come from SplitMix64 seeded by bytes 8–15 of the SHA-256 of the document's text (the split uses byte 0), so the
+  same document always gets the same typos. Each typo records its original, its kind and its position in the core.
+- **Typo mode**: the document typed in its own layout, its typo tokens edited, tokens of other layouts after the user's
+  own switch as in clean mode. **Combined mode**: the same with its own layout's keys in each other installed layout
+  (direction `<that layout's language>→<the document's>`), tokens of other layouts left out as in broken mode; a typo
+  token whose keys type the same text there is not counted (`NotBroken`). Only documents with a typo are typed in them.
+- **Correctable typo token** (`TypoClassifier`): every hard rule of ARCHITECTURE §5.7 lets it through and its original's
+  core is a word of its lexicon (any frequency); else the first rule that rules it out, in this order: dead key, not
+  rendered, short word (as-typed core or own core under 5 letters), filtered (the token filter blocks its own layout),
+  veto or a word of another enabled language (its as-typed core, or its own core's keys rendered as typed, is a word of
+  the language typed in or of another installed layout's language, any frequency), exact conversion (another layout makes
+  it a correctable token of ADR-0023), not at a sentence start (a Title-case core whose document token before it does not
+  end in `.`, `!`, `?` or `…`; the first token of a document follows none; ALL CAPS is no Title case, decision of
+  2026-12-13), not eligible.
+- **Metrics**: per language (typo) and direction (combined): typo tokens and their edit kinds, correctable ones and those
+  corrected (*typo recall*, %), every typo token turned into its original, *wrong fixes* (turned into a text that is
+  neither its original nor as typed, a layout conversion included) per 1,000 typo tokens, hints per 1,000 typo tokens,
+  the typo tokens that are not correctable by rule, and the engine's counters. On clean text: *typo corrections*, the
+  false positives whose new text no installed layout types with the token's keys, per 10,000 words, and typo hints per
+  1,000 words. Rates are `null` (–) where nothing was counted.
+- **Hints** are the engine's counter `Typo.Hint` (`Counters.TypoHint`): the engine reports a hint from ticket 082 on, and
+  the harness's diagnostics sink counts it under that name; until then it is 0.
+- A run of the gate split takes about twice as long as before (every document with a typo is typed three more times).

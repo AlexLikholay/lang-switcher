@@ -33,6 +33,13 @@ correction flow, so that EvalHarness measures typo correction end to end.
 - EvalHarness runs the typo modes with `TypoMode.Auto` and counts hints, so 080's metrics fill in.
 - Decision latency (`EngineMetric.Decision`) on the real packs with typo tokens: p99 < 5 ms on the CI runner
   (ADR-0015).
+- **From 080 (2026-12-13):** the harness counts hints from the engine's diagnostics under the counter name `Typo.Hint`
+  (`Counters.TypoHint` in `tools/EvalHarness/Metrics.cs`): add the content-free diagnostic for a hint and map it to that
+  name in `Evaluation.EvalSink` (as `NoActionReason` is mapped), so that `hints`, `hintsPer1k` and the clean texts'
+  `typoHints` fill in. Typo corrections are counted from the surface: a typo token turned into its original is corrected,
+  into any other text a wrong fix; a clean token changed into a text no installed layout types with its keys is a typo
+  correction (FP). With today's engine (080's run, gate split) the typo modes show 0 corrections and 0 hints, and 1–12
+  wrong fixes per mode (0.04–0.57 per 1,000 typo tokens): layout conversions of typo tokens into another layout's word.
 
 **Out:** combined candidates (083); calibration (084); hint lifecycle, hotkey, undo learning, profiles (085).
 

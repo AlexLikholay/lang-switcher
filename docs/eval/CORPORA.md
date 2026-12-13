@@ -138,3 +138,24 @@ on US; names and abbreviations (`names`), mixed-language chat (`chat`), ALL CAPS
 Ukrainian sentences of words both languages share (`shared`) in ru and uk. The lines are combinations of hand-written
 fragments. Run them as a corpus of their own: `eval run --corpus data/eval/authored …`. Their forbidden cases are the
 regression set's `data/eval/regression/authored.tsv`.
+
+`oov-words` (ticket 080; en, ru, uk): valid words the lexicons lack, which typo correction must leave alone (RISKS R28):
+surnames written in lower case, slang, brand and product names, technical terms and neologisms (en 125 words, ru 119,
+uk 94), each of 5 letters or more and found in no pack's lexicon in its lookup forms on 2026-12-13 (en, ru, uk packs of
+`data/sources`). Each line puts one word into a hand-written frame of ordinary words (2 frames per word, 3 in uk; 250,
+238 and 282 lines). Twelve words of each language are forbidden cases of `authored.tsv` (`authored/oov-<language>-<word>`).
+
+## Real-typo data (ticket 080, RISKS R28)
+
+Synthetic typos model real ones only roughly (ADR-0035). Searched on 2026-12-13 for real misspellings with their
+corrections under licences without NC or ND terms (the licence policy):
+
+| Data | Language | Licence | What | Verdict |
+|---|---|---|---|---|
+| UA-GEC 2.0 (Grammarly, `github.com/grammarly/ua-gec`) | uk | CC BY 4.0 | 33,735 sentences, 500,618 tokens of essays corrected by proofreaders; inline annotations `{error=>edit:::error_type=Spelling}` | Usable; no release or tag, so pinned by commit |
+| RUSpellRU (`huggingface.co/datasets/ai-forever/spellcheck_benchmark`, SAGE) | ru | MIT (dataset card) | 4,008 LiveJournal sentences with their corrections (`source`, `correction`); the benchmark also has MultidomainGold, MedSpellcheck and GitHubTypoCorpusRu | Usable with care: the card's MIT covers the benchmark, the texts come from LiveJournal |
+| Wikipedia: Lists of common misspellings/For machines | en | CC BY-SA 4.0 | `misspelling->correction` pairs, a few thousand, some with several corrections | Usable for word pairs, not text in context |
+| GitHub Typo Corpus 1.0.0 (Hagiwara & Mita) | multi | none of its own: each commit's text keeps its repository's terms | 350k edits from GitHub commits | Not usable: no single licence the policy can check |
+
+Decision of 2026-12-13: none is pinned in ticket 080. Using them needs a corpus adapter per format and a mode that types
+the recorded (original, misspelling) pairs instead of generated typos: ticket 088 pins them and adds that mode.

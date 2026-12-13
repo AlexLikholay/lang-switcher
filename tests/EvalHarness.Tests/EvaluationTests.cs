@@ -110,7 +110,10 @@ public sealed class EvaluationTests
     {
         EvalTiming timing = _result.Value.Timing;
 
-        Assert.Equal([("en", 15L), ("ru", 12L), ("uk", 9L)], timing.ByLanguage.Select(pair => (pair.Key, pair.Value.Words)));
+        // Clean and broken: 5 + 2 × 5 English tokens, 4 + 2 × 4 Russian, 3 + 2 × 3 Ukrainian. The English and Russian documents
+        // have a typo (in hello and привет; ticket 080), so they are typed again in typo and combined mode.
+        Assert.Equal([("en", 30L), ("ru", 24L), ("uk", 9L)], timing.ByLanguage.Select(pair => (pair.Key, pair.Value.Words)));
+        Assert.Equal(["en", "ru"], _result.Value.Typo.Select(typo => typo.To));
         Assert.Equal(TotalDecisions(), timing.Decisions.Count);
         Assert.All(timing.Decisions, duration => Assert.True(duration >= TimeSpan.Zero));
     }
@@ -136,7 +139,8 @@ public sealed class EvaluationTests
 
     private static int TotalDecisions() =>
         _result.Value.Clean.Sum(clean => clean.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value))
-        + _result.Value.Broken.Sum(broken => broken.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value));
+        + _result.Value.Broken.Sum(broken => broken.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value))
+        + _result.Value.Typo.Concat(_result.Value.Combined).Sum(typo => typo.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value));
 
     private static CleanMetrics Clean(string language) => _result.Value.Clean.Single(clean => clean.Language == language);
 
