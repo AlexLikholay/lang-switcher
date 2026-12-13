@@ -143,5 +143,7 @@ or `src/LangSwitcher.LanguagePacks` if a defect.
 - **CI of the change:** [run 49145447121](https://github.com/AlexLikholay/lang-switcher/actions/runs/49145447121) at
   `476b7ef`: every job green; `windows-latest` 3,550 tests in 11 projects, `ubuntu-latest` 2,807 in 8, none failed or
   skipped.
+  With the docs, [run 49150745342](https://github.com/AlexLikholay/lang-switcher/actions/runs/49150745342) at `e6bf0c0`:
+  every job green.
 - **Closed** on 2026-12-13 by the user's decision, with the UIA rows narrowed and left open in RISKS R22: their failures
   now name the machine's busiest processes and a busy service host's services, so the next one names what ran beside it.
