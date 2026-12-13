@@ -124,6 +124,9 @@ ARCHITECTURE §11.1; ADR-0023, ADR-0035; CONTEXT *Typo corpus*; tickets 050, 051
   in the typo modes too. Stability (`docs/TEST-STABILITY.md`): no timing, threads, desktop or allocation in these tests;
   failures name the values (token, position, counts). §2: the six new and changed classes (110 tests) ran 10 times with
   Core.Tests running beside them as load, 10 of 10 green.
+- **CI:** [run 49159866666](https://github.com/AlexLikholay/lang-switcher/actions/runs/49159866666) (push) on `16cb152`:
+  every job green (build and test on `ubuntu-latest` 2,879 tests and on `windows-latest` 3,622, none failed or skipped;
+  Language packs; the five quality gates, `normal.verified` 4.3 min with the typo modes; Perf gate).
 - **Open for later tickets:** 081 (classification order, Title case, the sentence start read from the document's own
   previous token, `IsoKeyboard` to move to Core), 082 (map the hint diagnostic to `Typo.Hint`), 084 (the report's fields;
   calibration's recording does not type the typo modes yet), 088 (real-typo data).
