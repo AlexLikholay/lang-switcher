@@ -32,7 +32,7 @@ public sealed class HookThreadTests
             Assert.True(handler.Stopped.Wait(_timeout, TestContext.Current.CancellationToken), "The hook thread did not stop.");
 
             Assert.True(handler.Posted);
-            Assert.Equal(["timer", "work", "stopping"], handler.Calls);
+            Assert.Equal(["warm-up", "timer", "work", "stopping"], handler.Calls);
         }
         finally
         {
@@ -62,7 +62,7 @@ public sealed class HookThreadTests
 
         Assert.False(posted);
         Assert.False(ran);
-        Assert.Equal(["stopping"], handler.Calls);
+        Assert.Equal(["warm-up", "stopping"], handler.Calls);
     }
 
     /// <summary>Records the hook thread's calls to its handler; passes every key on.</summary>
@@ -99,6 +99,10 @@ public sealed class HookThreadTests
         }
 
         public void OnTick() => Interlocked.Increment(ref _ticks);
+
+        public void OnInputMissed() => Calls.Enqueue("missed");
+
+        public void WarmUp() => Calls.Enqueue("warm-up");
 
         public void OnStopping()
         {

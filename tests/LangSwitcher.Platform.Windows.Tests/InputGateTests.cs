@@ -11,6 +11,31 @@ public sealed class InputGateTests
 {
     private static readonly TimeSpan _watchdog = TimeSpan.FromMilliseconds(150);
 
+    // --- The warm-up (ticket 075) ---
+
+    [Fact]
+    public void TheWarmUp_LeavesNoTrace_AndTheGateWorksAfterIt()
+    {
+        // It runs the paths on a gate of its own: nothing reaches the engine, the target or the diagnostics, and the
+        // gate then reports, replays and counts as a gate that was never warmed up.
+        var warmed = new GateHarness();
+        var cold = new GateHarness();
+
+        warmed.Gate.WarmUp();
+        Assert.Empty(warmed.Events.Events);
+        foreach (GateHarness gate in new[] { warmed, cold })
+        {
+            gate.Arm();
+            _ = gate.Send([.. A.Tap, .. B.Tap]);
+            gate.Open(gate.HoldBoundary());
+        }
+
+        Assert.Equal(cold.EventSummaries(), warmed.EventSummaries());
+        Assert.Equal(cold.ReplaySummaries(), warmed.ReplaySummaries());
+        Assert.Empty(warmed.Diagnostics.CountedEvents);
+        Assert.Equal(cold.Diagnostics.RecordedMetrics, warmed.Diagnostics.RecordedMetrics);
+    }
+
     // --- Holding a boundary ---
 
     [Fact]

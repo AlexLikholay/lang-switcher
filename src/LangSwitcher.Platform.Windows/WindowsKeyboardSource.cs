@@ -10,7 +10,8 @@ namespace LangSwitcher.Platform.Windows;
 /// sends corrections on the same thread, under the gate (ticket 013). A low-level mouse hook on the same thread reports
 /// a mouse button going down, and the thread reports the changes of its layout service's current layout among the keys
 /// (ticket 073). Assigned hotkey chords are swallowed and reported as <see cref="HotkeyPressed"/>, and a key capture takes
-/// the keyboard while it is open (ADR-0040, ticket 074).
+/// the keyboard while it is open (ADR-0040, ticket 074). A hook Windows removes is reinstalled by the hook watchdog, and the
+/// keys missed meanwhile are reported as foreign input (ticket 075).
 /// </summary>
 public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 {
@@ -43,7 +44,13 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     /// test that drives the gate by hand on a clock of its own is not raced by it.
     /// </param>
     /// <param name="layouts">The layout service whose changes the source reports; none, no layout change is reported.</param>
-    internal WindowsKeyboardSource(IDiagnosticsSink diagnostics, IKeyEventClassifier classifier, TimeProvider? time = null, WindowsLayoutService? layouts = null)
+    /// <param name="timingReportInterval">How often the callbacks' timings are reported to the diagnostics; a minute when <see langword="null"/>.</param>
+    internal WindowsKeyboardSource(
+        IDiagnosticsSink diagnostics,
+        IKeyEventClassifier classifier,
+        TimeProvider? time = null,
+        WindowsLayoutService? layouts = null,
+        TimeSpan? timingReportInterval = null)
     {
         ArgumentNullException.ThrowIfNull(diagnostics);
         ArgumentNullException.ThrowIfNull(classifier);
@@ -64,7 +71,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
                 _layoutWatch,
                 SwitchHotkeys.GraveAccentSwitchesLayouts(),
                 work => _hook?.Post(work) ?? false);
-            _hook = HookThread.Start(_gate, _timer);
+            _hook = HookThread.Start(_gate, _timer, diagnostics, timingReportInterval);
         }
         catch
         {
@@ -89,6 +96,9 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 
     /// <summary>How long the mouse hook's callbacks took, every mouse event's (content-free; ticket 073).</summary>
     public CallbackTimingHistogram MouseCallbackTimings => _hook.MouseTimings;
+
+    /// <summary>The bytes the callbacks allocated on the hook thread since the source started (ticket 075): zero once each path ran once.</summary>
+    internal long CallbackAllocatedBytes => _hook.AllocatedBytes;
 
     /// <inheritdoc/>
     public void SetArming(GateArming arming) => _gate.SetArming(arming);
@@ -148,6 +158,12 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
         _layoutWatch?.Detach();
         _events.Complete();
     }
+
+    /// <summary>
+    /// Removes the hooks as Windows does when it drops them (test-only, ticket 075): nothing tells the source, and the
+    /// hook watchdog must find out. Returns once they are removed.
+    /// </summary>
+    internal void RemoveHooksSilently() => _ = _hook.RemoveHooksSilently();
 
     /// <summary>A plan refused before anything was sent (ticket 072): <see cref="InjectionStatus.NotInserted"/>, its reason counted.</summary>
     internal Task<InjectionResult> Refuse(int requestedEvents, KeyboardHookDiagnostic reason)

@@ -25,15 +25,24 @@ internal interface IInputEventWriter
 /// <summary>
 /// The input events of a keyboard source on their way from the hook thread to their one consumer, the engine (ticket
 /// 011). Queueing takes no lock and never waits: <see cref="ConcurrentQueue{T}"/> appends with interlocked operations
-/// (it locks only to add a segment, while more than 32 events wait), and waking the consumer is one exchange. A
-/// keystroke, a held boundary and an undo request are queued as values and become events only when the consumer reads
-/// them, so the hook allocates nothing for them.
+/// (it locks only to add a segment, while more than 32 events wait), and waking the consumer is setting an event, which a
+/// wait of the thread pool's own thread turns into the consumer's wake-up. A keystroke, a held boundary and an undo
+/// request are queued as values and become events only when the consumer reads them, so the hook allocates nothing for
+/// them, nor to wake the consumer. Ticket 075: completing the consumer's task on the hook thread made a work-item object
+/// for a consumer awaiting with a cancellation token, and queueing a work item to the thread pool from the hook thread
+/// sometimes made the pool create a worker thread there (136 bytes, 7 of 100 soaks on <c>windows-latest</c>).
 /// </summary>
 internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEventWriter
 {
     private readonly ConcurrentQueue<Entry> _entries = new();
 
-    /// <summary>What the consumer waits on while nothing is queued; whoever queues takes it and completes it.</summary>
+    /// <summary>
+    /// Set by whoever queues while the consumer waits; the thread pool's wait thread then wakes the consumer. It lives as
+    /// long as the queue, since a consumer may start reading after the last event (its handle is released when collected).
+    /// </summary>
+    private readonly AutoResetEvent _wake = new(initialState: false);
+
+    /// <summary>What the consumer waits on while nothing is queued; the wake-up takes it and completes it.</summary>
     private TaskCompletionSource? _consumerWaiting;
 
     private volatile bool _completed;
@@ -78,6 +87,9 @@ internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEven
             throw new InvalidOperationException("The input events have one consumer, the engine.");
         }
 
+        // One registration for the consumer's whole reading: the wait thread takes the event's signals.
+        RegisteredWaitHandle wakeUps = ThreadPool.UnsafeRegisterWaitForSingleObject(
+            _wake, static (queue, _) => ((InputEventQueue)queue!).CompleteWait(), this, Timeout.Infinite, executeOnlyOnce: false);
         try
         {
             while (true)
@@ -103,6 +115,7 @@ internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEven
         }
         finally
         {
+            _ = wakeUps.Unregister(null);
             Volatile.Write(ref _hasConsumer, 0);
         }
     }
@@ -113,8 +126,20 @@ internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEven
         WakeConsumer();
     }
 
-    /// <summary>Wakes a waiting consumer; its continuation runs on the thread pool, never on the hook thread.</summary>
-    private void WakeConsumer() => Interlocked.Exchange(ref _consumerWaiting, null)?.TrySetResult();
+    /// <summary>
+    /// Wakes a waiting consumer: sets the event, a system call that allocates nothing and never enters the thread pool on
+    /// the hook thread; the consumer's continuation runs on the thread pool.
+    /// </summary>
+    private void WakeConsumer()
+    {
+        if (Volatile.Read(ref _consumerWaiting) is not null)
+        {
+            _ = _wake.Set();
+        }
+    }
+
+    /// <summary>The wait thread saw the event: completes the consumer's wait, if it still waits.</summary>
+    private void CompleteWait() => Interlocked.Exchange(ref _consumerWaiting, null)?.TrySetResult();
 
     /// <summary>A queued keystroke, held key or other event.</summary>
     private readonly record struct Entry(EntryKind Kind, Keystroke Keystroke, long Epoch, InputEvent? Event)

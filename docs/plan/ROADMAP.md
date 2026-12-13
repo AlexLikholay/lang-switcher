@@ -151,7 +151,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [072](tickets/072-selection-clipboard.md) | Selection reader + clipboard bridge | M6 | win | M | 029, 070 | Done |
 | [073](tickets/073-layout-service-complete.md) | Layout service complete + mouse reset | M6 | win | M | 010, 011, 013, 017 | Done |
 | [074](tickets/074-hotkeys-platform.md) | Hotkeys and swallowing | M6 | win | S | 012, 027, 028 | Done |
-| [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Todo |
+| [075](tickets/075-hook-resilience.md) | Hook resilience and latency | M6 | win | M | 011, 012 | Done |
 | [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Not needed (ADR-0034) |
 | [080](tickets/080-typo-corpora-metrics.md) | Typo corpora and metrics in EvalHarness | M9 | cloud | M | 052 | Todo |
 | [081](tickets/081-typo-candidates.md) | Typo candidates and their hard rules | M9 | cloud | M | 055, 058 | Todo |

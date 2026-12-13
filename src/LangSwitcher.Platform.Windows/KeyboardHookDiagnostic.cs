@@ -60,6 +60,15 @@ internal enum KeyboardHookDiagnostic
     /// moved before them (ticket 073).
     /// </summary>
     InjectionRefusedMouseDown,
+
+    /// <summary>
+    /// The hook watchdog found input the hooks had not seen, so Windows had removed or bypassed them, and reinstalled both
+    /// (ADR-0016, ticket 075). The engine was told of foreign input.
+    /// </summary>
+    HooksReinstalled,
+
+    /// <summary>The hook watchdog could not reinstall a hook; it tries again at its next check (ticket 075).</summary>
+    HookReinstallFailed,
 }
 
 /// <summary>Content-free durations of the keyboard hook and its input gate, recorded through <c>IDiagnosticsSink</c> (ADR-0011).</summary>
@@ -73,4 +82,16 @@ internal enum KeyboardHookMetric
     /// call on the hook thread (ticket 006).
     /// </summary>
     InjectionSent,
+
+    /// <summary>The keyboard callbacks' p99 since the source started, reported every minute while callbacks come (ticket 075).</summary>
+    KeyboardCallbackP99,
+
+    /// <summary>The longest keyboard callback since the source started, reported with <see cref="KeyboardCallbackP99"/>.</summary>
+    KeyboardCallbackMax,
+
+    /// <summary>The mouse callbacks' p99 since the source started, reported every minute while callbacks come (ticket 075).</summary>
+    MouseCallbackP99,
+
+    /// <summary>The longest mouse callback since the source started, reported with <see cref="MouseCallbackP99"/>.</summary>
+    MouseCallbackMax,
 }

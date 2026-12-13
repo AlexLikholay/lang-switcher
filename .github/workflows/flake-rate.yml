@@ -6,6 +6,8 @@
 # (`commit`, built and tested with this version of the workflow, so two commits are measured the same way) and one test
 # project alone (`project`, a path such as tests/LangSwitcher.Platform.Windows.Tests), with a test filter (`filter`), after
 # another project's tests (`before`, `before-filter`) to find out which of them disturbs it. `commit` is a full SHA.
+# Ticket 075: `soak-minutes` sets how long the hook's soak test types (LANGSWITCHER_SOAK_MINUTES; 30 s when empty), and
+# gives each job an hour instead of 20 minutes; with `project` and `filter` on the soak it runs the ticket's 30-minute soak.
 name: Flake rate
 
 on:
@@ -31,6 +33,9 @@ on:
         default: ''
       before-filter:
         description: Test filter for the project run first (empty for every test)
+        default: ''
+      soak-minutes:
+        description: Minutes the hook's soak test types (empty for 30 s)
         default: ''
   push:
     paths:
@@ -72,7 +77,7 @@ jobs:
     name: Test (${{ matrix.os }}, run ${{ matrix.run }})
     needs: plan
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: ${{ inputs.soak-minutes != '' && 60 || 20 }}
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
@@ -124,6 +129,7 @@ jobs:
         env:
           PROJECT: ${{ inputs.project }}
           FILTER: ${{ inputs.filter }}
+          LANGSWITCHER_SOAK_MINUTES: ${{ inputs.soak-minutes }}
         shell: bash
         run: dotnet test --no-build $PROJECT ${FILTER:+--filter "$FILTER"} --logger trx --results-directory TestResults
 
@@ -156,7 +162,7 @@ jobs:
           import collections, os, pathlib, re, xml.etree.ElementTree as ET
           ns = {"t": "http://microsoft.com/schemas/VisualStudio/TeamTest/2010"}
           # The timing tests print what they measured: every run's line is listed, passed or not.
-          timed = re.compile(r"PackLoadTimeTests|BenchmarkTests|NonBlockingTests|Callback_P99|SwitchToAsync_.*(Within50Ms|TimeoutEnds|AtOnce)")
+          timed = re.compile(r"PackLoadTimeTests|BenchmarkTests|NonBlockingTests|Callback_P99|SwitchToAsync_.*(Within50Ms|TimeoutEnds|AtOnce)|HookResilienceTests")
           runs = collections.Counter()
           failures = collections.defaultdict(list)
           timings = collections.defaultdict(list)

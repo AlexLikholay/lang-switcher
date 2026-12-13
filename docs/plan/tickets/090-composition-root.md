@@ -65,6 +65,14 @@
   `RightCtrl` / `RightShift` with no binding; pass `DoubleTapInterval` as `EngineSettings.DoubleTapInterval`. The engine
   reads its settings once, when it is created, so a changed trigger or interval needs a new engine (or a later ticket's
   live update); the bindings change live. The tray keeps calling `Engine.Pause()` / `Resume()` / `AddLastWordToDictionary()`.
+- **From 075 (decision of 2026-12-13):** the keyboard source warms its own callbacks before the hooks are installed; the
+  other cold first paths are this ticket's start order (or 100's publish mode): warm the decision path before the engine
+  arms the gate (006: first decision 45–105 ms on `windows-latest`), the text read path (007: first read 30–58 ms, past the
+  verifier's 30 ms) and the UIA client (008: 201 ms to create) before the first focus is classified; measure each after a
+  start against another process. Log the `KeyboardHookDiagnostic` counts `HooksReinstalled` and `HookReinstallFailed` and
+  the `KeyboardHookMetric` timings the hook thread reports every minute (`KeyboardCallbackP99`, `KeyboardCallbackMax`,
+  `MouseCallbackP99`, `MouseCallbackMax`). Keep the runtime's GC defaults (workstation, background GC, latency mode
+  `Interactive`): no GC setting in `App`.
 
 **Out:** tray and windows (091+).
 
