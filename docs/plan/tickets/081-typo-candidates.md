@@ -47,6 +47,16 @@ under every hard rule of ADR-0035 and within the latency budget. Nothing is scor
   base letter of the same case (ru `ё→е`, `Ё→Е`; uk `ґ→г`, `Ґ→Г`; en none; empty for a pack built before 058). The
   lexicon has both spellings of every form with a variant letter, and both share one class (the join key folds them:
   uk `ґрати` 17, as `грати`). Test fixtures: `TestLanguages` in Core.Tests carries the same pairs.
+- **From 080 (2026-12-13):** EvalHarness classifies typo tokens as this stage will judge them (`TypoClassifier`,
+  `tools/EvalHarness/README.md`, *Typo and combined modes*), in this order: dead key, not rendered, short word (as-typed
+  core or the candidate's core under 5 letters), filtered, veto or a word of another enabled language (any frequency, on
+  the as-typed core and on the candidate's core keys rendered as typed), exact conversion, not at a sentence start, the
+  original not in the lexicon. The case rule applies to **Title case only** (ALL CAPS is no name; decision of 2026-12-13,
+  as §5.7 and ADR-0035's `ПИРВЕТ → ПРИВЕТ`). The harness judges the sentence start on the document's own previous token
+  (ending in `.`, `!`, `?`, `…`; the first token follows none); the engine sees the previous token as rendered, which in
+  combined mode is broken text: decide which one the rule reads and align the classifier if it differs. The ISO-block
+  neighbours of 080's typos are `tools/EvalHarness/IsoKeyboard.cs` (scan codes, staggered rows); 082's edit term needs the
+  same in Core: move it there and let the harness use it.
 
 **Out:** scoring, sets, applying (082); combined candidates (083); modes and hints (085).
 

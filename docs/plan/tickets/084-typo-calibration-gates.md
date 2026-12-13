@@ -40,6 +40,13 @@ breach.
   checks it on the counts and fails with exit 3; a rate with nothing counted fails. Add the typo gates there (new checks
   in `QualityGate`, or `gate` options for the typo report), and the typo sets to the matrix if they are run apart. Each
   `eval run` of the gate split takes about 2.5 min on the runner.
+- **From 080 (2026-12-13):** `report.json` has `typo` (per language) and `combined` (per direction) with `typoTokens`,
+  `correctable`, `correctableCorrected`, `recallPercent`, `corrected`, `wrongFixes`, `wrongFixesPer1k`, `hints`,
+  `hintsPer1k`, `kinds`, `notCorrectable`; each clean language has `typoCorrections`, `typoCorrectionsPer10k`,
+  `typoHints`, `typoHintsPer1k` (`null` where nothing was counted). The OOV authored set is
+  `data/eval/authored/<language>/oov-words.txt`. On the gate split there are about 28,000 (en), 39,000 (ru) and 34,000
+  (uk) typo tokens, 75–83 % correctable; a run of the gate split now takes about 5.5 min in the cloud container (3 min
+  before 080). Calibration's recording (`Recording`) does not type the typo modes yet.
 
 **Out:** raising the recall target (a later decision on data).
 

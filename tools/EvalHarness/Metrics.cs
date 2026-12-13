@@ -18,6 +18,12 @@ internal sealed class Counters
     /// <param name="count">How many.</param>
     internal void Add(string name, int count = 1) => _counts[name] = _counts.GetValueOrDefault(name) + count;
 
+    /// <summary>
+    /// The counter of the typo hints the engine showed (ticket 080). The engine reports a hint through its observer and a
+    /// content-free diagnostic from ticket 082 on, which the harness's sink counts under this name; until then it is 0.
+    /// </summary>
+    internal const string TypoHint = "Typo.Hint";
+
     /// <summary>Adds another run's counts.</summary>
     internal void Add(Counters other)
     {
@@ -60,6 +66,68 @@ internal sealed class CleanMetrics(string language)
 
     /// <summary>The capitalised tokens the engine changed.</summary>
     internal int CapitalisedFalsePositives { get; set; }
+
+    /// <summary>
+    /// The false positives that are typo corrections (ticket 080): tokens changed into a text that no installed layout types
+    /// with their keys, so an edit, not a layout conversion, made it.
+    /// </summary>
+    internal int TypoCorrections { get; set; }
+
+    /// <summary>The typo hints shown on the language's clean text (ticket 080).</summary>
+    internal int TypoHints => Counters.Counts.GetValueOrDefault(Counters.TypoHint);
+
+    /// <summary>The engine's diagnostics.</summary>
+    internal Counters Counters { get; } = new();
+}
+
+/// <summary>
+/// The metrics of typo text (ticket 080, ADR-0035): the documents with synthetic typos, typed in their own layout (typo
+/// mode: <see cref="From"/> and <see cref="To"/> are the document's language) or with its layout's keys in another installed
+/// layout (combined mode: from that layout's language to the document's). Only documents with a typo are typed; only the
+/// typo tokens are scored, and in combined mode only those whose keys type other text in the layout typed in.
+/// </summary>
+/// <param name="from">The language of the layout typed in.</param>
+/// <param name="to">The documents' language.</param>
+internal sealed class TypoMetrics(string from, string to)
+{
+    /// <summary>The language of the layout typed in.</summary>
+    internal string From { get; } = from;
+
+    /// <summary>The documents' language.</summary>
+    internal string To { get; } = to;
+
+    /// <summary>Whether these are the metrics of combined mode.</summary>
+    internal bool Combined => From != To;
+
+    /// <summary>The documents typed: those with a typo.</summary>
+    internal int Documents { get; set; }
+
+    /// <summary>The tokens of those documents typed.</summary>
+    internal int Words { get; set; }
+
+    /// <summary>The typo tokens.</summary>
+    internal int TypoTokens { get; set; }
+
+    /// <summary>The typo tokens the engine turned into their original.</summary>
+    internal int Corrected { get; set; }
+
+    /// <summary>The typo tokens the engine turned into a text that is neither as typed nor their original: wrong fixes.</summary>
+    internal int WrongFixes { get; set; }
+
+    /// <summary>The correctable typo tokens.</summary>
+    internal int Correctable { get; set; }
+
+    /// <summary>The correctable typo tokens corrected.</summary>
+    internal int CorrectableCorrected { get; set; }
+
+    /// <summary>The typo hints shown on the documents.</summary>
+    internal int Hints => Counters.Counts.GetValueOrDefault(Counters.TypoHint);
+
+    /// <summary>The typo tokens by the kind of their edit.</summary>
+    internal SortedDictionary<TypoEditKind, int> Kinds { get; } = [];
+
+    /// <summary>The typo tokens that are not correctable, by the first rule that rules them out.</summary>
+    internal SortedDictionary<TypoCorrectability, int> NotCorrectable { get; } = [];
 
     /// <summary>The engine's diagnostics.</summary>
     internal Counters Counters { get; } = new();
@@ -133,4 +201,7 @@ internal sealed class EvalTiming
 /// <param name="Clean">The clean text of each language, in ordinal order.</param>
 /// <param name="Broken">Each direction, by target language (ordinal), then the installed order of the layout typed in.</param>
 /// <param name="Timing">The measured side.</param>
-internal sealed record CorpusResult(IReadOnlyList<CleanMetrics> Clean, IReadOnlyList<BrokenMetrics> Broken, EvalTiming Timing);
+/// <param name="Typo">Typo mode, per language (ordinal); empty where no document had a typo (ticket 080).</param>
+/// <param name="Combined">Combined mode, per direction in the order of <paramref name="Broken"/> (ticket 080).</param>
+internal sealed record CorpusResult(
+    IReadOnlyList<CleanMetrics> Clean, IReadOnlyList<BrokenMetrics> Broken, EvalTiming Timing, IReadOnlyList<TypoMetrics> Typo, IReadOnlyList<TypoMetrics> Combined);

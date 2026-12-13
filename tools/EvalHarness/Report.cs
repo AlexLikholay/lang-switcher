@@ -24,7 +24,9 @@ internal sealed record EvalReport(EvalInputs Inputs, CorpusResult Corpus, Golden
 /// Writes a run's reports (ticket 050): <c>report.json</c> (machine) and <c>report.md</c> (human), identical for identical
 /// inputs, and <c>timing.json</c> and <c>timing.md</c>, the measured side (throughput, decision latency), which is not.
 /// Rates are given with their counts: false positives and wrong-language conversions per 10,000 words, recall in percent,
-/// each rounded to 4 decimals; <c>null</c> (Markdown: –) where nothing was counted.
+/// each rounded to 4 decimals; <c>null</c> (Markdown: –) where nothing was counted. Ticket 080 adds the typo and combined
+/// modes (<c>typo</c>, <c>combined</c>): typo recall in percent, wrong fixes and hints per 1,000 typo tokens; and on clean
+/// text typo corrections per 10,000 words and typo hints per 1,000.
 /// </summary>
 internal static class ReportWriter
 {
@@ -89,6 +91,10 @@ internal static class ReportWriter
                 json.WriteNumber("capitalisedWords", clean.CapitalisedWords);
                 json.WriteNumber("capitalisedFalsePositives", clean.CapitalisedFalsePositives);
                 Rate(json, "capitalisedFalsePositivesPer10k", PerTenThousand(clean.CapitalisedFalsePositives, clean.CapitalisedWords));
+                json.WriteNumber("typoCorrections", clean.TypoCorrections);
+                Rate(json, "typoCorrectionsPer10k", PerTenThousand(clean.TypoCorrections, clean.Words));
+                json.WriteNumber("typoHints", clean.TypoHints);
+                Rate(json, "typoHintsPer1k", PerThousand(clean.TypoHints, clean.Words));
                 Counts(json, clean.Counters);
                 json.WriteEndObject();
             }
@@ -129,6 +135,8 @@ internal static class ReportWriter
             }
 
             json.WriteEndArray();
+            Typos(json, "typo", report.Corpus.Typo);
+            Typos(json, "combined", report.Corpus.Combined);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -179,6 +187,7 @@ internal static class ReportWriter
             Line(md, $"| {broken.From}→{broken.To} | {string.Join(" | ", reasons.Select(reason => N(broken.NotCorrectable.GetValueOrDefault(reason))))} |");
         }
 
+        Typos(md, report.Corpus);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -186,6 +195,8 @@ internal static class ReportWriter
         [
             .. report.Corpus.Clean.Select(clean => ($"{clean.Language} clean", clean.Counters)),
             .. report.Corpus.Broken.Select(broken => ($"{broken.From}→{broken.To}", broken.Counters)),
+            .. report.Corpus.Typo.Select(typo => ($"{typo.To} typo", typo.Counters)),
+            .. report.Corpus.Combined.Select(combined => ($"{combined.From}→{combined.To} combined", combined.Counters)),
         ];
         string[] names = [.. runs.SelectMany(run => run.Counters.Counts.Keys).Distinct().Order(StringComparer.Ordinal)];
         Line(md, $"| Counter | {string.Join(" | ", runs.Select(run => run.Name))} |");
@@ -199,6 +210,108 @@ internal static class ReportWriter
         Golden(md, "Regression set", "failures", report.Regression);
         return md.ToString();
     }
+
+    /// <summary>The typo and combined modes as JSON (ticket 080): rates <c>null</c> where nothing was counted.</summary>
+    private static void Typos(Utf8JsonWriter json, string name, IReadOnlyList<TypoMetrics> runs)
+    {
+        json.WriteStartArray(name);
+        foreach (TypoMetrics typo in runs)
+        {
+            json.WriteStartObject();
+            if (typo.Combined)
+            {
+                json.WriteString("from", typo.From);
+                json.WriteString("to", typo.To);
+            }
+            else
+            {
+                json.WriteString("language", typo.To);
+            }
+
+            json.WriteNumber("documents", typo.Documents);
+            json.WriteNumber("words", typo.Words);
+            json.WriteNumber("typoTokens", typo.TypoTokens);
+            json.WriteStartObject("kinds");
+            foreach (TypoEditKind kind in Enum.GetValues<TypoEditKind>())
+            {
+                json.WriteNumber(kind.ToString(), typo.Kinds.GetValueOrDefault(kind));
+            }
+
+            json.WriteEndObject();
+            json.WriteNumber("correctable", typo.Correctable);
+            json.WriteNumber("correctableCorrected", typo.CorrectableCorrected);
+            Rate(json, "recallPercent", Percent(typo.CorrectableCorrected, typo.Correctable));
+            json.WriteNumber("corrected", typo.Corrected);
+            json.WriteNumber("wrongFixes", typo.WrongFixes);
+            Rate(json, "wrongFixesPer1k", PerThousand(typo.WrongFixes, typo.TypoTokens));
+            json.WriteNumber("hints", typo.Hints);
+            Rate(json, "hintsPer1k", PerThousand(typo.Hints, typo.TypoTokens));
+            json.WriteStartObject("notCorrectable");
+            foreach ((TypoCorrectability reason, int count) in typo.NotCorrectable)
+            {
+                json.WriteNumber(reason.ToString(), count);
+            }
+
+            json.WriteEndObject();
+            Counts(json, typo.Counters);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The typo sections of the Markdown report (ticket 080).</summary>
+    private static void Typos(StringBuilder md, CorpusResult corpus)
+    {
+        Line(md);
+        Line(md, "## Typo correction");
+        Line(md);
+        Line(md, "Documents with synthetic typos (ADR-0035: one edit of a token of 5 letters or more, never of its first letter, whose result is no word of an enabled language), typed in their own layout (typo) and with its keys in each other installed layout (combined); only documents with a typo are typed, only typo tokens are scored. Typo recall over correctable typo tokens; wrong fixes (changed into neither the original nor the as-typed text) and hints per 1,000 typo tokens.");
+        Line(md);
+        Line(md, "### Clean text");
+        Line(md);
+        Line(md, "| Language | Words | Typo corrections | Typo corrections / 10k | Typo hints | Typo hints / 1k |");
+        Line(md, "|---|---|---|---|---|---|");
+        foreach (CleanMetrics clean in corpus.Clean)
+        {
+            Line(md, $"| {clean.Language} | {N(clean.Words)} | {N(clean.TypoCorrections)} | {R(PerTenThousand(clean.TypoCorrections, clean.Words))} | {N(clean.TypoHints)} | {R(PerThousand(clean.TypoHints, clean.Words))} |");
+        }
+
+        TypoMetrics[] runs = [.. corpus.Typo, .. corpus.Combined];
+        Line(md);
+        Line(md, "### Typo and combined text");
+        Line(md);
+        Line(md, "| Mode | Documents | Words | Typo tokens | Correctable | Corrected | Typo recall % | All corrected | Wrong fixes | Wrong fixes / 1k | Hints | Hints / 1k |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (TypoMetrics typo in runs)
+        {
+            Line(md, $"| {ModeName(typo)} | {N(typo.Documents)} | {N(typo.Words)} | {N(typo.TypoTokens)} | {N(typo.Correctable)} | {N(typo.CorrectableCorrected)} | {R(Percent(typo.CorrectableCorrected, typo.Correctable))} | {N(typo.Corrected)} | {N(typo.WrongFixes)} | {R(PerThousand(typo.WrongFixes, typo.TypoTokens))} | {N(typo.Hints)} | {R(PerThousand(typo.Hints, typo.TypoTokens))} |");
+        }
+
+        TypoEditKind[] kinds = Enum.GetValues<TypoEditKind>();
+        Line(md);
+        Line(md, "### Edit kinds");
+        Line(md);
+        Line(md, $"| Mode | {string.Join(" | ", kinds)} |");
+        Line(md, $"|---|{string.Concat(kinds.Select(_ => "---|"))}");
+        foreach (TypoMetrics typo in runs)
+        {
+            Line(md, $"| {ModeName(typo)} | {string.Join(" | ", kinds.Select(kind => $"{N(typo.Kinds.GetValueOrDefault(kind))} ({R(Percent(typo.Kinds.GetValueOrDefault(kind), typo.TypoTokens))} %)"))} |");
+        }
+
+        TypoCorrectability[] reasons = [.. Enum.GetValues<TypoCorrectability>().Where(reason => reason is not TypoCorrectability.Correctable and not TypoCorrectability.NotBroken)];
+        Line(md);
+        Line(md, "### Typo tokens that are not correctable");
+        Line(md);
+        Line(md, $"| Mode | {string.Join(" | ", reasons)} |");
+        Line(md, $"|---|{string.Concat(reasons.Select(_ => "---|"))}");
+        foreach (TypoMetrics typo in runs)
+        {
+            Line(md, $"| {ModeName(typo)} | {string.Join(" | ", reasons.Select(reason => N(typo.NotCorrectable.GetValueOrDefault(reason))))} |");
+        }
+    }
+
+    private static string ModeName(TypoMetrics typo) => typo.Combined ? $"{typo.From}→{typo.To} combined" : $"{typo.To} typo";
 
     /// <summary>The timing as JSON.</summary>
     internal static string TimingJson(EvalTiming timing)
@@ -306,6 +419,8 @@ internal static class ReportWriter
     }
 
     private static double? PerTenThousand(int count, int words) => words == 0 ? null : Math.Round(count * 10_000.0 / words, 4);
+
+    private static double? PerThousand(int count, int of) => of == 0 ? null : Math.Round(count * 1_000.0 / of, 4);
 
     private static double? Percent(int count, int of) => of == 0 ? null : Math.Round(count * 100.0 / of, 4);
 

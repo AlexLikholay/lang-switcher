@@ -47,6 +47,45 @@ public sealed class ReportWriterTests
     }
 
     [Fact]
+    public void Json_GivesTheTypoAndCombinedModes_AndTheTypoRatesOfCleanText()
+    {
+        using JsonDocument json = JsonDocument.Parse(ReportWriter.Json(TypoReport()));
+        JsonElement root = json.RootElement;
+
+        JsonElement ru = root.GetProperty("typo")[0];
+        Assert.Equal("ru", ru.GetProperty("language").GetString());
+        Assert.Equal((2, 40, 8, 6, 3), (ru.GetProperty("documents").GetInt32(), ru.GetProperty("words").GetInt32(), ru.GetProperty("typoTokens").GetInt32(), ru.GetProperty("correctable").GetInt32(), ru.GetProperty("correctableCorrected").GetInt32()));
+        Assert.Equal(50.0, ru.GetProperty("recallPercent").GetDouble());
+        Assert.Equal((4, 1, 125.0), (ru.GetProperty("corrected").GetInt32(), ru.GetProperty("wrongFixes").GetInt32(), ru.GetProperty("wrongFixesPer1k").GetDouble()));
+        Assert.Equal((2, 250.0), (ru.GetProperty("hints").GetInt32(), ru.GetProperty("hintsPer1k").GetDouble()));
+        Assert.Equal((5, 0, 3), (ru.GetProperty("kinds").GetProperty("Substitution").GetInt32(), ru.GetProperty("kinds").GetProperty("Deletion").GetInt32(), ru.GetProperty("kinds").GetProperty("Swap").GetInt32()));
+        Assert.Equal(2, ru.GetProperty("notCorrectable").GetProperty("NotSentenceStart").GetInt32());
+
+        JsonElement enRu = root.GetProperty("combined")[0];
+        Assert.Equal(("en", "ru"), (enRu.GetProperty("from").GetString(), enRu.GetProperty("to").GetString()));
+        Assert.Equal(JsonValueKind.Null, enRu.GetProperty("recallPercent").ValueKind); // nothing correctable
+        Assert.Equal(JsonValueKind.Null, enRu.GetProperty("wrongFixesPer1k").ValueKind); // no typo token
+        Assert.False(enRu.TryGetProperty("language", out _));
+
+        JsonElement clean = root.GetProperty("clean")[0];
+        Assert.Equal((1, 2000.0), (clean.GetProperty("typoCorrections").GetInt32(), clean.GetProperty("typoCorrectionsPer10k").GetDouble()));
+        Assert.Equal((0, 0.0), (clean.GetProperty("typoHints").GetInt32(), clean.GetProperty("typoHintsPer1k").GetDouble()));
+    }
+
+    [Fact]
+    public void Markdown_HasTheTypoTables()
+    {
+        string md = ReportWriter.Markdown(TypoReport());
+
+        Assert.Contains("| ru typo | 2 | 40 | 8 | 6 | 3 | 50 | 4 | 1 | 125 | 2 | 250 |", md, StringComparison.Ordinal);
+        Assert.Contains("| en→ru combined | 0 | 0 | 0 | 0 | 0 | – | 0 | 0 | – | 0 | – |", md, StringComparison.Ordinal);
+        Assert.Contains("| ru typo | 5 (62.5 %) | 0 (0 %) | 0 (0 %) | 0 (0 %) | 3 (37.5 %) |", md, StringComparison.Ordinal);
+        Assert.Contains("| ru typo | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |", md, StringComparison.Ordinal); // NotSentenceStart 2
+        Assert.Contains("| en | 5 | 1 | 2000 | 0 | 0 |", md, StringComparison.Ordinal);
+        Assert.Contains("| Counter | en clean | ru clean | en→ru | ru typo | en→ru combined |", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TwoRunsOnTheSameInputs_GiveIdenticalReports()
     {
         EvalReport first = new(_inputs, Evaluation.Run(Fixture.Documents, Fixture.Setup()), null, null);
@@ -92,6 +131,21 @@ public sealed class ReportWriterTests
     }
 
     private static TimeSpan Us(double microseconds) => TimeSpan.FromMicroseconds(microseconds);
+
+    /// <summary>A report with hand-made typo metrics: 8 ru typo tokens, 6 correctable, 3 of them corrected, 2 hints.</summary>
+    private static EvalReport TypoReport()
+    {
+        CleanMetrics en = new("en") { Documents = 1, Words = 5, FalsePositives = 1, TypoCorrections = 1 };
+        CleanMetrics ru = new("ru") { Documents = 2, Words = 10 };
+        BrokenMetrics enRu = new("en", "ru") { Words = 10 };
+        TypoMetrics typo = new("ru", "ru") { Documents = 2, Words = 40, TypoTokens = 8, Correctable = 6, CorrectableCorrected = 3, Corrected = 4, WrongFixes = 1 };
+        typo.Kinds[TypoEditKind.Substitution] = 5;
+        typo.Kinds[TypoEditKind.Swap] = 3;
+        typo.NotCorrectable[TypoCorrectability.NotSentenceStart] = 2;
+        typo.Counters.Add(Counters.TypoHint, 2);
+        TypoMetrics combined = new("en", "ru");
+        return new EvalReport(_inputs, new CorpusResult([en, ru], [enRu], new EvalTiming(), [typo], [combined]), null, null);
+    }
 
     private static EvalReport Report() => new(
         _inputs,

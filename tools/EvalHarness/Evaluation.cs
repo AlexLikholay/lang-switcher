@@ -40,6 +40,19 @@ internal enum EvalSet
     Pair,
 }
 
+/// <summary>What the engine did with a typo token (ticket 080).</summary>
+public enum TypoOutcome
+{
+    /// <summary>Left as typed.</summary>
+    Unchanged,
+
+    /// <summary>Turned into its original.</summary>
+    Corrected,
+
+    /// <summary>Turned into another text: a wrong fix.</summary>
+    WrongFix,
+}
+
 /// <summary>A token as the harness types it: its text, the printable key-downs that type it, and the layout they type it in.</summary>
 /// <param name="Text">The token.</param>
 /// <param name="Keys">Its keys.</param>
@@ -70,6 +83,9 @@ internal static class Evaluation
 
         var clean = new SortedDictionary<string, CleanMetrics>(StringComparer.Ordinal);
         var broken = new Dictionary<(string From, string To), BrokenMetrics>();
+        var typo = new SortedDictionary<string, TypoMetrics>(StringComparer.Ordinal);
+        var combined = new Dictionary<(string From, string To), TypoMetrics>();
+        var generators = setup.Installed.ToDictionary(layout => layout, layout => new TypoGenerator(layout, setup.Installed, setup.Lexicons));
         var timing = new EvalTiming();
         foreach (CorpusDocument document in documents)
         {
@@ -109,7 +125,7 @@ internal static class Evaluation
                 {
                     (string[] surface, Counters counters) = Play(cleanTokens, own, clean: true, setup, timing);
                     typed += cleanTokens.Count;
-                    Score(cleanMetrics, cleanTokens, surface);
+                    Score(cleanMetrics, cleanTokens, surface, setup.Installed);
                     cleanMetrics.Counters.Add(counters);
                 }
                 else if (tokens.Count > 0)
@@ -126,20 +142,123 @@ internal static class Evaluation
                 }
             }
 
+            IReadOnlyList<TypoToken> typos = generators[own].Generate(document.Text, [.. cleanTokens.Select(token => token.Text)]);
+            if (typos.Count > 0)
+            {
+                typed += PlayTypos(document.Language, cleanTokens, typos, own, setup, timing, typo, combined);
+            }
+
             (long words, TimeSpan elapsed) = timing.ByLanguage.GetValueOrDefault(document.Language);
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
         List<BrokenMetrics> directions = [];
+        List<TypoMetrics> combinedDirections = [];
         foreach (string language in clean.Keys)
         {
             directions.AddRange(setup.Installed
                 .Where(layout => broken.ContainsKey((layout.Language, language)))
                 .Select(layout => broken[(layout.Language, language)]));
+            combinedDirections.AddRange(setup.Installed
+                .Where(layout => combined.ContainsKey((layout.Language, language)))
+                .Select(layout => combined[(layout.Language, language)]));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing);
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections);
     }
+
+    /// <summary>
+    /// Types a document with its synthetic typos (ticket 080): once in its own layout (typo mode), with its tokens of other
+    /// layouts after the user's own switch as in clean mode, and once with its own layout's keys in each other installed
+    /// layout (combined mode), its tokens of other layouts left out as in broken mode; scores the typo tokens.
+    /// </summary>
+    /// <returns>The tokens typed.</returns>
+    private static int PlayTypos(
+        string language,
+        List<TypedToken> cleanTokens,
+        IReadOnlyList<TypoToken> typos,
+        LayoutInfo own,
+        EvalSetup setup,
+        EvalTiming timing,
+        SortedDictionary<string, TypoMetrics> typo,
+        Dictionary<(string From, string To), TypoMetrics> combined)
+    {
+        List<TypedToken> typoTokens = [.. cleanTokens];
+        foreach (TypoToken token in typos)
+        {
+            typoTokens[token.Index] = new TypedToken(
+                token.Edit.Typo,
+                KeysOf(token.Edit.Typo, own) ?? throw new InvalidOperationException("A typo its own layout cannot type."),
+                own);
+        }
+
+        int typed = 0;
+        foreach (LayoutInfo current in setup.Installed)
+        {
+            bool isOwn = current == own;
+            int[] played = [.. Enumerable.Range(0, typoTokens.Count).Where(i => isOwn || typoTokens[i].Layout == own)];
+            (string[] surface, Counters counters) = Play([.. played.Select(i => typoTokens[i])], current, clean: isOwn, setup, timing);
+            typed += played.Length;
+            (string From, string To) key = (current.Language, language);
+            TypoMetrics metrics = isOwn
+                ? typo.TryGetValue(language, out TypoMetrics? typoMetrics) ? typoMetrics : typo[language] = new TypoMetrics(language, language)
+                : combined.TryGetValue(key, out TypoMetrics? combinedMetrics) ? combinedMetrics : combined[key] = new TypoMetrics(current.Language, language);
+            metrics.Documents++;
+            metrics.Words += played.Length;
+            metrics.Counters.Add(counters);
+            foreach (TypoToken token in typos)
+            {
+                int at = Array.IndexOf(played, token.Index);
+                string? previous = token.Index > 0 ? cleanTokens[token.Index - 1].Text : null;
+                Score(metrics, token, typoTokens[token.Index].Keys, surface[at], current, own, TypoClassifier.IsSentenceStart(previous), setup);
+            }
+        }
+
+        return typed;
+    }
+
+    /// <summary>Scores one typo token of a typo or combined run.</summary>
+    private static void Score(
+        TypoMetrics metrics, TypoToken token, Keystroke[] keys, string surface, LayoutInfo current, LayoutInfo own, bool sentenceStart, EvalSetup setup)
+    {
+        TypoCorrectability result = TypoClassifier.Classify(keys, current, own, token.Original, sentenceStart, setup.Installed, setup.Lexicons);
+        if (result == TypoCorrectability.NotBroken)
+        {
+            return;
+        }
+
+        TypoOutcome outcome = OutcomeOf(token.Original, AsTyped(keys, current.Map), surface);
+        metrics.TypoTokens++;
+        metrics.Kinds[token.Edit.Kind] = metrics.Kinds.GetValueOrDefault(token.Edit.Kind) + 1;
+        metrics.Corrected += outcome == TypoOutcome.Corrected ? 1 : 0;
+        metrics.WrongFixes += outcome == TypoOutcome.WrongFix ? 1 : 0;
+        if (result == TypoCorrectability.Correctable)
+        {
+            metrics.Correctable++;
+            metrics.CorrectableCorrected += outcome == TypoOutcome.Corrected ? 1 : 0;
+        }
+        else
+        {
+            metrics.NotCorrectable[result] = metrics.NotCorrectable.GetValueOrDefault(result) + 1;
+        }
+    }
+
+    /// <summary>What the engine did with a typo token: corrected it into its original, changed it into another text, or neither.</summary>
+    /// <param name="original">The token without the typo.</param>
+    /// <param name="asTyped">What its keys type in the layout typed in.</param>
+    /// <param name="surface">What the surface shows afterwards.</param>
+    internal static TypoOutcome OutcomeOf(string original, string asTyped, string surface) =>
+        surface == original ? TypoOutcome.Corrected : surface == asTyped ? TypoOutcome.Unchanged : TypoOutcome.WrongFix;
+
+    /// <summary>
+    /// Whether a change of a clean token is a typo correction (ticket 080): its new text is none that an installed layout types
+    /// with its keys, so no layout conversion made it.
+    /// </summary>
+    /// <param name="keys">The token's keys.</param>
+    /// <param name="surface">What the surface shows afterwards.</param>
+    /// <param name="installed">The installed layouts.</param>
+    internal static bool IsTypoCorrection(Keystroke[] keys, string surface, IReadOnlyList<LayoutInfo> installed) =>
+        !installed.Any(layout => AsTyped(keys, layout.Map) == surface);
 
     /// <summary>
     /// How a token is typed in clean text of a language: with its own layout's keys, or else (ticket 051: mixed-language
@@ -168,7 +287,7 @@ internal static class Evaluation
     }
 
     /// <summary>The printable key-downs that type a token in a layout; none when a character of it cannot be typed there.</summary>
-    private static Keystroke[]? KeysOf(string token, LayoutInfo layout)
+    internal static Keystroke[]? KeysOf(string token, LayoutInfo layout)
     {
         try
         {
@@ -266,7 +385,7 @@ internal static class Evaluation
             Count += decision is Decision.Convert { Pair: not null } ? 1 : 0;
     }
 
-    private static void Score(CleanMetrics metrics, List<TypedToken> tokens, string[] surface)
+    private static void Score(CleanMetrics metrics, List<TypedToken> tokens, string[] surface, IReadOnlyList<LayoutInfo> installed)
     {
         for (int i = 0; i < tokens.Count; i++)
         {
@@ -276,6 +395,7 @@ internal static class Evaluation
             metrics.CapitalisedWords += capitalised ? 1 : 0;
             metrics.FalsePositives += changed ? 1 : 0;
             metrics.CapitalisedFalsePositives += capitalised && changed ? 1 : 0;
+            metrics.TypoCorrections += changed && IsTypoCorrection(tokens[i].Keys, surface[i], installed) ? 1 : 0;
         }
     }
 
