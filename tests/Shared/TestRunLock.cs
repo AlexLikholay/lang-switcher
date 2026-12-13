@@ -51,6 +51,9 @@ public sealed class TestRunLock : IDisposable
     /// <summary>How long <c>Alone</c> waits before it tries again to take every permit.</summary>
     private static readonly TimeSpan _retry = TimeSpan.FromMilliseconds(50);
 
+    /// <summary>The lock this test process holds, for <see cref="Alone"/>.</summary>
+    private static TestRunLock? _ofThisProcess;
+
     private readonly Semaphore? _running;
     private readonly int _permitsHeld;
     private readonly DesktopMutexHold? _desktop;
@@ -74,6 +77,8 @@ public sealed class TestRunLock : IDisposable
             {
                 _desktop = new DesktopMutexHold();
             }
+
+            _ofThisProcess = this;
         }
         catch
         {
@@ -98,6 +103,15 @@ public sealed class TestRunLock : IDisposable
         /// <summary>Beside no other project.</summary>
         Alone,
     }
+
+    /// <summary>
+    /// Runs the tests of a timing collection with no other test project beside them (ticket 009), until the result is
+    /// disposed; then the project holds the lock as before. The character model's benchmark ran beside UserData.Tests,
+    /// Core.Tests and EvalHarness.Tests in 211 of 500 rounds on <c>windows-latest</c> (median p99 8.8 µs, 6.5 µs without
+    /// them), and failed once with three slow rounds in a row. Deadlock-free as <c>Alone</c>: the project gives back its
+    /// permit first, then takes every permit at once or none, so it holds none while it waits. Off Windows it holds nothing.
+    /// </summary>
+    public static IDisposable Alone() => _ofThisProcess?.TakeTheSession() ?? new SessionHold(null, 0);
 
     /// <summary>Releases the lock: the projects waiting for it may run.</summary>
     public void Dispose()
@@ -125,6 +139,28 @@ public sealed class TestRunLock : IDisposable
             nameof(Share.Alone) => Share.Alone,
             _ => throw new InvalidOperationException($"The TestRunLock property is '{value}'; it is empty, Desktop or Alone."),
         };
+    }
+
+    private SessionHold TakeTheSession()
+    {
+        if (_running is null || _permitsHeld == Permits)
+        {
+            return new SessionHold(null, 0);
+        }
+
+        _ = _running.Release(_permitsHeld);
+        try
+        {
+            _ = TakeEveryPermit(_running);
+        }
+        catch
+        {
+            // The lock's own Dispose gives back what the project held: take it again before failing the collection.
+            _ = TakeOnePermit(_running);
+            throw;
+        }
+
+        return new SessionHold(_running, Permits - _permitsHeld);
     }
 
     private static int TakeOnePermit(Semaphore running) =>
@@ -157,6 +193,20 @@ public sealed class TestRunLock : IDisposable
             }
 
             Thread.Sleep(_retry);
+        }
+    }
+
+    /// <summary>The permits a timing collection took beside the project's own; disposing gives them back.</summary>
+    private sealed class SessionHold(Semaphore? running, int extra) : IDisposable
+    {
+        private int _released;
+
+        public void Dispose()
+        {
+            if (running is not null && Interlocked.Exchange(ref _released, 1) == 0)
+            {
+                _ = running.Release(extra);
+            }
         }
     }
 
