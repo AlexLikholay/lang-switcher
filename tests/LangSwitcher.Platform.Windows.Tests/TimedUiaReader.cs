@@ -6,7 +6,7 @@ namespace LangSwitcher.Platform.Windows.Tests;
 /// <summary>
 /// The product's UIA reader, timed for the failure messages of the desktop tests (tickets 007 and 008), content-free:
 /// how long the client took to create, and each read of the focused element and of the text before the caret: when it
-/// started (from <paramref name="start"/>), how long it took and how it ended. A focus read that failed is followed by a
+/// started (from <paramref name="start"/>), how long it took and how it ended (ticket 009: the selection's reads too). A focus read that failed is followed by a
 /// probe on the same thread, the focused element asked for once more by a client of the probe's own, whose result code
 /// and time say whether UIA timed out, refused at once or answered. Text reads count the reads the process made before.
 /// <para>
@@ -67,7 +67,14 @@ internal sealed class TimedUiaReader : IFocusElementReader
         return text;
     }
 
-    public SelectionText ReadSelection(FocusedElement element, int length) => _reader.ReadSelection(element, length);
+    public SelectionText ReadSelection(FocusedElement element, int length)
+    {
+        double startedAtMs = SinceStartMs();
+        long started = Stopwatch.GetTimestamp();
+        SelectionText selection = _reader.ReadSelection(element, length);
+        _log.Enqueue($"selection read at {startedAtMs:F1} ms: {selection.Status} after {Stopwatch.GetElapsedTime(started).TotalMilliseconds:F2} ms");
+        return selection;
+    }
 
     public void Dispose()
     {
