@@ -366,6 +366,21 @@ internal sealed class InputGate : IHookThreadHandler
     }
 
     /// <inheritdoc/>
+    public void WarmUp() => HookPathWarmUp.Run(_readKeyStates, _time);
+
+    /// <inheritdoc/>
+    /// <remarks>
+    /// Foreign input (decision of 2026-12-13): the engine never saw those keys, so its buffer no longer matches the text;
+    /// a buffer reset trigger, which also ends undo pending, and while keys are held they reached the target ahead of
+    /// them, so no correction is sent under a closing until the gate holds nothing.
+    /// </remarks>
+    public void OnInputMissed()
+    {
+        ReadArming();
+        _ = OnForeignInput();
+    }
+
+    /// <inheritdoc/>
     /// <remarks>Reads the layout, so that a switch without a key after it is reported too.</remarks>
     public void OnTick()
     {

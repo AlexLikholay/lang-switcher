@@ -54,6 +54,14 @@ internal sealed class KeyEventObserver : IHookThreadHandler, IDisposable
     {
     }
 
+    public void OnInputMissed()
+    {
+    }
+
+    public void WarmUp()
+    {
+    }
+
     public void OnStopping()
     {
     }

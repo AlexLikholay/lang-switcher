@@ -93,6 +93,55 @@ public sealed class InputGateResetTests
         Assert.Equal(InjectionStatus.Applied, gate.Inject(epoch).Status);
     }
 
+    // --- Input the hooks missed (ticket 075) ---
+
+    [Fact]
+    public void InputTheHooksMissed_IsReportedAsForeignInput_AndResetsTheCount()
+    {
+        // The engine never saw those keys: its buffer no longer matches the text (decision of 2026-12-13).
+        var gate = new GateHarness();
+        gate.Arm();
+        _ = gate.Send([.. A.Tap, .. B.Tap, .. C.Tap]);
+
+        gate.Gate.OnInputMissed();
+        HookAction space = gate.Send(Space.Down);
+
+        Assert.Equal(HookAction.Pass, space);
+        Assert.IsType<ForeignInput>(gate.Events.Events[^2]);
+        Assert.DoesNotContain(gate.Events.Events, e => e is BoundaryHeld);
+    }
+
+    [Fact]
+    public void InputTheHooksMissed_EndsUndoPending()
+    {
+        var gate = new GateHarness();
+        gate.Arm(undoPending: true);
+
+        gate.Gate.OnInputMissed();
+        HookAction backspace = gate.Send(Backspace.Down);
+
+        Assert.Equal(HookAction.Pass, backspace);
+        Assert.DoesNotContain(gate.Events.Events, e => e is UndoRequested);
+    }
+
+    [Fact]
+    public void InputTheHooksMissedWhileKeysAreHeld_RefusesTheCorrection_UntilTheGateHoldsNothing()
+    {
+        // The missed keys reached the target ahead of the held ones, as foreign input does (from 013).
+        var gate = new GateHarness();
+        GateEpoch first = gate.HoldBoundary();
+
+        gate.Gate.OnInputMissed();
+        InjectionResult refused = gate.Inject(first);
+        gate.Open(first);
+        GateEpoch second = gate.HoldBoundary();
+        InjectionResult applied = gate.Inject(second);
+
+        Assert.Equal(InjectionStatus.NotInserted, refused.Status);
+        Assert.Equal(1, gate.Diagnostics.CountOf(KeyboardHookDiagnostic.InjectionRefusedForeignInput));
+        Assert.Equal(InjectionStatus.Applied, applied.Status);
+    }
+
     // --- The layout of the input with the keyboard focus ---
 
     [Fact]

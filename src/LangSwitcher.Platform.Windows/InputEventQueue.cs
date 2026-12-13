@@ -25,16 +25,18 @@ internal interface IInputEventWriter
 /// <summary>
 /// The input events of a keyboard source on their way from the hook thread to their one consumer, the engine (ticket
 /// 011). Queueing takes no lock and never waits: <see cref="ConcurrentQueue{T}"/> appends with interlocked operations
-/// (it locks only to add a segment, while more than 32 events wait), and waking the consumer is one exchange. A
-/// keystroke, a held boundary and an undo request are queued as values and become events only when the consumer reads
-/// them, so the hook allocates nothing for them.
+/// (it locks only to add a segment, while more than 32 events wait), and waking the consumer is one exchange and a work
+/// item the consumer made, queued to the thread pool. A keystroke, a held boundary and an undo request are queued as
+/// values and become events only when the consumer reads them, so the hook allocates nothing for them, nor to wake the
+/// consumer (ticket 075: completing the consumer's task on the hook thread queued a continuation object for a consumer
+/// that waits with a cancellation token).
 /// </summary>
 internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEventWriter
 {
     private readonly ConcurrentQueue<Entry> _entries = new();
 
-    /// <summary>What the consumer waits on while nothing is queued; whoever queues takes it and completes it.</summary>
-    private TaskCompletionSource? _consumerWaiting;
+    /// <summary>What the consumer waits on while nothing is queued; whoever queues takes it and has the thread pool wake it.</summary>
+    private Waiter? _consumerWaiting;
 
     private volatile bool _completed;
     private int _hasConsumer;
@@ -93,11 +95,11 @@ internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEven
                 }
 
                 // Publish the wait, then look again: an event queued in between has not seen it.
-                var waiting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                var waiting = new Waiter();
                 _ = Interlocked.Exchange(ref _consumerWaiting, waiting);
                 if (_entries.IsEmpty && !_completed)
                 {
-                    await waiting.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                    await waiting.Woken.WaitAsync(cancellationToken).ConfigureAwait(false);
                 }
             }
         }
@@ -113,8 +115,27 @@ internal sealed class InputEventQueue : IAsyncEnumerable<InputEvent>, IInputEven
         WakeConsumer();
     }
 
-    /// <summary>Wakes a waiting consumer; its continuation runs on the thread pool, never on the hook thread.</summary>
-    private void WakeConsumer() => Interlocked.Exchange(ref _consumerWaiting, null)?.TrySetResult();
+    /// <summary>
+    /// Wakes a waiting consumer: its task is completed on the thread pool, so its continuation never runs on the hook
+    /// thread, and queueing the consumer's own work item allocates nothing here.
+    /// </summary>
+    private void WakeConsumer()
+    {
+        if (Interlocked.Exchange(ref _consumerWaiting, null) is Waiter waiter)
+        {
+            ThreadPool.UnsafeQueueUserWorkItem(waiter, preferLocal: false);
+        }
+    }
+
+    /// <summary>One wait of the consumer: the task it awaits, and the thread pool's work item that completes it.</summary>
+    private sealed class Waiter : IThreadPoolWorkItem
+    {
+        private readonly TaskCompletionSource _woken = new();
+
+        internal Task Woken => _woken.Task;
+
+        public void Execute() => _woken.TrySetResult();
+    }
 
     /// <summary>A queued keystroke, held key or other event.</summary>
     private readonly record struct Entry(EntryKind Kind, Keystroke Keystroke, long Epoch, InputEvent? Event)

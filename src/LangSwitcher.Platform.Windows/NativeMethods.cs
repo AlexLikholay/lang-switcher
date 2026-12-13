@@ -158,6 +158,14 @@ internal static partial class NativeMethods
         internal nuint ExtraInfo;
     }
 
+    /// <summary><c>LASTINPUTINFO</c>: its size, and the tick count of the last input event (ticket 075).</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    internal struct LastInputInfo
+    {
+        internal uint Size;
+        internal uint Time;
+    }
+
     /// <summary><c>GUITHREADINFO</c>: the active, focus and caret windows of a thread's input state (ADR-0031).</summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct GuiThreadInfo
@@ -247,6 +255,11 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool KillTimer(nint hWnd, nuint uIDEvent);
+
+    /// <summary><c>GetLastInputInfo</c>: the tick count of the session's last input event, any device, any source (ticket 075).</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool GetLastInputInfo(ref LastInputInfo plii);
 
     [LibraryImport("user32.dll")]
     internal static partial nint CallNextHookEx(nint hhk, int nCode, nint wParam, nint lParam);

@@ -5,7 +5,7 @@
 | Milestone | M6 — Full Platform.Windows |
 | Environment | `windows-local` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 011, 012 |
 | Blocks | 090 |
 
@@ -43,20 +43,43 @@ ARCHITECTURE §4.1, §11.2; ADR-0016, ADR-0023.
 `Platform.Windows` (hook host, watchdog), `Platform.Windows.Tests` / `E2E.Tests`.
 
 ## Acceptance criteria
-- [ ] Soak: every injected key arrives in the test window, in order; no stuck modifiers; hook never lost for > 2 s.
-- [ ] Forced removal → hook reinstalled within 2 s; diagnostic counted.
-- [ ] Callback p99 < 0.5 ms and max reported over the soak; zero allocations per callback (allocation counter).
-- [ ] GC settings decision recorded in this ticket.
+- [x] Soak: every injected key arrives in the test window, in order; no stuck modifiers; hook never lost for > 2 s. `HookResilienceTests.Soak_EveryKeyArrivesInOrder_NoKeyStaysDown_AndTheHooksAreNeverLost`: words of 3–8 letters, a fifth capitalised with Shift, a sixth with a wrong letter taken back by Backspace, Space and every 20th Enter, at 15 taps/s, the gate armed so that every boundary is held, a simulated engine opening each after 0–30 ms with its closing key and leaving every 25th to the watchdog, an allocation load of about 20 MB/s on another thread. The window and the engine get every key in order, no key is down afterwards (Shift, letters, Space, Backspace, Enter), no reinstall, no foreign input, no fault. 30 s in every `dotnet test` (`LANGSWITCHER_SOAK_MINUTES` sets the minutes); the 30-minute soak runs on `windows-latest` through `flake-rate.yml`'s `soak-minutes` (CI notes below).
+- [x] Forced removal → hook reinstalled within 2 s; diagnostic counted. `AHookRemovedSilently_IsReinstalledWithinTwoSeconds_AndTheMissedInputIsForeign`: the test removes both hooks as Windows would (no slow callback gets them removed on this Windows, see the notes); 480–513 ms after the first missed key both are back (11 runs), `HooksReinstalled` counted once, the missed key reported as foreign input, the next keys and a click reported again.
+- [x] Callback p99 < 0.5 ms and max reported over the soak; zero allocations per callback (allocation counter). The soak asserts the p99 and prints p50, p99, p99.9 and max; it and `TheCallbacks_AllocateNothing_OnceEachPathRanOnce` (600 taps with holds) assert 0 bytes allocated by the callbacks once each path ran, counted with `GC.GetAllocatedBytesForCurrentThread` around every callback (`WindowsKeyboardSource.CallbackAllocatedBytes`).
+- [x] GC settings decision recorded in this ticket (notes below).
 
 ## Test plan
 `RequiresDesktop` soak and fault-injection tests; allocation test; timing histogram.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (RISKS R1/R2, ticket status, ROADMAP board); commit message references `#075`
-- [ ] Report: numbers, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (`HookWatchdogTests` and the gate's `InputTheHooksMissed_*` against skeletons: 7 failures, `NotImplementedException` and a watchdog that never reports; the allocation test found 25,920 bytes over 1,150 callbacks before the queue's change; the measurement of the first callbacks before the warm-up; the warm-up's gate test and the hook thread's call order failed to compile without it)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §4.1, CONTEXT, RISKS R1/R2 and measurements, tickets 090 and 100, ticket status, ROADMAP board, `flake-rate.yml`); commit message references `#075`
+- [x] Report: numbers, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-13)
+- **Decisions (user, 2026-12-13)**, asked before the code:
+  - *The forced-removal test removes the hooks itself.* Measured first (below): on this Windows a slow callback does not get the hook removed. A test-only call (`WindowsKeyboardSource.RemoveHooksSilently`) unhooks both as Windows would, telling no one; the watchdog must find out. Plus a manual check with physical keys.
+  - *The watchdog checks at every tick (250 ms)*, not every 2 s: input suspected at one tick is missed at the next, so a hook is back within 250–500 ms, inside the 2 s of the criteria. ARCHITECTURE §4.1 updated.
+  - *Missed input is foreign input* (as 011's failing callback): the engine never saw those keys, so its buffer is reset; while the gate holds keys they reached the target ahead of them, so no correction is sent under a closing until the gate holds nothing. CONTEXT's *foreign input* updated.
+  - *The soak*: 30 s in `dotnet test`, the ticket's 30 minutes once on `windows-latest`; "with corrections" is Backspace in the typing plus the gate holding and replaying under a simulated engine.
+  - *Warm-ups*: 075 warms only the hook's own path; the decision, read and UIA warm-ups are 090's start order or 100's publish mode (noted there).
+- **Measured before writing code** (a spike on the dev machine, Windows 11 26H2 build 10.0.26300; `LowLevelHooksTimeout` absent):
+  - `SendInput` updates `GetLastInputInfo`, whose time equals the hook's `KBDLLHOOKSTRUCT.time`.
+  - A callback slower than the timeout: `SendInput` returns after 300–318 ms and Windows passes the event on without the hook, but does not remove it: not after 15 single timeouts of 1.5 s, 30 in a row of 400 ms (9 of 60 events passed on without the hook), stalls of 6 and 12 s. The manual check with physical keys (20 timeouts of 400 ms, left Shift; the user's Sticky Keys turned off for the second run) gave the same: every key after them reached the hook. Keys passed on during a stall are missed while the hook stays; the watchdog sees them only when no later key reaches the hook (below).
+  - Unhooking a handle and installing again works on the same thread.
+- **Design** (Platform.Windows, internal):
+  - `HookWatchdog` (pure): the tick count at which a hook last saw an event, from either callback; at each check, Windows' last input later than it is suspected, and missed if still later at the next check; it then starts over from that input, so a miss is reported once. Tick counts compared across their wrap. They move every 15.6 ms, so input missed within the tick of the last event seen is found only with the next input (found by the first full run, where the test's missed key came within that tick).
+  - `HookThread`: the keyboard and mouse hooks' handles in fields; at each tick, before the handler's tick, `GetLastInputInfo` goes to the watchdog; on a miss both hooks are removed (a hook Windows kept must not see a key twice; no callback runs in between, as callbacks come only while the thread waits) and installed again, `HooksReinstalled` or `HookReinstallFailed` is counted, and the handler is told (`IHookThreadHandler.OnInputMissed`). A hook that cannot be installed is tried again at the next miss. Every minute while callbacks come, the p99 and maximum of each callback since the start are recorded (`KeyboardHookMetric.KeyboardCallbackP99`, `…Max`, `MouseCallbackP99`, `…Max`; the interval is an internal parameter for the test). Each callback adds the bytes it allocated (`AllocatedBytes`).
+  - `InputGate.OnInputMissed`: foreign input, as above.
+  - `InputEventQueue`: the consumer's wake-up is a work item the consumer made (`IThreadPoolWorkItem`) queued to the thread pool, which completes its task there. Before, completing a `RunContinuationsAsynchronously` task on the hook thread made a work-item object for a consumer awaiting it through `WaitAsync(token)`, as the engine and the tests do: 22 bytes per callback on average.
+  - `HookPathWarmUp`: before the hooks are installed, the hook thread runs its callbacks with a negative code (they pass straight on), its timing and counting, and the handler's `WarmUp`: the gate's paths on a gate of its own, with a classifier, a queue and sinks of its own that keep nothing (typing, a held boundary with a key during the hold and its opening, Shift, Backspace, an arrow, a shortcut, AltGr, foreign and own input, an undo, a mouse button, tick, timer, a miss, stopping). Nothing reaches the engine, the target or the diagnostics, and the gate then behaves as one never warmed (`TheWarmUp_LeavesNoTrace_AndTheGateWorksAfterIt`). First key-down of a cold Debug test process: 8.9–15.6 ms before, 0.65–0.77 ms with the gate warmed, 0.13–0.15 ms with the queue too; the longest of the first 18 callbacks, with the first hold and replay, 0.36–0.51 ms (`TheFirstCallbacksOfASource_AreMeasured`, run alone; reports, does not assert).
+- **GC decision**: keep the runtime's defaults: workstation GC, background (concurrent) GC on, latency mode `Interactive`; no setting in `App`. The callbacks allocate nothing, so the hook thread never causes a collection; only other threads' collections can suspend it, and gen0/gen1 collections block whatever the mode. `SustainedLowLatency` only avoids blocking gen2 collections (one in the 30 s soak under a 20 MB/s load: 18 gen0, 2 gen1, 1 gen2 collections, 18 ms paused in all), at the cost of a larger heap against the memory budgets (ARCHITECTURE §11.2); server GC adds a heap and threads per core. The soak's callback p99 stays under the budget with the load (numbers below and in the CI notes).
+- **Known limitations (documented, not tracked as risks)**: `GetLastInputInfo` counts input the hooks never see by design, which makes the watchdog reinstall the hooks and reset the buffer needlessly (fail-safe: no correction, at most one reinstall per 250–500 ms while it lasts); not verified on this machine: input to an elevated window (UIPI), the secure desktop, pen and touch that bypass the mouse hook. Keys Windows passes on during a stalled callback while the hook stays are not found when later keys reach the hook.
+- **Tests:** `Platform.Windows.Tests` gains 21 (660 in the project): `HookWatchdogTests` 8, `InputGateResetTests` 3 (`InputTheHooksMissed_*`), `InputGateTests` 1 (warm-up), `TestWindowKeyFilterTests` 4 (the test window's filter fixed at the session's start, below), `HookResilienceTests` 5 (`RequiresDesktop`, collection "Keyboard input"). `HookThreadTests` expect the warm-up first.
+- **Before the ticket**: the baseline failed one test on the dev machine, `WindowsHotkeyTests.AnAssignedChord_…` (5 of 5): the session's default layout is Ukrainian (Enhanced), so a new test window's thread starts with AltGr and Windows sends it a lone synthetic Left Ctrl up when it takes the foreground (011); `TestWindow.WaitForKeys` now leaves out a Left Ctrl up with no Left Ctrl down before it (commit `1402a65`, its own).
+- **Open for later tickets** (also noted there): 090 logs the reinstall counts and the timings, warms the decision, read and UIA paths in its start order, and sets no GC setting; 100 measures the first callback in the published app.
