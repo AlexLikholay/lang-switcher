@@ -135,8 +135,13 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         private readonly string _editId;
         private readonly double _readableAtMs;
 
+        /// <summary>Whether the window's thread answered meanwhile, and what paused the process (ticket 009).</summary>
+        private readonly WindowThreadPing _ping;
+        private readonly ProcessPauses _pauses = new();
+
         internal VerifierUnderTest(TestWindow window)
         {
+            _ping = new WindowThreadPing(window.Handle, _start);
             UiaReadWarmUp.CaretText(window);
             Provider = new WindowsFocusContextProvider(
                 Diagnostics, new Win32FocusReader(), () => new TimedUiaReader(_reads, _start), FocusTimings.Default, hookWinEvents: true);
@@ -146,11 +151,14 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
             Verifier = new WindowsTextVerifier(Provider);
             try
             {
-                FocusClassificationWait.UntilReadable(Provider, Diagnostics, window, snapshot => snapshot.CanReadText, "as readable", _reads);
+                FocusClassificationWait.UntilReadable(
+                    Provider, Diagnostics, window, snapshot => snapshot.CanReadText, "as readable", _reads, () => $"{_ping}; process pauses {_pauses}");
             }
             catch
             {
                 Provider.Dispose();
+                _ping.Dispose();
+                _pauses.Dispose();
                 throw;
             }
 
@@ -197,11 +205,17 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
             return $"Times from the provider's start; readable seen at {_readableAtMs:F1} ms. Verifications: [{string.Join("; ", verifications)}]. "
                 + $"Published: [{string.Join("; ", _published)}]. Reads: [{string.Join("; ", _reads)}]. Verification diagnostics: [{Counts<VerificationDiagnostic>(Diagnostics)}]. "
                 + $"Focus diagnostics: [{Counts<FocusDiagnostic>(Diagnostics)}]. "
-                + $"Classifications: [{string.Join(", ", Diagnostics.DurationsOf(FocusMetric.Classification).Select(took => $"{took.TotalMilliseconds:F1} ms"))}].";
+                + $"Classifications: [{string.Join(", ", Diagnostics.DurationsOf(FocusMetric.Classification).Select(took => $"{took.TotalMilliseconds:F1} ms"))}]. "
+                + $"Meanwhile {_ping}; process pauses {_pauses}.";
         }
 
         private double SinceStartMs() => Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
 
-        public void Dispose() => Provider.Dispose();
+        public void Dispose()
+        {
+            Provider.Dispose();
+            _ping.Dispose();
+            _pauses.Dispose();
+        }
     }
 }

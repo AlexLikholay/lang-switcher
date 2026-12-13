@@ -46,9 +46,11 @@ internal static class UiaReadWarmUp
         var diagnostics = new RecordingDiagnosticsSink();
         var reads = new ConcurrentQueue<string>();
         long start = Stopwatch.GetTimestamp();
+        using var ping = new WindowThreadPing(window.Handle, start);
         using var provider = new WindowsFocusContextProvider(
             diagnostics, new Win32FocusReader(), () => new TimedUiaReader(reads, start), FocusTimings.Default, hookWinEvents: true);
-        FocusClassificationWait.UntilReadable(provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up", reads);
+        FocusClassificationWait.UntilReadable(
+            provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up", reads, ping.ToString);
         read(provider);
         if (!SpinWait.SpinUntil(() => !provider.IsUiaThreadAtWork, _timeout))
         {
