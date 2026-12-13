@@ -180,7 +180,7 @@ internal sealed class TracerSession : IAsyncDisposable
             + $"engine run: {Host.EngineRun.Status}; layouts: window thread {Window.ActiveLayout}, Edit thread {Window.EditLayout}, "
             + $"current {Layouts.Current}.",
             CollectionsDuringTheSession(),
-            $"{MachineActivity.Recent(TimeSpan.FromSeconds(15))}.",
+            $"{MachineActivity.Recent(TimeSpan.FromSeconds(15), services: false)}.",
             Log.Summary(Keyboard.CallbackTimings));
     }
 

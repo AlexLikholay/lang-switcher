@@ -33,8 +33,12 @@ internal static class MachineActivity
         new Thread(Sample) { IsBackground = true, Name = "Machine activity", Priority = ThreadPriority.BelowNormal }.Start();
     }
 
-    /// <summary>The processes that used the most CPU in the last <paramref name="lookBack"/>, this one included, and the machine's total.</summary>
-    internal static string Recent(TimeSpan lookBack)
+    /// <summary>
+    /// The processes that used the most CPU in the last <paramref name="lookBack"/>, this one included, and the machine's
+    /// total; with <paramref name="services"/>, the services of a busy service host too (it runs <c>tasklist</c>: for
+    /// failure messages, not for output written on every pass).
+    /// </summary>
+    internal static string Recent(TimeSpan lookBack, bool services = true)
     {
         long now = Stopwatch.GetTimestamp();
         Dictionary<int, (string Name, TimeSpan Cpu)> latest = Take();
@@ -54,14 +58,48 @@ internal static class MachineActivity
         TimeSpan wall = Stopwatch.GetElapsedTime(first.At, now);
         (string Name, TimeSpan Used)[] used = [.. latest
             .Where(process => first.Cpu.ContainsKey(process.Key))
-            .Select(process => (Name: process.Key == Environment.ProcessId ? $"{process.Value.Name} (this one)" : process.Value.Name, Used: process.Value.Cpu - first.Cpu[process.Key].Cpu))
+            .Select(process => (Id: process.Key, process.Value.Name, Used: process.Value.Cpu - first.Cpu[process.Key].Cpu))
             .Where(process => process.Used > TimeSpan.Zero)
-            .OrderByDescending(process => process.Used)];
+            .OrderByDescending(process => process.Used)
+            .Select((process, rank) => (
+                Name: process.Id == Environment.ProcessId ? $"{process.Name} (this one)"
+                    : services && rank < 6 && process.Name == "svchost" ? $"svchost ({ServicesOf(process.Id)})"
+                    : process.Name,
+                process.Used))];
         TimeSpan total = used.Aggregate(TimeSpan.Zero, (sum, process) => sum + process.Used);
         return string.Create(
             CultureInfo.InvariantCulture,
             $"machine activity in the last {wall.TotalSeconds:F1} s: CPU {total.TotalMilliseconds:F0} ms of {wall.TotalMilliseconds * Environment.ProcessorCount:F0} ms on "
             + $"{Environment.ProcessorCount} processors; most: [{string.Join(", ", used.Take(6).Select(process => string.Create(CultureInfo.InvariantCulture, $"{process.Name} {process.Used.TotalMilliseconds:F0} ms")))}]");
+    }
+
+    /// <summary>The services a service host runs (ticket 009: one used more than a processor while UIA answered late), by <c>tasklist /svc</c>.</summary>
+    private static string ServicesOf(int processId)
+    {
+        try
+        {
+            using Process? tasklist = Process.Start(new ProcessStartInfo("tasklist", $"/svc /fo csv /nh /fi \"PID eq {processId}\"")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+            });
+            if (tasklist is null)
+            {
+                return "services unknown";
+            }
+
+            string output = tasklist.StandardOutput.ReadToEnd();
+            _ = tasklist.WaitForExit(2000);
+
+            // "svchost.exe","1234","Svc1,Svc2"
+            string[] fields = output.Trim().Split("\",\"");
+            return fields.Length == 3 ? fields[2].Trim('"', '\r', '\n') : "services unknown";
+        }
+        catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            return "services unknown";
+        }
     }
 
     private static void Sample()
