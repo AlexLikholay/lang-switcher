@@ -25,14 +25,15 @@ A false positive (changing text the user did not want changed, or converting to 
 
 ## Workflow for every ticket (Definition of Done)
 1. Restate the ticket's acceptance criteria and list the tests that will prove them. Create a task list.
-2. Write the tests first (unit, golden pairs, replayed keystroke streams as relevant). Confirm they fail for the right reason.
+2. Write the tests first (unit, golden pairs, replayed keystroke streams as relevant). Confirm they fail for the right reason. For every new or changed test, go through the stability self-check in `docs/TEST-STABILITY.md` §1.
 3. Implement the smallest change that makes them pass.
 4. Run `dotnet build` (warnings as errors) and `dotnet test`. Fix and re-run until fully green. Do not report done with red or skipped tests.
+   New or changed tests then pass their repeated runs (`docs/TEST-STABILITY.md` §2: 10 local runs, or 50 `windows-latest` `flake-rate` runs for timing-bound, multi-threaded and Windows tests), with the run recorded in the ticket.
 5. If the ticket touches engine behaviour: run EvalHarness (once it exists) and confirm the FP / recall / perf gates.
 6. Self-review the diff against the ticket, ARCHITECTURE and this file. Remove dead code and TODOs that are not tracked.
 7. Update docs touched by the change (ARCHITECTURE, CONTEXT, ticket status). Commit with a message referencing the ticket.
 8. Push the working branch and wait for CI. When both CI jobs are green, record the run in the ticket (commit, push) and open a pull request to `master` without being asked: title `<Summary> (#NNN)`, body with the ticket's outcome, test counts and the CI run. Red CI: diagnose and report; no pull request.
-9. Report: what was done, test results (counts), the pull request, anything deferred, open questions.
+9. Report: what was done, test results (counts), the stability checks that applied and the repeated runs, the pull request, anything deferred, open questions.
 
 ## Commands
 - Build: `dotnet build -warnaserror`
