@@ -53,8 +53,12 @@ jobs:
           key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
           restore-keys: nuget-${{ runner.os }}-
 
+      # Ticket 009: the build's compiler server (VBCSCompiler) went on using CPU into the test step, beside the E2E
+      # sessions in 68 of 100 runs (up to 3.3 s of CPU in 6.7 s); it is stopped once the build is done.
       - name: Build
-        run: dotnet build -warnaserror
+        run: |
+          dotnet build -warnaserror
+          dotnet build-server shutdown
 
       # Ticket 043 (ADR-0018): every source manifest in data/sources passes the licence policy (no NC or ND terms, a
       # known SPDX licence, an attribution, an HTTPS URL and a SHA-256) and names a known adapter. Downloads nothing.
