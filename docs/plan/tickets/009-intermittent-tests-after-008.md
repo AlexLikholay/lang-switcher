@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails |
 | Environment | `cloud` (diagnosed through `windows-latest` runs of `flake-rate.yml`; a fix in the platform's code may need the dev machine) |
 | Size | M |
-| Status | In review |
+| Status | Done (UIA lateness open, R22) |
 | Blocked by | 008 |
 | Blocks | — (CI must be green on `master`; human task H8 makes it a required merge check) |
 
@@ -143,3 +143,5 @@ or `src/LangSwitcher.LanguagePacks` if a defect.
 - **CI of the change:** [run 49145447121](https://github.com/AlexLikholay/lang-switcher/actions/runs/49145447121) at
   `476b7ef`: every job green; `windows-latest` 3,550 tests in 11 projects, `ubuntu-latest` 2,807 in 8, none failed or
   skipped.
+- **Closed** on 2026-12-13 by the user's decision, with the UIA rows narrowed and left open in RISKS R22: their failures
+  now name the machine's busiest processes and a busy service host's services, so the next one names what ran beside it.
