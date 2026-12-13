@@ -257,9 +257,38 @@ internal sealed unsafe class TestWindow : IDisposable
     internal IReadOnlyList<ReceivedKey> WaitForKeys(IReadOnlyCollection<TestKey> sent, TimeSpan timeout)
     {
         HashSet<ScanCode> codes = [.. sent.Select(key => key.Code)];
-        List<ReceivedKey> Received() => [.. Keys.Where(key => codes.Contains(key.Code))];
+        IReadOnlyList<ReceivedKey> Received() => KeysSent(Keys, codes);
         _ = SpinWait.SpinUntil(() => Received().Count >= sent.Count, timeout);
         return Received();
+    }
+
+    /// <summary>
+    /// The key messages of <paramref name="codes"/> among <paramref name="received"/>, in order, without AltGr's
+    /// synthetic Left Ctrl key-up: a Left Ctrl up with no Left Ctrl down before it. Windows sends it when the window
+    /// takes the foreground while its thread's layout has AltGr, as a new thread's has where the session's default
+    /// layout is Ukrainian (Enhanced) (ticket 011). An orphan key-up of any other key is kept, so a test still sees it.
+    /// </summary>
+    internal static IReadOnlyList<ReceivedKey> KeysSent(IEnumerable<ReceivedKey> received, ICollection<ScanCode> codes)
+    {
+        var leftCtrl = new ScanCode(0x1D, IsExtended: false);
+        bool leftCtrlDown = false;
+        List<ReceivedKey> kept = [];
+        foreach (ReceivedKey key in received.Where(key => codes.Contains(key.Code)))
+        {
+            if (key.Code == leftCtrl)
+            {
+                if (key.Direction == KeyDirection.Up && !leftCtrlDown)
+                {
+                    continue;
+                }
+
+                leftCtrlDown = key.Direction == KeyDirection.Down;
+            }
+
+            kept.Add(key);
+        }
+
+        return kept;
     }
 
     /// <summary>Waits until the Edit control's text is <paramref name="expected"/>; its text then, or at the timeout.</summary>
