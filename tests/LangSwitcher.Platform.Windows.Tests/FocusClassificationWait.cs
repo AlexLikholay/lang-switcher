@@ -34,7 +34,7 @@ internal static class FocusClassificationWait
             + $"Foreground is the test window: {focus.ForegroundWindow == window.Handle}, focus in its Edit control: {focus.FocusWindow == window.EditHandle}; "
             + $"UIA thread at work: {provider.IsUiaThreadAtWork}; focus diagnostics: [{Counts()}]; "
             + $"classifications: [{string.Join(", ", diagnostics.DurationsOf(FocusMetric.Classification).Select(took => $"{took.TotalMilliseconds:F1} ms"))}]; "
-            + $"UIA reads (from the provider's creation): [{string.Join("; ", reads)}]{(more is null ? string.Empty : $"; {more()}")}.");
+            + $"UIA reads (from the provider's creation): [{string.Join("; ", reads)}]{(more is null ? string.Empty : $"; {more()}")}; {MachineActivity.Recent(TimeSpan.FromSeconds(10))}.");
     }
 
     private static string IdOf(nint window) =>

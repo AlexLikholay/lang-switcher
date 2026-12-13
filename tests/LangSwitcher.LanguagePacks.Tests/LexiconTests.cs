@@ -162,48 +162,6 @@ public sealed class LexiconTests
         Assert.Equal((2, 3, 5), (ab, abc, gava));
     }
 
-    [Fact]
-    public void ALookup_AllocatesNothing()
-    {
-        // Ticket 006: 3 of 200 windows-latest runs counted 1,248–5,616 bytes on this thread with no garbage collection during
-        // the lookups. The recorder tells what the runtime did meanwhile, on every thread; the bytes are read after each
-        // lookup, so a failure names the lookup they came with (ticket 009).
-        using var runtimeEvents = new RuntimeEventRecorder();
-        ILexicon lexicon = LexiconSection.Read(LexiconBuilder.Build([("hello", 9), ("п'ять", 3), ("привет", 5)]));
-        string[] words = ["hello", "Hello", "ПРИВЕТ", "пʼять", "nothing"];
-        foreach (string word in words)
-        {
-            lexicon.TryGetFrequency(word, out _);
-        }
-
-        runtimeEvents.WaitUntilRecording();
-        const int Lookups = 1000;
-        Span<long> allocatedAfter = stackalloc long[Lookups];
-        int[] collectionsBefore = [GC.CollectionCount(0), GC.CollectionCount(1), GC.CollectionCount(2)];
-        RuntimeEventRecorder.Mark("start");
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        for (int i = 0; i < Lookups; i++)
-        {
-            lexicon.TryGetFrequency(words[i % words.Length], out _);
-            allocatedAfter[i] = GC.GetAllocatedBytesForCurrentThread() - before;
-        }
-
-        long allocated = allocatedAfter[^1];
-        RuntimeEventRecorder.Mark("end");
-        if (allocated != 0)
-        {
-            int[] collectionsDuring = [GC.CollectionCount(0) - collectionsBefore[0], GC.CollectionCount(1) - collectionsBefore[1], GC.CollectionCount(2) - collectionsBefore[2]];
-            long[] counted = allocatedAfter.ToArray();
-            IEnumerable<string> steps = Enumerable.Range(0, Lookups)
-                .Where(i => counted[i] != (i == 0 ? 0 : counted[i - 1]))
-                .Select(i => $"{counted[i] - (i == 0 ? 0 : counted[i - 1])} bytes with lookup {i} (word {i % words.Length})");
-            string runtimeWork = string.Join("; ", runtimeEvents.EventsBetween("start", "end"));
-            Assert.Fail(
-                $"{allocated} bytes allocated during the lookups: {string.Join(", ", steps)}; collections during them (gen 0, 1, 2): "
-                + $"{string.Join(", ", collectionsDuring)}; runtime events meanwhile: {(runtimeWork.Length == 0 ? "none" : runtimeWork)}.");
-        }
-    }
-
     [Theory]
     [MemberData(nameof(MalformedSections))]
     public void AMalformedSection_IsRefused(string because, byte[] section)

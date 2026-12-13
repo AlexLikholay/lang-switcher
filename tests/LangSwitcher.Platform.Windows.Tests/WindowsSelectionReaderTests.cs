@@ -135,7 +135,7 @@ public sealed class WindowsSelectionReaderTests
                 $"Expected {(expected is null ? "none" : $"{expected.Length} characters")}, got {(actual is null ? "none" : $"{actual.Length} characters")}"
                 + $"{(expected is not null && actual is not null ? " that differ" : string.Empty)}. UIA thread free within 2 s: {readEnded}. "
                 + $"Times from the provider's start. Reads asked: [{string.Join("; ", _asked)}]. Selection diagnostics: [{Counts<SelectionDiagnostic>(Diagnostics)}]. "
-                + $"Focus diagnostics: [{Counts<FocusDiagnostic>(Diagnostics)}]. UIA reads: [{string.Join("; ", _reads)}]. Meanwhile {_ping}; process pauses {_pauses}.");
+                + $"Focus diagnostics: [{Counts<FocusDiagnostic>(Diagnostics)}]. UIA reads: [{string.Join("; ", _reads)}]. Meanwhile {_ping}; process pauses {_pauses}; {MachineActivity.Recent(TimeSpan.FromSeconds(10))}.");
         }
 
         public void Dispose()

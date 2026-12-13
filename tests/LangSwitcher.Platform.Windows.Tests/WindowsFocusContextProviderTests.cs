@@ -147,7 +147,7 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
             Assert.Fail(
                 $"UIA's read did not end by its timeout while the window hung. UIA thread at work then: {atWork}; read ended "
                 + $"{(ended ? $"{Stopwatch.GetElapsedTime(changedAt).TotalMilliseconds:F0} ms after the focus change (the hang lasts {_hang.TotalMilliseconds} ms)" : "not even after the hang")}; "
-                + $"failed reads {test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed)}; UIA reads (from the focus change at {test.SinceStartMs(changedAt):F1} ms): [{test.Reads}].");
+                + $"failed reads {test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed)}; UIA reads (from the focus change at {test.SinceStartMs(changedAt):F1} ms): [{test.Reads}]; {MachineActivity.Recent(TimeSpan.FromSeconds(10))}.");
         }
 
         TimeSpan untilReadFailed = Stopwatch.GetElapsedTime(changedAt);

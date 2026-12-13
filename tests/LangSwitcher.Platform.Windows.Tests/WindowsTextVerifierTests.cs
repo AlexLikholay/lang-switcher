@@ -206,7 +206,7 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
                 + $"Published: [{string.Join("; ", _published)}]. Reads: [{string.Join("; ", _reads)}]. Verification diagnostics: [{Counts<VerificationDiagnostic>(Diagnostics)}]. "
                 + $"Focus diagnostics: [{Counts<FocusDiagnostic>(Diagnostics)}]. "
                 + $"Classifications: [{string.Join(", ", Diagnostics.DurationsOf(FocusMetric.Classification).Select(took => $"{took.TotalMilliseconds:F1} ms"))}]. "
-                + $"Meanwhile {_ping}; process pauses {_pauses}.";
+                + $"Meanwhile {_ping}; process pauses {_pauses}; {MachineActivity.Recent(TimeSpan.FromSeconds(10))}.";
         }
 
         private double SinceStartMs() => Stopwatch.GetElapsedTime(_start).TotalMilliseconds;
