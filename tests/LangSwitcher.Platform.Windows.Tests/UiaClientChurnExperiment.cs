@@ -3,76 +3,80 @@ using System.Diagnostics;
 namespace LangSwitcher.Platform.Windows.Tests;
 
 /// <summary>
-/// Ticket 009, temporary experiment (removed before the pull request): does a UIA client created right after the
-/// process's other clients were released read a RichEdit control without its text pattern more often than one created
-/// while another client stays alive? Reports counts; asserts nothing.
+/// Ticket 009, temporary experiment (removed before the pull request): after a provider's UIA call to a hung Edit control
+/// (as <c>WindowsTextVerifierTests.AWindowThatHangs_…</c> leaves it), is a RichEdit read without its text pattern, or
+/// slowly, more often when the provider is disposed at once than when the call is waited for first? Reports counts;
+/// asserts nothing.
 /// </summary>
 [Collection(KeyboardInputCollection.Name)]
 [Trait("Category", TestCategory.RequiresDesktop)]
 public sealed class UiaClientChurnExperiment(ITestOutputHelper output)
 {
     [Fact]
-    public void Experiment()
+    public async Task Experiment()
     {
-        string[] conditions = ["churn", "held", "pause"];
-        var results = conditions.ToDictionary(c => c, _ => new List<(bool Pattern, double Ms, bool WarmOk)>());
-        UiaFocusReader? held = null;
-        for (int i = 0; i < 40 * conditions.Length; i++)
+        string[] variants = ["at once", "wait"];
+        var results = variants.ToDictionary(v => v, _ => new List<string>());
+        var bad = variants.ToDictionary(v => v, _ => 0);
+        var slow = variants.ToDictionary(v => v, _ => 0);
+        for (int i = 0; i < 20 * variants.Length; i++)
         {
-            string condition = conditions[i % conditions.Length];
-            using TestWindow window = TestWindow.Open(TestEdit.RichEdit);
-            window.SetEditText("x");
-            (bool, double, bool) result = default;
+            string variant = variants[i % variants.Length];
+            using (TestWindow hanging = TestWindow.Open(TestEdit.SingleLine))
+            {
+                hanging.SetEditText("x token");
+                using var provider = new WindowsFocusContextProvider(
+                    new RecordingDiagnosticsSink(), new Win32FocusReader(), static () => new UiaFocusReader(), FocusTimings.Default, hookWinEvents: true);
+                _ = SpinWait.SpinUntil(() => provider.Current.CanReadText, TimeSpan.FromSeconds(5));
+                var verifier = new WindowsTextVerifier(provider);
+                hanging.Hang(TimeSpan.FromSeconds(2));
+                _ = await verifier.TextBeforeCaretEndsWithAsync("token", TimeSpan.FromMilliseconds(30));
+                _ = await verifier.TextBeforeCaretEndsWithAsync("token", TimeSpan.FromMilliseconds(30));
+                if (variant == "wait")
+                {
+                    _ = SpinWait.SpinUntil(() => !provider.IsUiaThreadAtWork, TimeSpan.FromSeconds(4));
+                }
+            }
+
+            using TestWindow rich = TestWindow.Open(TestEdit.RichEdit);
+            rich.SetEditText("x");
+            string line = string.Empty;
+            bool isBad = false;
+            bool isSlow = false;
             var thread = new Thread(() =>
             {
-                if (condition == "held")
+                using var reader = new UiaFocusReader();
+                var until = Stopwatch.StartNew();
+                List<string> reads = [];
+                while (until.Elapsed < TimeSpan.FromSeconds(3))
                 {
-                    held ??= new UiaFocusReader();
-                }
-                else
-                {
-                    held?.Dispose();
-                    held = null;
-                }
-
-                bool warmOk = false;
-                using (var first = new UiaFocusReader())
-                {
-                    var until = Stopwatch.StartNew();
-                    while (until.Elapsed < TimeSpan.FromSeconds(5))
+                    long start = Stopwatch.GetTimestamp();
+                    FocusRead read = reader.Read();
+                    double ms = Stopwatch.GetElapsedTime(start).TotalMilliseconds;
+                    reads.Add($"{read.Status} {ms:F0} ms pattern {read.Element?.HasTextPattern}");
+                    isSlow |= ms > 50;
+                    if (read.Element is { HasKeyboardFocus: true } element)
                     {
-                        if (first.Read() is { Status: FocusReadStatus.Read, Element: { HasTextPattern: true, HasKeyboardFocus: true } })
-                        {
-                            warmOk = true;
-                            break;
-                        }
-
-                        Thread.Sleep(25);
+                        isBad = !element.HasTextPattern;
+                        break;
                     }
+
+                    Thread.Sleep(25);
                 }
 
-                if (condition == "pause")
-                {
-                    Thread.Sleep(200);
-                }
-
-                using var second = new UiaFocusReader();
-                long start = Stopwatch.GetTimestamp();
-                FocusRead read = second.Read();
-                result = (read.Element is { HasTextPattern: true }, Stopwatch.GetElapsedTime(start).TotalMilliseconds, warmOk);
+                line = string.Join(", ", reads);
             });
             thread.SetApartmentState(ApartmentState.MTA);
             thread.Start();
             thread.Join();
-            results[condition].Add(result);
+            results[variant].Add(line);
+            bad[variant] += isBad ? 1 : 0;
+            slow[variant] += isSlow ? 1 : 0;
         }
 
-        new Thread(() => held?.Dispose()).Start();
-        foreach ((string condition, List<(bool Pattern, double Ms, bool WarmOk)> list) in results)
+        foreach (string variant in variants)
         {
-            output.WriteLine(
-                $"{condition}: without text pattern {list.Count(r => !r.Pattern)} of {list.Count}; warm-up failed {list.Count(r => !r.WarmOk)}; "
-                + $"read ms max {list.Max(r => r.Ms):F1}, over 50 ms {list.Count(r => r.Ms > 50)}; without pattern at [{string.Join(", ", list.Where(r => !r.Pattern).Select(r => $"{r.Ms:F0} ms"))}]");
+            output.WriteLine($"{variant}: without text pattern {bad[variant]} of 20, a read over 50 ms in {slow[variant]}; reads: [{string.Join(" | ", results[variant])}]");
         }
     }
 }
