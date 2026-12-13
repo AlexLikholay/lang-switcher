@@ -139,9 +139,17 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
         Assert.Equal(fromWin32, test.Provider.Current);
         TimeSpan currentTook = Stopwatch.GetElapsedTime(readAt);
         // A failed read is read again for up to 500 ms (each failure counted), so the window may have failed more than once.
-        Assert.True(
-            SpinWait.SpinUntil(() => test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed) >= 1, TimeSpan.FromSeconds(1)),
-            "UIA's read did not end by its timeout while the window hung.");
+        if (!SpinWait.SpinUntil(() => test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed) >= 1, TimeSpan.FromSeconds(1)))
+        {
+            // Ticket 009: when did the read end, if it did, against the hang's end; and what the UIA thread read meanwhile.
+            bool atWork = test.Provider.IsUiaThreadAtWork;
+            bool ended = SpinWait.SpinUntil(() => test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed) >= 1 || !test.Provider.IsUiaThreadAtWork, _hang + TimeSpan.FromSeconds(1));
+            Assert.Fail(
+                $"UIA's read did not end by its timeout while the window hung. UIA thread at work then: {atWork}; read ended "
+                + $"{(ended ? $"{Stopwatch.GetElapsedTime(changedAt).TotalMilliseconds:F0} ms after the focus change (the hang lasts {_hang.TotalMilliseconds} ms)" : "not even after the hang")}; "
+                + $"failed reads {test.Diagnostics.CountOf(FocusDiagnostic.ReadFailed)}; UIA reads (from the focus change at {test.SinceStartMs(changedAt):F1} ms): [{test.Reads}]; {MachineActivity.Recent(TimeSpan.FromSeconds(10))}.");
+        }
+
         TimeSpan untilReadFailed = Stopwatch.GetElapsedTime(changedAt);
         long sentAt = Stopwatch.GetTimestamp();
         TestInput.Send(hanging, TestKey.Tap(_f24));
@@ -191,10 +199,15 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
 
         private readonly ITestOutputHelper _output;
 
+        /// <summary>The product's UIA reads, timed, with no call of the test's own among them (ticket 009).</summary>
+        private readonly ConcurrentQueue<string> _reads = new();
+        private readonly long _start = Stopwatch.GetTimestamp();
+
         internal ProviderUnderTest(ITestOutputHelper output)
         {
             _output = output;
-            Provider = new WindowsFocusContextProvider(Diagnostics);
+            Provider = new WindowsFocusContextProvider(
+                Diagnostics, new Win32FocusReader(), () => new TimedUiaReader(_reads, _start, probes: false), FocusTimings.Default, hookWinEvents: true);
             Provider.Changed += (_, snapshot) => _published.Add((snapshot, Stopwatch.GetTimestamp()));
 
             // The first classification may be published before the handler was added: start from the current snapshot,
@@ -208,6 +221,12 @@ public sealed class WindowsFocusContextProviderTests(ITestOutputHelper output)
         internal RecordingDiagnosticsSink Diagnostics { get; } = new();
 
         internal WindowsFocusContextProvider Provider { get; }
+
+        /// <summary>The UIA reads so far, content-free, times from the provider's creation.</summary>
+        internal string Reads => string.Join("; ", _reads);
+
+        /// <summary>A <see cref="Stopwatch"/> timestamp in milliseconds from the provider's creation.</summary>
+        internal double SinceStartMs(long at) => Stopwatch.GetElapsedTime(_start, at).TotalMilliseconds;
 
         internal (FocusSnapshot Snapshot, long At) NextTimed()
         {

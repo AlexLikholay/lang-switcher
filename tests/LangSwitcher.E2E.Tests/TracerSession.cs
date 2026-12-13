@@ -167,7 +167,7 @@ internal sealed class TracerSession : IAsyncDisposable
     /// <summary>
     /// The session's state, content-free (ticket 005): the foreground window and its process, whether the gate is armed and
     /// the engine runs, the layouts of the test window's threads and the current one, the process's garbage collections
-    /// during the session (ticket 006), and the latency log's summary (closings held, decisions, injections and how long
+    /// during the session (ticket 006), the machine's busiest processes (ticket 009), and the latency log's summary (closings held, decisions, injections and how long
     /// Windows took to insert them, the watchdog's openings). No typed text.
     /// </summary>
     internal string Describe()
@@ -180,6 +180,7 @@ internal sealed class TracerSession : IAsyncDisposable
             + $"engine run: {Host.EngineRun.Status}; layouts: window thread {Window.ActiveLayout}, Edit thread {Window.EditLayout}, "
             + $"current {Layouts.Current}.",
             CollectionsDuringTheSession(),
+            $"{MachineActivity.Recent(TimeSpan.FromSeconds(15), services: false)}.",
             Log.Summary(Keyboard.CallbackTimings));
     }
 

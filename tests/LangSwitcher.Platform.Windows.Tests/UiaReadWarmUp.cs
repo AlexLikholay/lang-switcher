@@ -46,9 +46,11 @@ internal static class UiaReadWarmUp
         var diagnostics = new RecordingDiagnosticsSink();
         var reads = new ConcurrentQueue<string>();
         long start = Stopwatch.GetTimestamp();
+        using var ping = new WindowThreadPing(window.Handle, start);
         using var provider = new WindowsFocusContextProvider(
             diagnostics, new Win32FocusReader(), () => new TimedUiaReader(reads, start), FocusTimings.Default, hookWinEvents: true);
-        FocusClassificationWait.UntilReadable(provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up", reads);
+        FocusClassificationWait.UntilReadable(
+            provider, diagnostics, window, snapshot => snapshot.CanReadText, "as readable for the warm-up", reads, ping.ToString);
         read(provider);
         if (!SpinWait.SpinUntil(() => !provider.IsUiaThreadAtWork, _timeout))
         {
@@ -102,7 +104,7 @@ internal static class UiaReadWarmUp
         {
             string[] all = [.. reads];
             string shown = all.Length <= 8 ? string.Join("; ", all) : $"{string.Join("; ", all[..4])}; … {all.Length - 8} more …; {string.Join("; ", all[^4..])}";
-            throw new TimeoutException($"UIA did not answer for the Edit control within {_coldFor.TotalSeconds} s{(fault is null ? string.Empty : $" ({fault.GetType().Name})")}: [{shown}].");
+            throw new TimeoutException($"UIA did not answer for the Edit control within {_coldFor.TotalSeconds} s{(fault is null ? string.Empty : $" ({fault.GetType().Name})")}: [{shown}]; {MachineActivity.Recent(_coldFor + TimeSpan.FromSeconds(1))}.");
         }
     }
 }

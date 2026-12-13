@@ -112,6 +112,8 @@ jobs:
         run: |
           dotnet build -warnaserror $PROJECT
           if [ -n "$BEFORE" ]; then dotnet build -warnaserror "$BEFORE"; fi
+          # As ci.yml (ticket 009): the compiler server would go on using CPU during the tests.
+          dotnet build-server shutdown
 
       - name: Test the project run first
         if: ${{ inputs.before != '' }}

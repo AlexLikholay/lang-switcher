@@ -35,6 +35,7 @@ internal static unsafe partial class TestInterop
     /// <summary><c>KEYEVENTF_SCANCODE</c>: the key is given by its scan code, as a keyboard sends it.</summary>
     internal const uint KeyEventScanCode = 0x0008;
 
+    internal const uint WindowMessageNull = 0x0000;
     internal const uint WindowMessageDestroy = 0x0002;
     internal const uint WindowMessageSetFocus = 0x0007;
     internal const uint WindowMessageSetText = 0x000C;
@@ -168,6 +169,10 @@ internal static unsafe partial class TestInterop
 
     [LibraryImport("user32.dll", EntryPoint = "SendMessageW")]
     internal static partial nint SendMessage(nint window, uint message, nuint wParam, nint lParam);
+
+    /// <summary><c>SendMessageTimeoutW</c>; 0 when the window's thread did not answer within the timeout (ticket 009).</summary>
+    [LibraryImport("user32.dll", EntryPoint = "SendMessageTimeoutW", SetLastError = true)]
+    internal static partial nint SendMessageTimeout(nint window, uint message, nuint wParam, nint lParam, uint flags, uint timeoutMilliseconds, out nuint result);
 
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
