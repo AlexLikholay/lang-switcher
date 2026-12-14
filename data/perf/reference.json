@@ -1,5 +1,5 @@
 {
   "format": 1,
-  "commit": "cec9062e31fead6145ee894c2719af1cefa9302a",
-  "reason": "Ticket 054 (ADR-0039): master when the perf gate was made, with the packs of ticket 058 and the thresholds of ticket 059."
+  "commit": "665cc7688fa0d87dc66bc195ef0d259d4e41fe45",
+  "reason": "Ticket 081: the typo stage (ADR-0035) generates typo candidates for the typo-mode tokens, an intended slowdown (decision p50 +30 %, p99 +173 % against master 680ffaa, 153 us p99, far under the 5 ms budget). Decision of the user (2026-12-14): the reference is 081's implementation commit, a commit of master once its pull request is merged with a merge commit."
 }
