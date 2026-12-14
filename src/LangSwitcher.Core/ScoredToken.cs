@@ -456,8 +456,12 @@ internal interface IDecisionObserver
     /// <param name="decision">What was decided.</param>
     /// <param name="scored">The token as the scores saw it; none when a rule before them decided.</param>
     /// <param name="pair">The retroactive pair as its thresholds saw it; none when none was judged.</param>
+    /// <param name="typo">
+    /// What the typo stage found (ticket 081): its candidates or why it has none; none where the stage did not run (a
+    /// conversion, or a precondition of §5.4 that failed).
+    /// </param>
     /// <param name="contextHistory">The languages of the context history's labels the decision read, oldest first.</param>
     /// <param name="lastManualLayouts">The last manual layout of each script the decision read.</param>
     void Decided(
-        Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts);
+        Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts);
 }

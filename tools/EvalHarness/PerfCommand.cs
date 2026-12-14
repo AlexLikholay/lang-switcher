@@ -39,12 +39,13 @@ internal static class PerfCommand
                 StringComparer.Ordinal);
             IReadOnlyList<CorpusDocument> slice = PerfMeasurement.Slice(Corpus.Read(corpus, CorpusSplit.Gate), words);
             string[] probes = [.. slice.SelectMany(document => Corpus.Tokens(document.Text)).Select(Core).Where(core => core.Length > 0)];
+            Dictionary<string, string[]> typoProbes = TypoProbes(slice);
             output.WriteLine($"{slice.Count} documents of the gate split, {probes.Length} words; 1 warm-up round and {runs} measured.");
 
             List<Dictionary<string, double>> rounds = [];
             for (int round = 0; round <= runs; round++)
             {
-                Dictionary<string, double> measured = Round(packFiles, thresholds, slice, probes);
+                Dictionary<string, double> measured = Round(packFiles, thresholds, slice, probes, typoProbes);
                 if (round > 0)
                 {
                     rounds.Add(measured);
@@ -100,7 +101,7 @@ internal static class PerfCommand
 
     /// <summary>One round: every metric, by name.</summary>
     private static Dictionary<string, double> Round(
-        SortedDictionary<string, string> packFiles, Thresholds thresholds, IReadOnlyList<CorpusDocument> slice, string[] probes)
+        SortedDictionary<string, string> packFiles, Thresholds thresholds, IReadOnlyList<CorpusDocument> slice, string[] probes, Dictionary<string, string[]> typoProbes)
     {
         var round = new Dictionary<string, double>(StringComparer.Ordinal);
 
@@ -130,6 +131,14 @@ internal static class PerfCommand
             ICharModel[] models = [.. packFiles.Keys.Select(language => packs.CharModelFor(language)!)];
             round["lexiconLookup.mean"] = MeanNanoseconds(probes, lexicons, static (lexicon, word) => lexicon.TryGetFrequency(word, out _));
             round["charModelQuery.mean"] = MeanNanoseconds(probes, models, static (model, word) => model.LogProb(word) < 0);
+
+            // Ticket 081: the typo stage's generation and lookups per token (ADR-0035 budgets the stage at 1 ms p99, RISKS R29).
+            foreach (string language in packFiles.Keys)
+            {
+                double[] typo = TypoCandidatesMicroseconds(typoProbes.GetValueOrDefault(language, []), packs, language);
+                round[$"typoCandidates.{language}.p99"] = Percentile(typo, 0.99);
+                round[$"typoCandidates.{language}.max"] = Math.Round(typo.Max(), 3);
+            }
         }
 
         foreach ((string language, string file) in packFiles)
@@ -179,6 +188,39 @@ internal static class PerfCommand
 
         GC.KeepAlive(hits);
         return Median(passes);
+    }
+
+    /// <summary>
+    /// The cores the typo stage would edit (ticket 081), by language: of the slice's documents of each language, every token's
+    /// core of 5 letters (Unicode scalars) or more. Generation costs the same for a word as for a misspelling of it.
+    /// </summary>
+    private static Dictionary<string, string[]> TypoProbes(IReadOnlyList<CorpusDocument> slice) =>
+        slice.GroupBy(document => document.Language, StringComparer.Ordinal).ToDictionary(
+            language => language.Key,
+            language => language.SelectMany(document => Corpus.Tokens(document.Text)).Select(Core).Where(core => core.EnumerateRunes().Count() >= 5).ToArray(),
+            StringComparer.Ordinal);
+
+    /// <summary>The time of each core's typo candidates in a language's pack, in microseconds, timed one by one.</summary>
+    private static double[] TypoCandidatesMicroseconds(string[] cores, PackLexiconProvider packs, string language)
+    {
+        if (cores.Length == 0)
+        {
+            throw new InvalidOperationException($"Nothing was measured: the slice has no {language} word of 5 letters or more.");
+        }
+
+        var generator = new TypoCandidates(packs.LanguageInfoFor(language)!);
+        ILexicon lexicon = packs.LexiconFor(language)!;
+        double[] durations = new double[cores.Length];
+        int found = 0;
+        for (int i = 0; i < cores.Length; i++)
+        {
+            long start = Stopwatch.GetTimestamp();
+            found += generator.Of(cores[i], lexicon, Evaluation.NoUserData.Instance, language).Count;
+            durations[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+        }
+
+        GC.KeepAlive(found);
+        return durations;
     }
 
     private static PackLexiconProvider Load(IReadOnlyDictionary<string, string> packFiles)

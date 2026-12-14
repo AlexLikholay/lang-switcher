@@ -297,7 +297,7 @@ public sealed class ScoredTokenTests
         internal List<IReadOnlyList<string>> Histories { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
         {
             Decisions.Add((decision, scored, pair));
             Histories.Add(contextHistory);

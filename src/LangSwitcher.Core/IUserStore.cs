@@ -3,7 +3,7 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The user's own data: user lexicon and exceptions (ADR-0013, ADR-0027). Implemented by UserData. Reads are
+/// The user's own data: user lexicon, exceptions and typo exceptions (ADR-0013, ADR-0027, ADR-0035). Implemented by UserData. Reads are
 /// synchronous, in memory and never block, so the decision path never waits on storage. Writes are asynchronous: they
 /// update the in-memory view at once (later reads see them) and are persisted in the background; they never block
 /// the caller. Learning counters are not stored here; they live in Core's memory only.
@@ -42,4 +42,23 @@ public interface IUserStore
     /// <param name="toLanguage">The target language of the conversion direction.</param>
     /// <param name="source">Whether the user created it or an undo did.</param>
     void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source);
+
+    /// <summary>
+    /// Whether a typo exception forbids correcting a word of a language as a typo (ADR-0035, ticket 081): the word and the
+    /// entries are compared in their lower-cased lookup form (<see cref="LexiconForms.Lowered"/>), so <c>Пирвет</c> and
+    /// <c>пирвет</c> are one. A typo exception never blocks layout conversion.
+    /// </summary>
+    /// <param name="language">A BCP-47 language, e.g. <c>ru</c>.</param>
+    /// <param name="word">The as-typed word, as rendered.</param>
+    /// <returns><see langword="true"/> if a typo exception of any source exists.</returns>
+    bool HasTypoException(string language, ReadOnlySpan<char> word);
+
+    /// <summary>
+    /// Records a typo exception: never correct the word of the language as a typo (ADR-0035). Adding a word that matches an
+    /// existing one (<see cref="HasTypoException"/>) changes nothing.
+    /// </summary>
+    /// <param name="language">A BCP-47 language, e.g. <c>ru</c>.</param>
+    /// <param name="word">The as-typed word, as rendered.</param>
+    /// <param name="source">Whether the user created it, an undo did, or three ignored typo hints did.</param>
+    void AddTypoException(string language, string word, TypoExceptionSource source);
 }

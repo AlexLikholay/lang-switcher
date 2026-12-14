@@ -295,7 +295,9 @@ internal static class PerfJson
 /// <summary>
 /// The measurements of a perf run (ticket 053): over a slice of the gate split, typed as <c>run</c> types it on the real
 /// packs, the decision's latency; over the slice's words in every pack, a lexicon lookup's and a character-model query's;
-/// the time to open each pack through the app's provider; and the memory of the three packs loaded.
+/// the time to open each pack through the app's provider; the memory of the three packs loaded; and, per language, the
+/// typo stage's generation and lookups for each core of 5 letters or more, p99 and maximum (ticket 081; reported, compared
+/// once the perf reference has them).
 /// </summary>
 internal static class PerfMeasurement
 {
@@ -308,6 +310,7 @@ internal static class PerfMeasurement
         "charModelQuery.mean",
         .. languages.Select(language => $"packOpen.{language}"),
         "memory.threePacks",
+        .. languages.SelectMany(language => new[] { $"typoCandidates.{language}.p99", $"typoCandidates.{language}.max" }),
     ];
 
     /// <summary>

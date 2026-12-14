@@ -204,7 +204,7 @@ internal static class Recording
         internal List<RecordedDecision> Decisions { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
         {
             RecordedChoice recorded = decision switch
             {
