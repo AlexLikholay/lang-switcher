@@ -9,7 +9,7 @@ namespace LangSwitcher.UserData;
 
 /// <summary>
 /// The user store (ADR-0013, ADR-0027, ARCHITECTURE §8; ticket 060): the user lexicon and the exceptions, in
-/// <c>user.db</c> in the data directory the App gives it. Everything is loaded into memory when it opens; reads are
+/// <c>user.db</c> in the data directory the App gives it; typo exceptions (ADR-0035) in memory only until ticket 086. Everything is loaded into memory when it opens; reads are
 /// lock-free and allocation-free, from any thread; a write updates memory at once and is persisted by a background
 /// writer, so neither ever waits on SQLite. A corrupt database, or one from a newer version, is set aside and the store
 /// starts empty, with a content-free diagnostic (fail-open). Dispose it to write what is queued.
@@ -28,6 +28,10 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     private readonly ConcurrentDictionary<string, UserLexiconEntry> _words = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, UserException> _exceptions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, UserLexiconEntry>.AlternateLookup<ReadOnlySpan<char>> _wordLookup;
+
+    /// <summary>The typo exceptions by their key (language and lower-cased lookup form, as a word's), in memory only (ticket 081; 086 persists them).</summary>
+    private readonly ConcurrentDictionary<string, byte> _typoExceptions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, byte>.AlternateLookup<ReadOnlySpan<char>> _typoExceptionLookup;
     private readonly ConcurrentDictionary<string, UserException>.AlternateLookup<ReadOnlySpan<char>> _exceptionLookup;
     private readonly string _directory;
     private readonly TimeProvider _timeProvider;
@@ -43,6 +47,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         _directory = directory;
         _wordLookup = _words.GetAlternateLookup<ReadOnlySpan<char>>();
         _exceptionLookup = _exceptions.GetAlternateLookup<ReadOnlySpan<char>>();
+        _typoExceptionLookup = _typoExceptions.GetAlternateLookup<ReadOnlySpan<char>>();
         _timeProvider = timeProvider;
         _writer = writer;
     }
@@ -128,6 +133,30 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         _ = TryAddException(KeySequenceForms.Of(keySequence), fromLanguage, toLanguage, source);
     }
 
+    /// <inheritdoc/>
+    /// <remarks>In memory only until ticket 086 persists typo exceptions: they last until the store is closed.</remarks>
+    public bool HasTypoException(string language, ReadOnlySpan<char> word)
+    {
+        int length = language.Length + 1 + word.Length;
+        Span<char> key = length <= StackKeyLength ? stackalloc char[length] : new char[length];
+        WriteWordKey(language, word, key);
+        return _typoExceptionLookup.ContainsKey(key);
+    }
+
+    /// <inheritdoc/>
+    /// <remarks>In memory only until ticket 086 persists typo exceptions: they last until the store is closed.</remarks>
+    public void AddTypoException(string language, string word, TypoExceptionSource source)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(language);
+        ArgumentException.ThrowIfNullOrEmpty(word);
+        char[] key = new char[language.Length + 1 + word.Length];
+        WriteWordKey(language, word, key);
+        lock (_mutation)
+        {
+            _ = _typoExceptions.TryAdd(new string(key), 0);
+        }
+    }
+
     /// <summary>Adds a user-lexicon entry, as <see cref="AddWord"/> does (an import).</summary>
     /// <returns><see langword="true"/> if it was added; <see langword="false"/> if it matches an entry.</returns>
     internal bool TryAddWord(string language, string word, UserLexiconSource source) =>
@@ -151,6 +180,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         {
             _words.Clear();
             _exceptions.Clear();
+            _typoExceptions.Clear();
             Volatile.Write(ref _wordList, []);
             Volatile.Write(ref _exceptionList, []);
             deletion = _writer?.EnqueueDeletion();

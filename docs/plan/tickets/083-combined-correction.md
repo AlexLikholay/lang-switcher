@@ -28,6 +28,11 @@ sets, so that two uncertainties never pass where one would not.
 - **Undo** of a combined correction records the layout exceptions (core keys, current → target language), as an undo
   does today (ARCHITECTURE §5.6). No typo exception.
 - EvalHarness's `combined` mode fills its metrics.
+- **From 081 (2026-12-14):** the sentence start is read from the buffer's previous token rendered in the *current*
+  layout (ARCHITECTURE §5.7, ticket 081), which agrees with `TypoClassifier`'s document token in typo mode. In combined
+  mode the previous token is typed in the wrong layout too (`Ghbdtn/` for `Привет.` on US): decide whether a combined
+  candidate reads it rendered in the candidate layout, and align `TypoClassifier.IsSentenceStart` with that. The
+  generator (`TypoCandidates`) takes any core and pack: reuse it on each candidate layout's rendering.
 
 **Out:** calibration (084); hints and the hotkey (085).
 

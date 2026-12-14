@@ -40,6 +40,14 @@ correction flow, so that EvalHarness measures typo correction end to end.
   into any other text a wrong fix; a clean token changed into a text no installed layout types with its keys is a typo
   correction (FP). With today's engine (080's run, gate split) the typo modes show 0 corrections and 0 hints, and 1–12
   wrong fixes per mode (0.04–0.57 per 1,000 typo tokens): layout conversions of typo tokens into another layout's word.
+- **From 081 (2026-12-14):** `DecisionPolicy.TypoStageOf` returns a `TypoStage` (a `TypoReason`, or the
+  `TypoCandidate`s: word in the core's case, `TypoEdit` kind, position in the as-typed core) for every token §5.4 left
+  alone; the observer sees it (`IDecisionObserver.Decided`'s `typo`), the decision is unchanged. Score its candidates
+  against the as-typed readings and turn the stage's result into `Convert`/`Hint`. `IsoKeyboard` (scan-code
+  neighbours, `tools/EvalHarness/IsoKeyboard.cs`) was not moved: the edit term is its first Core user, so move it here
+  and let the harness use Core's. The stage already costs decision latency: `eval perf` p50 +30 %, p99 +173 % against
+  master (55 → 153 µs, the typo modes' tokens); the perf reference was moved to 081's commit for it (data/perf), so the
+  scores come on top of that. `eval perf` reports `typoCandidates.<language>.p99`/`.max` (55–250 µs p99).
 
 **Out:** combined candidates (083); calibration (084); hint lifecycle, hotkey, undo learning, profiles (085).
 

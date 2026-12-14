@@ -381,7 +381,7 @@ internal static class Evaluation
         internal int Count { get; private set; }
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
+            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
             Count += decision is Decision.Convert { Pair: not null } ? 1 : 0;
     }
 
@@ -501,8 +501,8 @@ internal static class Evaluation
         }
     }
 
-    /// <summary>No user data: no user lexicon, no exception; nothing an undo or learning could add is kept.</summary>
-    private sealed class NoUserData : IUserStore
+    /// <summary>No user data: no user lexicon, no exception, no typo exception; nothing an undo or learning could add is kept.</summary>
+    internal sealed class NoUserData : IUserStore
     {
         internal static NoUserData Instance { get; } = new();
 
@@ -515,6 +515,12 @@ internal static class Evaluation
         }
 
         public void AddException(ReadOnlySpan<Keystroke> keySequence, string fromLanguage, string toLanguage, ExceptionSource source)
+        {
+        }
+
+        public bool HasTypoException(string language, ReadOnlySpan<char> word) => false;
+
+        public void AddTypoException(string language, string word, TypoExceptionSource source)
         {
         }
     }

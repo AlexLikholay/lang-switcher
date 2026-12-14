@@ -719,9 +719,9 @@ public sealed class Engine
     {
         long decisionStart = _time.GetTimestamp();
 
-        // The token before this one is the buffer's previous token until the boundary ends this one (ticket 030); a copy,
-        // since the buffer reuses its memory.
-        Token before = _retroactivePair ? Copy(_buffer.Previous) : default;
+        // The token before this one is the buffer's previous token until the boundary ends this one: the retroactive pair's
+        // short word (ticket 030) and the typo stage's sentence start (ticket 081). A copy, since the buffer reuses its memory.
+        Token before = Copy(_buffer.Previous);
 
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _ = _buffer.Apply(boundary);

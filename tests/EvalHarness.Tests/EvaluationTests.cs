@@ -14,22 +14,28 @@ public sealed class EvaluationTests
     public void CleanEnglish_ChangesOnlyRfr_WhichIsNoEnglishWordButRussianKak()
     {
         // hello, Hello: vetoed. world: class 0, under the veto's minimum 1, and no other layout renders a word: not
-        // eligible. it: 2 keys, the gate holds no boundary. rfr: как. naïve: ï cannot be typed on US.
+        // eligible. it: 2 keys, the gate holds no boundary. rfr: как. naïve: ï cannot be typed on US. The typo stage (ticket
+        // 081) leaves hello, Hello and world alone as words of English (any frequency).
         CleanMetrics en = Clean("en");
 
         Assert.Equal((1, 5, 1, 1, 1, 0), (en.Documents, en.Words, en.Skipped, en.FalsePositives, en.CapitalisedWords, en.CapitalisedFalsePositives));
-        Assert.Equal(Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2), ("Outcome.Applied", 1)), en.Counters.Counts);
+        Assert.Equal(
+            Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2), ("Outcome.Applied", 1), ("TypoReason.WordOfEnabledLanguage", 3)),
+            en.Counters.Counts);
     }
 
     [Theory]
-    [InlineData("ru", 4)]
-    [InlineData("uk", 3)]
-    public void CleanRussianAndUkrainian_AreLeftAlone_EveryWordVetoed(string language, int words)
+    [InlineData("ru", 4, 3)]
+    [InlineData("uk", 3, 2)]
+    public void CleanRussianAndUkrainian_AreLeftAlone_EveryWordVetoed(string language, int words, int shortForTypos)
     {
         CleanMetrics clean = Clean(language);
 
         Assert.Equal((1, words, 0, 0, 0, 0), (clean.Documents, clean.Words, clean.Skipped, clean.FalsePositives, clean.CapitalisedWords, clean.CapitalisedFalsePositives));
-        Assert.Equal(Counts(("NoAction.Veto", words)), clean.Counters.Counts);
+        // The typo stage (ticket 081): every word under 5 letters is too short, привет and привіт are words.
+        Assert.Equal(
+            Counts(("NoAction.Veto", words), ("TypoReason.TooShort", shortForTypos), ("TypoReason.WordOfEnabledLanguage", words - shortForTypos)),
+            clean.Counters.Counts);
     }
 
     [Theory]
@@ -45,7 +51,10 @@ public sealed class EvaluationTests
         Assert.Equal(
             [(Correctability.ShortWord, 1), (rfr == "NoAction.Veto" ? Correctability.Veto : Correctability.OtherLanguageWord, 1)],
             broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
-        Assert.Equal(Counts(("NoAction.InsufficientEvidence", 1), (rfr, 1), ("Outcome.Applied", 2)), broken.Counters.Counts);
+        // The typo stage (ticket 081): цщкдв has world as its exact candidate; rfr's as-typed core is too short.
+        Assert.Equal(
+            Counts(("NoAction.InsufficientEvidence", 1), (rfr, 1), ("Outcome.Applied", 2), ("TypoReason.ExactCandidate", 1), ("TypoReason.TooShort", 1)),
+            broken.Counters.Counts);
     }
 
     [Fact]
@@ -57,7 +66,7 @@ public sealed class EvaluationTests
         Assert.Equal((4, 4, 3, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
         Assert.Equal((3, 3, 0, 0, 0, 0, 1), Recall(broken));
         Assert.Equal([(Correctability.ShortWord, 1)], broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
-        Assert.Equal(Counts(("NoAction.ShortWord", 1), ("Outcome.Applied", 3)), broken.Counters.Counts);
+        Assert.Equal(Counts(("NoAction.ShortWord", 1), ("Outcome.Applied", 3), ("TypoReason.TooShort", 1)), broken.Counters.Counts);
     }
 
     [Fact]
@@ -70,7 +79,10 @@ public sealed class EvaluationTests
         Assert.Equal((4, 1, 1, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
         Assert.Equal((1, 1, 0, 0, 0, 0, 0), Recall(broken));
         Assert.Empty(broken.NotCorrectable);
-        Assert.Equal(Counts(("NoAction.OtherLanguageWord", 3), ("Outcome.Applied", 1)), broken.Counters.Counts);
+        // The typo stage (ticket 081): как and мир are too short, привет is a Russian word.
+        Assert.Equal(
+            Counts(("NoAction.OtherLanguageWord", 3), ("Outcome.Applied", 1), ("TypoReason.TooShort", 2), ("TypoReason.WordOfEnabledLanguage", 1)),
+            broken.Counters.Counts);
     }
 
     [Fact]
@@ -93,7 +105,7 @@ public sealed class EvaluationTests
         Assert.Equal((3, 3, 2, 0), (broken.Words, broken.Broken, broken.Corrected, broken.Wrong));
         Assert.Equal((2, 2, 0, 0, 0, 0, 0), Recall(broken));
         Assert.Equal([(Correctability.Veto, 1)], broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
-        Assert.Equal(Counts(("NoAction.Veto", 1), ("Outcome.Applied", 2)), broken.Counters.Counts);
+        Assert.Equal(Counts(("NoAction.Veto", 1), ("Outcome.Applied", 2), ("TypoReason.TooShort", 1)), broken.Counters.Counts);
     }
 
     [Fact]
@@ -128,7 +140,10 @@ public sealed class EvaluationTests
         BrokenMetrics onUs = result.Broken.Single(broken => broken.From == "en");
 
         Assert.Equal((1, 3, 1, 1, 0), (ru.Documents, ru.Words, ru.Switched, ru.Skipped, ru.FalsePositives));
-        Assert.Equal(Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2)), ru.Counters.Counts);
+        // The typo stage (ticket 081): zoom and мир are too short, привет is a word.
+        Assert.Equal(
+            Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2), ("TypoReason.TooShort", 2), ("TypoReason.WordOfEnabledLanguage", 1)),
+            ru.Counters.Counts);
         Assert.Equal((2, 2, 2), (onUs.Words, onUs.Broken, onUs.Corrected));
         Assert.Equal(7L, result.Timing.ByLanguage["ru"].Words);
     }
@@ -137,10 +152,11 @@ public sealed class EvaluationTests
     public void ADocumentWhoseLanguageHasNoLayout_Fails() =>
         Assert.Throws<InvalidOperationException>(() => Evaluation.Run([new CorpusDocument("de", "hallo")], Fixture.Setup()));
 
+    /// <summary>Every decision counts one <c>NoAction</c> or <c>Outcome</c> counter; the filter's and the typo stage's reasons come with them.</summary>
     private static int TotalDecisions() =>
-        _result.Value.Clean.Sum(clean => clean.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value))
-        + _result.Value.Broken.Sum(broken => broken.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value))
-        + _result.Value.Typo.Concat(_result.Value.Combined).Sum(typo => typo.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)).Sum(pair => pair.Value));
+        _result.Value.Clean.Sum(clean => clean.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal) && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)).Sum(pair => pair.Value))
+        + _result.Value.Broken.Sum(broken => broken.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal) && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)).Sum(pair => pair.Value))
+        + _result.Value.Typo.Concat(_result.Value.Combined).Sum(typo => typo.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal) && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)).Sum(pair => pair.Value));
 
     private static CleanMetrics Clean(string language) => _result.Value.Clean.Single(clean => clean.Language == language);
 

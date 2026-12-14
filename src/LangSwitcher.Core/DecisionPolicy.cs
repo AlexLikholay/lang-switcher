@@ -57,6 +57,11 @@ namespace LangSwitcher.Core;
 /// right before the token, one Space away, when its rendering in the target language is a word, its as-typed text is
 /// none of the current language, and it meets the <c>pair</c> threshold set.
 /// </item>
+/// <item>
+/// The typo stage (ARCHITECTURE §5.7 steps 1–2, ticket 081), where the rules above left the token alone after the
+/// preconditions: the typo candidates of the current language, one edit away, or the first hard rule of ADR-0035 that
+/// rules them out, counted as its <see cref="TypoReason"/>. Nothing is scored or converted on them yet; the observer sees them.
+/// </item>
 /// </list>
 /// When every candidate the filter passed is dropped, the reason is the latest of theirs, in the order of
 /// <see cref="NoActionReason"/>. The rules on the as-typed core come first in their steps, so a word of the current
@@ -101,6 +106,15 @@ internal sealed class DecisionPolicy(
     /// <summary>The retroactive pair of the decision being made as its thresholds saw it, for the observer.</summary>
     private ScoredPair? _pair;
 
+    /// <summary>What the typo stage found for the decision being made, for the observer (ticket 081).</summary>
+    private TypoStage? _typo;
+
+    /// <summary>The typo candidates' generator of each language, for its pack's facts (ticket 081).</summary>
+    private readonly Dictionary<string, TypoCandidates> _typoCandidates = new(StringComparer.Ordinal);
+
+    /// <summary>The fewest letters (Unicode scalars) of a core typo correction edits (ADR-0035).</summary>
+    private const int TypoMinLetters = 5;
+
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
 
@@ -135,8 +149,9 @@ internal sealed class DecisionPolicy(
     {
         _scored = null;
         _pair = null;
+        _typo = null;
         Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous);
-        _observer?.Decided(decision, _scored, _pair, contextHistory, lastManualLayouts);
+        _observer?.Decided(decision, _scored, _pair, _typo, contextHistory, lastManualLayouts);
         return decision;
     }
 
@@ -198,18 +213,59 @@ internal sealed class DecisionPolicy(
             return NoAction(NoActionReason.NotRendered);
         }
 
-        // Step 2 on the as-typed core.
         string asTypedCore = Rendering.Render(keys[own.Core], currentLayout.Map)!;
+        var source = new Source(currentLayout, currentPack);
+        var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
+        Decision decision = DecideRendered(
+            token, asTypedCore, source, filter, installed, focus, profile, contextHistory, lastManualLayouts, previous, out bool word, out bool exactCandidate);
+
+        // Typo correction (ARCHITECTURE §5.7, ticket 081) where §5.4 left the token alone.
+        if (decision is Decision.NoAction)
+        {
+            _typo = TypoStageOf(asTypedCore, source, filter, focus, word, exactCandidate, previous);
+            if (_typo.Reason is { } reason)
+            {
+                _diagnostics.Count(reason);
+            }
+        }
+
+        return decision;
+    }
+
+    /// <summary>
+    /// The rest of <see cref="DecideOnce"/> once the preconditions held: the length rule, the candidates, the veto, the scores
+    /// and the thresholds (§5.4 steps 2 to 9). For the typo stage: <c>word</c> tells whether the veto's test found the
+    /// as-typed core a word of the current language or of another enabled one (ADR-0036), <c>exactCandidate</c> whether a
+    /// text candidate was left after step 5, whatever the thresholds decided.
+    /// </summary>
+    private Decision DecideRendered(
+        Token token,
+        string asTypedCore,
+        Source source,
+        TokenFilter filter,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        Token previous,
+        out bool word,
+        out bool exactCandidate)
+    {
+        (word, exactCandidate) = (false, false);
+        ReadOnlySpan<Keystroke> keys = token.Keys;
+        LayoutInfo currentLayout = source.Layout;
+
+        // Step 2 on the as-typed core.
         if (IsShort(asTypedCore))
         {
             return NoAction(NoActionReason.ShortWord);
         }
 
-        var source = new Source(currentLayout, currentPack);
         string asTyped = Rendering.Render(keys, currentLayout.Map)!;
         bool vetoed = IsWordOf(source, asTypedCore);
         bool otherLanguageWord = !vetoed && IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore);
-        var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
+        word = vetoed || otherLanguageWord;
         bool anyCandidate = false;
         bool anyPassedTheFilter = false;
         NoActionReason? lastStepReached = null;
@@ -275,6 +331,8 @@ internal sealed class DecisionPolicy(
         {
             return NoAction(lastStepReached!.Value);
         }
+
+        exactCandidate = true;
 
         // Steps 7 and 10: the threshold set of the profile, the verification path and the case.
         if (profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore)) is not { } set)
@@ -379,6 +437,105 @@ internal sealed class DecisionPolicy(
             Pair = new RetroactivePair(plan.Text, exceptions),
         };
     }
+
+    /// <summary>
+    /// The typo stage (ARCHITECTURE §5.7 steps 1–2, ADR-0035, ticket 081), where §5.4 left a token alone after its
+    /// preconditions held: the typo candidates of the current layout's language (<see cref="TypoCandidates"/>), or the first
+    /// of these rules that rules them out (<see cref="TypoReason"/>): the focus has positive evidence of no password field,
+    /// whatever the profile allows; the as-typed core has 5 letters or more; the token filter passes the current layout; the
+    /// as-typed core is no word of the current language nor of an enabled one with a pack (lexicon at any frequency, or user
+    /// lexicon); §5.4 left no text candidate; a core in Title case follows a known sentence start; no typo exception names it.
+    /// §5.4's token filter and its veto's verdict (<c>word</c>: a word at the veto's frequency) are reused.
+    /// </summary>
+    private TypoStage TypoStageOf(
+        string asTypedCore, Source source, TokenFilter filter, FocusSnapshot focus, bool word, bool exactCandidate, Token previous)
+    {
+        string language = source.Layout.Language;
+        TypoReason? reason =
+            focus.PasswordStatus != PasswordStatus.NotPassword ? TypoReason.NotNotPassword
+            : asTypedCore.EnumerateRunes().Count() < TypoMinLetters ? TypoReason.TooShort
+            : filter.Judge(source.Layout.Map, source.Pack.Facts) is not null ? TypoReason.Filtered
+            : word || IsWordOfAnyEnabledLanguage(source, asTypedCore) ? TypoReason.WordOfEnabledLanguage
+            : exactCandidate ? TypoReason.ExactCandidate
+            : IsTitleCase(asTypedCore) && !IsSentenceStart(previous, source.Layout.Map) ? TypoReason.TitleCaseNotAtSentenceStart
+            : _userData.HasTypoException(language, asTypedCore) ? TypoReason.TypoException
+            : null;
+        if (reason is not null)
+        {
+            return new TypoStage(reason, []);
+        }
+
+        if (!_typoCandidates.TryGetValue(language, out TypoCandidates? generator) || !ReferenceEquals(generator.Facts, source.Pack.Facts))
+        {
+            generator = new TypoCandidates(source.Pack.Facts);
+            _typoCandidates[language] = generator;
+        }
+
+        IReadOnlyList<TypoCandidate> candidates = generator.Of(asTypedCore, source.Pack.Lexicon, _userData, language);
+        return candidates.Count == 0 ? new TypoStage(TypoReason.NoTypoCandidate, []) : new TypoStage(null, candidates);
+    }
+
+    /// <summary>
+    /// Whether a core is a word of the current language or of an enabled language with a pack, at any frequency of its
+    /// lexicon or in its user lexicon (ADR-0035): typo correction never edits one.
+    /// </summary>
+    private bool IsWordOfAnyEnabledLanguage(Source source, string core)
+    {
+        if (source.Pack.Lexicon.TryGetFrequency(core, out _) || _userData.ContainsWord(source.Layout.Language, core))
+        {
+            return true;
+        }
+
+        foreach (string other in enabledLanguages)
+        {
+            if (other != source.Layout.Language
+                && PackOf(other) is { } pack
+                && (pack.Lexicon.TryGetFrequency(core, out _) || _userData.ContainsWord(other, core)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A core in Title case: its first letter a capital, and a small letter among the others (ALL CAPS is no name).</summary>
+    private static bool IsTitleCase(string core)
+    {
+        bool first = true;
+        bool capital = false;
+        foreach (char character in core)
+        {
+            if (!char.IsLetter(character))
+            {
+                continue;
+            }
+
+            if (first)
+            {
+                capital = char.IsUpper(character);
+                first = false;
+            }
+            else if (char.IsLower(character))
+            {
+                return capital;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the token before follows a known sentence start (ADR-0035): it was ended by Enter, or, complete, its keys
+    /// rendered in the current layout (the text the engine knows to be before the token) end in <c>.</c>, <c>!</c>, <c>?</c>
+    /// or <c>…</c>. With no token before (session start, a buffer reset), none is known.
+    /// </summary>
+    private static bool IsSentenceStart(Token previous, LayoutMap current) =>
+        previous.Boundary == BoundaryKind.Enter
+        || (previous.Boundary != BoundaryKind.None
+            && !previous.IsIncomplete
+            && Rendering.Render(previous.Keys, current) is { Length: > 0 } text
+            && text[^1] is '.' or '!' or '?' or '…');
 
     /// <summary>
     /// The exceptions an undo of a conversion records (ADR-0025, ticket 027; decision of 2026-12-04): for each eligible

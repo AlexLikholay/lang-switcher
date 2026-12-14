@@ -37,6 +37,9 @@ Persist typo exceptions like the other user data: SQLite, cache, listing, import
   sources `manual`, `undo`, `ignored`; add through an internal `TryAddTypoException` that returns whether it added, under
   the store's `_mutation` lock as `TryAdd` does. "Delete all": `SqliteUserStore.DeleteAll` empties the caches under that
   lock: clear the new cache and its list there too; the files go with `user.db`.
+- **From 081 (2026-12-14):** `SqliteUserStore` already implements the contract in memory only (`_typoExceptions`, keyed as a
+  word, `WriteWordKey`; cleared by `DeleteAll`; `TypoExceptionsInMemoryTests` in UserData.Tests). Replace it with the
+  persisted cache and keep those tests; `TypoExceptionSource` (`Manual`, `Undo`, `Ignored`) is Core's.
 
 **Out:** UI (096).
 

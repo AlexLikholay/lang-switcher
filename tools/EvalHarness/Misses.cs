@@ -158,7 +158,7 @@ internal static class Misses
         internal List<Observed> Decisions { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
+            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
             Decisions.Add(new Observed(decision, scored, [.. contextHistory], new Dictionary<string, LayoutId>(lastManualLayouts, StringComparer.Ordinal)));
     }
 }
