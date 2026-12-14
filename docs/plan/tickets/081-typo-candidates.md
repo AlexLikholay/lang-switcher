@@ -135,5 +135,9 @@ Core.Tests unit tests on fixture lexicons; a latency test on the real packs (rep
   no wall-clock bound, allocation count or desktop; the engine test runs on the fake platform and its fake time; failures
   show the stage's reason and candidates. §2: the changed classes (Core 82, UserData 3, EvalHarness 23 tests) ran 10
   times with the in-process runner and LanguagePacks.Tests beside them as load: 10 of 10 green.
+- **CI:** [run 49386461805](https://github.com/AlexLikholay/lang-switcher/actions/runs/49386461805) (push) on `5996903`
+  (the reference move on top of `665cc76`): every job green: build and test on `ubuntu-latest` 2,937 tests and on
+  `windows-latest` 3,680, none failed or skipped; Language packs; the five quality gates; Perf gate against the moved
+  reference.
 - **Open for later tickets:** 082 (score the candidates, `IsoKeyboard` to Core, latency on top of 081's), 083 (sentence
   start in combined mode), 086 (persist the typo exceptions in place of the in-memory set).
