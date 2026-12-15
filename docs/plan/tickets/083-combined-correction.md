@@ -129,9 +129,12 @@ Core.Tests unit tests, golden cases, replayed keystroke streams; EvalHarness run
   `ScoredTokenTypoTests` +3, `ThresholdsTests` combined members and orders, 5 golden cases), EvalHarness.Tests 296 → 297
   (`TypoModesTests`: 082's "combined corrects nothing yet" replaced, as this ticket makes combined typos corrected;
   `TypoClassifierTests.TheSentenceStart_IsReadOnTheTokenPlayedBefore`; `CalibrationTests` provisional combined values).
-  Whole suite on Linux 3,005 → 3,050, none failed or skipped. Stability (`docs/TEST-STABILITY.md` §1): no wall-clock bound,
+  Whole suite on Linux 3,005 → 3,049, none failed or skipped. Stability (`docs/TEST-STABILITY.md` §1): no wall-clock bound,
   thread or desktop; engine tests on the fake platform and fake time; failures name the values. §2: the changed classes (Core 379, EvalHarness 59 tests) ran 10 times with
   the in-process runner and LanguagePacks.Tests beside them as load: 10 of 10 green.
-- **CI:** CI-RESULT.
+- **CI:** [run 49567928951](https://github.com/AlexLikholay/lang-switcher/actions/runs/49567928951) (push) on `098bf71`
+  (the reference move on top of `94e38b4`): every job green: build and test on `ubuntu-latest` 3,049 tests and on
+  `windows-latest` 3,792, none failed or skipped; Language packs; the five quality gates; Perf gate against the moved
+  reference. The runs of the commits before the move (`b25f68d`, `4a89ec9`) failed the Perf gate alone, as measured.
 - **Open for later tickets:** 084 (calibrate the combined sets; replay combined texts), 085 (the undo's typo exception only for
   a typo entry without layout exceptions; combined hints and cycle texts).
