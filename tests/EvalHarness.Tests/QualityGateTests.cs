@@ -7,7 +7,9 @@ namespace EvalHarness.Tests;
 /// The quality gate of ticket 054 (ADR-0023, ADR-0039): on the corpora's gate split with <c>normal.verified</c>, FP at most
 /// 1 per 10,000 clean words per language, wrong-language at most 1 per 10,000 broken words and correctable recall at least
 /// 90 % per direction, and no failed regression case; on the authored sets, FP alone. The golden suite's differences are a
-/// review list, not a failure.
+/// review list, not a failure. Ticket 084 (ADR-0035, ADR-0041): typo corrections of clean text at most 1 per 30,000 words
+/// and combined corrections at most 1 per 100,000 per language, on both; wrong fixes at most 1 per 1,000 typo tokens per
+/// language and combined direction; typo recall, combined recall and typo hints reported.
 /// </summary>
 public sealed class QualityGateTests : IDisposable
 {
@@ -26,7 +28,77 @@ public sealed class QualityGateTests : IDisposable
         Assert.Equal(6, result.Rows.Count(row => row.Check == "Wrong per 10k"));
         Assert.Equal(6, result.Rows.Count(row => row.Check == "Recall %"));
         Assert.Single(result.Rows, row => row.Check == "Regression failures");
-        Assert.Equal(3, result.Rows.Count(row => row.Corpus == "authored"));
+        Assert.Equal(12, result.Rows.Count(row => row.Corpus == "authored"));
+    }
+
+    [Fact]
+    public void TheTypoChecks_HaveARowPerLanguageAndDirection_RecallAndHintsReportedOnly()
+    {
+        GateResult result = QualityGate.Evaluate(new Report().Json(), new Report().Json());
+
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Typo FP per 10k" && row.Gated));
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Combined FP per 10k" && row.Gated));
+        Assert.Equal(3, result.Rows.Count(row => row.Check == "Typo wrong fixes per 1k" && row.Gated));
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Combined wrong fixes per 1k" && row.Gated));
+        Assert.Equal(3, result.Rows.Count(row => row.Check == "Typo recall %" && !row.Gated));
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Combined recall %" && !row.Gated));
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Typo hints per 1k" && !row.Gated));
+    }
+
+    [Fact]
+    public void OneTypoCorrectionPer30kCleanWords_Passes_AndOneMore_Fails()
+    {
+        Assert.True(QualityGate.Evaluate(new Report { TypoCorrections = { ["ru"] = (2, 60_000) } }.Json(), new Report().Json()).Passed);
+
+        GateResult result = QualityGate.Evaluate(new Report { TypoCorrections = { ["ru"] = (3, 60_000) } }.Json(), new Report().Json());
+
+        GateRow failed = Assert.Single(result.Rows, row => !row.Passed);
+        Assert.Equal(("corpora", "Typo FP per 10k", "ru", "≤ 1 / 30,000"), (failed.Corpus, failed.Check, failed.Scope, failed.Limit));
+    }
+
+    [Fact]
+    public void OneCombinedCorrectionPer100kCleanWords_Passes_AndOneMore_Fails_OnTheAuthoredSetsToo()
+    {
+        Assert.True(QualityGate.Evaluate(new Report().Json(), new Report { CombinedCorrections = { ["en"] = (2, 200_000) } }.Json()).Passed);
+
+        GateResult result = QualityGate.Evaluate(new Report().Json(), new Report { CombinedCorrections = { ["en"] = (3, 200_000) } }.Json());
+
+        GateRow failed = Assert.Single(result.Rows, row => !row.Passed);
+        Assert.Equal(("authored", "Combined FP per 10k", "en", "≤ 1 / 100,000"), (failed.Corpus, failed.Check, failed.Scope, failed.Limit));
+    }
+
+    [Fact]
+    public void OneWrongFixPer1kTypoTokens_Passes_AndOneMore_Fails_PerLanguageAndDirection()
+    {
+        Assert.True(QualityGate.Evaluate(new Report { TypoWrongFixes = { ["uk"] = (10, 10_000) }, CombinedWrongFixes = { ["en→ru"] = (10, 10_000) } }.Json(), new Report().Json()).Passed);
+
+        GateResult typo = QualityGate.Evaluate(new Report { TypoWrongFixes = { ["uk"] = (11, 10_000) } }.Json(), new Report().Json());
+        GateResult combined = QualityGate.Evaluate(new Report { CombinedWrongFixes = { ["en→ru"] = (11, 10_000) } }.Json(), new Report().Json());
+
+        GateRow failedTypo = Assert.Single(typo.Rows, row => !row.Passed);
+        Assert.Equal(("Typo wrong fixes per 1k", "uk", "1.1"), (failedTypo.Check, failedTypo.Scope, failedTypo.Value));
+        GateRow failedCombined = Assert.Single(combined.Rows, row => !row.Passed);
+        Assert.Equal(("Combined wrong fixes per 1k", "en→ru"), (failedCombined.Check, failedCombined.Scope));
+    }
+
+    [Fact]
+    public void ADirectionWithoutTypoTokens_Fails_AsNothingWasMeasured()
+    {
+        GateResult result = QualityGate.Evaluate(new Report { CombinedWrongFixes = { ["uk→ru"] = (0, 0) } }.Json(), new Report().Json());
+
+        GateRow failed = Assert.Single(result.Rows, row => !row.Passed);
+        Assert.Equal(("Combined wrong fixes per 1k", "uk→ru", "–"), (failed.Check, failed.Scope, failed.Value));
+    }
+
+    [Fact]
+    public void LowTypoRecall_AndManyHints_AreReported_NotFailed()
+    {
+        // ADR-0041: typo recall is reported until the gate split meets ADR-0035's 60 %; hint rates are reported (ticket 084).
+        GateResult result = QualityGate.Evaluate(new Report { TypoRecall = { ["en"] = (1, 1000) }, TypoHints = { ["ru"] = (500, 20_000) } }.Json(), new Report().Json());
+
+        Assert.True(result.Passed);
+        Assert.Equal("0.1", Assert.Single(result.Rows, row => row.Check == "Typo recall %" && row.Scope == "en").Value);
+        Assert.Contains("| corpora | Typo hints per 1k | ru | 25 | reported | reported |", QualityGate.Markdown(result), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -177,6 +249,18 @@ public sealed class QualityGateTests : IDisposable
 
         public Dictionary<string, (int Corrected, int Correctable)> Recall { get; } = [];
 
+        public Dictionary<string, (int Corrections, int Words)> TypoCorrections { get; } = [];
+
+        public Dictionary<string, (int Corrections, int Words)> CombinedCorrections { get; } = [];
+
+        public Dictionary<string, (int Hints, int Words)> TypoHints { get; } = [];
+
+        public Dictionary<string, (int WrongFixes, int TypoTokens)> TypoWrongFixes { get; } = [];
+
+        public Dictionary<string, (int WrongFixes, int TypoTokens)> CombinedWrongFixes { get; } = [];
+
+        public Dictionary<string, (int Corrected, int Correctable)> TypoRecall { get; } = [];
+
         public int? RegressionDifferences { get; init; } = 0;
 
         public int GoldenDifferences { get; init; }
@@ -190,7 +274,11 @@ public sealed class QualityGateTests : IDisposable
             json.AppendJoin(", ", languages.Select(language =>
             {
                 (int fp, int words) = FalsePositives.GetValueOrDefault(language, (0, 20_000));
-                return $$"""{ "language": "{{language}}", "words": {{words}}, "falsePositives": {{fp}}, "falsePositivesPer10k": {{Rate(fp * 10_000.0, words)}} }""";
+                (int typo, int typoWords) = TypoCorrections.GetValueOrDefault(language, (0, words));
+                (int combined, int combinedWords) = CombinedCorrections.GetValueOrDefault(language, (0, words));
+                (int hints, int hintWords) = TypoHints.GetValueOrDefault(language, (0, words));
+                words = Math.Max(words, Math.Max(typoWords, Math.Max(combinedWords, hintWords)));
+                return $$"""{ "language": "{{language}}", "words": {{words}}, "falsePositives": {{fp}}, "falsePositivesPer10k": {{Rate(fp * 10_000.0, words)}}, "typoCorrections": {{typo}}, "typoCorrectionsPer10k": {{Rate(typo * 10_000.0, words)}}, "combinedCorrections": {{combined}}, "combinedCorrectionsPer10k": {{Rate(combined * 10_000.0, words)}}, "typoHints": {{hints}}, "typoHintsPer1k": {{Rate(hints * 1_000.0, words)}} }""";
             }));
             json.Append("], \"broken\": [");
             json.AppendJoin(", ", languages.SelectMany(from => languages.Where(to => to != from).Select(to => (from, to))).Select(pair =>
@@ -199,6 +287,19 @@ public sealed class QualityGateTests : IDisposable
                 (int wrong, int words) = Wrong.GetValueOrDefault(direction, (0, 20_000));
                 (int corrected, int correctable) = Recall.GetValueOrDefault(direction, (990, 1000));
                 return $$"""{ "from": "{{pair.from}}", "to": "{{pair.to}}", "words": {{words}}, "wrong": {{wrong}}, "wrongPer10k": {{Rate(wrong * 10_000.0, words)}}, "correctable": {{correctable}}, "correctableCorrected": {{corrected}}, "recallPercent": {{Rate(corrected * 100.0, correctable)}} }""";
+            }));
+            json.Append("], \"typo\": [");
+            json.AppendJoin(", ", languages.Select(language =>
+            {
+                (int wrong, int tokens) = TypoWrongFixes.GetValueOrDefault(language, (0, 10_000));
+                (int corrected, int correctable) = TypoRecall.GetValueOrDefault(language, (100, 1000));
+                return TypoJson($""" "language": "{language}",""", wrong, tokens, corrected, correctable);
+            }));
+            json.Append("], \"combined\": [");
+            json.AppendJoin(", ", languages.SelectMany(from => languages.Where(to => to != from).Select(to => (from, to))).Select(pair =>
+            {
+                (int wrong, int tokens) = CombinedWrongFixes.GetValueOrDefault($"{pair.from}→{pair.to}", (0, 10_000));
+                return TypoJson($""" "from": "{pair.from}", "to": "{pair.to}",""", wrong, tokens, 50, 1000);
             }));
             json.Append("], ");
             json.Append(CultureInfo.InvariantCulture, $$"""
@@ -209,6 +310,9 @@ public sealed class QualityGateTests : IDisposable
                 : """ "regression": null }""");
             return json.ToString();
         }
+
+        private static string TypoJson(string scope, int wrong, int tokens, int corrected, int correctable) =>
+            $$"""{ {{scope}} "typoTokens": {{tokens}}, "correctable": {{correctable}}, "correctableCorrected": {{corrected}}, "recallPercent": {{Rate(corrected * 100.0, correctable)}}, "wrongFixes": {{wrong}}, "wrongFixesPer1k": {{Rate(wrong * 1_000.0, tokens)}} }""";
 
         private const string Difference = """{ "id": "x", "file": "f.tsv", "line": 2, "expected": "a", "actual": "b" }""";
 

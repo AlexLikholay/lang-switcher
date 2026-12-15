@@ -11,7 +11,8 @@ namespace EvalHarness;
 /// <param name="Value">The measured value as the report rounds it; <c>–</c> where nothing was counted.</param>
 /// <param name="Limit">The limit, as written in the Markdown.</param>
 /// <param name="Passed">Whether the value is within the limit.</param>
-internal sealed record GateRow(string Corpus, string Check, string Scope, string Value, string Limit, bool Passed);
+/// <param name="Gated">Whether the check is a gate; a check only reported passes (ticket 084).</param>
+internal sealed record GateRow(string Corpus, string Check, string Scope, string Value, string Limit, bool Passed, bool Gated = true);
 
 /// <summary>The quality gate's verdict on a pair of reports.</summary>
 /// <param name="Rows">Every check, in order.</param>
@@ -27,7 +28,11 @@ internal sealed record GateResult(IReadOnlyList<GateRow> Rows)
 /// false positives at most 1 per 10,000 clean words per language, wrong-language conversions at most 1 per 10,000 broken
 /// words and correctable recall at least 90 % per direction, and no failed regression case. The authored sets: false
 /// positives alone, at the same limit. Each limit is checked on the counts, not the rounded rates; a rate with nothing counted
-/// fails. The golden suite's differences on the real packs are a review list (ticket 050), not a failure.
+/// fails. The golden suite's differences on the real packs are a review list (ticket 050), not a failure. Ticket 084
+/// (ADR-0035, ADR-0041): on both reports, typo corrections of clean text at most 1 per 30,000 words (<c>typo.auto</c>) and
+/// combined corrections at most 1 per 100,000 (<c>combined.auto</c>) per language; on the corpora, wrong fixes at most 1 per
+/// 1,000 typo tokens per language (typo mode) and direction (combined mode); typo recall, combined recall and the typo hints
+/// of clean text are reported, not gated.
 /// </summary>
 internal static class QualityGate
 {
@@ -39,6 +44,17 @@ internal static class QualityGate
 
     /// <summary>The lowest correctable recall, in percent (ADR-0023).</summary>
     internal const int MinRecallPercent = 90;
+
+    /// <summary>The fewest clean words per typo correction of clean text (<c>typo.auto</c>, ADR-0035).</summary>
+    internal const int WordsPerTypoCorrection = 30_000;
+
+    /// <summary>The fewest clean words per combined correction of clean text (<c>combined.auto</c>, ADR-0035).</summary>
+    internal const int WordsPerCombinedCorrection = 100_000;
+
+    /// <summary>The most wrong fixes per 1,000 typo tokens (ADR-0035).</summary>
+    internal const int MaxWrongFixesPer1k = 1;
+
+    private const string Reported = "reported";
 
     private const string Corpora = "corpora";
 
@@ -76,8 +92,56 @@ internal static class QualityGate
 
         int failures = regression.GetProperty("differences").GetArrayLength();
         rows.Add(new GateRow(Corpora, "Regression failures", "all", failures.ToString(CultureInfo.InvariantCulture), "0", failures == 0));
+        rows.AddRange(TypoCorrections(Corpora, corpus.RootElement));
+        rows.AddRange(TypoModes(corpus.RootElement, languages));
         rows.AddRange(FalsePositives(Authored, authored.RootElement));
+        rows.AddRange(TypoCorrections(Authored, authored.RootElement));
         return new GateResult(rows);
+    }
+
+    /// <summary>Typo and combined corrections of clean text per language (gated), and its typo hints (reported).</summary>
+    private static IEnumerable<GateRow> TypoCorrections(string name, JsonElement report)
+    {
+        foreach (string language in Languages(report))
+        {
+            JsonElement clean = Find(report, "clean", element => element.GetProperty("language").GetString() == language, language);
+            long words = clean.GetProperty("words").GetInt64();
+            long typo = clean.GetProperty("typoCorrections").GetInt64();
+            long combined = clean.GetProperty("combinedCorrections").GetInt64();
+            yield return new GateRow(name, "Typo FP per 10k", language, Value(clean, "typoCorrectionsPer10k"), "≤ 1 / 30,000", words > 0 && typo * WordsPerTypoCorrection <= words);
+            yield return new GateRow(name, "Combined FP per 10k", language, Value(clean, "combinedCorrectionsPer10k"), "≤ 1 / 100,000", words > 0 && combined * WordsPerCombinedCorrection <= words);
+            yield return new GateRow(name, "Typo hints per 1k", language, Value(clean, "typoHintsPer1k"), Reported, Passed: true, Gated: false);
+        }
+    }
+
+    /// <summary>The typo mode per language and the combined mode per direction: wrong fixes (gated), recall (reported).</summary>
+    private static IEnumerable<GateRow> TypoModes(JsonElement report, string[] languages)
+    {
+        foreach (string language in languages)
+        {
+            JsonElement typo = Find(report, "typo", element => element.GetProperty("language").GetString() == language, $"{language} typo");
+            foreach (GateRow row in TypoMode(typo, "Typo", language))
+            {
+                yield return row;
+            }
+        }
+
+        foreach ((string from, string to) in languages.SelectMany(from => languages.Where(to => to != from).Select(to => (from, to))))
+        {
+            JsonElement combined = Find(report, "combined", element => element.GetProperty("from").GetString() == from && element.GetProperty("to").GetString() == to, $"{from}→{to} combined");
+            foreach (GateRow row in TypoMode(combined, "Combined", $"{from}→{to}"))
+            {
+                yield return row;
+            }
+        }
+    }
+
+    private static IEnumerable<GateRow> TypoMode(JsonElement mode, string name, string scope)
+    {
+        long tokens = mode.GetProperty("typoTokens").GetInt64();
+        long wrong = mode.GetProperty("wrongFixes").GetInt64();
+        yield return new GateRow(Corpora, $"{name} wrong fixes per 1k", scope, Value(mode, "wrongFixesPer1k"), $"≤ {MaxWrongFixesPer1k}", tokens > 0 && wrong * 1_000 <= MaxWrongFixesPer1k * tokens);
+        yield return new GateRow(Corpora, $"{name} recall %", scope, Value(mode, "recallPercent"), Reported, Passed: true, Gated: false);
     }
 
     /// <summary>The gate's verdict as Markdown, for the job summary.</summary>
@@ -87,11 +151,11 @@ internal static class QualityGate
         var md = new StringBuilder();
         md.Append("# Quality gate\n\n");
         md.Append(result.Passed ? "**Passed.**" : "**Failed.**");
-        md.Append(" `normal.verified` on the gate split (ADR-0023, ADR-0039): FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone.\n\n");
+        md.Append(" `normal.verified` on the gate split (ADR-0023, ADR-0039): FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall, combined recall and typo hints reported.\n\n");
         md.Append("| Corpus | Check | Scope | Value | Limit | Verdict |\n|---|---|---|---|---|---|\n");
         foreach (GateRow row in result.Rows)
         {
-            md.Append(CultureInfo.InvariantCulture, $"| {row.Corpus} | {row.Check} | {row.Scope} | {row.Value} | {row.Limit} | {(row.Passed ? "pass" : "**fail**")} |\n");
+            md.Append(CultureInfo.InvariantCulture, $"| {row.Corpus} | {row.Check} | {row.Scope} | {row.Value} | {row.Limit} | {(!row.Gated ? Reported : row.Passed ? "pass" : "**fail**")} |\n");
         }
 
         return md.ToString();
