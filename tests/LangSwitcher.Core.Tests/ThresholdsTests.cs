@@ -34,6 +34,13 @@ public sealed class ThresholdsTests
               "verified": { "act": 16, "margin": 8 },
               "unverified": { "act": 17, "margin": 9 }
             }
+          },
+          "combined": {
+            "hint": { "act": 18, "margin": 10 },
+            "auto": {
+              "verified": { "act": 19, "margin": 11 },
+              "unverified": { "act": 20, "margin": 12 }
+            }
           }
         }
         """;
@@ -52,6 +59,9 @@ public sealed class ThresholdsTests
         Assert.Equal(new ThresholdSet(Act: 15, Margin: 7), thresholds.Typo.Hint);
         Assert.Equal(new ThresholdSet(Act: 16, Margin: 8), thresholds.Typo.AutoVerified);
         Assert.Equal(new ThresholdSet(Act: 17, Margin: 9), thresholds.Typo.AutoUnverified);
+        Assert.Equal(new ThresholdSet(Act: 18, Margin: 10), thresholds.Combined.Hint);
+        Assert.Equal(new ThresholdSet(Act: 19, Margin: 11), thresholds.Combined.AutoVerified);
+        Assert.Equal(new ThresholdSet(Act: 20, Margin: 12), thresholds.Combined.AutoUnverified);
     }
 
     [Fact]
@@ -65,6 +75,8 @@ public sealed class ThresholdsTests
         Assert.Equal(thresholds.StrictUnverified, thresholds[ThresholdSetId.StrictUnverified]);
         Assert.Equal(thresholds.Typo.AutoVerified, thresholds[ThresholdSetId.TypoAutoVerified]);
         Assert.Equal(thresholds.Typo.AutoUnverified, thresholds[ThresholdSetId.TypoAutoUnverified]);
+        Assert.Equal(thresholds.Combined.AutoVerified, thresholds[ThresholdSetId.CombinedAutoVerified]);
+        Assert.Equal(thresholds.Combined.AutoUnverified, thresholds[ThresholdSetId.CombinedAutoUnverified]);
     }
 
     [Fact]
@@ -145,6 +157,13 @@ public sealed class ThresholdsTests
     [InlineData("typo.hint.act")]
     [InlineData("typo.auto.verified.margin")]
     [InlineData("typo.auto.unverified.act")]
+    [InlineData("combined")]
+    [InlineData("combined.hint")]
+    [InlineData("combined.auto")]
+    [InlineData("combined.auto.verified")]
+    [InlineData("combined.auto.unverified")]
+    [InlineData("combined.hint.margin")]
+    [InlineData("combined.auto.verified.act")]
     public void AMissingMember_IsRejected_ByItsPath(string path)
     {
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(Valid, path)));
@@ -211,6 +230,42 @@ public sealed class ThresholdsTests
         Assert.Contains(Invariant($"{path} ({value}) is below {floor}"), error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("combined.hint.act", 14.5, "typo.hint.act")]
+    [InlineData("combined.hint.margin", 6.5, "typo.hint.margin")]
+    [InlineData("combined.auto.verified.act", 15.5, "typo.auto.verified.act")]
+    [InlineData("combined.auto.verified.margin", 7.5, "typo.auto.verified.margin")]
+    [InlineData("combined.auto.unverified.act", 16.5, "typo.auto.unverified.act")]
+    [InlineData("combined.auto.unverified.margin", 8.5, "typo.auto.unverified.margin")]
+    public void ACombinedSetBelowItsTypoSet_IsRejected(string path, double value, string floor)
+    {
+        // Ticket 083 (ADR-0035): each combined set is at least the typo set of the same use. The values stay above the
+        // combined set's own floors, so that only this rule is broken.
+        string json = With(Valid, document =>
+        {
+            document["combined"] = JsonNode.Parse("""
+                {
+                  "hint": { "act": 15, "margin": 7 },
+                  "auto": { "verified": { "act": 16, "margin": 8 }, "unverified": { "act": 17, "margin": 9 } }
+                }
+                """);
+        });
+
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(json, path, value)));
+
+        Assert.Contains(Invariant($"{path} ({value}) is below {floor}"), error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("combined.auto.verified.act", 17.5, "combined.hint.act")]
+    [InlineData("combined.auto.unverified.margin", 10.5, "combined.auto.verified.margin")]
+    public void ACombinedSetBelowItsOwnFloor_IsRejected(string path, double value, string floor)
+    {
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, path, value)));
+
+        Assert.Contains(Invariant($"{path} ({value}) is below {floor}"), error.Message, StringComparison.Ordinal);
+    }
+
     // Values.
 
     [Theory]
@@ -225,6 +280,7 @@ public sealed class ThresholdsTests
     [InlineData("weights.edit", 0)]
     [InlineData("typo.hint.act", -1)]
     [InlineData("typo.auto.unverified.margin", 0)]
+    [InlineData("combined.hint.act", 0)]
     public void ANumberThatIsNotPositive_IsRejected(string path, double value)
     {
         // A threshold of 0 would convert a candidate that scores no higher than the as-typed text, or than another text.
@@ -250,11 +306,12 @@ public sealed class ThresholdsTests
         var set = new ThresholdSet(5, 2);
         var typo = new TypoThresholdSets(set, set, set);
 
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { CharModel = double.NaN }, set, set, set, set, set, typo));
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { Edit = -1 }, set, set, set, set, set, typo));
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set with { Act = double.PositiveInfinity }, typo));
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set with { Margin = 1 }, set, set, set, typo));
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set, typo with { AutoUnverified = set with { Act = 4 } }));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { CharModel = double.NaN }, set, set, set, set, set, typo, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { Edit = -1 }, set, set, set, set, set, typo, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set with { Act = double.PositiveInfinity }, typo, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set with { Margin = 1 }, set, set, set, typo, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set, typo with { AutoUnverified = set with { Act = 4 } }, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set, typo, typo with { Hint = set with { Margin = 1 } }));
     }
 
     // The format.
@@ -279,6 +336,7 @@ public sealed class ThresholdsTests
         {
             document["format"] = 2;
             document.Remove("typo");
+            document.Remove("combined");
             document["weights"]!.AsObject().Remove("edit");
             document["provenance"]!.AsObject().Remove("typo");
         });
@@ -385,6 +443,7 @@ public sealed class ThresholdsTests
                 [thresholds.NormalVerified, thresholds.NormalUnverified, thresholds.StrictVerified, thresholds.StrictUnverified, thresholds.Pair],
                 [read.NormalVerified, read.NormalUnverified, read.StrictVerified, read.StrictUnverified, read.Pair]);
             Assert.Equal(thresholds.Typo, read.Typo);
+            Assert.Equal(thresholds.Combined, read.Combined);
             Assert.Equal(thresholds.Provenance?.Typo, read.Provenance?.Typo);
             Assert.Equal(thresholds.Provenance?.Packs.Count, read.Provenance?.Packs.Count);
             Assert.Equal(written, read.ToJson());
@@ -421,6 +480,13 @@ public sealed class ThresholdsTests
                 "auto": {
                   "verified": { "act": 16, "margin": 8 },
                   "unverified": { "act": 17, "margin": 9 }
+                }
+              },
+              "combined": {
+                "hint": { "act": 18, "margin": 10 },
+                "auto": {
+                  "verified": { "act": 19, "margin": 11 },
+                  "unverified": { "act": 20, "margin": 12 }
                 }
               },
               "provenance": {

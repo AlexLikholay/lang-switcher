@@ -20,10 +20,12 @@ internal sealed class ThresholdsDocument
 
     public TypoSetsDocument? Typo { get; init; }
 
+    public TypoSetsDocument? Combined { get; init; }
+
     public ProvenanceDocument? Provenance { get; init; }
 }
 
-/// <summary>The <c>typo</c> sets of a thresholds document (ticket 082).</summary>
+/// <summary>The <c>typo</c> sets of a thresholds document (ticket 082), and the <c>combined</c> sets alike (ticket 083).</summary>
 internal sealed class TypoSetsDocument
 {
     public ThresholdSetDocument? Hint { get; init; }
@@ -31,7 +33,7 @@ internal sealed class TypoSetsDocument
     public TypoAutoSetsDocument? Auto { get; init; }
 }
 
-/// <summary>The <c>typo.auto</c> sets of a thresholds document (ticket 082).</summary>
+/// <summary>The <c>typo.auto</c> sets of a thresholds document (ticket 082), and the <c>combined.auto</c> sets alike (ticket 083).</summary>
 internal sealed class TypoAutoSetsDocument
 {
     public ThresholdSetDocument? Verified { get; init; }

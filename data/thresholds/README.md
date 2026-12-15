@@ -1,10 +1,10 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads.
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets.
 
-## Format 3 (ticket 082)
+## Format 3 (tickets 082, 083)
 
-The members of format 1 below, with `weights.edit` and `typo`, and with a `provenance` where the values are calibrated (format 2 below, with one more member):
+The members of format 1 below, with `weights.edit`, `typo` and `combined`, and with a `provenance` where the values are calibrated (format 2 below, with one more member):
 
 ```json
 {
@@ -26,6 +26,13 @@ The members of format 1 below, with `weights.edit` and `typo`, and with a `prove
       "unverified": { "act": 26, "margin": 8 }
     }
   },
+  "combined": {
+    "hint": { "act": 16, "margin": 7 },
+    "auto": {
+      "verified": { "act": 32, "margin": 8 },
+      "unverified": { "act": 34, "margin": 9 }
+    }
+  },
   "provenance": { "...": "as format 2", "typo": "provisional: ..." }
 }
 ```
@@ -33,6 +40,7 @@ The members of format 1 below, with `weights.edit` and `typo`, and with a `prove
 - `weights.edit` (`w5`): the weight of a typo candidate's edit term (ARCHITECTURE §5.7 step 3): 0 for a plausible edit, −1 for a substitution or an extra letter typed with a key far from the one it could have been meant for (ISO-block places of the current layout's scan codes). A typo candidate scores `S(w) + w5·edit`, its Evidence against the as-typed text, its Margin against every other text.
 - `typo.hint`: a typo hint where the best typo candidate's Evidence and Margin reach it; `typo.auto.verified` and `typo.auto.unverified`: a typo correction (typo mode `auto`), on the path of §5.4 step 7 (verified where the text before the caret can be read; ALL CAPS takes `unverified`).
 - Every member is required. Each `typo.auto` threshold is at least `typo.hint`'s, each `typo.auto.unverified` one at least `typo.auto.verified`'s (ADR-0035).
+- `combined.hint`, `combined.auto.verified`, `combined.auto.unverified` (ticket 083): the same uses for a typo text with a *combined candidate* (another layout's rendering edited once, ARCHITECTURE §5.7). The same orders as `typo`, and each combined threshold at least the `typo` one of the same use (ADR-0035). The committed values are provisional (ticket 083: chosen from a sweep of the gate split, act 24, 28 and 32 of `combined.auto.verified`, as the lowest that keeps every combined direction's wrong fixes under 1 per 1,000 typo tokens; recall 5–57 %, no clean-text change at any of them) until ticket 084 calibrates them; `EvalHarness calibrate` writes them unchanged (`ProvisionalTypo.Combined`).
 - `provenance` is optional: present for calibrated values, absent for values set by hand (the golden suite's fixture, `tests/golden/thresholds.json`). When present it has every member of format 2 and `typo`, not blank: where the typo sets and the edit weight come from. The committed values are provisional (ticket 082: `w5` 2 and the sets above, chosen from a sweep of the gate split so that clean typo corrections stay near ADR-0035's 1 per 30,000 words, recall 12–18 %) until ticket 084 calibrates them; `EvalHarness calibrate` writes them unchanged (`ProvisionalTypo`).
 - Formats 1 and 2 are not read: they have no typo sets. They are described below as the parts of format 3 they were.
 
@@ -93,7 +101,7 @@ The reader is strict. It rejects, with an `InvalidDataException` that names the 
 
 - a format version other than 3; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
 - a weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
-- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s. Equal values are valid.
+- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s, the same of `combined`, and a `combined` threshold below the `typo` one of its use. Equal values are valid.
 
 ## Initial values
 

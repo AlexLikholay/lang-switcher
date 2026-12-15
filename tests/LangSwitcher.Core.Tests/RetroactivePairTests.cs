@@ -189,7 +189,7 @@ public sealed class RetroactivePairTests
         Run(
             platform,
             new TestLexicons(("ru", ["привет", "буду"]), ("en", ["hello"])).WithClass("ru", "буду", 3),
-            new Thresholds(new ScoringWeights(1, 1, 1, 1), normal, normal, normal, normal, pair: new ThresholdSet(double.Epsilon, double.Epsilon), new TypoThresholdSets(normal, normal, normal)));
+            new Thresholds(new ScoringWeights(1, 1, 1, 1), normal, normal, normal, normal, pair: new ThresholdSet(double.Epsilon, double.Epsilon), new TypoThresholdSets(normal, normal, normal), new TypoThresholdSets(normal, normal, normal)));
 
         Assert.Equal("ghbdtn буду ", platform.Surface.Text);
     }
@@ -375,7 +375,7 @@ public sealed class RetroactivePairTests
     private static Thresholds LowestWithPair(ThresholdSet pair)
     {
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
-        return new Thresholds(new ScoringWeights(1, 1, 1, 1), lowest, lowest, lowest, lowest, pair, new TypoThresholdSets(pair, pair, pair));
+        return new Thresholds(new ScoringWeights(1, 1, 1, 1), lowest, lowest, lowest, lowest, pair, new TypoThresholdSets(pair, pair, pair), new TypoThresholdSets(pair, pair, pair));
     }
 
     /// <summary>The policy on the lexicons given, no user data, every installed layout's language enabled and the lowest thresholds.</summary>

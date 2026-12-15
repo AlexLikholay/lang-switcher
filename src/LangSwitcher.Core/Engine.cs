@@ -741,9 +741,10 @@ public sealed class Engine
             _buffer.Previous, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
 
         // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027), with the
-        // short word's of a retroactive pair (ticket 030).
+        // short word's of a retroactive pair (ticket 030); a combined correction names its layout exceptions (ticket 083).
         IReadOnlyList<UndoException> undoExceptions = decision is Decision.Convert conversion
-            ? [.. _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
+            ? conversion.CombinedExceptions
+                ?? [.. _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
             : [];
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 

@@ -113,7 +113,8 @@ public sealed class DecisionPolicyTypoScoringTests
 
         ScoredToken scored = Assert.IsType<ScoredToken>(decided.Scored);
         Assert.Empty(scored.Texts);
-        Assert.Equal([new ScoredTypo(new ScoreTerms(20, 0, false), TypoEditTerm.Plausible)], scored.Typos);
+        ScoredTypo typo = Assert.Single(Assert.Single(scored.Typos));
+        Assert.Equal(new ScoredTypo(new ScoredLayout(Layouts.Russian.Id, "ru", "Cyrillic", new ScoreTerms(20, 0, false)), TypoEditTerm.Plausible), typo);
         Assert.Equal(new ScoreTerms(0, 0, false), Assert.Single(scored.AsTyped));
     }
 

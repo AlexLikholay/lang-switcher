@@ -25,4 +25,10 @@ internal enum ThresholdSetId
 
     /// <summary><c>typo.auto.unverified</c>: a typo correction where it cannot, or for an as-typed core in ALL CAPS (ticket 082).</summary>
     TypoAutoUnverified,
+
+    /// <summary><c>combined.auto.verified</c>: a combined correction where the text before the caret can be read (ticket 083).</summary>
+    CombinedAutoVerified,
+
+    /// <summary><c>combined.auto.unverified</c>: a combined correction where it cannot, or for an as-typed core in ALL CAPS (ticket 083).</summary>
+    CombinedAutoUnverified,
 }

@@ -22,7 +22,7 @@ internal static class GoldenRunner
     private static readonly ThresholdSet _lowestSet = new(double.Epsilon, double.Epsilon);
 
     private static readonly Thresholds Lowest =
-        new(new ScoringWeights(1, 1, 1, 1, 1), _lowestSet, _lowestSet, _lowestSet, _lowestSet, pair: _lowestSet, typo: new TypoThresholdSets(_lowestSet, _lowestSet, _lowestSet));
+        new(new ScoringWeights(1, 1, 1, 1, 1), _lowestSet, _lowestSet, _lowestSet, _lowestSet, pair: _lowestSet, typo: new TypoThresholdSets(_lowestSet, _lowestSet, _lowestSet), combined: new TypoThresholdSets(_lowestSet, _lowestSet, _lowestSet));
 
     /// <summary>The layouts installed when the setup names none.</summary>
     private static readonly string[] _defaultInstalled = ["00000409", "00000419"];
