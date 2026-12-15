@@ -46,7 +46,7 @@ internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, Wei
 {
     /// <summary>
     /// The thresholds: <c>normal.verified</c>, the stricter set as <c>normal.unverified</c> and <c>strict.*</c>, and <c>pair</c>;
-    /// the edit weight and the typo sets are <see cref="ProvisionalTypo"/>'s, which this calibrator does not calibrate (ticket 084 will).
+    /// the edit weight, the typo sets and the combined sets are <see cref="ProvisionalTypo"/>'s, which this calibrator does not calibrate (ticket 084 will).
     /// </summary>
     internal Thresholds ThresholdsWith(ThresholdsProvenance provenance) =>
         new(
@@ -62,8 +62,9 @@ internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, Wei
 }
 
 /// <summary>
-/// The provisional edit weight and typo sets of ticket 082 (ARCHITECTURE §5.7, ADR-0035): conservative, chosen by hand above the
-/// layout sets, and not calibrated until ticket 084. The calibrator writes them as they are, and the committed thresholds hold
+/// The provisional edit weight and typo sets of ticket 082 and combined sets of ticket 083 (ARCHITECTURE §5.7, ADR-0035):
+/// conservative, chosen by hand above the layout sets (the combined ones above the typo ones, from a sweep of the gate split
+/// that kept every direction's wrong fixes under 1 per 1,000 typo tokens), and not calibrated until ticket 084. The calibrator writes them as they are, and the committed thresholds hold
 /// them (<c>CalibrationTests</c> checks both agree).
 /// </summary>
 internal static class ProvisionalTypo
@@ -72,13 +73,14 @@ internal static class ProvisionalTypo
     internal const double EditWeight = 2;
 
     /// <summary>The provenance of the typo values.</summary>
-    internal const string Provenance = "provisional: conservative values of ticket 082, not calibrated; ticket 084 calibrates them";
+    internal const string Provenance =
+        "provisional: conservative typo values of ticket 082 and combined values of ticket 083, not calibrated; ticket 084 calibrates them";
 
     /// <summary><c>typo.hint</c>, <c>typo.auto.verified</c> and <c>typo.auto.unverified</c>.</summary>
     internal static TypoThresholdSets Sets { get; } = new(new ThresholdSet(14, 6), new ThresholdSet(24, 7), new ThresholdSet(26, 8));
 
     /// <summary><c>combined.hint</c>, <c>combined.auto.verified</c> and <c>combined.auto.unverified</c> (ticket 083).</summary>
-    internal static TypoThresholdSets Combined { get; } = Sets;
+    internal static TypoThresholdSets Combined { get; } = new(new ThresholdSet(16, 7), new ThresholdSet(32, 8), new ThresholdSet(34, 9));
 }
 
 /// <summary>

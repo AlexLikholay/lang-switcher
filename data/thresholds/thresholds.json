@@ -24,10 +24,10 @@
     }
   },
   "combined": {
-    "hint": { "act": 14, "margin": 6 },
+    "hint": { "act": 16, "margin": 7 },
     "auto": {
-      "verified": { "act": 24, "margin": 7 },
-      "unverified": { "act": 26, "margin": 8 }
+      "verified": { "act": 32, "margin": 8 },
+      "unverified": { "act": 34, "margin": 9 }
     }
   },
   "provenance": {
@@ -42,6 +42,6 @@
       "authored": "e2a859b7e261c4030be4abdbcd15f8c37f02296f52a05c83d415aaf44eace3e4",
       "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed"
     },
-    "typo": "provisional: conservative values of ticket 082, not calibrated; ticket 084 calibrates them"
+    "typo": "provisional: conservative typo values of ticket 082 and combined values of ticket 083, not calibrated; ticket 084 calibrates them"
   }
 }
