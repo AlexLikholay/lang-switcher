@@ -90,8 +90,8 @@ public sealed class ThresholdsTests
         Assert.Equal(TestThresholds.Committed.Weights, thresholds.Weights);
         Assert.NotNull(thresholds.Provenance);
 
-        // Ticket 082: the typo sets and the edit weight are provisional until ticket 084 calibrates them, and say so.
-        Assert.Contains("provisional", thresholds.Provenance.Typo, StringComparison.Ordinal);
+        // Ticket 082 committed provisional typo values; ticket 084 calibrates them, and the provenance says so.
+        Assert.StartsWith("calibrated (ticket 084", thresholds.Provenance.Typo, StringComparison.Ordinal);
     }
 
     [Fact]

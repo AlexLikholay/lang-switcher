@@ -5,7 +5,7 @@
     "charModel": 2,
     "contextPrior": 6,
     "userLexicon": 10,
-    "edit": 6
+    "edit": 8
   },
   "normal": {
     "verified": { "act": 10.75, "margin": 5.5 },
@@ -17,17 +17,17 @@
   },
   "pair": { "act": 14.25, "margin": 6.25 },
   "typo": {
-    "hint": { "act": 12.25, "margin": 0.25 },
+    "hint": { "act": 11.5, "margin": 0.5 },
     "auto": {
-      "verified": { "act": 17.75, "margin": 20.5 },
-      "unverified": { "act": 17.75, "margin": 20.5 }
+      "verified": { "act": 19.5, "margin": 19 },
+      "unverified": { "act": 19.5, "margin": 19 }
     }
   },
   "combined": {
-    "hint": { "act": 12.25, "margin": 0.25 },
+    "hint": { "act": 11.5, "margin": 0.5 },
     "auto": {
-      "verified": { "act": 23, "margin": 20.5 },
-      "unverified": { "act": 23, "margin": 20.5 }
+      "verified": { "act": 21, "margin": 20.25 },
+      "unverified": { "act": 21, "margin": 20.25 }
     }
   },
   "provenance": {
