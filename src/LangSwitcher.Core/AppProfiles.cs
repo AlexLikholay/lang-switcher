@@ -100,7 +100,15 @@ public sealed class AppProfiles
                 (over.Verification ?? under.Verification) == "required" ? VerificationRequirement.Required : VerificationRequirement.Preferred,
                 (over.PasswordUnknown ?? under.PasswordUnknown) == "allow" ? PasswordUnknownPolicy.Allow : PasswordUnknownPolicy.Block,
                 IsDisabled: mode == "disabled",
-                over.Quirks ?? under.Quirks ?? AppQuirks.None);
+                over.Quirks ?? under.Quirks ?? AppQuirks.None)
+            {
+                Typo = (over.Typo ?? under.Typo) switch
+                {
+                    "hint" => TypoLimit.Hint,
+                    "off" => TypoLimit.Off,
+                    _ => TypoLimit.None,
+                },
+            };
         }
 
         return profiles.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
@@ -147,7 +155,8 @@ public sealed class AppProfiles
                 OneOf(profile.Mode, path + ".mode", "normal", "strict", "disabled"),
                 OneOf(profile.Verification, path + ".verification", "required", "preferred"),
                 OneOf(profile.PasswordUnknown, path + ".passwordUnknown", "block", "allow"),
-                QuirksOf(profile.Quirks, path + ".quirks"));
+                QuirksOf(profile.Quirks, path + ".quirks"),
+                OneOf(profile.Typo, path + ".typo", "hint", "off"));
             List<string?> processes = profile.Processes is { Count: > 0 } named ? named : throw Invalid(path + ".processes is missing or empty.");
             foreach (string? process in processes)
             {
@@ -198,7 +207,7 @@ public sealed class AppProfiles
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>A profile as a document gives it: a field it omits is null.</summary>
-    private readonly record struct Entry(string? Mode, string? Verification, string? PasswordUnknown, AppQuirks? Quirks);
+    private readonly record struct Entry(string? Mode, string? Verification, string? PasswordUnknown, AppQuirks? Quirks, string? Typo);
 }
 
 /// <summary>The JSON document of <see cref="AppProfiles"/> (format 1, data/profiles/README.md); every member nullable, so that a missing one is reported.</summary>
@@ -221,6 +230,8 @@ internal sealed class AppProfileDocument
     public string? PasswordUnknown { get; init; }
 
     public List<string?>? Quirks { get; init; }
+
+    public string? Typo { get; init; }
 }
 
 /// <summary>Source-generated serialization of <see cref="AppProfilesDocument"/> (Core is trimmable and AOT-compatible, ADR-0020).</summary>

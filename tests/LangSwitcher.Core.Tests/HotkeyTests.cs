@@ -110,9 +110,9 @@ public sealed class HotkeyTests
     }
 
     [Fact]
-    public void TheAcceptTypoFixHotkey_ChangesNothing_UntilTypoCorrectionComes()
+    public void TheAcceptTypoFixHotkey_ChangesNothing_WithoutATypoHint()
     {
-        // Ticket 085 gives the command; until then the hotkey is reported and left alone.
+        // Ticket 085 gives the command: without a hint it does nothing (TypoHintTests accepts one).
         FakePlatform platform = OnTextField(string.Empty, new KeystrokeScript().Type("ghbdtn", Layouts.Us).PressHotkey(Hotkey.AcceptTypoFix));
 
         Run(platform);

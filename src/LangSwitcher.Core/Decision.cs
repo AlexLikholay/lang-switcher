@@ -24,12 +24,22 @@ internal abstract record Decision
     /// <param name="Reason">Why §5.4 left the token alone; content-free.</param>
     /// <param name="AsTyped">The token as typed.</param>
     /// <param name="Suggestion">The token with its core corrected, edges kept.</param>
-    internal sealed record Hint(NoActionReason Reason, string AsTyped, string Suggestion) : Decision
+    /// <param name="Language">
+    /// The suggestion's language (ticket 085): of the layouts its text narrows to, as a conversion's target language;
+    /// <see langword="null"/> where they are of several languages.
+    /// </param>
+    /// <param name="TargetLayout">
+    /// The layout accepting the hint switches to (ticket 085): the one layout a combined text narrows to, where it is not the
+    /// current one; <see langword="null"/> otherwise.
+    /// </param>
+    /// <param name="Word">The as-typed core and its language, which an ignored hint counts and a typo exception names.</param>
+    internal sealed record Hint(NoActionReason Reason, string AsTyped, string Suggestion, string? Language, LayoutId? TargetLayout, TypoWord Word) : Decision
     {
-        /// <summary>A content-free description: the reason and the lengths, never the texts.</summary>
+        /// <summary>A content-free description: the reason, the lengths and the language, never the texts.</summary>
         /// <returns>The description.</returns>
-        public override string ToString() =>
-            string.Create(CultureInfo.InvariantCulture, $"Hint {{ Reason = {Reason}, AsTypedLength = {AsTyped.Length}, SuggestionLength = {Suggestion.Length} }}");
+        public override string ToString() => string.Create(
+            CultureInfo.InvariantCulture,
+            $"Hint {{ Reason = {Reason}, AsTypedLength = {AsTyped.Length}, SuggestionLength = {Suggestion.Length}, Language = {Language} }}");
     }
 
     /// <summary>Replace the as-typed text with the plan's text, then switch to the plan's layout.</summary>
@@ -47,6 +57,10 @@ internal abstract record Decision
     /// tell (ticket 030); <see langword="null"/> otherwise.
     /// </param>
     /// <param name="Kind">A layout conversion or a typo correction (ticket 082), which the journal keeps.</param>
+    /// <param name="TypoException">
+    /// Of a typo or combined correction (ticket 085), the typo exception its undo (a typo correction's only) and "never like
+    /// this" record: the as-typed core and the current language; <see langword="null"/> for a layout conversion.
+    /// </param>
     /// <param name="CombinedExceptions">
     /// Of a combined correction (ticket 083), the layout exceptions its undo records: the core keys of each layout of its
     /// text other than the current one, from the current language to that layout's; <see langword="null"/> otherwise.
@@ -57,7 +71,8 @@ internal abstract record Decision
         ThresholdSetId ThresholdSet,
         RetroactivePair? Pair = null,
         CorrectionKind Kind = CorrectionKind.Layout,
-        IReadOnlyList<UndoException>? CombinedExceptions = null) : Decision
+        IReadOnlyList<UndoException>? CombinedExceptions = null,
+        TypoWord? TypoException = null) : Decision
     {
         /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short word and Space (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;

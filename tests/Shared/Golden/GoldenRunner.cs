@@ -24,6 +24,9 @@ internal static class GoldenRunner
     private static readonly Thresholds Lowest =
         new(new ScoringWeights(1, 1, 1, 1, 1), _lowestSet, _lowestSet, _lowestSet, _lowestSet, pair: _lowestSet, typo: new TypoThresholdSets(_lowestSet, _lowestSet, _lowestSet), combined: new TypoThresholdSets(_lowestSet, _lowestSet, _lowestSet));
 
+    /// <summary>The chord of the accept typo fix hotkey, which the <c>accept</c> action presses (ticket 085): Ctrl+H.</summary>
+    private static readonly KeyChord _acceptTypoFix = new(ModifierState.Ctrl, new ScanCode(0x23, IsExtended: false));
+
     /// <summary>The layouts installed when the setup names none.</summary>
     private static readonly string[] _defaultInstalled = ["00000409", "00000419"];
 
@@ -56,6 +59,7 @@ internal static class GoldenRunner
             : WithAction(Typed(golden.Typed, golden.Layout, Focus(focusKind, process, "other field")), golden.Action);
         var platform = new FakePlatform(installed, new LayoutId(golden.Layout), script, surface);
         platform.Focus.Publish(Focus(focusKind, process, "field"));
+        platform.Keyboard.SetHotkeys([new HotkeyBinding(Hotkey.AcceptTypoFix, _acceptTypoFix)]);
         if (setup.TryGetValue("autocorrect", out string? autocorrect))
         {
             string[] change = autocorrect.Split('>');
@@ -230,6 +234,7 @@ internal static class GoldenRunner
         "enter" => script.Press(KeyKind.Enter),
         "tab" => script.Press(KeyKind.Tab),
         "undo" => script.Press(KeyKind.Space).Press(KeyKind.Backspace),
+        "accept" => script.Press(KeyKind.Space).PressHotkey(Hotkey.AcceptTypoFix),
         "manual" or "selection" => DoubleRightCtrl(script),
         "none" => script,
         _ when action.Split('×') is ["manual" or "selection", string count] && int.TryParse(count, CultureInfo.InvariantCulture, out int presses) && presses > 0 =>

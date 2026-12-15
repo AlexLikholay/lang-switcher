@@ -9,7 +9,7 @@ namespace LangSwitcher.Core.Tests.Golden;
 /// <param name="Typed">What the user does before the action, in the notation of the README.</param>
 /// <param name="Layout">The id of the layout current at the start (a KLID, or the id of a layout built in the tests).</param>
 /// <param name="Setup">The setup: each key with its value (an empty value for a flag).</param>
-/// <param name="Action">The action: <c>space</c>, <c>enter</c>, <c>tab</c>, <c>undo</c>, <c>manual</c>, <c>manual×N</c>, <c>selection</c> or <c>none</c>.</param>
+/// <param name="Action">The action: <c>space</c>, <c>enter</c>, <c>tab</c>, <c>undo</c>, <c>accept</c>, <c>manual</c>, <c>manual×N</c>, <c>selection</c> or <c>none</c>.</param>
 /// <param name="Expected">The outcome the case expects.</param>
 internal sealed record GoldenCase(int Line, string Id, string Typed, string Layout, IReadOnlyDictionary<string, string> Setup, string Action, GoldenOutcome Expected)
 {

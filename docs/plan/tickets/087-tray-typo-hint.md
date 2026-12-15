@@ -22,6 +22,8 @@ The user sees that a typo hint is pending, and what it suggests, without anythin
 - **Privacy sentinel** (090's E2E test) extended: hints, an automatic typo correction, its undo and an accepted fix
   leave nothing on disk but the typo exceptions the test created.
 
+- **From 085 (2026-12-15):** subscribe to `Engine.TypoHintChanged` (`EventHandler<TypoHint?>`, raised on the engine thread: marshal to the UI thread, return at once): a `TypoHint` (`AsTyped`, `Suggestion`, `Language`, the language possibly null) while a hint is pending, `null` when it ends (also when the engine stops). It holds typed content: never log it (its `ToString` prints lengths only); the tooltip shows `AsTyped → Suggestion` unless *hide hint text* is set. A tray action "accept" calls `Engine.AcceptTypoFix()` (any thread); note that the tray click itself is a buffer reset trigger only once the engine sees it as one (a mouse button down ends the hint), so accept from the tray menu needs a design where the click does not end the hint first, or accept stays on the hotkeys.
+
 **Out:** settings pages (093–096).
 
 ## References

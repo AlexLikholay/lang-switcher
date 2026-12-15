@@ -187,11 +187,12 @@ public sealed class EngineStatesTests
     [Fact]
     public void ManualConversion_ReachesALanguageWithoutAPack_AfterTheTextsThatScore()
     {
-        // ghbdsn: привыт in Russian (scored, though no word), привіт in Ukrainian, which has no pack.
+        // ghbdsn: привыт in Russian (scored, though no word), привіт in Ukrainian, which has no pack. Typo correction off, so
+        // that the cycle has the layout texts alone: привыт is one edit from привет, a typo text in the other modes (ticket 085).
         FakePlatform platform = On(
             DoubleRightCtrl(DoubleRightCtrl(new KeystrokeScript().Type("ghbdsn", Layouts.Us))), FocusSnapshots.TextField, Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
 
-        Run(platform, enabled: TestLanguages.Enabled);
+        Run(platform, settings: new EngineSettings { TypoMode = TypoMode.Off }, enabled: TestLanguages.Enabled);
 
         Assert.Equal("привіт", platform.Surface.Text);
         Assert.Equal(Layouts.Ukrainian.Id, platform.Layouts.Current);

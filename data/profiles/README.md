@@ -21,10 +21,11 @@ The built-in app profiles (ARCHITECTURE §6, ADR-0008, ADR-0010, ADR-0024, ticke
   - `mode`: `normal` (the normal threshold sets), `strict` (the strict ones) or `disabled` (the engine is `Excluded` there: nothing is buffered, corrected or converted).
   - `verification`: `preferred` (where the text before the caret cannot be read, the mode's unverified set decides) or `required` (nothing converts there, `NoAction(VerificationRequired)`).
   - `passwordUnknown`: `block` (where the focus has no positive evidence of no password field, nothing is corrected automatically, `NoAction(PasswordUnknown)`) or `allow`.
+  - `typo`: `hint` or `off` (ADR-0035, ticket 085): a cap on the user's typo-correction mode there, in the order `off` < `hotkey` < `hint` < `auto`. `hint` allows hints at most, never an automatic typo correction; `off` turns typo correction off there, the conversion cycle's typo texts included. Omitted, the user's mode holds; a `strict` profile caps it at `hint` too.
   - `quirks`: what the application does that the engine must allow for: `word.autocorrect` (Word corrects text on Space itself; for ticket 098).
 - Unknown members, values or quirks, a repeated member and an empty process name make the document invalid.
 
-A field a profile omits takes the default: `normal`, `preferred`, `block`, no quirks. An application no profile names gets the default profile.
+A field a profile omits takes the default: `normal`, `preferred`, `block`, no `typo` limit, no quirks. An application no profile names gets the default profile.
 
 ## User overrides
 

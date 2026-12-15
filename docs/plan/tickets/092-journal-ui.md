@@ -26,6 +26,8 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
   combined correction is a typo entry. "Never like this" on a typo entry records a typo exception (085), on a layout
   entry the exceptions it records today.
 
+- **From 085 (2026-12-15):** `CorrectionJournalEntry.Kind` tells the tabs; a typo entry has `TypoException` (the as-typed core and its language). Manual conversions that kept a typo text and accepted typo hints are typo entries with `IsManual`. "Never like this" is `Engine.NeverLikeThis(entry)` (internal, an engine input from any thread): a typo entry (a combined one included, decision of the user 2026-12-15) records its typo exception, a layout entry its `UndoExceptions`, each with source `manual`; an undo entry records nothing. There is still no read model or change event of the journal for a UI.
+
 **Out:** tray (091).
 
 ## References
