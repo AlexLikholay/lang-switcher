@@ -147,6 +147,10 @@ Core.Tests: replayed keystroke streams on the fake platform, golden cases for ea
   (`docs/TEST-STABILITY.md` §1): no wall-clock bound; engine tests on the fake platform and fake time; the accept command
   sent from the hint handler is ordered (the fake source ends only once the gate holds nothing); failures name the values.
   §2: the changed classes (374 tests) ran 10 times with LanguagePacks.Tests beside them as load: 10 of 10 green.
+- **CI:** [run 49632155889](https://github.com/AlexLikholay/lang-switcher/actions/runs/49632155889) (push) on `29b2d48`
+  (the implementation; the commits after it change docs only): every job green: build and test on `ubuntu-latest` 3,172
+  tests and on `windows-latest` 3,915, none failed or skipped; Language packs; the five quality gates; Perf gate against the
+  reference.
 - **Open for later tickets** (also noted there): 086 (the three typo-exception sources), 087 (`TypoHintChanged`; a tray
   click is a mouse button down, which ends the hint), 092 (`Kind`, `TypoException`, `NeverLikeThis`; still no read model),
   093 (map `TypoCorrectionMode`), 094 (the accept chord), 095 (`typo` in the format).
