@@ -73,6 +73,24 @@ typo/gbhdtn-combined-default	gbhdtn	00000409	-	space	gbhdtn␣	00000409	NoAction
 typo/GBHDTN-combined-auto	GBHDTN	00000409	typo=auto	space	ПРИВЕТ␣	00000419	Applied
 typo/gbhdtn-combined-undo	gbhdtn	00000409	typo=auto	undo	gbhdtn␣	00000409	Undone
 typo/gbhdtn-combined-undo-then-again	gbhdtn␣⌫gbhdtn	00000409	typo=auto	space	gbhdtn gbhdtn␣	00000409	NoAction(Exception)
+typo/пирвет-off-manual	пирвет␣	00000419	typo=off	manual	gbhdtn␣	00000409	ManuallyConverted
+typo/пирвет-hotkey	пирвет	00000419	typo=hotkey	space	пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-hotkey-manual	пирвет␣	00000419	typo=hotkey	manual	привет␣	00000419	ManuallyConverted
+typo/пирвет-hotkey-manual×3	пирвет␣	00000419	typo=hotkey	manual×3	пирвет␣	00000419	ManuallyConverted
+typo/пирвет-hint-accept	пирвет	00000419	typo=hint	accept	привет␣	00000419	ManuallyConverted
+typo/пирвет-hint-manual	пирвет␣	00000419	typo=hint	manual	привет␣	00000419	ManuallyConverted
+typo/пирвет-hint-enter-accept	пирвет⏎	00000419	typo=hint	accept	пирвет⏎␣	00000419	NoAction(NotEligible)
+typo/пирвет-hint-next-key-accept	пирвет␣м	00000419	typo=hint	accept	пирвет м␣	00000419	NoAction(NotEligible)
+typo/пирвет-hint-click-accept	пирвет␣{click}	00000419	typo=hint	accept	пирвет ␣	00000419	NoAction(NotEligible)
+typo/пирвет-ignored-thrice	пирвет мир пирвет мир пирвет мир пирвет	00000419	typo=hint	accept	пирвет мир пирвет мир пирвет мир пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-auto-accept	пирвет	00000419	typo=auto	accept	привет␣	00000419	Applied
+typo/пирвет-undo-then-again	пирвет␣⌫пирвет	00000419	typo=auto	space	пирвет пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-profile-off	пирвет	00000419	typo=auto;profile=typo:off	accept	пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-profile-off-manual	пирвет␣	00000419	typo=auto;profile=typo:off	manual	gbhdtn␣	00000409	ManuallyConverted
+typo/пирвет-profile-hint	пирвет	00000419	typo=auto;profile=typo:hint	accept	привет␣	00000419	ManuallyConverted
+typo/пирвет-strict	пирвет	00000419	typo=auto;profile=mode:strict	accept	привет␣	00000419	ManuallyConverted
+typo/пирвет-paused	пирвет	00000419	typo=auto;paused	accept	пирвет␣	00000419	-
+typo/gbhdtn-combined-hint-accept	gbhdtn	00000409	typo=hint	accept	привет␣	00000419	ManuallyConverted
 forbidden/ns	ns	00000409	-	space	ns␣	00000409	-
 forbidden/yf	yf	00000409	-	space	yf␣	00000409	-
 forbidden/b	b	00000409	-	space	b␣	00000409	-
@@ -126,3 +144,5 @@ forbidden/no-pack	руддщ	00000422	installed=00000409,00000422;packs=en,ru;en
 forbidden/not-rendered	ghbdtn{keys 00000419}₽	00000409	-	space	ghbdtn␣	00000409	NoAction(NotRendered)
 forbidden/typo-Пирвет	Пирвет	00000419	typo=auto	space	Пирвет␣	00000419	NoAction(NotEligible)
 forbidden/typo-пирв	пирв	00000419	typo=auto	space	пирв␣	00000419	NoAction(NotEligible)
+forbidden/typo-unknown-allow	пирвет	00000419	typo=auto;focus=unknown;profile=passwordUnknown:allow	accept	пирвет␣	00000419	NoAction(NotEligible)
+forbidden/typo-unknown-allow-manual	пирвет␣	00000419	typo=hotkey;focus=unknown;profile=passwordUnknown:allow	manual	gbhdtn␣	00000409	ManuallyConverted

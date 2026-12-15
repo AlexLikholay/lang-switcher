@@ -32,6 +32,8 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
   in the cycle).
 - **From 061:** `UserSettings.Hotkeys`: `ManualConversion` (`ManualConversionTrigger`), `DoubleTapInterval` (150–600 ms, whole ms; pass it to `ManualConversionHotkey`), and the chords `ConvertSelection`, `Pause`, `AddLastWord`, `AcceptTypoFix` as text (`HotkeyChord.IsValid`: `Ctrl+Alt+Shift+Win+Key` in that order; a key other than F1–F24 and Pause needs Ctrl, Alt or Win), null when unassigned. Conflict detection between them is this ticket's; translate 074's captured keys to that text.
 
+- **From 085 (2026-12-15):** the accept typo fix chord is bound with `HotkeyBinding(Hotkey.AcceptTypoFix, chord)` through `IKeyboardSource.SetHotkeys`; the engine accepts the pending hint on `HotkeyPressed(AcceptTypoFix)` and does nothing without one. The manual-conversion hotkey also accepts a hint: its text comes first in the cycle.
+
 **Out:** onboarding (097).
 
 ## References

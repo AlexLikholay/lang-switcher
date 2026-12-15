@@ -55,6 +55,22 @@ internal enum AppQuirks
 }
 
 /// <summary>
+/// How an app profile limits typo correction (ADR-0035, ticket 085): <c>typo</c> of a profile, a cap on the user's
+/// typo-correction mode in the application.
+/// </summary>
+internal enum TypoLimit
+{
+    /// <summary>No <c>typo</c>: the user's mode holds (a <c>strict</c> profile still allows hints only).</summary>
+    None,
+
+    /// <summary><c>typo: hint</c>: hints at most, never an automatic typo correction.</summary>
+    Hint,
+
+    /// <summary><c>typo: off</c>: no hint, no typo correction and no typo text in the conversion cycle.</summary>
+    Off,
+}
+
+/// <summary>
 /// An application's profile (CONTEXT: app profile; ARCHITECTURE §6, ADR-0008, ADR-0024): its mode and whether it requires
 /// verification, which the decision policy reads; whether it allows automatic correction where the password status is
 /// unknown; whether it disables the application (<c>mode: disabled</c>, the engine's <c>Excluded</c> state); its quirks.
@@ -72,6 +88,28 @@ internal readonly record struct AppProfile(
     bool IsDisabled = false,
     AppQuirks Quirks = AppQuirks.None)
 {
+    /// <summary>How the profile limits typo correction (<c>typo</c>, ticket 085); none by default.</summary>
+    internal TypoLimit Typo { get; init; }
+
+    /// <summary>
+    /// The typo-correction mode in the application (ADR-0035, ticket 085; decision of the user, 2026-12-15): the user's mode
+    /// capped by the profile, in the order <c>Off</c> &lt; <c>Hotkey</c> &lt; <c>Hint</c> &lt; <c>Auto</c>. <c>typo: off</c>
+    /// caps it at <c>Off</c>, so the conversion cycle has no typo texts there either; <c>typo: hint</c> and a <c>strict</c>
+    /// profile cap it at <c>Hint</c>. An unknown limit turns typo correction off: the safer side.
+    /// </summary>
+    /// <param name="mode">The user's mode.</param>
+    /// <returns>The mode in the application.</returns>
+    internal TypoMode TypoModeFor(TypoMode mode)
+    {
+        TypoMode cap = Typo switch
+        {
+            TypoLimit.None => Mode == ProfileMode.Normal ? TypoMode.Auto : TypoMode.Hint,
+            TypoLimit.Hint => TypoMode.Hint,
+            _ => TypoMode.Off,
+        };
+        return mode < cap ? mode : cap;
+    }
+
     /// <summary>
     /// The profile of an application that no profile names (ARCHITECTURE §6): normal, verification preferred, an unknown
     /// password status blocks.

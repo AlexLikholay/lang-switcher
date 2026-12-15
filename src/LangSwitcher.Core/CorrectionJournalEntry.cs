@@ -35,7 +35,13 @@ namespace LangSwitcher.Core;
 /// </param>
 /// <param name="Kind">
 /// A layout conversion or a typo correction (ADR-0035, ticket 082): the kind of the correction an entry records, and of an
-/// undo the kind of the correction it undid; a manual conversion is a layout one until ticket 085.
+/// undo the kind of the correction it undid; a manual conversion is a typo one where the text kept is a typo text, or an
+/// accepted typo hint (ticket 085).
+/// </param>
+/// <param name="TypoException">
+/// Of a typo entry (ticket 085), the typo exception its undo and "never like this" record: the as-typed core and its
+/// language; <see langword="null"/> for a layout entry and an undo. A combined correction's undo records its
+/// <paramref name="UndoExceptions"/> instead (ticket 083).
 /// </param>
 internal sealed record CorrectionJournalEntry(
     DateTimeOffset At,
@@ -51,7 +57,8 @@ internal sealed record CorrectionJournalEntry(
     IReadOnlyList<UndoException> UndoExceptions,
     bool IsUndo,
     bool IsManual = false,
-    CorrectionKind Kind = CorrectionKind.Layout)
+    CorrectionKind Kind = CorrectionKind.Layout,
+    TypoWord? TypoException = null)
 {
     /// <summary>A content-free description: lengths, boundary and whether the layout was switched, never the texts.</summary>
     /// <returns>The description.</returns>

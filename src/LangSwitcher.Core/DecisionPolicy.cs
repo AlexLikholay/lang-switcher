@@ -129,6 +129,12 @@ internal sealed class DecisionPolicy(
     /// <summary>The fewest letters (Unicode scalars) of a core typo correction edits (ADR-0035).</summary>
     private const int TypoMinLetters = 5;
 
+    /// <summary>The most typo texts a conversion cycle has (ADR-0035).</summary>
+    private const int MaxCycleTypoTexts = 3;
+
+    /// <summary>No last manual layout: the cycle's typo texts need none, as §5.4's scores only tell whether a text candidate exists.</summary>
+    private static readonly IReadOnlyDictionary<string, LayoutId> _noManualLayouts = new Dictionary<string, LayoutId>();
+
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
 
@@ -243,7 +249,7 @@ internal sealed class DecisionPolicy(
             {
                 _diagnostics.Count(reason);
             }
-            else if (_typoMode is TypoMode.Hint or TypoMode.Auto)
+            else if (profile.TypoModeFor(_typoMode) is TypoMode.Hint or TypoMode.Auto)
             {
                 return DecideTypo(noAction, _typo, combinedLayouts, keys, own, asTypedCore, source, focus, profile, contextHistory, lastManualLayouts, token.Boundary);
             }
@@ -279,64 +285,12 @@ internal sealed class DecisionPolicy(
         BoundaryKind boundary)
     {
         string language = source.Layout.Language;
-        List<string> texts = [];
-        List<List<ScoredTypo>> scored = [];
-        List<List<Candidate>> layoutsOfText = [];
-        void Add(string text, ScoredTypo typo, Candidate? layout)
-        {
-            int at = texts.IndexOf(text);
-            if (at < 0)
-            {
-                texts.Add(text);
-                scored.Add([]);
-                layoutsOfText.Add([]);
-                at = texts.Count - 1;
-            }
-
-            scored[at].Add(typo);
-            if (layout is { } candidate)
-            {
-                layoutsOfText[at].Add(candidate);
-            }
-        }
-
-        string before = Rendering.Render(keys[..own.Leading], source.Layout.Map)!;
-        string after = Rendering.Render(keys[(own.Length - own.Trailing)..], source.Layout.Map)!;
-        TypoEditTerm editTerm = EditTermOf(source.Layout);
-        for (int i = 0; i < stage.Candidates.Count; i++)
-        {
-            TypoCandidate candidate = stage.Candidates[i];
-            Add(
-                before + candidate.Word + after,
-                new ScoredTypo(
-                    new ScoredLayout(source.Layout.Id, language, source.Pack.Facts.Script, TermsOf(candidate.Word, language, source.Pack)),
-                    editTerm.Of(asTypedCore, candidate),
-                    Candidate: i),
-                null);
-        }
-
-        for (int i = 0; i < stage.Combined.Count; i++)
-        {
-            (Candidate layout, TypoCandidate candidate) = (combinedLayouts[i], stage.Combined[i].Candidate);
-            Interpretation reading = layout.Reading;
-            string text = Rendering.Render(keys[..reading.Leading], layout.Layout.Map)
-                + candidate.Word
-                + Rendering.Render(keys[(reading.Length - reading.Trailing)..], layout.Layout.Map);
-            Add(
-                text,
-                new ScoredTypo(
-                    new ScoredLayout(layout.Layout.Id, layout.Layout.Language, layout.Pack.Facts.Script, TermsOf(candidate.Word, layout.Layout.Language, layout.Pack)),
-                    EditTermOf(layout.Layout).Of(layout.Word, candidate),
-                    Combined: true,
-                    Candidate: stage.Candidates.Count + i),
-                layout);
-        }
-
+        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source);
         bool unverified = profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore))
             is ThresholdSetId.NormalUnverified or ThresholdSetId.StrictUnverified;
         _scored = new ScoredToken(language, [TermsOf(asTypedCore, language, source.Pack)], [], unverified ? ThresholdSetId.TypoAutoUnverified : ThresholdSetId.TypoAutoVerified)
         {
-            Typos = [.. scored.Select(text => text.ToArray())],
+            Typos = [.. typos.Scored.Select(text => text.ToArray())],
         };
 
         TypoChoice choice = _scored.ChooseTypo(_thresholds.Weights, _thresholds.Typo, _thresholds.Combined, contextHistory);
@@ -348,30 +302,75 @@ internal sealed class DecisionPolicy(
 
         int best = choice is TypoChoice.Auto auto ? auto.Typo : ((TypoChoice.Hint)choice).Typo;
         string asTyped = Rendering.Render(keys, source.Layout.Map)!;
-        if (choice is not TypoChoice.Auto || _typoMode != TypoMode.Auto)
-        {
-            return new Decision.Hint(noAction.Reason, asTyped, texts[best]);
-        }
-
         (ScoredLayout[] layouts, string? targetLanguage) = _scored.LayoutsOfTypo(best, _thresholds.Weights, contextHistory, lastManualLayouts);
         LayoutId? targetLayout = layouts is [var only] && only.Layout != source.Layout.Id ? only.Layout : null;
-        var plan = new ReplacementPlan(asTyped.Length, texts[best], boundary, targetLayout, expectedText: asTyped);
+        var word = new TypoWord(language, asTypedCore);
+        if (choice is not TypoChoice.Auto || profile.TypoModeFor(_typoMode) != TypoMode.Auto)
+        {
+            return new Decision.Hint(noAction.Reason, asTyped, typos.Texts[best], targetLanguage, targetLayout, word);
+        }
+
+        var plan = new ReplacementPlan(asTyped.Length, typos.Texts[best], boundary, targetLayout, expectedText: asTyped);
         if (!_scored.IsCombined(best))
         {
-            return new Decision.Convert(targetLanguage, plan, _scored.Set, Kind: CorrectionKind.Typo);
+            return new Decision.Convert(targetLanguage, plan, _scored.Set, Kind: CorrectionKind.Typo, TypoException: word);
         }
 
         List<UndoException> exceptions = [];
-        foreach (Candidate layout in layoutsOfText[best])
+        foreach (TypoText candidate in typos.Candidates[best])
         {
-            if (!Holds(exceptions, keys[layout.Reading.Core], layout.Layout.Language))
+            if (candidate.Combined is { } layout && !Holds(exceptions, keys[layout.Reading.Core], layout.Layout.Language))
             {
                 exceptions.Add(new UndoException(keys[layout.Reading.Core].ToArray(), language, layout.Layout.Language));
             }
         }
 
         ThresholdSetId set = unverified ? ThresholdSetId.CombinedAutoUnverified : ThresholdSetId.CombinedAutoVerified;
-        return new Decision.Convert(targetLanguage, plan, set, Kind: CorrectionKind.Typo, CombinedExceptions: exceptions);
+        return new Decision.Convert(targetLanguage, plan, set, Kind: CorrectionKind.Typo, CombinedExceptions: exceptions, TypoException: word);
+    }
+
+    /// <summary>
+    /// A token's typo texts (tickets 082 and 083): each typo candidate types the whole token, its edges kept, in its layout:
+    /// the current layout's for a typo of the current language, the candidate layout's for a combined candidate, whose edit
+    /// term is judged in that layout's map. Candidates that type one text are one text (ADR-0026), in the stage's order.
+    /// </summary>
+    private TypoTexts TypoTextsOf(TypoStage stage, List<Candidate> combinedLayouts, ReadOnlySpan<Keystroke> keys, Interpretation own, string asTypedCore, Source source)
+    {
+        var typos = new TypoTexts();
+        string language = source.Layout.Language;
+        string before = Rendering.Render(keys[..own.Leading], source.Layout.Map)!;
+        string after = Rendering.Render(keys[(own.Length - own.Trailing)..], source.Layout.Map)!;
+        TypoEditTerm editTerm = EditTermOf(source.Layout);
+        for (int i = 0; i < stage.Candidates.Count; i++)
+        {
+            TypoCandidate candidate = stage.Candidates[i];
+            typos.Add(
+                before + candidate.Word + after,
+                new ScoredTypo(
+                    new ScoredLayout(source.Layout.Id, language, source.Pack.Facts.Script, TermsOf(candidate.Word, language, source.Pack)),
+                    editTerm.Of(asTypedCore, candidate),
+                    Candidate: i),
+                new TypoText(source.Layout, own.Core, candidate.Word, Combined: null));
+        }
+
+        for (int i = 0; i < stage.Combined.Count; i++)
+        {
+            (Candidate layout, TypoCandidate candidate) = (combinedLayouts[i], stage.Combined[i].Candidate);
+            Interpretation reading = layout.Reading;
+            string text = Rendering.Render(keys[..reading.Leading], layout.Layout.Map)
+                + candidate.Word
+                + Rendering.Render(keys[(reading.Length - reading.Trailing)..], layout.Layout.Map);
+            typos.Add(
+                text,
+                new ScoredTypo(
+                    new ScoredLayout(layout.Layout.Id, layout.Layout.Language, layout.Pack.Facts.Script, TermsOf(candidate.Word, layout.Layout.Language, layout.Pack)),
+                    EditTermOf(layout.Layout).Of(layout.Word, candidate),
+                    Combined: true,
+                    Candidate: stage.Candidates.Count + i),
+                new TypoText(layout.Layout, reading.Core, candidate.Word, layout));
+        }
+
+        return typos;
     }
 
     /// <summary>The edit term of a layout's map (ticket 082), kept while the layout keeps its map.</summary>
@@ -619,7 +618,8 @@ internal sealed class DecisionPolicy(
         bool exactCandidate,
         Token previous,
         List<Candidate> candidates,
-        List<Candidate> combinedLayouts)
+        List<Candidate> combinedLayouts,
+        bool caseRule = true)
     {
         if (focus.PasswordStatus != PasswordStatus.NotPassword)
         {
@@ -628,7 +628,7 @@ internal sealed class DecisionPolicy(
 
         string language = source.Layout.Language;
         var token = new TypoToken(asTypedCore, source, exactCandidate) { AsTypedWord = word ? true : null };
-        TypoReason? latest = TypoReasonOf(token, filter, previous, source.Layout, source.Pack.Facts, asTypedCore, asTypedCore);
+        TypoReason? latest = TypoReasonOf(token, filter, previous, source.Layout, source.Pack.Facts, asTypedCore, asTypedCore, caseRule);
         IReadOnlyList<TypoCandidate> own = [];
         if (latest is null)
         {
@@ -646,7 +646,7 @@ internal sealed class DecisionPolicy(
             }
 
             string target = candidate.Layout.Language;
-            TypoReason? reason = TypoReasonOf(token, filter, previous, candidate.Layout, candidate.Pack.Facts, candidate.Word, candidate.AsTypedCore);
+            TypoReason? reason = TypoReasonOf(token, filter, previous, candidate.Layout, candidate.Pack.Facts, candidate.Word, candidate.AsTypedCore, caseRule);
             if (reason is null)
             {
                 IReadOnlyList<TypoCandidate> found = GeneratorOf(target, candidate.Pack.Facts).Of(candidate.Word, candidate.Pack.Lexicon, _userData, target);
@@ -683,8 +683,9 @@ internal sealed class DecisionPolicy(
     /// <param name="facts">Its language's pack facts.</param>
     /// <param name="core">Its rendering of its core.</param>
     /// <param name="coreAsTyped">Its core keys rendered in the current layout.</param>
+    /// <param name="caseRule">Whether the case rule applies: not to the conversion cycle's typo texts (ADR-0035, ticket 085).</param>
     private TypoReason? TypoReasonOf(
-        TypoToken token, TokenFilter filter, Token previous, LayoutInfo layout, ILanguageInfo facts, string core, string coreAsTyped)
+        TypoToken token, TokenFilter filter, Token previous, LayoutInfo layout, ILanguageInfo facts, string core, string coreAsTyped, bool caseRule)
     {
         string asTypedCore = token.AsTypedCore;
         if (Scalars(asTypedCore) < TypoMinLetters || Scalars(core) < TypoMinLetters)
@@ -708,7 +709,7 @@ internal sealed class DecisionPolicy(
             return TypoReason.ExactCandidate;
         }
 
-        if (IsTitleCase(core) && !IsSentenceStart(previous, layout.Map))
+        if (caseRule && IsTitleCase(core) && !IsSentenceStart(previous, layout.Map))
         {
             return TypoReason.TitleCaseNotAtSentenceStart;
         }
@@ -846,9 +847,13 @@ internal sealed class DecisionPolicy(
     /// <param name="shown">The layout whose rendering of the token is on screen.</param>
     /// <param name="installed">The installed layouts.</param>
     /// <param name="contextHistory">The languages of the labels of the context history of the token's focus, oldest first.</param>
-    /// <returns>The texts, best first; none when no layout types other text.</returns>
+    /// <param name="typos">
+    /// Where the cycle may have typo texts (ADR-0035, ticket 085), the focus and app profile of the token: at most 3 typo
+    /// texts (<see cref="TypoTextsFor"/>) take their place among the layout texts by score; none by default.
+    /// </param>
+    /// <returns>The texts, best first; none when no layout types other text and no typo text is found.</returns>
     internal IReadOnlyList<ManualTarget> ManualTargetsFor(
-        Token token, LayoutInfo shown, IReadOnlyList<LayoutInfo> installed, IReadOnlyList<string> contextHistory)
+        Token token, LayoutInfo shown, IReadOnlyList<LayoutInfo> installed, IReadOnlyList<string> contextHistory, ManualTypos? typos = null)
     {
         ReadOnlySpan<Keystroke> keys = token.Keys;
         if (Rendering.Render(keys, shown.Map) is not { } onScreen)
@@ -891,8 +896,84 @@ internal sealed class DecisionPolicy(
             }
         }
 
+        // Typo texts after the layout texts, so that a layout text keeps its place among equal scores.
+        if (typos is { } typo)
+        {
+            foreach ((ManualTarget target, double score) in TypoTextsFor(token, shown, installed, typo.Focus, typo.Profile, contextHistory))
+            {
+                if (!texts.Exists(text => text.Target.Text == target.Text))
+                {
+                    texts.Add((target, score));
+                }
+            }
+        }
+
         // Stable: equal scores keep the installed order; a score that is not a number comes last.
         return [.. texts.OrderByDescending(text => text.Score).Select(text => text.Target)];
+    }
+
+    /// <summary>
+    /// The typo texts of a manual conversion's cycle (ADR-0035, ARCHITECTURE §5.7 step 7, ticket 085; decision of the user,
+    /// 2026-12-15): the typo stage's hard rules hold, the case rule aside, and no threshold does; at most the 3 texts that score
+    /// best. None where the profile's mode in the application is <see cref="TypoMode.Off"/>, the focus has no positive
+    /// evidence of no password field, the application is disabled, or the token is incomplete or has a dead key. A text
+    /// scores as its best typo candidate, its word in its layout's language with that language's context prior plus
+    /// <c>w5</c> times its edit term, and is typed in that candidate's layout. The policy's sink counts what §5.4's rules
+    /// count on the way (the token filter's reasons): the engine asks a policy that counts nothing, as the cycle decides
+    /// nothing.
+    /// </summary>
+    private List<(ManualTarget Target, double Score)> TypoTextsFor(
+        Token token, LayoutInfo shown, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory)
+    {
+        ReadOnlySpan<Keystroke> keys = token.Keys;
+        if (profile.TypoModeFor(_typoMode) == TypoMode.Off
+            || profile.IsDisabled
+            || focus.PasswordStatus != PasswordStatus.NotPassword
+            || token.IsIncomplete
+            || !token.IsAutoConvertibleIn(shown.Map)
+            || PackOf(shown.Language) is not { } pack
+            || Segmentation.Interpret(keys, shown.Map) is not { } own)
+        {
+            return [];
+        }
+
+        string asTypedCore = Rendering.Render(keys[own.Core], shown.Map)!;
+        var source = new Source(shown, pack);
+        var filter = new TokenFilter(keys, shown.Map, PacksOf(installed));
+        List<Candidate> candidates = [];
+        _ = DecideRendered(
+            token, asTypedCore, source, filter, installed, focus, profile, contextHistory, _noManualLayouts, previous: default, candidates, out bool word, out bool exactCandidate);
+        List<Candidate> combinedLayouts = [];
+        TypoStage stage = TypoStageOf(keys, asTypedCore, source, filter, focus, word, exactCandidate, previous: default, candidates, combinedLayouts, caseRule: false);
+        if (stage.Reason is not null)
+        {
+            return [];
+        }
+
+        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source);
+        var context = new ScoreContext(_thresholds.Weights, contextHistory);
+        var typoWord = new TypoWord(shown.Language, asTypedCore);
+        List<(ManualTarget Target, double Score)> texts = [];
+        for (int i = 0; i < typos.Texts.Count; i++)
+        {
+            int best = 0;
+            double bestScore = double.NegativeInfinity;
+            for (int j = 0; j < typos.Scored[i].Count; j++)
+            {
+                ScoredTypo scored = typos.Scored[i][j];
+                double score = context.ScoreOf(scored.Layout.Terms, scored.Layout.Language) + (context.Weights.Edit * scored.Edit);
+                if (score > bestScore)
+                {
+                    (best, bestScore) = (j, score);
+                }
+            }
+
+            TypoText candidate = typos.Candidates[i][best];
+            texts.Add((new ManualTarget(typos.Texts[i], candidate.Layout, keys[candidate.Core].ToArray(), candidate.Word, typoWord), bestScore));
+        }
+
+        // Stable: equal scores keep the stage's order.
+        return [.. texts.OrderByDescending(text => text.Score).Take(MaxCycleTypoTexts)];
     }
 
     /// <summary>
@@ -1366,4 +1447,38 @@ internal sealed class DecisionPolicy(
 
     /// <summary>The rendering of one or more eligible candidates (ADR-0026: text candidate).</summary>
     private sealed record TextCandidate(string Text, List<Candidate> Candidates);
+
+    /// <summary>Where a conversion cycle may have typo texts (ticket 085): the token's focus and its app profile.</summary>
+    internal readonly record struct ManualTypos(FocusSnapshot Focus, AppProfile Profile);
+
+    /// <summary>
+    /// One typo candidate of a typo text (ticket 085): the layout that types the text, the core of its interpretation there,
+    /// the word it edits to, and, for a combined candidate, its candidate layout (null for a typo of the current language).
+    /// </summary>
+    private sealed record TypoText(LayoutInfo Layout, Range Core, string Word, Candidate? Combined);
+
+    /// <summary>A token's typo texts (tickets 082, 083, 085): each text, its candidates' scores' terms and its candidates.</summary>
+    private sealed class TypoTexts
+    {
+        internal List<string> Texts { get; } = [];
+
+        internal List<List<ScoredTypo>> Scored { get; } = [];
+
+        internal List<List<TypoText>> Candidates { get; } = [];
+
+        internal void Add(string text, ScoredTypo scored, TypoText candidate)
+        {
+            int at = Texts.IndexOf(text);
+            if (at < 0)
+            {
+                Texts.Add(text);
+                Scored.Add([]);
+                Candidates.Add([]);
+                at = Texts.Count - 1;
+            }
+
+            Scored[at].Add(scored);
+            Candidates[at].Add(candidate);
+        }
+    }
 }

@@ -27,6 +27,7 @@ public sealed class DecisionPolicyTypoScoringTests
         Assert.Equal(ThresholdSetId.TypoAutoVerified, convert.ThresholdSet);
         Assert.Equal(new ReplacementPlan(6, "привет", BoundaryKind.Space, targetLayout: null, expectedText: "пирвет"), convert.Plan);
         Assert.True(convert.NeedsVerification);
+        Assert.Equal(new TypoWord("ru", "пирвет"), convert.TypoException);
     }
 
     [Fact]
@@ -34,14 +35,14 @@ public sealed class DecisionPolicyTypoScoringTests
     {
         Decided decided = Decide(Privet(20), "пирвет", TypoMode.Hint);
 
-        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "пирвет", "привет"), decided.Decision);
+        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "пирвет", "привет", "ru", null, new TypoWord("ru", "пирвет")), decided.Decision);
     }
 
     [Fact]
     public void InAuto_ATypoBetweenTheSets_IsAHint()
     {
         // Evidence 8: typo.hint's 5, not typo.auto.verified's 12.
-        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "пирвет", "привет"), Decide(Privet(8), "пирвет", TypoMode.Auto).Decision);
+        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "пирвет", "привет", "ru", null, new TypoWord("ru", "пирвет")), Decide(Privet(8), "пирвет", TypoMode.Auto).Decision);
     }
 
     [Fact]
@@ -82,7 +83,7 @@ public sealed class DecisionPolicyTypoScoringTests
         // Evidence 13: typo.auto.verified's 12, not typo.auto.unverified's 14.
         Decided decided = Decide(Privet(13), "ПИРВЕТ", TypoMode.Auto);
 
-        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "ПИРВЕТ", "ПРИВЕТ"), decided.Decision);
+        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "ПИРВЕТ", "ПРИВЕТ", "ru", null, new TypoWord("ru", "ПИРВЕТ")), decided.Decision);
         Assert.Equal(ThresholdSetId.TypoAutoUnverified, decided.Scored!.Set);
     }
 
@@ -126,6 +127,33 @@ public sealed class DecisionPolicyTypoScoringTests
 
         Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decided.Decision);
         Assert.Null(decided.Scored);
+    }
+
+    // The app profile caps the mode (ticket 085, ADR-0035).
+
+    [Fact]
+    public void AProfileWithTypoOff_StopsHintsAndCorrections()
+    {
+        Decided decided = Decide(Privet(20), "пирвет", TypoMode.Auto, profile: AppProfile.Default with { Typo = TypoLimit.Off });
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.NoCandidate), decided.Decision);
+        Assert.Null(decided.Scored);
+    }
+
+    [Fact]
+    public void AProfileWithTypoHint_GivesAHint_WhereAutoWouldCorrect()
+    {
+        Decided decided = Decide(Privet(20), "пирвет", TypoMode.Auto, profile: AppProfile.Default with { Typo = TypoLimit.Hint });
+
+        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "пирвет", "привет", "ru", null, new TypoWord("ru", "пирвет")), decided.Decision);
+    }
+
+    [Fact]
+    public void AStrictProfile_GivesHintsOnly()
+    {
+        Decided decided = Decide(Privet(20), "пирвет", TypoMode.Auto, profile: AppProfile.Default with { Mode = ProfileMode.Strict });
+
+        Assert.Equal(new Decision.Hint(NoActionReason.NoCandidate, "пирвет", "привет", "ru", null, new TypoWord("ru", "пирвет")), decided.Decision);
     }
 
     // The engine (ARCHITECTURE §5.5): a typo correction goes through the correction flow; a hint is counted, the text kept.
@@ -186,7 +214,7 @@ public sealed class DecisionPolicyTypoScoringTests
 
     private static TestLexicons Privet(byte frequencyClass) => new TestLexicons(("ru", ["привет"])).WithClass("ru", "привет", frequencyClass);
 
-    private static Decided Decide(TestLexicons lexicons, string typed, TypoMode mode, FocusSnapshot? focus = null)
+    private static Decided Decide(TestLexicons lexicons, string typed, TypoMode mode, FocusSnapshot? focus = null, AppProfile? profile = null)
     {
         var diagnostics = new RecordingDiagnostics();
         var observer = new RecordingObserver();
@@ -203,7 +231,7 @@ public sealed class DecisionPolicyTypoScoringTests
             Layouts.Russian.Id,
             [Layouts.Russian],
             focus ?? FocusSnapshots.TextField,
-            AppProfile.Default,
+            profile ?? AppProfile.Default,
             contextHistory: [],
             ManualLayouts.None);
         return new Decided(decision, Assert.Single(observer.Scored), diagnostics);

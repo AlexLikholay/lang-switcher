@@ -23,7 +23,7 @@ Every column is non-empty; `-` stands for none. In `typed` and `expected`, `␣`
 | `typed` | What the user does before the action, typed with the keys of `layout` (see below). For a `selection` action: the surface's text, selected whole. |
 | `layout` | The layout current at the start: a KLID (`00000409` US, `00000419` Russian, `00000422` Ukrainian, `00020422` Ukrainian (Enhanced), `00010419` Russian (Typewriter)), the id of a layout built in the tests (`test:ru-latin`, `test:en-dead-apostrophe`, …), or an id no layout has, for a layout that is not installed. |
 | `setup` | `key=value` entries separated by `;`, or `-` (below). |
-| `action` | `space`, `enter`, `tab`: that boundary is typed after `typed`. `undo`: Space, then Backspace. `manual`: double Right Ctrl; `manual×N`: N of them. `selection`, `selection×N`: double Right Ctrl, once or N times, on the selected text. `none`: `typed` is everything. |
+| `action` | `space`, `enter`, `tab`: that boundary is typed after `typed`. `undo`: Space, then Backspace. `accept`: Space, then the accept typo fix hotkey (ticket 085; the runner assigns it Ctrl+H). `manual`: double Right Ctrl; `manual×N`: N of them. `selection`, `selection×N`: double Right Ctrl, once or N times, on the selected text. `none`: `typed` is everything. |
 | `expected` | The surface's whole text at the end. |
 | `expected_layout` | The current layout at the end. |
 | `reason` | The last outcome the engine counted (content-free diagnostics): `Applied`, `Undone`, `ManuallyConverted`, `NotInserted`, `Partial`, or `NoAction(<NoActionReason>)`; `-` when it counted none, e.g. a boundary the gate did not hold. A switch that was not confirmed is no outcome of its own. |

@@ -68,7 +68,7 @@ public sealed class DecisionPolicyCombinedTests
 
         Decided decided = Decide("gbhdtn", combined: combined);
 
-        Assert.Equal(new Decision.Hint(NoActionReason.NotEligible, "gbhdtn", "привет"), decided.Decision);
+        Assert.Equal(new Decision.Hint(NoActionReason.NotEligible, "gbhdtn", "привет", "ru", Layouts.Russian.Id, new TypoWord("en", "gbhdtn")), decided.Decision);
     }
 
     [Fact]
@@ -216,6 +216,9 @@ public sealed class DecisionPolicyCombinedTests
         UndoException exception = Assert.Single(convert.CombinedExceptions!);
         Assert.Equal(("en", "ru"), (exception.FromLanguage, exception.ToLanguage));
         Assert.Equal(WithoutTime(Typing.Keys(Layouts.Us, "gbhdtn")), WithoutTime(exception.CoreKeys));
+
+        // Ticket 085: the typo exception "never like this" records, of the as-typed word in the current language.
+        Assert.Equal(new TypoWord("en", "gbhdtn"), convert.TypoException);
     }
 
     // The engine (ARCHITECTURE §5.5, §5.6): a combined correction switches the layout; its undo records the layout exception.

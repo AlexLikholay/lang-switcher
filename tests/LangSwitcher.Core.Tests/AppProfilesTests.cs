@@ -100,6 +100,41 @@ public sealed class AppProfilesTests
         Assert.Equal(AppProfile.Default, profiles.For("e.exe"));
     }
 
+    [Fact]
+    public void TheTypoField_LimitsTypoCorrection_AndAnOmittedOneLimitsNothing()
+    {
+        // Ticket 085 (ADR-0035): `typo: hint|off` limits typo correction in the application; absent, the user's mode holds.
+        AppProfiles profiles = AppProfiles.Parse(
+            """
+            {
+              "format": 1,
+              "profiles": [
+                { "processes": ["a.exe"], "typo": "hint" },
+                { "processes": ["b.exe"], "typo": "off" },
+                { "processes": ["c.exe"], "mode": "strict" }
+              ]
+            }
+            """);
+
+        Assert.Equal(AppProfile.Default with { Typo = TypoLimit.Hint }, profiles.For("a.exe"));
+        Assert.Equal(AppProfile.Default with { Typo = TypoLimit.Off }, profiles.For("b.exe"));
+        Assert.Equal(TypoLimit.None, profiles.For("c.exe").Typo);
+        Assert.Equal(TypoLimit.None, AppProfile.Default.Typo);
+    }
+
+    [Fact]
+    public void AUserOverride_OfTheTypoField_MergesFieldByField()
+    {
+        // Ticket 061 kept overrides with `typo` invalid until this ticket added the field (ticket 085).
+        AppProfiles profiles = AppProfiles.WithUserOverrides(
+            """{ "format": 1, "profiles": [{ "processes": ["winword.exe"], "typo": "off" }, { "processes": ["slack.exe"], "typo": "hint" }] }""",
+            _diagnostics);
+
+        Assert.Equal(AppProfile.Default with { Quirks = AppQuirks.WordAutoCorrect, Typo = TypoLimit.Off }, profiles.For("WINWORD.EXE"));
+        Assert.Equal(AppProfile.Default with { Typo = TypoLimit.Hint }, profiles.For("slack.exe"));
+        Assert.Empty(_diagnostics.Counts);
+    }
+
     public static TheoryData<string> InvalidDocuments => new()
     {
         "not json",
@@ -124,6 +159,8 @@ public sealed class AppProfilesTests
         """{ "format": 1, "profiles": [{ "processes": ["a.exe"], "quirks": ["word.unknown"] }] }""",
         """{ "format": 1, "profiles": [{ "processes": ["a.exe"], "quirks": [null] }] }""",
         """{ "format": 1, "profiles": [{ "processes": ["a.exe"], "colour": "red" }] }""",
+        """{ "format": 1, "profiles": [{ "processes": ["a.exe"], "typo": "auto" }] }""",
+        """{ "format": 1, "profiles": [{ "processes": ["a.exe"], "typo": "Hint" }] }""",
         """{ "format": 1, "profiles": [{ "processes": ["a.exe"] }, { "processes": ["A.EXE"] }] }""",
         """{ "format": 1, "profiles": [{ "processes": ["a.exe", "a.exe"] }] }""",
     };

@@ -24,6 +24,8 @@ Users can see the built-in app profiles and override them per application (ADR-0
   `off`; 085). A `strict` profile allows hints only, whatever the choice.
 - **From 061:** the overrides are `UserSettings.ProfileOverrides`, the document as compact JSON text (null for none); `Save` refuses a document `AppProfiles.WithUserOverrides` would drop. An invalid document in the file is kept there while the defaults (none) apply.
 
+- **From 085 (2026-12-15):** `typo` is in the profiles format (`hint` or `off`, `data/profiles/README.md`; format stays 1), parsed and merged field by field by `AppProfiles` (`AppProfile.Typo`, `TypoLimit`); overrides that use it are valid now. Its effect is a cap on the user's mode (`AppProfile.TypoModeFor`).
+
 **Out:** editing the built-in file itself.
 
 ## References

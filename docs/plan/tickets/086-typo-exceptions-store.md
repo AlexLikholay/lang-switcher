@@ -41,6 +41,8 @@ Persist typo exceptions like the other user data: SQLite, cache, listing, import
   word, `WriteWordKey`; cleared by `DeleteAll`; `TypoExceptionsInMemoryTests` in UserData.Tests). Replace it with the
   persisted cache and keep those tests; `TypoExceptionSource` (`Manual`, `Undo`, `Ignored`) is Core's.
 
+- **From 085 (2026-12-15):** the engine writes typo exceptions with all three sources: `Undo` (undo of a typo correction without layout exceptions), `Ignored` (the third ignored hint of a word, per language and lower-cased form; the counters stay in Core's memory) and `Manual` (`Engine.NeverLikeThis` on a typo entry). Each comes through `IUserStore.AddTypoException` on the engine thread, the word as rendered (the as-typed core).
+
 **Out:** UI (096).
 
 ## References

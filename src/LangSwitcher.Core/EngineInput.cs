@@ -36,3 +36,13 @@ internal sealed record PauseCommand : EngineInput;
 
 /// <summary>The user resumes the engine after a pause (ticket 031).</summary>
 internal sealed record ResumeCommand : EngineInput;
+
+/// <summary>The "accept typo fix" command (ARCHITECTURE §5.7 step 7, ticket 085), from the tray or its hotkey through the platform.</summary>
+internal sealed record AcceptTypoFixCommand : EngineInput;
+
+/// <summary>
+/// "Never like this" on an entry of the correction journal (ADR-0035, ticket 085): what the entry's undo would forbid, as the
+/// user's own rule.
+/// </summary>
+/// <param name="Entry">The entry.</param>
+internal sealed record NeverLikeThisCommand(CorrectionJournalEntry Entry) : EngineInput;
