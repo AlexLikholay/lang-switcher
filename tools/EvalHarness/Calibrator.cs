@@ -23,6 +23,18 @@ internal static class CalibrationTargets
 
     /// <summary>Every set: 80 % of 1 wrong-language conversion per 10,000 words of each direction.</summary>
     internal const double WrongLanguage = Headroom / 10_000;
+
+    /// <summary><c>typo.auto.*</c> (ticket 084, ADR-0035): 80 % of 1 typo correction of clean text per 30,000 words.</summary>
+    internal const double Typo = Headroom / 30_000;
+
+    /// <summary><c>combined.auto.*</c> (ticket 084, ADR-0035): 80 % of 1 combined correction of clean text per 100,000 words.</summary>
+    internal const double Combined = Headroom / 100_000;
+
+    /// <summary>The auto sets (ticket 084, ADR-0035): 80 % of 1 wrong fix per 1,000 typo tokens of each language and direction.</summary>
+    internal const double WrongFix = Headroom / 1_000;
+
+    /// <summary><c>typo.hint</c>, <c>combined.hint</c> (ticket 084, ADR-0035): 80 % of 1 hint per 1,000 clean words.</summary>
+    internal const double Hint = Headroom / 1_000;
 }
 
 /// <summary>What the calibration found at one point of the weight grid (ticket 052).</summary>
@@ -45,42 +57,24 @@ internal sealed record SearchResult(ThresholdSet Set, SearchScore Score, ReplayM
 internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, WeightResult Chosen, SearchResult Pair)
 {
     /// <summary>
-    /// The thresholds: <c>normal.verified</c>, the stricter set as <c>normal.unverified</c> and <c>strict.*</c>, and <c>pair</c>;
-    /// the edit weight, the typo sets and the combined sets are <see cref="ProvisionalTypo"/>'s, which this calibrator does not calibrate (ticket 084 will).
+    /// The layout thresholds: <c>normal.verified</c>, the stricter set as <c>normal.unverified</c> and <c>strict.*</c>, and
+    /// <c>pair</c>; the edit weight 1 and every typo and combined set the lowest, which the typo calibration (ticket 084,
+    /// <see cref="TypoCalibrator"/>) replaces. Typo decisions change nothing a layout recording sees: it types with
+    /// <see cref="TypoMode.Hint"/>.
     /// </summary>
     internal Thresholds ThresholdsWith(ThresholdsProvenance provenance) =>
         new(
-            Chosen.Weights with { Edit = ProvisionalTypo.EditWeight },
+            Chosen.Weights with { Edit = 1 },
             Chosen.NormalVerified.Set,
             Chosen.Stricter.Set,
             Chosen.Stricter.Set,
             Chosen.Stricter.Set,
             Pair.Set,
-            ProvisionalTypo.Sets,
-            ProvisionalTypo.Combined,
-            provenance with { Typo = ProvisionalTypo.Provenance });
-}
+            Lowest,
+            Lowest,
+            provenance);
 
-/// <summary>
-/// The provisional edit weight and typo sets of ticket 082 and combined sets of ticket 083 (ARCHITECTURE §5.7, ADR-0035):
-/// conservative, chosen by hand above the layout sets (the combined ones above the typo ones, from a sweep of the gate split
-/// that kept every direction's wrong fixes under 1 per 1,000 typo tokens), and not calibrated until ticket 084. The calibrator writes them as they are, and the committed thresholds hold
-/// them (<c>CalibrationTests</c> checks both agree).
-/// </summary>
-internal static class ProvisionalTypo
-{
-    /// <summary><c>w5</c>: what a distant key costs a typo candidate.</summary>
-    internal const double EditWeight = 2;
-
-    /// <summary>The provenance of the typo values.</summary>
-    internal const string Provenance =
-        "provisional: conservative typo values of ticket 082 and combined values of ticket 083, not calibrated; ticket 084 calibrates them";
-
-    /// <summary><c>typo.hint</c>, <c>typo.auto.verified</c> and <c>typo.auto.unverified</c>.</summary>
-    internal static TypoThresholdSets Sets { get; } = new(new ThresholdSet(14, 6), new ThresholdSet(24, 7), new ThresholdSet(26, 8));
-
-    /// <summary><c>combined.hint</c>, <c>combined.auto.verified</c> and <c>combined.auto.unverified</c> (ticket 083).</summary>
-    internal static TypoThresholdSets Combined { get; } = new(new ThresholdSet(16, 7), new ThresholdSet(32, 8), new ThresholdSet(34, 9));
+    private static TypoThresholdSets Lowest { get; } = new(new ThresholdSet(double.Epsilon, double.Epsilon), new ThresholdSet(double.Epsilon, double.Epsilon), new ThresholdSet(double.Epsilon, double.Epsilon));
 }
 
 /// <summary>

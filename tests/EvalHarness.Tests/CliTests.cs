@@ -93,6 +93,10 @@ public sealed class CliTests : IDisposable
         Assert.NotNull(thresholds.Provenance);
         Assert.Equal(["en", "ru", "uk"], thresholds.Provenance.Packs.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(CalibrationCommand.DirectoryHash(corpus), thresholds.Provenance.Corpora["corpus"]);
+
+        // Ticket 084: the typo sets and the edit weight are calibrated after the layout sets, on a typo recording.
+        Assert.Equal(TypoCalibrationResult.Provenance, thresholds.Provenance.Typo);
+        Assert.Contains("## Typo correction", File.ReadAllText(Path.Combine(_directory, "cal1", "calibration.md")), StringComparison.Ordinal);
     }
 
     [Theory]

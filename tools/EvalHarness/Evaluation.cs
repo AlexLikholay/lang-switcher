@@ -211,20 +211,12 @@ internal static class Evaluation
         SortedDictionary<string, TypoMetrics> typo,
         Dictionary<(string From, string To), TypoMetrics> combined)
     {
-        List<TypedToken> typoTokens = [.. cleanTokens];
-        foreach (TypoToken token in typos)
-        {
-            typoTokens[token.Index] = new TypedToken(
-                token.Edit.Typo,
-                KeysOf(token.Edit.Typo, own) ?? throw new InvalidOperationException("A typo its own layout cannot type."),
-                own);
-        }
-
+        List<TypedToken> typoTokens = WithTypos(cleanTokens, typos, own);
         int typed = 0;
         foreach (LayoutInfo current in setup.Installed)
         {
             bool isOwn = current == own;
-            int[] played = [.. Enumerable.Range(0, typoTokens.Count).Where(i => isOwn || typoTokens[i].Layout == own)];
+            int[] played = Played(typoTokens, current, own);
             (string[] surface, Counters counters, _) = Play([.. played.Select(i => typoTokens[i])], current, clean: isOwn, setup, timing, typoMode: TypoMode.Auto);
             typed += played.Length;
             (string From, string To) key = (current.Language, language);
@@ -245,6 +237,28 @@ internal static class Evaluation
 
         return typed;
     }
+
+    /// <summary>A document's tokens with its typo tokens typed in its own layout in place of their originals (ticket 080).</summary>
+    internal static List<TypedToken> WithTypos(List<TypedToken> cleanTokens, IReadOnlyList<TypoToken> typos, LayoutInfo own)
+    {
+        List<TypedToken> typoTokens = [.. cleanTokens];
+        foreach (TypoToken token in typos)
+        {
+            typoTokens[token.Index] = new TypedToken(
+                token.Edit.Typo,
+                KeysOf(token.Edit.Typo, own) ?? throw new InvalidOperationException("A typo its own layout cannot type."),
+                own);
+        }
+
+        return typoTokens;
+    }
+
+    /// <summary>
+    /// The indexes of the tokens played with a layout current (ticket 080): every token in its own layout (typo mode), its own
+    /// layout's tokens alone in another (combined mode).
+    /// </summary>
+    internal static int[] Played(List<TypedToken> typoTokens, LayoutInfo current, LayoutInfo own) =>
+        [.. Enumerable.Range(0, typoTokens.Count).Where(i => current == own || typoTokens[i].Layout == own)];
 
     /// <summary>
     /// The text of the token played before the one given, as its document has it; none for the first played. A combined

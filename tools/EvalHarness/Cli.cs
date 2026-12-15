@@ -27,7 +27,7 @@ internal static class Cli
         """
         Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>] [--corpus-typos <dir>]
                eval misses --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--corpus-typos <dir>]
-               eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir>
+               eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir> [--corpus-typos <dir>]
                eval check --manifests <dir>
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
                eval stats --corpus <dir> --out <file.md>
@@ -60,8 +60,8 @@ internal static class Cli
                     ? CorpusCommands.Fetch(fetch["--manifests"]!, fetch["--out"]!, fetch.GetValueOrDefault("--cache") ?? CorpusCommands.DefaultCache, fetch.ContainsKey("--offline"), handler, output, error)
                     : UsageError(error);
             case "calibrate":
-                return Options(args, ["--corpus", "--authored", "--packs", "--out"], []) is { } calibrate
-                    ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, output, error)
+                return Options(args, ["--corpus", "--authored", "--packs", "--out"], ["--corpus-typos"]) is { } calibrate
+                    ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, calibrate.GetValueOrDefault("--corpus-typos"), output, error)
                     : UsageError(error);
             case "perf":
                 return Options(args, ["--corpus", "--packs", "--thresholds", "--runner-class", "--out"], ["--runs", "--words"]) is { } perf

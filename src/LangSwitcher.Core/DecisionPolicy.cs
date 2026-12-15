@@ -303,13 +303,15 @@ internal sealed class DecisionPolicy(
         string before = Rendering.Render(keys[..own.Leading], source.Layout.Map)!;
         string after = Rendering.Render(keys[(own.Length - own.Trailing)..], source.Layout.Map)!;
         TypoEditTerm editTerm = EditTermOf(source.Layout);
-        foreach (TypoCandidate candidate in stage.Candidates)
+        for (int i = 0; i < stage.Candidates.Count; i++)
         {
+            TypoCandidate candidate = stage.Candidates[i];
             Add(
                 before + candidate.Word + after,
                 new ScoredTypo(
                     new ScoredLayout(source.Layout.Id, language, source.Pack.Facts.Script, TermsOf(candidate.Word, language, source.Pack)),
-                    editTerm.Of(asTypedCore, candidate)),
+                    editTerm.Of(asTypedCore, candidate),
+                    Candidate: i),
                 null);
         }
 
@@ -325,7 +327,8 @@ internal sealed class DecisionPolicy(
                 new ScoredTypo(
                     new ScoredLayout(layout.Layout.Id, layout.Layout.Language, layout.Pack.Facts.Script, TermsOf(candidate.Word, layout.Layout.Language, layout.Pack)),
                     EditTermOf(layout.Layout).Of(layout.Word, candidate),
-                    Combined: true),
+                    Combined: true,
+                    Candidate: stage.Candidates.Count + i),
                 layout);
         }
 

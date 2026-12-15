@@ -84,7 +84,7 @@ internal sealed class CorpusTypoList
         && Core(changed).ToLower(CultureInfo.InvariantCulture) == word;
 
     /// <summary>A token without the characters before its first letter and after its last.</summary>
-    private static string Core(string token)
+    internal static string Core(string token)
     {
         int start = 0;
         int end = token.Length;

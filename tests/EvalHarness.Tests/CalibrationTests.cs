@@ -240,16 +240,13 @@ public sealed class CalibrationTests
     }
 
     [Fact]
-    public void TheProvisionalTypoValues_AreTheCommittedOnes()
+    public void TheCommittedTypoValues_AreCalibrated()
     {
-        // Ticket 082: the calibrator does not calibrate the typo sets and the edit weight before ticket 084; it writes the
-        // provisional values the committed file holds, so that a calibration keeps them.
+        // Ticket 084 replaces ticket 082's and 083's provisional typo values by calibrated ones, which the provenance says.
         Thresholds committed = Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json")));
 
-        Assert.Equal(ProvisionalTypo.Sets, committed.Typo);
-        Assert.Equal(ProvisionalTypo.Combined, committed.Combined);
-        Assert.Equal(ProvisionalTypo.EditWeight, committed.Weights.Edit);
-        Assert.Equal(ProvisionalTypo.Provenance, committed.Provenance!.Typo);
+        Assert.Equal(TypoCalibrationResult.Provenance, committed.Provenance!.Typo);
+        Assert.Equal(CalibrationCommand.Version, committed.Provenance.Harness);
     }
 
     private static RecordedCorpus Record(Thresholds thresholds) =>
