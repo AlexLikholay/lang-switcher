@@ -1,3 +1,5 @@
+using LangSwitcher.Platform.Abstractions;
+
 namespace LangSwitcher.Core.Tests;
 
 /// <summary>
@@ -23,9 +25,9 @@ public sealed class ScoredTokenTypoTests
     [InlineData(14, true, "auto")]
     public void ASingleTypo_IsNothing_AHint_OrACorrection_ByItsEvidence(byte frequencyClass, bool unverified, string expected)
     {
-        ScoredToken token = TokenOf(unverified ? ThresholdSetId.TypoAutoUnverified : ThresholdSetId.TypoAutoVerified, new ScoredTypo(new ScoreTerms(frequencyClass, -2, false), TypoEditTerm.Plausible));
+        ScoredToken token = TokenOf(unverified ? ThresholdSetId.TypoAutoUnverified : ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(frequencyClass, -2, false)));
 
-        TypoChoice choice = token.ChooseTypo(_ones, _sets, []);
+        TypoChoice choice = token.ChooseTypo(_ones, _sets, _sets, []);
 
         Assert.Equal(
             expected switch
@@ -40,9 +42,9 @@ public sealed class ScoredTokenTypoTests
     [Fact]
     public void TwoTyposWithEqualScores_AreAmbiguous()
     {
-        var typo = new ScoredTypo(new ScoreTerms(14, -2, false), TypoEditTerm.Plausible);
+        var typo = Typo(new ScoreTerms(14, -2, false));
 
-        Assert.Equal(new TypoChoice.None(TypoReason.Ambiguous), TokenOf(ThresholdSetId.TypoAutoVerified, typo, typo).ChooseTypo(_ones, _sets, []));
+        Assert.Equal(new TypoChoice.None(TypoReason.Ambiguous), TokenOf(ThresholdSetId.TypoAutoVerified, typo, typo).ChooseTypo(_ones, _sets, _sets, []));
     }
 
     [Theory]
@@ -51,30 +53,70 @@ public sealed class ScoredTokenTypoTests
     public void ANeighbouringKey_ScoresAboveADistantOne_ByTheEditWeight(int neighbour)
     {
         // Equal but for the edit term: the Margin is w5 (2), enough for typo.auto.verified's 2.
-        var near = new ScoredTypo(new ScoreTerms(14, -2, false), TypoEditTerm.Plausible);
+        var near = Typo(new ScoreTerms(14, -2, false));
         var far = near with { Edit = TypoEditTerm.Distant };
         ScoredToken token = neighbour == 0 ? TokenOf(ThresholdSetId.TypoAutoVerified, near, far) : TokenOf(ThresholdSetId.TypoAutoVerified, far, near);
 
-        Assert.Equal(new TypoChoice.Auto(neighbour), token.ChooseTypo(_ones with { Edit = 2 }, _sets, []));
-        Assert.Equal(new TypoChoice.Hint(neighbour), token.ChooseTypo(_ones with { Edit = 1.5 }, _sets, []));
+        Assert.Equal(new TypoChoice.Auto(neighbour), token.ChooseTypo(_ones with { Edit = 2 }, _sets, _sets, []));
+        Assert.Equal(new TypoChoice.Hint(neighbour), token.ChooseTypo(_ones with { Edit = 1.5 }, _sets, _sets, []));
     }
 
     [Fact]
     public void TheContextPrior_OfTheCurrentLanguage_WeighsOnBothSides()
     {
         // A history all Russian adds w3 to the typo and to the as-typed text alike: the Evidence stays 13.
-        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, new ScoredTypo(new ScoreTerms(12, -2, false), TypoEditTerm.Plausible));
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(12, -2, false)));
 
-        Assert.Equal(new TypoChoice.Auto(0), token.ChooseTypo(_ones with { ContextPrior = 50 }, _sets, ["ru", "ru"]));
+        Assert.Equal(new TypoChoice.Auto(0), token.ChooseTypo(_ones with { ContextPrior = 50 }, _sets, _sets, ["ru", "ru"]));
     }
 
     [Fact]
     public void AScoreThatIsNotANumber_IsNothing()
     {
-        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, new ScoredTypo(new ScoreTerms(14, double.NaN, false), TypoEditTerm.Plausible));
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(14, double.NaN, false)));
 
-        Assert.Equal(new TypoChoice.None(TypoReason.InsufficientEvidence), token.ChooseTypo(_ones, _sets, []));
+        Assert.Equal(new TypoChoice.None(TypoReason.InsufficientEvidence), token.ChooseTypo(_ones, _sets, _sets, []));
     }
 
-    private static ScoredToken TokenOf(ThresholdSetId set, params ScoredTypo[] typos) => new("ru", [_asTyped], [], set) { Typos = typos };
+    // Ticket 083: combined candidates, in another layout's language, decide with the combined sets; identical texts are one.
+
+    [Fact]
+    public void ACombinedCandidate_DecidesWithTheCombinedSets()
+    {
+        // Evidence 13: typo.auto.verified's 12, not combined.auto.verified's 20; combined.hint's 6.
+        TypoThresholdSets combined = new(new(6, 1), new(20, 2), new(22, 3));
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(12, -2, false), combined: true));
+
+        Assert.Equal(new TypoChoice.Hint(0), token.ChooseTypo(_ones, _sets, combined, []));
+        Assert.True(token.IsCombined(0));
+    }
+
+    [Fact]
+    public void ACombinedCandidate_ScoresWithItsLanguagesPrior()
+    {
+        // A history all Ukrainian adds w3 to the Ukrainian candidate, not to the Russian as-typed text: Evidence 13 + 1.
+        TypoThresholdSets combined = new(new(5, 1), new(14, 2), new(15, 3));
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(12, -2, false), combined: true, language: "uk"));
+
+        Assert.Equal(new TypoChoice.Hint(0), token.ChooseTypo(_ones, _sets, combined, []));
+        Assert.Equal(new TypoChoice.Auto(0), token.ChooseTypo(_ones, _sets, combined, ["uk"]));
+    }
+
+    [Fact]
+    public void AText_ScoresAsItsBestLayout_AndIsOneText()
+    {
+        ScoredTypo low = Typo(new ScoreTerms(1, -2, false), combined: true);
+        ScoredTypo high = Typo(new ScoreTerms(14, -2, false), combined: true);
+        ScoredToken token = new("ru", [_asTyped], [], ThresholdSetId.TypoAutoVerified) { Typos = [[low, high]] };
+
+        Assert.Equal((0, 15.0, double.PositiveInfinity), token.AnalyseTypos(_ones, []));
+    }
+
+    private static readonly LayoutId _layout = new("00000419");
+
+    private static ScoredTypo Typo(ScoreTerms terms, bool combined = false, string language = "ru") =>
+        new(new ScoredLayout(_layout, language, "Cyrillic", terms), TypoEditTerm.Plausible, combined);
+
+    private static ScoredToken TokenOf(ThresholdSetId set, params ScoredTypo[] typos) =>
+        new("ru", [_asTyped], [], set) { Typos = [.. typos.Select(typo => new[] { typo })] };
 }

@@ -11,13 +11,13 @@ namespace LangSwitcher.Core;
 /// describes. Valid by construction: every weight and threshold is a positive finite number, each threshold of an
 /// unverified set is at least that of its mode's verified set, and each threshold of a strict set at least that of the
 /// normal set of its path; of the typo sets (ticket 082), each auto set's at least the hint set's and the unverified one's
-/// at least the verified one's. Immutable, so safe to share between threads.
+/// at least the verified one's; of the combined sets (ticket 083) the same, and each at least the typo set of its use. Immutable, so safe to share between threads.
 /// </summary>
 public sealed class Thresholds
 {
     /// <summary>
-    /// The version of the format (ticket 082): the weights and sets of format 2 (ticket 052) with the edit weight and the typo
-    /// sets, and a provenance where the values are calibrated. <see cref="Parse"/> reads it alone: formats 1 and 2 have no
+    /// The version of the format (ticket 082): the weights and sets of format 2 (ticket 052) with the edit weight, the typo
+    /// sets and the combined sets (ticket 083), and a provenance where the values are calibrated. <see cref="Parse"/> reads it alone: formats 1 and 2 have no
     /// typo sets.
     /// </summary>
     public const int FormatVersion = 3;
@@ -39,6 +39,7 @@ public sealed class Thresholds
     /// <param name="strictUnverified"><c>strict.unverified</c>.</param>
     /// <param name="pair"><c>pair</c>: the set of the retroactive pair (ARCHITECTURE §5.4 step 9).</param>
     /// <param name="typo">The sets of typo correction (§5.7 step 4, ticket 082).</param>
+    /// <param name="combined">The sets of combined correction (§5.7 step 4, ticket 083).</param>
     /// <param name="provenance">Where calibrated values come from (ticket 052); none for values not calibrated.</param>
     /// <exception cref="ArgumentException">A weight or threshold breaks a rule; the message names it by its path in the file.</exception>
     internal Thresholds(
@@ -49,9 +50,10 @@ public sealed class Thresholds
         ThresholdSet strictUnverified,
         ThresholdSet pair,
         TypoThresholdSets typo,
+        TypoThresholdSets combined,
         ThresholdsProvenance? provenance = null)
     {
-        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo) ?? RuleBrokenBy(provenance)) is { } error)
+        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, combined) ?? RuleBrokenBy(provenance)) is { } error)
         {
             throw new ArgumentException(error);
         }
@@ -63,6 +65,7 @@ public sealed class Thresholds
         StrictUnverified = strictUnverified;
         Pair = pair;
         Typo = typo;
+        Combined = combined;
         Provenance = provenance;
     }
 
@@ -86,6 +89,9 @@ public sealed class Thresholds
 
     /// <summary>The sets of typo correction (ARCHITECTURE §5.7 step 4, ticket 082).</summary>
     internal TypoThresholdSets Typo { get; }
+
+    /// <summary>The sets of combined correction (ARCHITECTURE §5.7 step 4, ticket 083).</summary>
+    internal TypoThresholdSets Combined { get; }
 
     /// <summary>Where calibrated values come from (ticket 052); <see langword="null"/> for values not calibrated.</summary>
     internal ThresholdsProvenance? Provenance { get; }
@@ -123,6 +129,12 @@ public sealed class Thresholds
         json.Append("    \"auto\": {\n");
         json.Append(Invariant($"      \"verified\": {SetJson(Typo.AutoVerified)},\n"));
         json.Append(Invariant($"      \"unverified\": {SetJson(Typo.AutoUnverified)}\n"));
+        json.Append("    }\n  },\n");
+        json.Append("  \"combined\": {\n");
+        json.Append(Invariant($"    \"hint\": {SetJson(Combined.Hint)},\n"));
+        json.Append("    \"auto\": {\n");
+        json.Append(Invariant($"      \"verified\": {SetJson(Combined.AutoVerified)},\n"));
+        json.Append(Invariant($"      \"unverified\": {SetJson(Combined.AutoUnverified)}\n"));
         json.Append("    }\n  }");
         if (Provenance is { } provenance)
         {
@@ -162,6 +174,8 @@ public sealed class Thresholds
         ThresholdSetId.StrictUnverified => StrictUnverified,
         ThresholdSetId.TypoAutoVerified => Typo.AutoVerified,
         ThresholdSetId.TypoAutoUnverified => Typo.AutoUnverified,
+        ThresholdSetId.CombinedAutoVerified => Combined.AutoVerified,
+        ThresholdSetId.CombinedAutoUnverified => Combined.AutoUnverified,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, "An unknown threshold set."),
     };
 
@@ -217,10 +231,15 @@ public sealed class Thresholds
         ThresholdSet hint = SetOf(typoSets.Hint, "typo.hint");
         TypoAutoSetsDocument auto = Required(typoSets.Auto, "typo.auto");
         var typo = new TypoThresholdSets(hint, SetOf(auto.Verified, "typo.auto.verified"), SetOf(auto.Unverified, "typo.auto.unverified"));
+        TypoSetsDocument combinedSets = Required(document.Combined, "combined");
+        ThresholdSet combinedHint = SetOf(combinedSets.Hint, "combined.hint");
+        TypoAutoSetsDocument combinedAuto = Required(combinedSets.Auto, "combined.auto");
+        var combined = new TypoThresholdSets(
+            combinedHint, SetOf(combinedAuto.Verified, "combined.auto.verified"), SetOf(combinedAuto.Unverified, "combined.auto.unverified"));
         ThresholdsProvenance? provenance = document.Provenance is { } present ? ProvenanceOf(present) : null;
         try
         {
-            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, provenance);
+            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, combined, provenance);
         }
         catch (ArgumentException e)
         {
@@ -232,7 +251,8 @@ public sealed class Thresholds
     /// The first rule the weights and sets break, as a message that names the member at fault by its path in the file;
     /// <see langword="null"/> when they keep every rule. Each number first, in the order of the file; then the order of
     /// the sets, act before margin: an unverified set at least its verified set, a strict set at least its normal set, a typo
-    /// auto set at least the hint set and the unverified one at least the verified one.
+    /// auto set at least the hint set and the unverified one at least the verified one; the same of the combined sets, and each
+    /// combined set at least the typo set of the same use (ticket 083).
     /// </summary>
     private static string? RuleBrokenBy(
         ScoringWeights weights,
@@ -241,7 +261,8 @@ public sealed class Thresholds
         ThresholdSet strictVerified,
         ThresholdSet strictUnverified,
         ThresholdSet pair,
-        TypoThresholdSets typo)
+        TypoThresholdSets typo,
+        TypoThresholdSets combined)
     {
         // A threshold of 0 would convert a text that scores no higher than the as-typed text, or than another text.
         (string Path, double Value)[] numbers =
@@ -259,6 +280,9 @@ public sealed class Thresholds
             .. Numbers("typo.hint", typo.Hint),
             .. Numbers("typo.auto.verified", typo.AutoVerified),
             .. Numbers("typo.auto.unverified", typo.AutoUnverified),
+            .. Numbers("combined.hint", combined.Hint),
+            .. Numbers("combined.auto.verified", combined.AutoVerified),
+            .. Numbers("combined.auto.unverified", combined.AutoUnverified),
         ];
         foreach ((string path, double value) in numbers)
         {
@@ -276,6 +300,11 @@ public sealed class Thresholds
             ("strict.unverified", strictUnverified, "normal.unverified", normalUnverified),
             ("typo.auto.verified", typo.AutoVerified, "typo.hint", typo.Hint),
             ("typo.auto.unverified", typo.AutoUnverified, "typo.auto.verified", typo.AutoVerified),
+            ("combined.auto.verified", combined.AutoVerified, "combined.hint", combined.Hint),
+            ("combined.auto.unverified", combined.AutoUnverified, "combined.auto.verified", combined.AutoVerified),
+            ("combined.hint", combined.Hint, "typo.hint", typo.Hint),
+            ("combined.auto.verified", combined.AutoVerified, "typo.auto.verified", typo.AutoVerified),
+            ("combined.auto.unverified", combined.AutoUnverified, "typo.auto.unverified", typo.AutoUnverified),
         ];
         foreach ((string path, ThresholdSet set, string floorPath, ThresholdSet floor) in orders)
         {

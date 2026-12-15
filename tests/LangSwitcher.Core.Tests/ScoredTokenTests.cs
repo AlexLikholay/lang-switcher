@@ -230,7 +230,7 @@ public sealed class ScoredTokenTests
         foreach (ThresholdSet pairSet in (ThresholdSet[])[new(double.Epsilon, double.Epsilon), new(1000, 1000)])
         {
             var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
-            var thresholds = new Thresholds(_ones, lowest, lowest, lowest, lowest, pairSet, new TypoThresholdSets(pairSet, pairSet, pairSet));
+            var thresholds = new Thresholds(_ones, lowest, lowest, lowest, lowest, pairSet, new TypoThresholdSets(pairSet, pairSet, pairSet), new TypoThresholdSets(pairSet, pairSet, pairSet));
             var observer = new RecordingObserver();
             var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, thresholds, NoDiagnostics.Instance, retroactivePair: true, observer);
 

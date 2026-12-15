@@ -22,5 +22,12 @@
       "verified": { "act": 14, "margin": 7 },
       "unverified": { "act": 16, "margin": 8 }
     }
+  },
+  "combined": {
+    "hint": { "act": 13, "margin": 6 },
+    "auto": {
+      "verified": { "act": 16, "margin": 7 },
+      "unverified": { "act": 16, "margin": 8 }
+    }
   }
 }

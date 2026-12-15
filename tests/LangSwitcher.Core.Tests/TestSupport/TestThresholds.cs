@@ -29,7 +29,7 @@ internal static class TestThresholds
     /// </summary>
     internal static Thresholds Lowest { get; } = Uniform(new ThresholdSet(double.Epsilon, double.Epsilon));
 
-    /// <summary>Every weight 1, the threshold sets given, and the strictest of them as the pair set and every typo set.</summary>
+    /// <summary>Every weight 1, the threshold sets given, and the strictest of them as the pair set and every typo and combined set.</summary>
     internal static Thresholds With(ThresholdSet normalVerified, ThresholdSet normalUnverified, ThresholdSet strictVerified, ThresholdSet strictUnverified) =>
         new(
             new ScoringWeights(1, 1, 1, 1, 1),
@@ -38,13 +38,17 @@ internal static class TestThresholds
             strictVerified,
             strictUnverified,
             pair: strictUnverified,
-            typo: new TypoThresholdSets(strictUnverified, strictUnverified, strictUnverified));
+            typo: new TypoThresholdSets(strictUnverified, strictUnverified, strictUnverified),
+            combined: new TypoThresholdSets(strictUnverified, strictUnverified, strictUnverified));
 
-    /// <summary><see cref="Lowest"/> with the typo sets and edit weight given (ticket 082).</summary>
-    internal static Thresholds WithTypo(TypoThresholdSets typo, double editWeight = 1)
+    /// <summary>
+    /// <see cref="Lowest"/> with the typo sets and edit weight given (ticket 082), and the combined sets given (ticket 083),
+    /// the typo sets by default.
+    /// </summary>
+    internal static Thresholds WithTypo(TypoThresholdSets typo, double editWeight = 1, TypoThresholdSets? combined = null)
     {
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
-        return new(new ScoringWeights(1, 1, 1, 1, editWeight), lowest, lowest, lowest, lowest, lowest, typo);
+        return new(new ScoringWeights(1, 1, 1, 1, editWeight), lowest, lowest, lowest, lowest, lowest, typo, combined ?? typo);
     }
 
     /// <summary>Every weight 1 and every threshold set the one given.</summary>

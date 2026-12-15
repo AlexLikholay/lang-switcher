@@ -1,3 +1,5 @@
+using LangSwitcher.Platform.Abstractions;
+
 namespace LangSwitcher.Core;
 
 /// <summary>
@@ -38,5 +40,24 @@ internal readonly record struct TypoCandidate(string Word, TypoEdit Edit, int Po
 /// or why it has none. Holds typed content: never logged.
 /// </summary>
 /// <param name="Reason">The first rule that ruled the candidates out; <see langword="null"/> when there are candidates.</param>
-/// <param name="Candidates">The typo candidates, in the order the edits were generated; none with a reason.</param>
-internal sealed record TypoStage(TypoReason? Reason, IReadOnlyList<TypoCandidate> Candidates);
+/// <param name="Candidates">
+/// The typo candidates of the current language, in the order the edits were generated; none with a reason.
+/// </param>
+internal sealed record TypoStage(TypoReason? Reason, IReadOnlyList<TypoCandidate> Candidates)
+{
+    /// <summary>
+    /// The combined candidates (ticket 083): each candidate layout's rendering edited once, in the installed order of their
+    /// layouts, then in the order of the edits; none with a reason.
+    /// </summary>
+    internal IReadOnlyList<CombinedTypoCandidate> Combined { get; init; } = [];
+}
+
+/// <summary>
+/// A combined candidate (CONTEXT *Typo candidate*, ADR-0035, ticket 083): a typo candidate of a candidate layout's rendering
+/// of the token's core, in that layout's language.
+/// </summary>
+/// <param name="Layout">The candidate layout.</param>
+/// <param name="Candidate">
+/// The typo candidate: its word in the rendering's case, its edit and where the edit is in the rendering of the core.
+/// </param>
+internal readonly record struct CombinedTypoCandidate(LayoutId Layout, TypoCandidate Candidate);

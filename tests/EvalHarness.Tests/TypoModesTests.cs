@@ -7,7 +7,7 @@ namespace EvalHarness.Tests;
 
 /// <summary>
 /// Typo and combined modes (ticket 080) on the fixture lexicon, with the fixture thresholds: the typo modes run with
-/// <see cref="TypoMode.Auto"/> (ticket 082), combined candidates are not generated yet (ticket 083).
+/// <see cref="TypoMode.Auto"/> (ticket 082) and combined candidates correct typos typed in another layout (ticket 083).
 /// </summary>
 public sealed class TypoModesTests
 {
@@ -54,10 +54,15 @@ public sealed class TypoModesTests
     }
 
     [Fact]
-    public void CombinedMode_CorrectsNothingYet_AndCleanTextIsNotTypoCorrected()
+    public void CombinedMode_CorrectsTheCorrectableTypos_OnUs_AndCleanTextIsNotTypoCorrected()
     {
-        // Combined candidates are ticket 083's; the fixture's clean words are all words or short.
-        Assert.All(_result.Value.Combined, metrics => Assert.Equal((0, 0), (metrics.Corrected, metrics.Hints)));
+        // Ticket 083: a typo of привет typed on US renders its Russian typo there, which a combined candidate corrects: Evidence
+        // 18.5 (16.5 for a distant key) over the fixture's combined.auto.verified (16). The fixture's clean words are all words
+        // or short.
+        TypoMetrics onUs = _result.Value.Combined[0];
+        Assert.True(onUs.CorrectableCorrected > 0, "No combined typo corrected.");
+        Assert.Equal((onUs.Corrected, 0), (onUs.CorrectableCorrected, onUs.WrongFixes));
+        Assert.All(_result.Value.Combined, metrics => Assert.Equal(0, metrics.WrongFixes));
         Assert.All(_result.Value.Clean, clean => Assert.Equal((0, 0), (clean.TypoCorrections, clean.TypoHints)));
     }
 
@@ -74,7 +79,8 @@ public sealed class TypoModesTests
             fixture.StrictVerified,
             fixture.StrictUnverified,
             fixture.Pair,
-            new TypoThresholdSets(fixture.Typo.Hint, unreachable, unreachable));
+            new TypoThresholdSets(fixture.Typo.Hint, unreachable, unreachable),
+            new TypoThresholdSets(fixture.Combined.Hint, unreachable, unreachable));
 
         TypoMetrics typo = Evaluation.Run(_documents, Fixture.Setup() with { Thresholds = thresholds }).Typo.Single();
 

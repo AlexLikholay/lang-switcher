@@ -193,7 +193,7 @@ internal static class Recording
     private static Thresholds Lowest()
     {
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
-        return new Thresholds(new ScoringWeights(1, 1, 1, 1, 1), lowest, lowest, lowest, lowest, lowest, new TypoThresholdSets(lowest, lowest, lowest));
+        return new Thresholds(new ScoringWeights(1, 1, 1, 1, 1), lowest, lowest, lowest, lowest, lowest, new TypoThresholdSets(lowest, lowest, lowest), new TypoThresholdSets(lowest, lowest, lowest));
     }
 
     /// <summary>Keeps each decision, content-free.</summary>

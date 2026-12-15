@@ -209,13 +209,24 @@ internal static class Evaluation
             foreach (TypoToken token in typos)
             {
                 int at = Array.IndexOf(played, token.Index);
-                string? previous = token.Index > 0 ? cleanTokens[token.Index - 1].Text : null;
+                // The token the engine saw before (ticket 083): in combined mode, tokens of other layouts are left out.
+                string? previous = PreviousPlayed(typoTokens, played, token.Index);
                 Score(metrics, token, typoTokens[token.Index].Keys, surface[at], current, own, TypoClassifier.IsSentenceStart(previous), setup);
             }
         }
 
         return typed;
     }
+
+    /// <summary>
+    /// The text of the token played before the one given, as its document has it; none for the first played. A combined
+    /// candidate reads the sentence start on that token rendered in its own layout, its document's text (ticket 083).
+    /// </summary>
+    /// <param name="tokens">The document's tokens.</param>
+    /// <param name="played">The indexes of the tokens played, in order.</param>
+    /// <param name="index">The index of a token played.</param>
+    internal static string? PreviousPlayed(IReadOnlyList<TypedToken> tokens, int[] played, int index) =>
+        Array.IndexOf(played, index) is > 0 and int at ? tokens[played[at - 1]].Text : null;
 
     /// <summary>Scores one typo token of a typo or combined run.</summary>
     private static void Score(

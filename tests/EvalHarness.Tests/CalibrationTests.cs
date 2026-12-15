@@ -247,6 +247,7 @@ public sealed class CalibrationTests
         Thresholds committed = Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json")));
 
         Assert.Equal(ProvisionalTypo.Sets, committed.Typo);
+        Assert.Equal(ProvisionalTypo.Combined, committed.Combined);
         Assert.Equal(ProvisionalTypo.EditWeight, committed.Weights.Edit);
         Assert.Equal(ProvisionalTypo.Provenance, committed.Provenance!.Typo);
     }
@@ -254,7 +255,7 @@ public sealed class CalibrationTests
     private static RecordedCorpus Record(Thresholds thresholds) =>
         Recording.Record(Fixture.Documents, [], Fixture.Setup().Installed, Fixture.Lexicons(), thresholds);
 
-    private static Thresholds Uniform(ThresholdSet set) => new(new ScoringWeights(1, 1, 1, 1, 1), set, set, set, set, set, new TypoThresholdSets(set, set, set));
+    private static Thresholds Uniform(ThresholdSet set) => new(new ScoringWeights(1, 1, 1, 1, 1), set, set, set, set, set, new TypoThresholdSets(set, set, set), new TypoThresholdSets(set, set, set));
 
     private static ThresholdsProvenance Provenance()
     {

@@ -47,13 +47,22 @@ internal abstract record Decision
     /// tell (ticket 030); <see langword="null"/> otherwise.
     /// </param>
     /// <param name="Kind">A layout conversion or a typo correction (ticket 082), which the journal keeps.</param>
+    /// <param name="CombinedExceptions">
+    /// Of a combined correction (ticket 083), the layout exceptions its undo records: the core keys of each layout of its
+    /// text other than the current one, from the current language to that layout's; <see langword="null"/> otherwise.
+    /// </param>
     internal sealed record Convert(
-        string? TargetLanguage, ReplacementPlan Plan, ThresholdSetId ThresholdSet, RetroactivePair? Pair = null, CorrectionKind Kind = CorrectionKind.Layout) : Decision
+        string? TargetLanguage,
+        ReplacementPlan Plan,
+        ThresholdSetId ThresholdSet,
+        RetroactivePair? Pair = null,
+        CorrectionKind Kind = CorrectionKind.Layout,
+        IReadOnlyList<UndoException>? CombinedExceptions = null) : Decision
     {
         /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short word and Space (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>
-        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified;
+        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified or ThresholdSetId.CombinedAutoVerified;
     }
 }

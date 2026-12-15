@@ -3,12 +3,17 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// A typo candidate as the scores see it (ARCHITECTURE §5.7 step 3, ticket 082): the terms of its word in the current
-/// language and its edit term (<see cref="TypoEditTerm"/>). Numbers only, content-free.
+/// A typo candidate as the scores see it (ARCHITECTURE §5.7 step 3, tickets 082 and 083): its layout, with its language,
+/// script and the terms of its word there, and its edit term (<see cref="TypoEditTerm"/>), judged in that layout's map.
+/// Numbers only, content-free.
 /// </summary>
-/// <param name="Terms">The terms of the candidate's word.</param>
+/// <param name="Layout">
+/// The layout whose rendering was edited, with the terms of the candidate's word in its language: the current layout for a
+/// typo of the current language, a candidate layout for a combined candidate.
+/// </param>
 /// <param name="Edit">Its edit term: 0 for a plausible edit, −1 for a distant key.</param>
-internal readonly record struct ScoredTypo(ScoreTerms Terms, double Edit);
+/// <param name="Combined">Whether it is a combined candidate (ticket 083): another layout's rendering edited.</param>
+internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false);
 
 /// <summary>
 /// The terms of a word's score that do not depend on its context (ARCHITECTURE §5.4 step 6, ticket 052): its frequency
@@ -71,27 +76,38 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoredTwin[] Twins { get; init; } = [];
 
     /// <summary>
-    /// The token's typo candidates as the scores see them (ARCHITECTURE §5.7 step 3, ticket 082), in the order of the typo
-    /// stage; none by default. A token with typo candidates has no text candidates in ticket 082 (§5.4 left none), and its
-    /// <see cref="Set"/> is the auto set of typo correction its path and case pick.
+    /// The token's typo texts as the scores see them (ARCHITECTURE §5.7 step 3, tickets 082 and 083), in the order of the typo
+    /// stage: each the typo candidates that type one text, the whole token with its edges, in their layouts (ADR-0026); none
+    /// by default. A token with typo texts has no text candidates (§5.4 left none), and its <see cref="Set"/> is the auto set
+    /// of typo correction its path and case pick (<see cref="ThresholdSetId.TypoAutoVerified"/> or
+    /// <see cref="ThresholdSetId.TypoAutoUnverified"/>), a combined text deciding with the combined set of that path.
     /// </summary>
-    internal ScoredTypo[] Typos { get; init; } = [];
+    internal ScoredTypo[][] Typos { get; init; } = [];
+
+    /// <summary>Whether a typo text is combined (ticket 083): a candidate of it edits another layout's rendering.</summary>
+    /// <param name="typo">The text's index among <see cref="Typos"/>.</param>
+    /// <returns>Whether its sets are the combined ones.</returns>
+    internal bool IsCombined(int typo) => Array.Exists(Typos[typo], candidate => candidate.Combined);
 
     /// <summary>
-    /// What the scores decide of the typo candidates (ARCHITECTURE §5.7 steps 3–4, ADR-0035, ticket 082): each scores as a word
-    /// of the current language with its context prior, plus <c>w5</c> times its edit term. The best one's Evidence is its score
-    /// less the as-typed text's; its Margin its score less every other text's, typo candidate or text candidate (+∞ with
-    /// none). It is a correction where both reach the auto set the token's <see cref="Set"/> names, a hint where both reach
-    /// <c>typo.hint</c>, else nothing: below <c>typo.hint</c>'s act, too little Evidence, else two plausible fixes. The
-    /// comparisons are written so that a score that is not a number fails them.
+    /// What the scores decide of the typo texts (ARCHITECTURE §5.7 steps 3–4, ADR-0035, tickets 082 and 083): each scores as
+    /// its best candidate, a word of its layout's language with that language's context prior, plus <c>w5</c> times its edit
+    /// term. The best text's Evidence is its score less the as-typed text's; its Margin its score less every other text's,
+    /// typo text or text candidate (+∞ with none), so that a combined text and a typo of the current language compete. Its
+    /// sets are the combined ones where it is combined (<see cref="IsCombined"/>), else the typo ones. It is a correction
+    /// where both reach the auto set of the path the token's <see cref="Set"/> names, a hint where both reach the hint set,
+    /// else nothing: below the hint set's act, too little Evidence, else two plausible fixes. The comparisons are written so
+    /// that a score that is not a number fails them.
     /// </summary>
     /// <param name="weights">The weights of the terms, <c>w5</c> included.</param>
-    /// <param name="sets">The typo sets.</param>
+    /// <param name="typo">The typo sets, for a text of the current layout.</param>
+    /// <param name="combined">The combined sets, for a combined text (ticket 083).</param>
     /// <param name="history">The languages of the context history's labels, oldest first.</param>
     /// <returns>The choice.</returns>
-    internal TypoChoice ChooseTypo(ScoringWeights weights, TypoThresholdSets sets, IReadOnlyList<string> history)
+    internal TypoChoice ChooseTypo(ScoringWeights weights, TypoThresholdSets typo, TypoThresholdSets combined, IReadOnlyList<string> history)
     {
         (int best, double evidence, double margin) = AnalyseTypos(weights, history);
+        TypoThresholdSets sets = IsCombined(best) ? combined : typo;
         ThresholdSet auto = Set == ThresholdSetId.TypoAutoUnverified ? sets.AutoUnverified : sets.AutoVerified;
         if (evidence >= auto.Act && margin >= auto.Margin)
         {
@@ -116,7 +132,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal (int Best, double Evidence, double Margin) AnalyseTypos(ScoringWeights weights, IReadOnlyList<string> history)
     {
         var context = new ScoreContext(weights, history);
-        double[] scores = [.. Typos.Select(typo => context.ScoreOf(typo.Terms, CurrentLanguage) + (weights.Edit * typo.Edit))];
+        double[] scores = [.. Typos.Select(text => ScoreOf(text, context))];
         int best = IndexOfBest(scores);
         double margin = MarginOf(scores, best, besides: best);
         foreach (ScoredLayout[] text in Texts)
@@ -127,6 +143,35 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
         return (best, scores[best] - context.ScoreOfAsTyped(AsTyped, CurrentLanguage), margin);
     }
+
+    /// <summary>
+    /// A typo text's score (ticket 083): the best of its candidates, each its word's score in its layout's language with that
+    /// language's context prior, plus <c>w5</c> times its edit term. Math.Max keeps a NaN.
+    /// </summary>
+    private static double ScoreOf(ScoredTypo[] text, ScoreContext context)
+    {
+        double score = double.NegativeInfinity;
+        foreach (ScoredTypo typo in text)
+        {
+            score = Math.Max(score, context.ScoreOf(typo.Layout.Terms, typo.Layout.Language) + (context.Weights.Edit * typo.Edit));
+        }
+
+        return score;
+    }
+
+    /// <summary>
+    /// The layouts a typo text converts to (ADR-0026, ticket 083), as <see cref="ConvertTo"/> narrows a text candidate's: those
+    /// of the language with more labels in the context history, if one has more, and of those the last manual layout of its
+    /// script, if it is one of them; the language converted to where the layouts left share one.
+    /// </summary>
+    /// <param name="typo">The text's index among <see cref="Typos"/>.</param>
+    /// <param name="weights">The weights of the terms.</param>
+    /// <param name="history">The languages of the context history's labels, oldest first.</param>
+    /// <param name="lastManualLayouts">The last manual layout of each script, by the script's name.</param>
+    /// <returns>The layouts left and their language.</returns>
+    internal (ScoredLayout[] Layouts, string? TargetLanguage) LayoutsOfTypo(
+        int typo, ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
+        Narrow([.. Typos[typo].Select(candidate => candidate.Layout)], new ScoreContext(weights, history), lastManualLayouts);
 
     /// <summary>
     /// Steps 6 to 8: scores the text candidates, and converts to the best when its Evidence over the as-typed text reaches
@@ -324,8 +369,18 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// </summary>
     internal ScoreChoice.Convert ConvertTo(int text, ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
     {
-        var context = new ScoreContext(weights, history);
-        ScoredLayout[] layouts = Texts[text];
+        (ScoredLayout[] layouts, string? targetLanguage) = Narrow(Texts[text], new ScoreContext(weights, history), lastManualLayouts);
+        return new ScoreChoice.Convert(text, layouts, targetLanguage);
+    }
+
+    /// <summary>
+    /// Narrows a text's layouts (ADR-0026): to those of the language with more labels in the context history, if one has more,
+    /// and of those to the last manual layout of its script, if it is one of them. The language is named where the layouts
+    /// left share one.
+    /// </summary>
+    private static (ScoredLayout[] Layouts, string? TargetLanguage) Narrow(
+        ScoredLayout[] layouts, ScoreContext context, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    {
         if (context.PreferredAmong(layouts) is { } language)
         {
             layouts = Array.FindAll(layouts, layout => layout.Language == language);
@@ -337,7 +392,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         }
 
         string targetLanguage = layouts[0].Language;
-        return new ScoreChoice.Convert(text, layouts, Array.TrueForAll(layouts, layout => layout.Language == targetLanguage) ? targetLanguage : null);
+        return (layouts, Array.TrueForAll(layouts, layout => layout.Language == targetLanguage) ? targetLanguage : null);
     }
 }
 

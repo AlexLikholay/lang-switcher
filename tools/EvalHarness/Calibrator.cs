@@ -57,6 +57,7 @@ internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, Wei
             Chosen.Stricter.Set,
             Pair.Set,
             ProvisionalTypo.Sets,
+            ProvisionalTypo.Combined,
             provenance with { Typo = ProvisionalTypo.Provenance });
 }
 
@@ -75,6 +76,9 @@ internal static class ProvisionalTypo
 
     /// <summary><c>typo.hint</c>, <c>typo.auto.verified</c> and <c>typo.auto.unverified</c>.</summary>
     internal static TypoThresholdSets Sets { get; } = new(new ThresholdSet(14, 6), new ThresholdSet(24, 7), new ThresholdSet(26, 8));
+
+    /// <summary><c>combined.hint</c>, <c>combined.auto.verified</c> and <c>combined.auto.unverified</c> (ticket 083).</summary>
+    internal static TypoThresholdSets Combined { get; } = Sets;
 }
 
 /// <summary>

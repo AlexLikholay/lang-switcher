@@ -83,4 +83,16 @@ public sealed class TypoClassifierTests
     [InlineData("т.е", false)]
     public void ASentenceStart_FollowsATokenEndingInSentencePunctuation(string? previous, bool expected) =>
         Assert.Equal(expected, TypoClassifier.IsSentenceStart(previous));
+
+    [Fact]
+    public void TheSentenceStart_IsReadOnTheTokenPlayedBefore()
+    {
+        // Ticket 083: combined mode leaves out the tokens of other layouts, so the token the engine saw before a typo is the
+        // last one played, which a combined candidate reads in its own layout: the document's text of that token.
+        TypedToken[] tokens = [new("конец.", [], Layouts.Russian), new("hello", [], Layouts.Us), new("Пирвет", [], Layouts.Russian)];
+
+        Assert.Equal("конец.", Evaluation.PreviousPlayed(tokens, [0, 2], 2));
+        Assert.Equal("hello", Evaluation.PreviousPlayed(tokens, [0, 1, 2], 2));
+        Assert.Null(Evaluation.PreviousPlayed(tokens, [2], 2));
+    }
 }

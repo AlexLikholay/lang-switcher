@@ -23,6 +23,13 @@
       "unverified": { "act": 26, "margin": 8 }
     }
   },
+  "combined": {
+    "hint": { "act": 14, "margin": 6 },
+    "auto": {
+      "verified": { "act": 24, "margin": 7 },
+      "unverified": { "act": 26, "margin": 8 }
+    }
+  },
   "provenance": {
     "harness": "059.1",
     "split": "calibration",
