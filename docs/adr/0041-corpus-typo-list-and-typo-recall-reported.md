@@ -47,8 +47,9 @@ clean words, ADR-0038):
   corrections of `typo.auto` ≤ 1 per 30,000 clean words and combined corrections of `combined.auto` ≤ 1 per 100,000, on
   the corpora and on the authored sets; wrong fixes of the `auto` sets ≤ 1 per 1,000 typo tokens per language (typo mode)
   and per direction (combined mode). Typo recall, combined recall and the hint rates are reported.
-- The English data gaps are tickets of their own: British spellings in the en pack (data; a pack change rechecks the
-  layout gates) and contractions written without an apostrophe (a rule of the typo stage, by an ADR of its own).
+- The English data gaps are not this decision's: ticket 089 takes them, British spellings in the en pack (data; a pack
+  change rechecks the layout gates) and contractions written without an apostrophe (a rule of the typo stage, by an ADR
+  of its own).
 
 ## Consequences
 - The false-positive rates of typo correction measure what the user would see as a wrong change, on corpora that are

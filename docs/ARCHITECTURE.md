@@ -734,3 +734,4 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 | [0038](adr/0038-shared-words-unseen-twins-calibration-headroom.md) | Shared words, unseen twins and calibration headroom |
 | [0039](adr/0039-perf-gate-reference-measured-in-the-same-job.md) | The perf gate measures its reference in the same job |
 | [0040](adr/0040-hotkeys-in-the-input-event-stream.md) | Hotkeys in the input event stream |
+| [0041](adr/0041-corpus-typo-list-and-typo-recall-reported.md) | Corpus typo list; typo recall reported until the data allow a gate |

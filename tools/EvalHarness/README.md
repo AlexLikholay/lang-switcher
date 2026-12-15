@@ -8,7 +8,7 @@ below) and the CI gate (054) build on it.
 dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
-  --golden tests/golden/golden-pairs.tsv --regression data/eval/regression
+  --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -25,6 +25,9 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
   profile's unverified set wherever it is typed); `pair` is `normal.verified` with the retroactive pair correction on, and
   the counter `Pair.Converted` counts the conversions it extended (in clean text, each a false positive of `pair`).
+- `--corpus-typos` (ticket 084, optional; also for `misses` and `calibrate`): the corpus typo list
+  (`data/eval/corpus-typos/README.md`, ADR-0041): a typo correction of a listed misspelling of clean text into its word is
+  a corpus typo fix, not a false positive. CI passes it.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 
@@ -63,10 +66,11 @@ dotnet run --project tools/EvalHarness -c Release -- stats --corpus eval/corpora
 
 ```
 dotnet run --project tools/EvalHarness -c Release -- calibrate \
-  --corpus eval/corpora --authored data/eval/authored --packs artifacts/packs --out artifacts/calibration
+  --corpus eval/corpora --authored data/eval/authored --packs artifacts/packs \
+  --corpus-typos data/eval/corpus-typos --out artifacts/calibration
 ```
 
-Writes `thresholds.json` (format 2 with its provenance, `data/thresholds/README.md`) and `calibration.md`, identical for
+Writes `thresholds.json` (format 3 with its provenance, `data/thresholds/README.md`) and `calibration.md`, identical for
 identical inputs; exit 0 whether or not the targets were met (the report says), 1 when the inputs cannot be used or a replay
 decides a token otherwise than the engine did. About 5 minutes a recording on 4 vCPUs.
 
@@ -97,6 +101,26 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   best exactly replayed set wins. The point whose sets both meet their targets with the highest lowest recall wins. Then
   `pair`, at least the stricter set: its false positives ≤ 1/100,000, wrong-language conversions (the token's and the
   pair's) ≤ 1/10,000, the most short words corrected.
+- **Typo calibration (ticket 084; ADR-0035, ADR-0041).** With the layout sets found, the calibration split is recorded once
+  more (`TypoRecording`) in clean, typo and combined mode as `run` types it (the authored sets in clean mode), with the typo
+  mode `Hint`, so that no typo decision changes what the engine sees, and the lowest typo sets: every token the typo stage
+  scored is kept (`ScoredToken.Typos`, the context history it was decided in) with what a correction to each typo text
+  would be: a false positive or a *corpus typo fix* (a listed misspelling into its word, `--corpus-typos`) in clean text,
+  its original (`ScoredTypo.Candidate` names the stage's candidate, its layout the token's own and its word the original's
+  core) or a wrong fix in the typo modes. Replayed under the recording's sets, every token must be hinted or not as the
+  engine did. The replay (`TypoReplay`) decides each token with `ScoredToken.AnalyseTypos` as `ChooseTypo` does in `Auto`;
+  it keeps the recording's context history, so a typo correction's label is not replayed (`eval run` measures the engine).
+  For each edit weight `w5` of a grid (0.5 to 8), under 80 % of each target: `typo.auto.unverified` (every typo text
+  deciding with it), then `typo.auto.verified` at most it (ALL CAPS with the unverified set): typo corrections of clean text
+  ≤ 1/30,000 words per language, wrong fixes ≤ 1/1,000 typo tokens per language and combined direction (a layout
+  conversion's included), the highest lowest typo recall; combined texts correct nothing meanwhile. Then the combined auto
+  sets alike, each at least the typo set of its use, the typo sets deciding the typo texts: combined corrections ≤
+  1/100,000, the same wrong-fix targets, the highest lowest combined recall; where no cell meets them both are set at the
+  grid's bound (60 / 30), so that combined corrections stay hints (ADR-0035). Then `typo.hint` and `combined.hint`, at most
+  their verified auto set (the combined one at least `typo.hint`): hints of clean text ≤ 1/1,000 words, the most correctable
+  typo tokens hinted or corrected. Ties go to the higher `act`, then `margin`; the `w5` whose `typo.auto.verified` scores
+  best wins, then `combined.auto.verified`'s. `calibration.md` gains *Typo correction*: the sets, their metrics against the
+  caps and the `w5` grid.
 
 ## Performance (ticket 053)
 
@@ -149,7 +173,11 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
   set, or a language or direction of the packs missing from a report is refused (exit 1).
 - Fails (exit 3; ADR-0023, ADR-0039): an FP rate above 1 per 10,000 clean words in a language (corpora and authored sets),
   a wrong-language rate above 1 per 10,000 broken words or a correctable recall below 90 % in a direction (corpora), a
-  failed regression case. Each limit is checked on the counts, not the rounded rates; a rate with nothing counted fails.
+  failed regression case. Ticket 084 (ADR-0035, ADR-0041): typo corrections of clean text above 1 per 30,000 words or
+  combined corrections above 1 per 100,000 in a language (corpora and authored sets), wrong fixes above 1 per 1,000 typo
+  tokens in a language's typo mode or a combined direction (corpora). Typo recall, combined recall and the typo hints of
+  clean text are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
+  with nothing counted fails.
   The golden suite's differences on the real packs are a review list (ticket 050), not a failure.
 - Writes the checks as a Markdown table (to `--out` and the output), for the job summary.
 
@@ -215,10 +243,13 @@ it); broken passes with `TypoMode.Hint`, which leaves the text as typed; calibra
 - **Metrics**: per language (typo) and direction (combined): typo tokens and their edit kinds, correctable ones and those
   corrected (*typo recall*, %), every typo token turned into its original, *wrong fixes* (turned into a text that is
   neither its original nor as typed, a layout conversion included) per 1,000 typo tokens, hints per 1,000 typo tokens,
-  the typo tokens that are not correctable by rule, and the engine's counters. On clean text: *typo corrections*, the
-  false positives whose new text no installed layout types with the token's keys, per 10,000 words, and typo hints per
-  1,000 words. Rates are `null` (–) where nothing was counted.
-- **Hints** are the engine's counter `Typo.Hint` (`Counters.TypoHint`): the engine counts `TypoDiagnostic.Hint` for each
-  hint (ticket 082), and the harness's diagnostics sink counts it under that name. In `Auto` a hint is a typo candidate that
+  the typo tokens that are not correctable by rule, and the engine's counters. On clean text (ticket 084, by the sets that
+  decided each change, `Evaluation.Play`'s decisions): *typo corrections* (the typo sets) and *combined corrections* (the
+  combined sets) per 10,000 words, typo hints per 1,000 words, and the *corpus typo fixes* and *corpus typo hints* of the
+  corpus typo list (`--corpus-typos`, ADR-0041), which are left out of the false positives and the typo hints;
+  `inputs.corpusTyposSha256` names the list (`null` without one). Rates are `null` (–) where nothing was counted.
+- **Hints** of the typo modes are the engine's counter `Typo.Hint` (`Counters.TypoHint`): the engine counts
+  `TypoDiagnostic.Hint` for each hint (ticket 082), and the harness's diagnostics sink counts it under that name; those of
+  clean text are counted from the decisions (ticket 084), so that a corpus typo hint is told apart. In `Auto` a hint is a typo candidate that
   meets `typo.hint` and not its auto set.
 - A run of the gate split takes about twice as long as before (every document with a typo is typed three more times).

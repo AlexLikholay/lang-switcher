@@ -1,6 +1,6 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets.
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration).
 
 ## Format 3 (tickets 082, 083)
 
@@ -33,15 +33,15 @@ The members of format 1 below, with `weights.edit`, `typo` and `combined`, and w
       "unverified": { "act": 34, "margin": 9 }
     }
   },
-  "provenance": { "...": "as format 2", "typo": "provisional: ..." }
+  "provenance": { "...": "as format 2", "typo": "calibrated (ticket 084, ADR-0041): ..." }
 }
 ```
 
 - `weights.edit` (`w5`): the weight of a typo candidate's edit term (ARCHITECTURE §5.7 step 3): 0 for a plausible edit, −1 for a substitution or an extra letter typed with a key far from the one it could have been meant for (ISO-block places of the current layout's scan codes). A typo candidate scores `S(w) + w5·edit`, its Evidence against the as-typed text, its Margin against every other text.
 - `typo.hint`: a typo hint where the best typo candidate's Evidence and Margin reach it; `typo.auto.verified` and `typo.auto.unverified`: a typo correction (typo mode `auto`), on the path of §5.4 step 7 (verified where the text before the caret can be read; ALL CAPS takes `unverified`).
 - Every member is required. Each `typo.auto` threshold is at least `typo.hint`'s, each `typo.auto.unverified` one at least `typo.auto.verified`'s (ADR-0035).
-- `combined.hint`, `combined.auto.verified`, `combined.auto.unverified` (ticket 083): the same uses for a typo text with a *combined candidate* (another layout's rendering edited once, ARCHITECTURE §5.7). The same orders as `typo`, and each combined threshold at least the `typo` one of the same use (ADR-0035). The committed values are provisional (ticket 083: chosen from a sweep of the gate split, act 24, 28 and 32 of `combined.auto.verified`, as the lowest that keeps every combined direction's wrong fixes under 1 per 1,000 typo tokens; recall 5–57 %, no clean-text change at any of them) until ticket 084 calibrates them; `EvalHarness calibrate` writes them unchanged (`ProvisionalTypo.Combined`).
-- `provenance` is optional: present for calibrated values, absent for values set by hand (the golden suite's fixture, `tests/golden/thresholds.json`). When present it has every member of format 2 and `typo`, not blank: where the typo sets and the edit weight come from. The committed values are provisional (ticket 082: `w5` 2 and the sets above, chosen from a sweep of the gate split so that clean typo corrections stay near ADR-0035's 1 per 30,000 words, recall 12–18 %) until ticket 084 calibrates them; `EvalHarness calibrate` writes them unchanged (`ProvisionalTypo`).
+- `combined.hint`, `combined.auto.verified`, `combined.auto.unverified` (ticket 083): the same uses for a typo text with a *combined candidate* (another layout's rendering edited once, ARCHITECTURE §5.7). The same orders as `typo`, and each combined threshold at least the `typo` one of the same use (ADR-0035). Calibrated by ticket 084 with the typo sets (below); where no set meets the combined targets, both combined auto sets are at the calibration grid's bound (60 / 30), so that combined corrections stay hints (ADR-0035).
+- `provenance` is optional: present for calibrated values, absent for values set by hand (the golden suite's fixture, `tests/golden/thresholds.json`). When present it has every member of format 2 and `typo`, not blank: where the typo sets and the edit weight come from. Ticket 084 calibrates them (`EvalHarness calibrate`: `w5` on a grid, the typo and combined sets under ADR-0035's targets, a typo correction of a listed corpus misspelling being no false positive, ADR-0041); before it, tickets 082 and 083 had committed provisional values chosen by hand.
 - Formats 1 and 2 are not read: they have no typo sets. They are described below as the parts of format 3 they were.
 
 ## Format (version 1)
