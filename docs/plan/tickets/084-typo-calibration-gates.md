@@ -83,21 +83,21 @@ ARCHITECTURE §11.1; ADR-0015, ADR-0023, ADR-0035; tickets 052, 054.
 
 ## Acceptance criteria
 - [x] Calibrated sets committed; gate-split metrics per set, language and direction reported against the targets.
-- [ ] The CI gate fails on a throwaway branch with `typo.auto` lowered (run link in the report; branch deleted).
+- [x] The CI gate fails on a throwaway branch with `typo.auto` lowered (run link in the report; branch deleted).
 - [x] Layout gates unchanged by the calibration (same `report.json` layout metrics).
 
 ## Test plan
 `EvalHarness.Tests` for the search and the gate's reading of `report.json`; calibration and gate runs; one red CI demonstration.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: all green on the gate split
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ARCHITECTURE §11.1, `tools/EvalHarness/README.md`, RISKS R28, ticket status, ROADMAP board); commit message references `#084`
-- [ ] Report: metrics per set, language and direction, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates: all green on the gate split
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §11.1, `tools/EvalHarness/README.md`, RISKS R28, ticket status, ROADMAP board); commit message references `#084`
+- [x] Report: metrics per set, language and direction, test counts, deferred items, open questions
 
 ## Implementation notes (2026-12-15)
 - **Decisions of the user (2026-12-15):** before calibrating, a diagnosis of the calibration split (`eval misses`, every typo
@@ -165,6 +165,15 @@ ARCHITECTURE §11.1; ADR-0015, ADR-0023, ADR-0035; tickets 052, 054.
   runner and LanguagePacks.Tests beside them as load: 10 of 10 green.
 - **Run times** (cloud container): `eval calibrate` 674 s (two layout recordings and the typo recording); `eval run` of the
   gate split 285–304 s.
+- **CI:** [run 49609987450](https://github.com/AlexLikholay/lang-switcher/actions/runs/49609987450) (push) on `8fb0bef`:
+  every job green: build and test on `ubuntu-latest` and `windows-latest`, Language packs, the five quality gates, Perf gate.
+  **Red demonstration:** throwaway branch `claude/084-red-typo-gate` (`typo.auto` 12 / 0.5),
+  [run 49615706887](https://github.com/AlexLikholay/lang-switcher/actions/runs/49615706887): `Quality gate (normal.verified)`
+  failed (exit 3) on the typo checks: typo FP per 10k en 6.31, ru 3.39, uk 2.75 (corpora) and en 5.69, ru 2.74 (authored);
+  typo wrong fixes 14.8–16.8 per 1,000; combined wrong fixes ru→en 1.07, ru→uk 4.81, uk→ru 15.6; with them the layout FP rows
+  (typo corrections are false positives too) and 2 regression cases. Its Perf gate failed too, on `typoCandidates.en.max`
+  alone (+73 %; the thresholds do not reach candidate generation: a maximum's noise, ARCHITECTURE §5.7's note on maxima).
+  The branch is deleted by the user (cloud sessions cannot delete branches).
 - **Open questions:** `w5` chose the grid's top (8); a wider grid might raise recall a little more (decision for 089's
   recalibration). The replay leaves out the history label of a typo correction; if 089 lowers the sets much, compare the
   replay with `eval run` on the calibration split again.
