@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 080, 081 |
 | Blocks | 083, 084, 085 |
 
@@ -58,25 +58,89 @@ ARCHITECTURE §5.4 steps 6–7, §5.5, §5.7; ADR-0023, ADR-0035; CONTEXT *Thres
 `src/LangSwitcher.Core` (`DecisionPolicy`, `ScoredToken`, `Thresholds`, `Decision`, `EngineSettings`, `Engine`), `data/thresholds`, `tools/EvalHarness`, their tests, `tests/golden`.
 
 ## Acceptance criteria
-- [ ] Unit tests: a neighbouring-key substitution scores above a distant one; two candidates with equal scores are
+- [x] Unit tests: a neighbouring-key substitution scores above a distant one; two candidates with equal scores are
       `Ambiguous`; a candidate below `typo.hint` is no hint; between the sets it is a hint; above `auto` in `Auto`
       it converts.
-- [ ] `Thresholds.Parse` rejects a typo set that breaks an ordering rule, and a file without the typo members.
-- [ ] Golden cases: `пирвет␣` in Russian → `привет␣` with `TypoMode.Auto`, unchanged with `Hint`; forbidden cases
+- [x] `Thresholds.Parse` rejects a typo set that breaks an ordering rule, and a file without the typo members.
+- [x] Golden cases: `пирвет␣` in Russian → `привет␣` with `TypoMode.Auto`, unchanged with `Hint`; forbidden cases
       from 080's OOV set stay as typed.
-- [ ] EvalHarness reports typo recall, wrong-fix rate and clean-text FP with the provisional sets; layout metrics
+- [x] EvalHarness reports typo recall, wrong-fix rate and clean-text FP with the provisional sets; layout metrics
       unchanged.
-- [ ] Decision p99 < 5 ms with typo tokens on the real packs.
+- [x] Decision p99 < 5 ms with typo tokens on the real packs.
 
 ## Test plan
 Core.Tests unit tests, golden cases, replayed keystroke streams on the fake platform; EvalHarness run (numbers in the ticket's notes).
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: layout gates unchanged; typo metrics reported
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ARCHITECTURE §5.7, §11, CONTEXT, `data/thresholds/README.md`, ticket status, ROADMAP board); commit message references `#082`
-- [ ] Report: metrics, latency, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates: layout gates unchanged; typo metrics reported
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §5.7, §11, CONTEXT, `data/thresholds/README.md`, ticket status, ROADMAP board); commit message references `#082`
+- [x] Report: metrics, latency, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-15)
+- **Decisions of the user (2026-12-15):** one thresholds format, 3: format 2's members with `weights.edit` and `typo`
+  (`hint`, `auto.verified`, `auto.unverified`), every member required, `provenance` optional (present for calibrated values)
+  and, when present, with a `typo` member naming where the typo values come from; formats 1 and 2 are no longer read
+  (`tests/golden/thresholds.json` and the committed file moved to 3). The edit term is 0 for a plausible edit and −1 for a
+  distant key, weighed by `w5`. EvalHarness runs clean, typo and combined passes with `TypoMode.Auto` (a clean token's change
+  is a false positive whatever made it) and broken passes with `TypoMode.Hint`.
+- **Scoring** (`ScoredToken.Typos`, `ScoredTypo`, `ScoredToken.ChooseTypo`/`AnalyseTypos`): a typo candidate scores
+  `S(w) + w5·edit` in the current language with its context prior; Evidence against the as-typed core, Margin against every
+  other text (typo or text candidate, +∞ with none). Auto set met → `TypoChoice.Auto`, else `typo.hint` met → `Hint`, else
+  `None` with `TypoReason.InsufficientEvidence` or `Ambiguous` (counted). `TypoEditTerm` (Core) judges substitutions and
+  extra letters on the current layout's map with `IsoKeyboard`, moved from EvalHarness to Core (`AreNeighbours` added; the
+  harness's generator uses Core's).
+- **Decision** (`DecisionPolicy.DecideTypo`, only in `Hint` and `Auto`): the auto set is `typo.auto.unverified` where the
+  profile's set for the path is unverified (ALL CAPS included), else `typo.auto.verified` (`ThresholdSetId.TypoAuto*`,
+  `TypoAutoVerified` needing verification). `Auto` + auto set → `Decision.Convert` (kind `CorrectionKind.Typo`, target
+  language the current one, no layout switch, edges kept); otherwise a met set → `Decision.Hint(reason, as-typed,
+  suggestion)`, which the engine counts as `TypoDiagnostic.Hint` and treats as the reason's no action. The journal records
+  the kind (an undo carries its correction's). `EngineSettings.TypoMode` defaults to `Hint`; the policy's own default is
+  `Off`, so that 081's stage tests keep §5.4's decision.
+- **Provisional values** (committed `thresholds.json`, `ProvisionalTypo` in `Calibrator.cs`, which `calibrate` writes
+  unchanged): `w5` 2, `typo.hint` 14/6, `typo.auto.verified` 24/7, `typo.auto.unverified` 26/8. Chosen from a sweep of the
+  gate split (act 14, 22, 24, 26 of `typo.auto.verified`): 14 gave 71–73 % recall but 7.2 / 3.2 / 3.3 clean typo
+  corrections per 10,000 words (en / ru / uk), failing the layout gate's FP ≤ 1/10,000 and the OOV case `upsert`; 24 is the
+  lowest value near ADR-0035's FP target (1/30,000). Details and the false positives found (British spellings missing from
+  the en lexicon, apostrophe-less contractions, names): 084's note *From 082*.
+- **`eval run` on the real packs, gate split** (41,478 documents, `normal.verified`), against master `258f9d9` run beside it:
+  broken metrics identical (only the new `Typo.Hint` and `TypoReason.*` counters); clean false positives that are not typo
+  corrections unchanged (en 4, ru 1, uk 8); authored sets FP 0 / 0 / 0 on both; regression set 73 cases, 0 failures; gate
+  passed. Typo metrics:
+
+  | Mode | Typo tokens | Correctable | Recall | Wrong fixes (/ 1k) | Hints / 1k |
+  |---|---|---|---|---|---|
+  | en typo | 28,020 | 20,915 | 11.6 % | 7 (0.25) | 467 |
+  | ru typo | 39,113 | 32,323 | 15.0 % | 16 (0.41) | 480 |
+  | uk typo | 34,237 | 28,610 | 17.6 % | 14 (0.41) | 477 |
+  | ru→en combined | 28,020 | 20,712 | 0 | 4 (0.14) | 3.8 |
+  | uk→en combined | 28,020 | 20,712 | 0 | 2 (0.07) | 2.1 |
+  | en→ru combined | 39,113 | 31,735 | 0 | 14 (0.36) | 0.9 |
+  | uk→ru combined | 6,145 | 5,338 | 0.07 % | 31 (5.04) | 590 |
+  | en→uk combined | 34,237 | 27,911 | 0 | 15 (0.44) | 1.4 |
+  | ru→uk combined | 14,124 | 11,660 | 0.05 % | 56 (3.96) | 239 |
+
+  Clean text: typo corrections en 10 (0.35 / 10k), ru 8 (0.30), uk 3 (0.12); typo hints en 202 (0.71 / 1k), ru 87 (0.33),
+  uk 81 (0.33). Combined uk↔ru wrong fixes are the typo stage correcting a Russian word typed on the Ukrainian layout (and
+  back) into a word of the current language: 083's note. Golden suite on the real packs: `typo/пирвет-auto` converts,
+  `typo/ПИРВЕТ-auto` and `typo/пирвет-unreadable` do not (the unverified set, 26), listed among the suite's differences
+  as the existing real-pack differences are.
+- **Decision latency** (`eval perf`, 3 interleaved pairs against master `258f9d9`, cloud container): decision p50 9.0 →
+  8.9 µs, p99 151.5 → 146.7 µs (−5 %, noise): scoring a handful of typo candidates costs nothing measurable; p99 far under
+  5 ms (ADR-0015). Perf check passed.
+- **Tests:** written first against stubs (`ChooseTypo` returning nothing: 16 failed for that); the format, edit-term,
+  golden and harness tests were checked by breaking the rule they cover (the auto branch: 5 golden cases failed; the
+  `Typo.Hint` mapping: 1). Core.Tests 1,329 → 1,394 (`ThresholdsTests` format 3, `TypoEditTermTests` 11,
+  `ScoredTokenTypoTests` 10, `DecisionPolicyTypoScoringTests` 15, 10 golden cases), EvalHarness.Tests 293 → 296
+  (`TypoModesTests`: the 080 test "no typo corrected" replaced, as the ticket makes typos corrected; hint counting;
+  `CalibrationTests` provisional values; `EvaluationTests.TotalDecisions` leaves out `Typo.Hint`, counted beside its no
+  action). Whole suite on Linux 2,937 → 3,005, none failed or skipped. Stability (`docs/TEST-STABILITY.md` §1): no
+  wall-clock bound, thread or desktop; engine tests on the fake platform and fake time; failures name the values. §2: the
+  changed classes (Core 347, EvalHarness 107 tests) ran 10 times with LanguagePacks.Tests as load: 10 of 10 green.
+- **Open for later tickets:** 083 (combined candidates, edit term in the candidate's layout, the uk↔ru wrong fixes), 084
+  (calibrate `w5` and the typo sets; British spellings and contractions before the recall gate), 085 (publish the hint,
+  profiles, the undo's typo exception).

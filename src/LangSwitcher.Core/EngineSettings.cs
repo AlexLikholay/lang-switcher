@@ -37,6 +37,12 @@ public sealed record EngineSettings
     public TimeSpan DoubleTapInterval { get; init; } = TimeSpan.FromMilliseconds(300);
 
     /// <summary>
+    /// What typo correction does at a word boundary (ADR-0035, ARCHITECTURE §5.7 step 5, ticket 082): <see cref="TypoMode.Hint"/>
+    /// by default. Ticket 082 reports a hint to the observer and counts it; ticket 085 publishes it.
+    /// </summary>
+    public TypoMode TypoMode { get; init; } = TypoMode.Hint;
+
+    /// <summary>
     /// Sees every decision of the policy with the terms of its scores (ticket 052): EvalHarness's calibration, in process;
     /// none by default.
     /// </summary>

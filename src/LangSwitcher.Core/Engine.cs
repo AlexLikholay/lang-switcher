@@ -275,7 +275,7 @@ public sealed class Engine
         _retroactivePair = settings.RetroactivePairCorrection;
         _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
         _policy = new DecisionPolicy(
-            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair, settings.Observer);
+            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair, settings.Observer, settings.TypoMode);
         _enabledLanguages = [.. enabledLanguages];
 
         // Whether a language has a pack is read on the engine thread, when the engine starts (ports are the engine thread's).
@@ -753,6 +753,12 @@ public sealed class Engine
                 await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions);
                 return;
 
+            case Decision.Hint hint:
+                // Ticket 082 counts the hint; ticket 085 publishes it. The text stays as typed.
+                _diagnostics.Count(TypoDiagnostic.Hint);
+                NoAction(hint.Reason, boundary.Epoch);
+                return;
+
             case Decision.NoAction { Reason: var reason }:
                 if (reason == NoActionReason.Veto)
                 {
@@ -824,7 +830,8 @@ public sealed class Engine
                     plan.Text,
                     plan.Boundary,
                     undoExceptions,
-                    IsUndo: false);
+                    IsUndo: false,
+                    Kind: conversion.Kind);
                 Journal.Record(correction);
                 if (plan.Boundary == BoundaryKind.Space)
                 {
@@ -927,7 +934,8 @@ public sealed class Engine
                     correction.AsTyped,
                     BoundaryKind.Space,
                     [],
-                    IsUndo: true));
+                    IsUndo: true,
+                    Kind: correction.Kind));
                 _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: false, switched ? restored : null));
                 return;
 

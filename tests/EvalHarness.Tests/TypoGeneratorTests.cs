@@ -1,3 +1,4 @@
+using LangSwitcher.Core;
 using LangSwitcher.Core.Tests.TestSupport;
 using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.Platform.Fake;

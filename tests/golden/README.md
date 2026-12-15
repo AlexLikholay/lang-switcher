@@ -19,7 +19,7 @@ Every column is non-empty; `-` stands for none. In `typed` and `expected`, `␣`
 
 | Column | Meaning |
 |---|---|
-| `id` | Unique: `<area>/<name>`, e.g. `en-ru/ghbdtn`, `forbidden/hello`. Areas: the conversion direction (`en-ru`, `ru-en`, `en-uk`, `uk-en`, `ru-uk`, `uk-ru`), `pair`, `learning`, `undo`, `manual`, `selection`, `forbidden`. |
+| `id` | Unique: `<area>/<name>`, e.g. `en-ru/ghbdtn`, `forbidden/hello`. Areas: the conversion direction (`en-ru`, `ru-en`, `en-uk`, `uk-en`, `ru-uk`, `uk-ru`), `pair`, `learning`, `undo`, `manual`, `selection`, `typo`, `forbidden`. |
 | `typed` | What the user does before the action, typed with the keys of `layout` (see below). For a `selection` action: the surface's text, selected whole. |
 | `layout` | The layout current at the start: a KLID (`00000409` US, `00000419` Russian, `00000422` Ukrainian, `00020422` Ukrainian (Enhanced), `00010419` Russian (Typewriter)), the id of a layout built in the tests (`test:ru-latin`, `test:en-dead-apostrophe`, …), or an id no layout has, for a layout that is not installed. |
 | `setup` | `key=value` entries separated by `;`, or `-` (below). |
@@ -59,6 +59,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `userword` | User-lexicon words, `<language>:<word>,…`. | none |
 | `exception` | Exceptions, `<layout>:<text>:<from>><to>,…`: the keys of the text in that layout. | none |
 | `retro` | `on`: the retroactive pair correction. | off |
+| `typo` | The typo mode (ticket 082): `off`, `hotkey`, `hint` or `auto`. A hint leaves the text as typed; the reason is then §5.4's no action. | `hint`, the engine's default |
 | `surface` | The surface's text at the start. | empty |
 | `autocorrect` | `<from>><to>`: where the text ends with `<from>`, the application replaces that end by `<to>`. | none |
 | `verifier` | `unavailable`: the verifier cannot read the text, though the focus says it can. | |

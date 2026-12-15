@@ -1,0 +1,80 @@
+namespace LangSwitcher.Core.Tests;
+
+/// <summary>
+/// What the scores decide of a token's typo candidates (ARCHITECTURE §5.7 steps 3–4, ADR-0035, ticket 082): each scores as a
+/// word of the current language plus <c>w5</c> times its edit term; the best one's Evidence is its score less the as-typed
+/// text's, its Margin its score less every other text's. It is a hint where both reach <c>typo.hint</c>, a correction where
+/// both reach the token's auto set (<c>typo.auto.verified</c> or <c>typo.auto.unverified</c>); otherwise nothing, with the
+/// reason. With every weight 1, the as-typed core scores −3 (class 0, −3 per symbol).
+/// </summary>
+public sealed class ScoredTokenTypoTests
+{
+    private static readonly ScoringWeights _ones = new(1, 1, 1, 1, 1);
+
+    private static readonly TypoThresholdSets _sets = new(Hint: new(5, 1), AutoVerified: new(12, 2), AutoUnverified: new(14, 3));
+
+    private static readonly ScoreTerms _asTyped = new(0, -3, InUserLexicon: false);
+
+    [Theory]
+    [InlineData(1, false, "none")] // Evidence 1 + 1 = 2, below typo.hint's 5.
+    [InlineData(10, false, "hint")] // Evidence 11: typo.hint, not typo.auto.verified.
+    [InlineData(12, false, "auto")] // Evidence 13: typo.auto.verified.
+    [InlineData(12, true, "hint")] // Evidence 13: below typo.auto.unverified's 14.
+    [InlineData(14, true, "auto")]
+    public void ASingleTypo_IsNothing_AHint_OrACorrection_ByItsEvidence(byte frequencyClass, bool unverified, string expected)
+    {
+        ScoredToken token = TokenOf(unverified ? ThresholdSetId.TypoAutoUnverified : ThresholdSetId.TypoAutoVerified, new ScoredTypo(new ScoreTerms(frequencyClass, -2, false), TypoEditTerm.Plausible));
+
+        TypoChoice choice = token.ChooseTypo(_ones, _sets, []);
+
+        Assert.Equal(
+            expected switch
+            {
+                "none" => new TypoChoice.None(TypoReason.InsufficientEvidence),
+                "hint" => new TypoChoice.Hint(0),
+                _ => (TypoChoice)new TypoChoice.Auto(0),
+            },
+            choice);
+    }
+
+    [Fact]
+    public void TwoTyposWithEqualScores_AreAmbiguous()
+    {
+        var typo = new ScoredTypo(new ScoreTerms(14, -2, false), TypoEditTerm.Plausible);
+
+        Assert.Equal(new TypoChoice.None(TypoReason.Ambiguous), TokenOf(ThresholdSetId.TypoAutoVerified, typo, typo).ChooseTypo(_ones, _sets, []));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    public void ANeighbouringKey_ScoresAboveADistantOne_ByTheEditWeight(int neighbour)
+    {
+        // Equal but for the edit term: the Margin is w5 (2), enough for typo.auto.verified's 2.
+        var near = new ScoredTypo(new ScoreTerms(14, -2, false), TypoEditTerm.Plausible);
+        var far = near with { Edit = TypoEditTerm.Distant };
+        ScoredToken token = neighbour == 0 ? TokenOf(ThresholdSetId.TypoAutoVerified, near, far) : TokenOf(ThresholdSetId.TypoAutoVerified, far, near);
+
+        Assert.Equal(new TypoChoice.Auto(neighbour), token.ChooseTypo(_ones with { Edit = 2 }, _sets, []));
+        Assert.Equal(new TypoChoice.Hint(neighbour), token.ChooseTypo(_ones with { Edit = 1.5 }, _sets, []));
+    }
+
+    [Fact]
+    public void TheContextPrior_OfTheCurrentLanguage_WeighsOnBothSides()
+    {
+        // A history all Russian adds w3 to the typo and to the as-typed text alike: the Evidence stays 13.
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, new ScoredTypo(new ScoreTerms(12, -2, false), TypoEditTerm.Plausible));
+
+        Assert.Equal(new TypoChoice.Auto(0), token.ChooseTypo(_ones with { ContextPrior = 50 }, _sets, ["ru", "ru"]));
+    }
+
+    [Fact]
+    public void AScoreThatIsNotANumber_IsNothing()
+    {
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, new ScoredTypo(new ScoreTerms(14, double.NaN, false), TypoEditTerm.Plausible));
+
+        Assert.Equal(new TypoChoice.None(TypoReason.InsufficientEvidence), token.ChooseTypo(_ones, _sets, []));
+    }
+
+    private static ScoredToken TokenOf(ThresholdSetId set, params ScoredTypo[] typos) => new("ru", [_asTyped], [], set) { Typos = typos };
+}

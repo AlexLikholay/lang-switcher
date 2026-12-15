@@ -1,6 +1,40 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes format 2: format 1 with the provenance of the values.
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the tracer host reads it, and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads.
+
+## Format 3 (ticket 082)
+
+The members of format 1 below, with `weights.edit` and `typo`, and with a `provenance` where the values are calibrated (format 2 below, with one more member):
+
+```json
+{
+  "format": 3,
+  "weights": {
+    "lexiconFrequency": 1,
+    "charModel": 1,
+    "contextPrior": 1,
+    "userLexicon": 10,
+    "edit": 2
+  },
+  "normal": { "...": "as format 1" },
+  "strict": { "...": "as format 1" },
+  "pair": { "act": 14, "margin": 6 },
+  "typo": {
+    "hint": { "act": 14, "margin": 6 },
+    "auto": {
+      "verified": { "act": 24, "margin": 7 },
+      "unverified": { "act": 26, "margin": 8 }
+    }
+  },
+  "provenance": { "...": "as format 2", "typo": "provisional: ..." }
+}
+```
+
+- `weights.edit` (`w5`): the weight of a typo candidate's edit term (ARCHITECTURE §5.7 step 3): 0 for a plausible edit, −1 for a substitution or an extra letter typed with a key far from the one it could have been meant for (ISO-block places of the current layout's scan codes). A typo candidate scores `S(w) + w5·edit`, its Evidence against the as-typed text, its Margin against every other text.
+- `typo.hint`: a typo hint where the best typo candidate's Evidence and Margin reach it; `typo.auto.verified` and `typo.auto.unverified`: a typo correction (typo mode `auto`), on the path of §5.4 step 7 (verified where the text before the caret can be read; ALL CAPS takes `unverified`).
+- Every member is required. Each `typo.auto` threshold is at least `typo.hint`'s, each `typo.auto.unverified` one at least `typo.auto.verified`'s (ADR-0035).
+- `provenance` is optional: present for calibrated values, absent for values set by hand (the golden suite's fixture, `tests/golden/thresholds.json`). When present it has every member of format 2 and `typo`, not blank: where the typo sets and the edit weight come from. The committed values are provisional (ticket 082: `w5` 2 and the sets above, chosen from a sweep of the gate split so that clean typo corrections stay near ADR-0035's 1 per 30,000 words, recall 12–18 %) until ticket 084 calibrates them; `EvalHarness calibrate` writes them unchanged (`ProvisionalTypo`).
+- Formats 1 and 2 are not read: they have no typo sets. They are described below as the parts of format 3 they were.
 
 ## Format (version 1)
 
@@ -53,13 +87,13 @@ Format 1 with one more member, `provenance`, required, after `pair`: where calib
 - `split`: the corpus split calibrated on.
 - `packs`: the SHA-256 of each pack file, by language.
 - `corpora`: the SHA-256 of each corpus directory read: of its `<language>/<file>.txt` paths, each with its file's SHA-256, one per line in ordinal order (`CalibrationCommand.DirectoryHash`).
-- Names are not blank, maps not empty, hashes SHA-256s in lowercase hex. A format 1 document has no provenance; a format 2 document must have one. `Thresholds.ToJson` writes either format as laid out here, the maps in ordinal order, numbers in their shortest form that reads back the same.
+- Names are not blank, maps not empty, hashes SHA-256s in lowercase hex. `Thresholds.ToJson` writes format 3 as laid out here, the maps in ordinal order, numbers in their shortest form that reads back the same.
 
 The reader is strict. It rejects, with an `InvalidDataException` that names the member at fault:
 
-- a format version other than 1 and 2, a format 1 document with a provenance; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
+- a format version other than 3; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
 - a weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
-- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each. Equal values are valid.
+- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s. Equal values are valid.
 
 ## Initial values
 

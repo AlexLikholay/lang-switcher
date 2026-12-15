@@ -193,7 +193,7 @@ internal static class Recording
     private static Thresholds Lowest()
     {
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
-        return new Thresholds(new ScoringWeights(1, 1, 1, 1), lowest, lowest, lowest, lowest, lowest);
+        return new Thresholds(new ScoringWeights(1, 1, 1, 1, 1), lowest, lowest, lowest, lowest, lowest, new TypoThresholdSets(lowest, lowest, lowest));
     }
 
     /// <summary>Keeps each decision, content-free.</summary>
@@ -210,12 +210,16 @@ internal static class Recording
             {
                 Decision.Convert convert => new RecordedChoice(true, null, convert.TargetLanguage, convert.Plan.TargetLayout, convert.Pair is not null),
                 Decision.NoAction noAction => new RecordedChoice(false, noAction.Reason, null, null, false),
+                Decision.Hint hint => new RecordedChoice(false, hint.Reason, null, null, false),
                 _ => throw new InvalidOperationException("An unknown decision."),
             };
 
             // The engine keeps its last manual layouts in a dictionary it changes: a copy, where there is one.
             IReadOnlyDictionary<string, LayoutId> manual = lastManualLayouts.Count == 0 ? _none : new Dictionary<string, LayoutId>(lastManualLayouts, StringComparer.Ordinal);
-            Decisions.Add(new RecordedDecision(VetoLanguage: null, scored, pair, Correctable: false, OwnTexts: 0, PairOwn: false, manual, recorded));
+            // The calibration of the layout sets replays the tokens with text candidates; one scored for its typo candidates alone
+            // (ticket 082) is decided as recorded until ticket 084 calibrates the typo sets.
+            ScoredToken? layoutScored = scored is { Texts.Length: > 0 } ? scored : null;
+            Decisions.Add(new RecordedDecision(VetoLanguage: null, layoutScored, pair, Correctable: false, OwnTexts: 0, PairOwn: false, manual, recorded));
         }
     }
 }

@@ -2,8 +2,9 @@ namespace LangSwitcher.Core;
 
 /// <summary>
 /// The threshold sets a decision picks from (ARCHITECTURE §5.4 steps 7 and 10, ADR-0023; <see cref="AppProfile.ThresholdSetFor"/>):
-/// the app profile's mode on the verified or the unverified path. The pair set of the retroactive pair (step 9) is not
-/// picked this way, so it is not here.
+/// the app profile's mode on the verified or the unverified path; and the auto sets of typo correction on either path
+/// (§5.7 step 4, ticket 082). The pair set of the retroactive pair (step 9) and the hint set of typo correction convert
+/// nothing on a path of their own, so they are not here.
 /// </summary>
 internal enum ThresholdSetId
 {
@@ -18,4 +19,10 @@ internal enum ThresholdSetId
 
     /// <summary><c>strict.unverified</c>: the strict mode where it cannot, or for an as-typed core in ALL CAPS.</summary>
     StrictUnverified,
+
+    /// <summary><c>typo.auto.verified</c>: a typo correction where the text before the caret can be read (ticket 082).</summary>
+    TypoAutoVerified,
+
+    /// <summary><c>typo.auto.unverified</c>: a typo correction where it cannot, or for an as-typed core in ALL CAPS (ticket 082).</summary>
+    TypoAutoUnverified,
 }

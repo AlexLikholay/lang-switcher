@@ -60,7 +60,10 @@ namespace LangSwitcher.Core;
 /// <item>
 /// The typo stage (ARCHITECTURE §5.7 steps 1–2, ticket 081), where the rules above left the token alone after the
 /// preconditions: the typo candidates of the current language, one edit away, or the first hard rule of ADR-0035 that
-/// rules them out, counted as its <see cref="TypoReason"/>. Nothing is scored or converted on them yet; the observer sees them.
+/// rules them out, counted as its <see cref="TypoReason"/>. Where the typo mode is <see cref="TypoMode.Hint"/> or
+/// <see cref="TypoMode.Auto"/>, they are scored (§5.7 steps 3–5, ticket 082): the best one is a typo correction in
+/// <c>Auto</c> where it meets the auto set of its path, else a typo hint where it meets <c>typo.hint</c>; otherwise the
+/// decision stays §5.4's, and why the best one is neither is counted.
 /// </item>
 /// </list>
 /// When every candidate the filter passed is dropped, the reason is the latest of theirs, in the order of
@@ -77,6 +80,10 @@ namespace LangSwitcher.Core;
 /// </param>
 /// <param name="retroactivePair">Whether the retroactive pair correction is on (step 9, ticket 030); off by default.</param>
 /// <param name="observer">Sees each decision with the terms of its scores (ticket 052); none by default.</param>
+/// <param name="typoMode">
+/// What typo correction does (ticket 082); <see cref="TypoMode.Off"/> by default here, where the engine passes the setting
+/// (<see cref="EngineSettings.TypoMode"/>, <see cref="TypoMode.Hint"/> by default).
+/// </param>
 internal sealed class DecisionPolicy(
     ILexiconProvider lexicons,
     IUserStore userData,
@@ -84,7 +91,8 @@ internal sealed class DecisionPolicy(
     Thresholds thresholds,
     IDiagnosticsSink diagnostics,
     bool retroactivePair = false,
-    IDecisionObserver? observer = null)
+    IDecisionObserver? observer = null,
+    TypoMode typoMode = TypoMode.Off)
 {
     /// <summary>Creates the policy; it counts nothing.</summary>
     /// <param name="lexicons">The packs of the languages that have one: lexicons, facts and character models.</param>
@@ -99,6 +107,10 @@ internal sealed class DecisionPolicy(
     private readonly IDiagnosticsSink _diagnostics = diagnostics;
     private readonly bool _retroactivePair = retroactivePair;
     private readonly IDecisionObserver? _observer = observer;
+    private readonly TypoMode _typoMode = typoMode;
+
+    /// <summary>The edit term of each layout map typo candidates were scored in (ticket 082).</summary>
+    private readonly Dictionary<LayoutId, TypoEditTerm> _editTerms = [];
 
     /// <summary>The token of the decision being made as the scores saw it, for the observer; the policy decides on one thread.</summary>
     private ScoredToken? _scored;
@@ -220,16 +232,72 @@ internal sealed class DecisionPolicy(
             token, asTypedCore, source, filter, installed, focus, profile, contextHistory, lastManualLayouts, previous, out bool word, out bool exactCandidate);
 
         // Typo correction (ARCHITECTURE §5.7, ticket 081) where §5.4 left the token alone.
-        if (decision is Decision.NoAction)
+        if (decision is Decision.NoAction noAction)
         {
             _typo = TypoStageOf(asTypedCore, source, filter, focus, word, exactCandidate, previous);
             if (_typo.Reason is { } reason)
             {
                 _diagnostics.Count(reason);
             }
+            else if (_typoMode is TypoMode.Hint or TypoMode.Auto)
+            {
+                return DecideTypo(noAction, _typo.Candidates, keys, own, asTypedCore, source, focus, profile, contextHistory, token.Boundary);
+            }
         }
 
         return decision;
+    }
+
+    /// <summary>
+    /// Scores a token's typo candidates (ARCHITECTURE §5.7 steps 3–5, ticket 082) and turns the best into what the typo mode
+    /// applies: a typo correction in <see cref="TypoMode.Auto"/> where it meets the auto set, a typo hint where it meets
+    /// <c>typo.hint</c>, else §5.4's decision, with why it is neither counted. The auto set's path is §5.4 step 7's: verified
+    /// where the profile's set is a verified one, unverified where it is not or the core is in ALL CAPS; where the profile
+    /// requires verification the text cannot give, the verified set, which the engine's verification then stops (§5.5 step 2).
+    /// The whole token is replaced, its edges kept; the layout is not switched.
+    /// </summary>
+    private Decision DecideTypo(
+        Decision.NoAction noAction,
+        IReadOnlyList<TypoCandidate> candidates,
+        ReadOnlySpan<Keystroke> keys,
+        Interpretation own,
+        string asTypedCore,
+        Source source,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        BoundaryKind boundary)
+    {
+        string language = source.Layout.Language;
+        if (!_editTerms.TryGetValue(source.Layout.Id, out TypoEditTerm? editTerm) || !ReferenceEquals(editTerm.Map, source.Layout.Map))
+        {
+            editTerm = new TypoEditTerm(source.Layout.Map);
+            _editTerms[source.Layout.Id] = editTerm;
+        }
+
+        ThresholdSetId set = profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore))
+            is ThresholdSetId.NormalUnverified or ThresholdSetId.StrictUnverified
+            ? ThresholdSetId.TypoAutoUnverified
+            : ThresholdSetId.TypoAutoVerified;
+        _scored = new ScoredToken(language, [TermsOf(asTypedCore, language, source.Pack)], [], set)
+        {
+            Typos = [.. candidates.Select(candidate => new ScoredTypo(TermsOf(candidate.Word, language, source.Pack), editTerm.Of(asTypedCore, candidate)))],
+        };
+
+        TypoChoice choice = _scored.ChooseTypo(_thresholds.Weights, _thresholds.Typo, contextHistory);
+        if (choice is TypoChoice.None none)
+        {
+            _diagnostics.Count(none.Reason);
+            return noAction;
+        }
+
+        string asTyped = Rendering.Render(keys, source.Layout.Map)!;
+        string before = Rendering.Render(keys[..own.Leading], source.Layout.Map)!;
+        string after = Rendering.Render(keys[(own.Length - own.Trailing)..], source.Layout.Map)!;
+        string text = before + candidates[choice is TypoChoice.Auto auto ? auto.Typo : ((TypoChoice.Hint)choice).Typo].Word + after;
+        return choice is TypoChoice.Auto && _typoMode == TypoMode.Auto
+            ? new Decision.Convert(language, new ReplacementPlan(asTyped.Length, text, boundary, targetLayout: null, expectedText: asTyped), set, Kind: CorrectionKind.Typo)
+            : new Decision.Hint(noAction.Reason, asTyped, text);
     }
 
     /// <summary>

@@ -183,13 +183,15 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
 
 Typo correction (ADR-0035) is measured before it exists: `run` types every document that has a synthetic typo twice more,
 beside clean and broken, and reports the metrics in the sections `typo` and `combined` of `report.json` (Markdown: *Typo
-correction*). With today's engine every typo metric is 0 corrections and 0 hints; the clean and broken metrics are those
-of a run without the typo modes (the modes are separate passes).
+correction*). The modes are separate passes, so the clean and broken metrics are those of a run without them. **Typo modes
+of the engine** (ticket 082, decision of 2026-12-15): clean, typo and combined passes run with `TypoMode.Auto`, so that
+typo corrections and the false positives they make are measured (a clean token's change is a false positive whatever made
+it); broken passes with `TypoMode.Hint`, which leaves the text as typed; calibration's recording with `Hint`.
 
 - **Synthetic typos** (`TypoGenerator`). Of a document's tokens that its own layout types, each whose core is 5 letters or
   more (letters only, one key each, no dead key) gets a typo with a chance of one in 4 (decision of 2026-12-13): one edit
   of its core, never of its first letter: a *substitution* by a key that neighbours the letter's own (`IsoKeyboard`: the
-  scan-code positions of the ISO alphanumeric block, staggered as on a keyboard; side by side in a row, or less than one
+  `LangSwitcher.Core`'s since ticket 082: the scan-code positions of the ISO alphanumeric block, staggered as on a keyboard; side by side in a row, or less than one
   key apart in the rows above and below), typed with the same modifiers so that case is kept; a *deletion*; an
   *insertion* of a key neighbouring the letter before or after it; a *doubled letter*; a *swap* of two neighbouring
   letters (not the first two). The kinds are tried in a random order, the edits of a kind in a random order, and the first
@@ -215,6 +217,7 @@ of a run without the typo modes (the modes are separate passes).
   the typo tokens that are not correctable by rule, and the engine's counters. On clean text: *typo corrections*, the
   false positives whose new text no installed layout types with the token's keys, per 10,000 words, and typo hints per
   1,000 words. Rates are `null` (–) where nothing was counted.
-- **Hints** are the engine's counter `Typo.Hint` (`Counters.TypoHint`): the engine reports a hint from ticket 082 on, and
-  the harness's diagnostics sink counts it under that name; until then it is 0.
+- **Hints** are the engine's counter `Typo.Hint` (`Counters.TypoHint`): the engine counts `TypoDiagnostic.Hint` for each
+  hint (ticket 082), and the harness's diagnostics sink counts it under that name. In `Auto` a hint is a typo candidate that
+  meets `typo.hint` and not its auto set.
 - A run of the gate split takes about twice as long as before (every document with a typo is typed three more times).

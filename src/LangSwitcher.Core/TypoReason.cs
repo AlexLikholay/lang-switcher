@@ -1,9 +1,9 @@
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// Why the typo stage found no typo candidate for a token §5.4 left alone (ARCHITECTURE §5.7 steps 1–2, ticket 081):
-/// content-free, counted for diagnostics and EvalHarness. Declared in the order the stage applies its rules; a token gets
-/// the reason of the first rule that rules it out. The stage runs only where §5.4's preconditions held (the token is
+/// Why the typo stage found no typo candidate for a token §5.4 left alone (ARCHITECTURE §5.7 steps 1–2, ticket 081), or why
+/// its best one is neither a hint nor a correction (steps 3–4, ticket 082): content-free, counted for diagnostics and
+/// EvalHarness. Declared in the order the stage applies its rules; a token gets the reason of the first rule that rules it out. The stage runs only where §5.4's preconditions held (the token is
 /// complete, without a dead key, of a layout with a pack, rendered, in an active engine and a focus with no password field).
 /// </summary>
 public enum TypoReason
@@ -31,4 +31,10 @@ public enum TypoReason
 
     /// <summary>No word of the lexicon or the user lexicon is one edit away under the rules of the edits.</summary>
     NoTypoCandidate,
+
+    /// <summary>The best typo candidate's Evidence over the as-typed text is below <c>typo.hint</c>'s (ticket 082).</summary>
+    InsufficientEvidence,
+
+    /// <summary>The best typo candidate's Margin over the second text is below <c>typo.hint</c>'s: two plausible fixes (ticket 082).</summary>
+    Ambiguous,
 }

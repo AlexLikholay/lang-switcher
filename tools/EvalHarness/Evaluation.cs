@@ -123,14 +123,14 @@ internal static class Evaluation
             {
                 if (current == own)
                 {
-                    (string[] surface, Counters counters) = Play(cleanTokens, own, clean: true, setup, timing);
+                    (string[] surface, Counters counters) = Play(cleanTokens, own, clean: true, setup, timing, typoMode: TypoMode.Auto);
                     typed += cleanTokens.Count;
                     Score(cleanMetrics, cleanTokens, surface, setup.Installed);
                     cleanMetrics.Counters.Add(counters);
                 }
                 else if (tokens.Count > 0)
                 {
-                    (string[] surface, Counters counters) = Play(tokens, current, clean: false, setup, timing);
+                    (string[] surface, Counters counters) = Play(tokens, current, clean: false, setup, timing, typoMode: TypoMode.Hint);
                     typed += tokens.Count;
                     if (!broken.TryGetValue((current.Language, own.Language), out BrokenMetrics? brokenMetrics))
                     {
@@ -197,7 +197,7 @@ internal static class Evaluation
         {
             bool isOwn = current == own;
             int[] played = [.. Enumerable.Range(0, typoTokens.Count).Where(i => isOwn || typoTokens[i].Layout == own)];
-            (string[] surface, Counters counters) = Play([.. played.Select(i => typoTokens[i])], current, clean: isOwn, setup, timing);
+            (string[] surface, Counters counters) = Play([.. played.Select(i => typoTokens[i])], current, clean: isOwn, setup, timing, typoMode: TypoMode.Auto);
             typed += played.Length;
             (string From, string To) key = (current.Language, language);
             TypoMetrics metrics = isOwn
@@ -304,9 +304,18 @@ internal static class Evaluation
     /// tokens on the surface afterwards with the engine's diagnostics. Each token is typed with the keys of its layout;
     /// before a token of another layout than the current one, the user switches to it by themselves (clean mixed text). In
     /// broken mode every token is of the document's own layout and typed while another is current: no switch is scripted.
+    /// The engine's typo mode is the one given (ticket 082): <c>Auto</c> in clean, typo and combined mode, so that typo
+    /// corrections are measured, false positives included; <c>Hint</c> in broken mode, which leaves the layout metrics as
+    /// they were and counts hints; <c>Hint</c>, the engine's default, for calibration's recording.
     /// </summary>
     internal static (string[] Surface, Counters Counters) Play(
-        List<TypedToken> tokens, LayoutInfo current, bool clean, EvalSetup setup, EvalTiming timing, IDecisionObserver? observer = null)
+        List<TypedToken> tokens,
+        LayoutInfo current,
+        bool clean,
+        EvalSetup setup,
+        EvalTiming timing,
+        IDecisionObserver? observer = null,
+        TypoMode typoMode = TypoMode.Hint)
     {
         var script = new KeystrokeScript();
         LayoutInfo active = current;
@@ -346,7 +355,7 @@ internal static class Evaluation
             setup.Thresholds,
             sink,
             new LatencyClock(platform.Time),
-            SettingsFor(setup.Set, observer ?? pairs));
+            SettingsFor(setup.Set, observer ?? pairs, typoMode));
         engine.Run();
 
         if (pairs.Count > 0)
@@ -367,11 +376,15 @@ internal static class Evaluation
     /// <summary>The strict profile for the editor, for the strict sets.</summary>
     private static readonly AppProfiles _strict = AppProfiles.Parse($$"""{ "format": 1, "profiles": [{ "processes": ["{{Editor}}"], "mode": "strict" }] }""");
 
-    /// <summary>The engine settings of a set's run: the strict profile for the strict sets, the pair rule on for <c>pair</c>.</summary>
-    internal static EngineSettings SettingsFor(EvalSet set, IDecisionObserver? observer) => new()
+    /// <summary>
+    /// The engine settings of a set's run: the strict profile for the strict sets, the pair rule on for <c>pair</c>, and the
+    /// typo mode given (ticket 082).
+    /// </summary>
+    internal static EngineSettings SettingsFor(EvalSet set, IDecisionObserver? observer, TypoMode typoMode = TypoMode.Hint) => new()
     {
         Profiles = set is EvalSet.StrictVerified or EvalSet.StrictUnverified ? _strict : AppProfiles.BuiltIn,
         RetroactivePairCorrection = set == EvalSet.Pair,
+        TypoMode = typoMode,
         Observer = observer,
     };
 
@@ -479,6 +492,9 @@ internal static class Evaluation
                     break;
                 case TokenFilterReason reason:
                     Counters.Add($"Filter.{reason}");
+                    break;
+                case TypoDiagnostic.Hint:
+                    Counters.Add(Counters.TypoHint);
                     break;
                 case CorrectionOutcome.SwitchUnconfirmed:
                     break;

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The JSON document of <see cref="Thresholds"/> (formats 1 and 2, data/thresholds/README.md). Every member is nullable,
+/// The JSON document of <see cref="Thresholds"/> (format 3, data/thresholds/README.md). Every member is nullable,
 /// so that a missing or null one is reported by its path.
 /// </summary>
 internal sealed class ThresholdsDocument
@@ -18,10 +18,28 @@ internal sealed class ThresholdsDocument
 
     public ThresholdSetDocument? Pair { get; init; }
 
+    public TypoSetsDocument? Typo { get; init; }
+
     public ProvenanceDocument? Provenance { get; init; }
 }
 
-/// <summary>The <c>provenance</c> of a format 2 thresholds document (ticket 052).</summary>
+/// <summary>The <c>typo</c> sets of a thresholds document (ticket 082).</summary>
+internal sealed class TypoSetsDocument
+{
+    public ThresholdSetDocument? Hint { get; init; }
+
+    public TypoAutoSetsDocument? Auto { get; init; }
+}
+
+/// <summary>The <c>typo.auto</c> sets of a thresholds document (ticket 082).</summary>
+internal sealed class TypoAutoSetsDocument
+{
+    public ThresholdSetDocument? Verified { get; init; }
+
+    public ThresholdSetDocument? Unverified { get; init; }
+}
+
+/// <summary>The <c>provenance</c> of calibrated thresholds (ticket 052).</summary>
 internal sealed class ProvenanceDocument
 {
     public string? Harness { get; init; }
@@ -31,6 +49,8 @@ internal sealed class ProvenanceDocument
     public Dictionary<string, string?>? Packs { get; init; }
 
     public Dictionary<string, string?>? Corpora { get; init; }
+
+    public string? Typo { get; init; }
 }
 
 /// <summary>The <c>weights</c> of a thresholds document.</summary>
@@ -43,6 +63,8 @@ internal sealed class ScoringWeightsDocument
     public double? ContextPrior { get; init; }
 
     public double? UserLexicon { get; init; }
+
+    public double? Edit { get; init; }
 }
 
 /// <summary>The threshold sets of a profile mode, <c>normal</c> or <c>strict</c>, in a thresholds document.</summary>

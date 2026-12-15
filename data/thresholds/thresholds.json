@@ -1,10 +1,11 @@
 {
-  "format": 2,
+  "format": 3,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 2,
     "contextPrior": 6,
-    "userLexicon": 10
+    "userLexicon": 10,
+    "edit": 2
   },
   "normal": {
     "verified": { "act": 10.75, "margin": 5.5 },
@@ -15,6 +16,13 @@
     "unverified": { "act": 13, "margin": 5.5 }
   },
   "pair": { "act": 14.25, "margin": 6.25 },
+  "typo": {
+    "hint": { "act": 14, "margin": 6 },
+    "auto": {
+      "verified": { "act": 24, "margin": 7 },
+      "unverified": { "act": 26, "margin": 8 }
+    }
+  },
   "provenance": {
     "harness": "059.1",
     "split": "calibration",
@@ -26,6 +34,7 @@
     "corpora": {
       "authored": "e2a859b7e261c4030be4abdbcd15f8c37f02296f52a05c83d415aaf44eace3e4",
       "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed"
-    }
+    },
+    "typo": "provisional: conservative values of ticket 082, not calibrated; ticket 084 calibrates them"
   }
 }

@@ -10,18 +10,17 @@ namespace LangSwitcher.Core;
 /// as a thresholds document holds them: data/thresholds/thresholds.json, whose format data/thresholds/README.md
 /// describes. Valid by construction: every weight and threshold is a positive finite number, each threshold of an
 /// unverified set is at least that of its mode's verified set, and each threshold of a strict set at least that of the
-/// normal set of its path. Immutable, so safe to share between threads.
+/// normal set of its path; of the typo sets (ticket 082), each auto set's at least the hint set's and the unverified one's
+/// at least the verified one's. Immutable, so safe to share between threads.
 /// </summary>
 public sealed class Thresholds
 {
     /// <summary>
-    /// The version of the format of calibrated thresholds (ticket 052): format 1 with their provenance. <see cref="Parse"/>
-    /// reads it and format 1.
+    /// The version of the format (ticket 082): the weights and sets of format 2 (ticket 052) with the edit weight and the typo
+    /// sets, and a provenance where the values are calibrated. <see cref="Parse"/> reads it alone: formats 1 and 2 have no
+    /// typo sets.
     /// </summary>
-    public const int FormatVersion = 2;
-
-    /// <summary>The format of thresholds without a provenance, the conservative values before calibration (ticket 024).</summary>
-    private const int UncalibratedFormatVersion = 1;
+    public const int FormatVersion = 3;
 
     private static readonly ThresholdsJsonContext _json = new(new JsonSerializerOptions
     {
@@ -39,7 +38,8 @@ public sealed class Thresholds
     /// <param name="strictVerified"><c>strict.verified</c>.</param>
     /// <param name="strictUnverified"><c>strict.unverified</c>.</param>
     /// <param name="pair"><c>pair</c>: the set of the retroactive pair (ARCHITECTURE §5.4 step 9).</param>
-    /// <param name="provenance">Where calibrated values come from (format 2, ticket 052); none for values not calibrated.</param>
+    /// <param name="typo">The sets of typo correction (§5.7 step 4, ticket 082).</param>
+    /// <param name="provenance">Where calibrated values come from (ticket 052); none for values not calibrated.</param>
     /// <exception cref="ArgumentException">A weight or threshold breaks a rule; the message names it by its path in the file.</exception>
     internal Thresholds(
         ScoringWeights weights,
@@ -48,9 +48,10 @@ public sealed class Thresholds
         ThresholdSet strictVerified,
         ThresholdSet strictUnverified,
         ThresholdSet pair,
+        TypoThresholdSets typo,
         ThresholdsProvenance? provenance = null)
     {
-        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair) ?? RuleBrokenBy(provenance)) is { } error)
+        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo) ?? RuleBrokenBy(provenance)) is { } error)
         {
             throw new ArgumentException(error);
         }
@@ -61,6 +62,7 @@ public sealed class Thresholds
         StrictVerified = strictVerified;
         StrictUnverified = strictUnverified;
         Pair = pair;
+        Typo = typo;
         Provenance = provenance;
     }
 
@@ -79,15 +81,18 @@ public sealed class Thresholds
     /// <summary><c>strict.unverified</c>: the strict mode where it cannot, or for an as-typed core in ALL CAPS.</summary>
     internal ThresholdSet StrictUnverified { get; }
 
-    /// <summary><c>pair</c>: the set of the retroactive pair (ARCHITECTURE §5.4 step 9), which no ticket uses yet.</summary>
+    /// <summary><c>pair</c>: the set of the retroactive pair (ARCHITECTURE §5.4 step 9).</summary>
     internal ThresholdSet Pair { get; }
 
-    /// <summary>Where calibrated values come from (format 2, ticket 052); <see langword="null"/> for a format 1 document.</summary>
+    /// <summary>The sets of typo correction (ARCHITECTURE §5.7 step 4, ticket 082).</summary>
+    internal TypoThresholdSets Typo { get; }
+
+    /// <summary>Where calibrated values come from (ticket 052); <see langword="null"/> for values not calibrated.</summary>
     internal ThresholdsProvenance? Provenance { get; }
 
     /// <summary>
-    /// The thresholds as a document of the format data/thresholds/README.md describes: format 2 with their provenance, else
-    /// format 1. Deterministic: members in the order of the format, the provenance's maps in ordinal order, two-space
+    /// The thresholds as a document of the format data/thresholds/README.md describes, with their provenance where they have
+    /// one. Deterministic: members in the order of the format, the provenance's maps in ordinal order, two-space
     /// indents, LF line ends and a final line end; numbers in their shortest form that reads back the same.
     /// </summary>
     /// <returns>The document.</returns>
@@ -95,12 +100,13 @@ public sealed class Thresholds
     {
         var json = new StringBuilder();
         json.Append("{\n");
-        json.Append(Invariant($"  \"format\": {(Provenance is null ? UncalibratedFormatVersion : FormatVersion)},\n"));
+        json.Append(Invariant($"  \"format\": {FormatVersion},\n"));
         json.Append("  \"weights\": {\n");
         json.Append(Invariant($"    \"lexiconFrequency\": {Number(Weights.LexiconFrequency)},\n"));
         json.Append(Invariant($"    \"charModel\": {Number(Weights.CharModel)},\n"));
         json.Append(Invariant($"    \"contextPrior\": {Number(Weights.ContextPrior)},\n"));
-        json.Append(Invariant($"    \"userLexicon\": {Number(Weights.UserLexicon)}\n"));
+        json.Append(Invariant($"    \"userLexicon\": {Number(Weights.UserLexicon)},\n"));
+        json.Append(Invariant($"    \"edit\": {Number(Weights.Edit)}\n"));
         json.Append("  },\n");
         foreach ((string mode, ThresholdSet verified, ThresholdSet unverified) in (ReadOnlySpan<(string, ThresholdSet, ThresholdSet)>)
             [("normal", NormalVerified, NormalUnverified), ("strict", StrictVerified, StrictUnverified)])
@@ -111,7 +117,13 @@ public sealed class Thresholds
             json.Append("  },\n");
         }
 
-        json.Append(Invariant($"  \"pair\": {SetJson(Pair)}"));
+        json.Append(Invariant($"  \"pair\": {SetJson(Pair)},\n"));
+        json.Append("  \"typo\": {\n");
+        json.Append(Invariant($"    \"hint\": {SetJson(Typo.Hint)},\n"));
+        json.Append("    \"auto\": {\n");
+        json.Append(Invariant($"      \"verified\": {SetJson(Typo.AutoVerified)},\n"));
+        json.Append(Invariant($"      \"unverified\": {SetJson(Typo.AutoUnverified)}\n"));
+        json.Append("    }\n  }");
         if (Provenance is { } provenance)
         {
             json.Append(",\n  \"provenance\": {\n");
@@ -120,6 +132,7 @@ public sealed class Thresholds
             AppendHashes(json, "packs", provenance.Packs);
             json.Append(",\n");
             AppendHashes(json, "corpora", provenance.Corpora);
+            json.Append(Invariant($",\n    \"typo\": {Text(provenance.Typo)}"));
             json.Append("\n  }");
         }
 
@@ -147,6 +160,8 @@ public sealed class Thresholds
         ThresholdSetId.NormalUnverified => NormalUnverified,
         ThresholdSetId.StrictVerified => StrictVerified,
         ThresholdSetId.StrictUnverified => StrictUnverified,
+        ThresholdSetId.TypoAutoVerified => Typo.AutoVerified,
+        ThresholdSetId.TypoAutoUnverified => Typo.AutoUnverified,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, "An unknown threshold set."),
     };
 
@@ -178,15 +193,9 @@ public sealed class Thresholds
         }
 
         int format = Required(document.Format, "format");
-        if (format is not (UncalibratedFormatVersion or FormatVersion))
+        if (format != FormatVersion)
         {
-            throw new InvalidDataException(Invariant(
-                $"Thresholds format {format} is not supported; this reader reads formats {UncalibratedFormatVersion} and {FormatVersion}."));
-        }
-
-        if (format == UncalibratedFormatVersion && document.Provenance is not null)
-        {
-            throw new InvalidDataException("Not a thresholds document: provenance is not part of format 1; calibrated thresholds are format 2.");
+            throw new InvalidDataException(Invariant($"Thresholds format {format} is not supported; this reader reads format {FormatVersion}."));
         }
 
         // In the order of the document, so that the first member missing is the one reported.
@@ -195,7 +204,8 @@ public sealed class Thresholds
             Required(weights.LexiconFrequency, "weights.lexiconFrequency"),
             Required(weights.CharModel, "weights.charModel"),
             Required(weights.ContextPrior, "weights.contextPrior"),
-            Required(weights.UserLexicon, "weights.userLexicon"));
+            Required(weights.UserLexicon, "weights.userLexicon"),
+            Required(weights.Edit, "weights.edit"));
         ProfileModeDocument normal = Required(document.Normal, "normal");
         ThresholdSet normalVerified = SetOf(normal.Verified, "normal.verified");
         ThresholdSet normalUnverified = SetOf(normal.Unverified, "normal.unverified");
@@ -203,10 +213,14 @@ public sealed class Thresholds
         ThresholdSet strictVerified = SetOf(strict.Verified, "strict.verified");
         ThresholdSet strictUnverified = SetOf(strict.Unverified, "strict.unverified");
         ThresholdSet pair = SetOf(document.Pair, "pair");
-        ThresholdsProvenance? provenance = format == FormatVersion ? ProvenanceOf(Required(document.Provenance, "provenance")) : null;
+        TypoSetsDocument typoSets = Required(document.Typo, "typo");
+        ThresholdSet hint = SetOf(typoSets.Hint, "typo.hint");
+        TypoAutoSetsDocument auto = Required(typoSets.Auto, "typo.auto");
+        var typo = new TypoThresholdSets(hint, SetOf(auto.Verified, "typo.auto.verified"), SetOf(auto.Unverified, "typo.auto.unverified"));
+        ThresholdsProvenance? provenance = document.Provenance is { } present ? ProvenanceOf(present) : null;
         try
         {
-            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, provenance);
+            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, provenance);
         }
         catch (ArgumentException e)
         {
@@ -217,7 +231,8 @@ public sealed class Thresholds
     /// <summary>
     /// The first rule the weights and sets break, as a message that names the member at fault by its path in the file;
     /// <see langword="null"/> when they keep every rule. Each number first, in the order of the file; then the order of
-    /// the sets, act before margin: an unverified set at least its verified set, a strict set at least its normal set.
+    /// the sets, act before margin: an unverified set at least its verified set, a strict set at least its normal set, a typo
+    /// auto set at least the hint set and the unverified one at least the verified one.
     /// </summary>
     private static string? RuleBrokenBy(
         ScoringWeights weights,
@@ -225,7 +240,8 @@ public sealed class Thresholds
         ThresholdSet normalUnverified,
         ThresholdSet strictVerified,
         ThresholdSet strictUnverified,
-        ThresholdSet pair)
+        ThresholdSet pair,
+        TypoThresholdSets typo)
     {
         // A threshold of 0 would convert a text that scores no higher than the as-typed text, or than another text.
         (string Path, double Value)[] numbers =
@@ -234,11 +250,15 @@ public sealed class Thresholds
             ("weights.charModel", weights.CharModel),
             ("weights.contextPrior", weights.ContextPrior),
             ("weights.userLexicon", weights.UserLexicon),
+            ("weights.edit", weights.Edit),
             .. Numbers("normal.verified", normalVerified),
             .. Numbers("normal.unverified", normalUnverified),
             .. Numbers("strict.verified", strictVerified),
             .. Numbers("strict.unverified", strictUnverified),
             .. Numbers("pair", pair),
+            .. Numbers("typo.hint", typo.Hint),
+            .. Numbers("typo.auto.verified", typo.AutoVerified),
+            .. Numbers("typo.auto.unverified", typo.AutoUnverified),
         ];
         foreach ((string path, double value) in numbers)
         {
@@ -254,6 +274,8 @@ public sealed class Thresholds
             ("strict.unverified", strictUnverified, "strict.verified", strictVerified),
             ("strict.verified", strictVerified, "normal.verified", normalVerified),
             ("strict.unverified", strictUnverified, "normal.unverified", normalUnverified),
+            ("typo.auto.verified", typo.AutoVerified, "typo.hint", typo.Hint),
+            ("typo.auto.unverified", typo.AutoUnverified, "typo.auto.verified", typo.AutoVerified),
         ];
         foreach ((string path, ThresholdSet set, string floorPath, ThresholdSet floor) in orders)
         {
@@ -293,6 +315,11 @@ public sealed class Thresholds
             return "provenance.split is blank.";
         }
 
+        if (string.IsNullOrWhiteSpace(provenance.Typo))
+        {
+            return "provenance.typo is blank.";
+        }
+
         foreach ((string path, IReadOnlyDictionary<string, string> hashes) in (ReadOnlySpan<(string, IReadOnlyDictionary<string, string>)>)
             [("provenance.packs", provenance.Packs), ("provenance.corpora", provenance.Corpora)])
         {
@@ -323,7 +350,8 @@ public sealed class Thresholds
             Required(provenance.Harness, "provenance.harness"),
             Required(provenance.Split, "provenance.split"),
             HashesOf(Required(provenance.Packs, "provenance.packs"), "provenance.packs"),
-            HashesOf(Required(provenance.Corpora, "provenance.corpora"), "provenance.corpora"));
+            HashesOf(Required(provenance.Corpora, "provenance.corpora"), "provenance.corpora"),
+            Required(provenance.Typo, "provenance.typo"));
 
     private static Dictionary<string, string> HashesOf(Dictionary<string, string?> hashes, string path) =>
         hashes.ToDictionary(hash => hash.Key, hash => Required(hash.Value, $"{path}.{hash.Key}"), StringComparer.Ordinal);

@@ -60,6 +60,14 @@ selection/privit	привіт	00000409	installed=00000409,00000419,00000422	sele
 selection/hello-mir-first-press	hello␣мир	00000409	-	selection	hello␣vbh	00000409	ManuallyConverted
 selection/hello-mir	hello␣мир	00000409	-	selection×2	руддщ␣мир	00000419	ManuallyConverted
 selection/edges-stay	ghbdtn,	00000409	-	selection	привет,	00000419	ManuallyConverted
+typo/пирвет-auto	пирвет	00000419	typo=auto	space	привет␣	00000419	Applied
+typo/пирвет-hint	пирвет	00000419	typo=hint	space	пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-default	пирвет	00000419	-	space	пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-off	пирвет	00000419	typo=off	space	пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-undo	пирвет	00000419	typo=auto	undo	пирвет␣	00000419	Undone
+typo/ПИРВЕТ-auto	ПИРВЕТ	00000419	typo=auto	space	ПРИВЕТ␣	00000419	Applied
+typo/пирвет-unreadable	пирвет	00000419	typo=auto;focus=unreadable	space	привет␣	00000419	Applied
+typo/пирвет-enter	пирвет	00000419	typo=auto	enter	привет⏎	00000419	Applied
 forbidden/ns	ns	00000409	-	space	ns␣	00000409	-
 forbidden/yf	yf	00000409	-	space	yf␣	00000409	-
 forbidden/b	b	00000409	-	space	b␣	00000409	-
@@ -111,3 +119,5 @@ forbidden/incomplete-token	⌫ghbdtn	00000409	surface=x	space	ghbdtn␣	00000409
 forbidden/dead-key	{keys 00000409}don't	test:en-dead-apostrophe	installed=test:en-dead-apostrophe,00000419	space	dont␣	test:en-dead-apostrophe	NoAction(DeadKey)
 forbidden/no-pack	руддщ	00000422	installed=00000409,00000422;packs=en,ru;enabled=en,ru	space	руддщ␣	00000422	NoAction(NoPack)
 forbidden/not-rendered	ghbdtn{keys 00000419}₽	00000409	-	space	ghbdtn␣	00000409	NoAction(NotRendered)
+forbidden/typo-Пирвет	Пирвет	00000419	typo=auto	space	Пирвет␣	00000419	NoAction(NotEligible)
+forbidden/typo-пирв	пирв	00000419	typo=auto	space	пирв␣	00000419	NoAction(NotEligible)

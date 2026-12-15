@@ -239,15 +239,27 @@ public sealed class CalibrationTests
         Assert.NotNull(Thresholds.Parse(first).Provenance);
     }
 
+    [Fact]
+    public void TheProvisionalTypoValues_AreTheCommittedOnes()
+    {
+        // Ticket 082: the calibrator does not calibrate the typo sets and the edit weight before ticket 084; it writes the
+        // provisional values the committed file holds, so that a calibration keeps them.
+        Thresholds committed = Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json")));
+
+        Assert.Equal(ProvisionalTypo.Sets, committed.Typo);
+        Assert.Equal(ProvisionalTypo.EditWeight, committed.Weights.Edit);
+        Assert.Equal(ProvisionalTypo.Provenance, committed.Provenance!.Typo);
+    }
+
     private static RecordedCorpus Record(Thresholds thresholds) =>
         Recording.Record(Fixture.Documents, [], Fixture.Setup().Installed, Fixture.Lexicons(), thresholds);
 
-    private static Thresholds Uniform(ThresholdSet set) => new(new ScoringWeights(1, 1, 1, 1), set, set, set, set, set);
+    private static Thresholds Uniform(ThresholdSet set) => new(new ScoringWeights(1, 1, 1, 1, 1), set, set, set, set, set, new TypoThresholdSets(set, set, set));
 
     private static ThresholdsProvenance Provenance()
     {
         string hash = new('a', 64);
-        return new ThresholdsProvenance("test", "calibration", new Dictionary<string, string> { ["en"] = hash }, new Dictionary<string, string> { ["corpus"] = hash });
+        return new ThresholdsProvenance("test", "calibration", new Dictionary<string, string> { ["en"] = hash }, new Dictionary<string, string> { ["corpus"] = hash }, "test");
     }
 
     /// <summary>

@@ -1,9 +1,10 @@
+using System.Globalization;
 using LangSwitcher.Platform.Abstractions;
 
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The output of the decision policy for a token (CONTEXT: decision): <see cref="NoAction"/> or <see cref="Convert"/>.
+/// The output of the decision policy for a token (CONTEXT: decision): <see cref="NoAction"/>, <see cref="Hint"/> or <see cref="Convert"/>.
 /// The family is closed: only the types nested here derive from it.
 /// </summary>
 internal abstract record Decision
@@ -15,6 +16,21 @@ internal abstract record Decision
     /// <summary>Leave the text as it is; the closing key is replayed.</summary>
     /// <param name="Reason">Why: content-free, never typed content.</param>
     internal sealed record NoAction(NoActionReason Reason) : Decision;
+
+    /// <summary>
+    /// Leave the text as it is, as <see cref="NoAction"/> does, and show a typo hint (ARCHITECTURE §5.7, ticket 082): the best
+    /// typo candidate met <c>typo.hint</c> and the typo mode does not apply it. Holds typed content: never logged.
+    /// </summary>
+    /// <param name="Reason">Why §5.4 left the token alone; content-free.</param>
+    /// <param name="AsTyped">The token as typed.</param>
+    /// <param name="Suggestion">The token with its core corrected, edges kept.</param>
+    internal sealed record Hint(NoActionReason Reason, string AsTyped, string Suggestion) : Decision
+    {
+        /// <summary>A content-free description: the reason and the lengths, never the texts.</summary>
+        /// <returns>The description.</returns>
+        public override string ToString() =>
+            string.Create(CultureInfo.InvariantCulture, $"Hint {{ Reason = {Reason}, AsTypedLength = {AsTyped.Length}, SuggestionLength = {Suggestion.Length} }}");
+    }
 
     /// <summary>Replace the as-typed text with the plan's text, then switch to the plan's layout.</summary>
     /// <param name="TargetLanguage">
@@ -30,12 +46,14 @@ internal abstract record Decision
     /// Where the retroactive pair correction extended the plan to the short word before the token, what the plan does not
     /// tell (ticket 030); <see langword="null"/> otherwise.
     /// </param>
-    internal sealed record Convert(string? TargetLanguage, ReplacementPlan Plan, ThresholdSetId ThresholdSet, RetroactivePair? Pair = null) : Decision
+    /// <param name="Kind">A layout conversion or a typo correction (ticket 082), which the journal keeps.</param>
+    internal sealed record Convert(
+        string? TargetLanguage, ReplacementPlan Plan, ThresholdSetId ThresholdSet, RetroactivePair? Pair = null, CorrectionKind Kind = CorrectionKind.Layout) : Decision
     {
         /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short word and Space (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>
-        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.StrictVerified;
+        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified;
     }
 }

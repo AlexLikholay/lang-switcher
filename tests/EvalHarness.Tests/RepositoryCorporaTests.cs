@@ -99,6 +99,9 @@ public sealed class RepositoryCorporaTests
             Assert.Equal((golden.Typed + " ", layout), (golden.Expected.Text, golden.Expected.Layout));
             Assert.True(golden.Typed.Length >= 5, $"{golden.Typed} has fewer than 5 letters.");
             Assert.Contains(golden.Typed, oovText, StringComparison.Ordinal);
+
+            // Ticket 082: typo correction applies, so that the case fails if it corrects the word.
+            Assert.Equal("auto", golden.Setup.GetValueOrDefault("typo"));
         });
     }
 
