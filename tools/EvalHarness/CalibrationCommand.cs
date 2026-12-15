@@ -108,7 +108,7 @@ internal static class CalibrationCommand
 
             Directory.CreateDirectory(outDirectory);
             File.WriteAllText(Path.Combine(outDirectory, "thresholds.json"), calibrated.ToJson());
-            File.WriteAllText(Path.Combine(outDirectory, "calibration.md"), Report(corpus, result, calibrated, recordings) + TypoReport(typoCorpus, typoResult));
+            File.WriteAllText(Path.Combine(outDirectory, "calibration.md"), Report(corpus, result, thresholds, recordings) + TypoReport(typoCorpus, typoResult));
             output.WriteLine($"Calibrated thresholds written to {outDirectory}.");
             return 0;
         }

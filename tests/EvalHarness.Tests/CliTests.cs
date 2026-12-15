@@ -96,7 +96,9 @@ public sealed class CliTests : IDisposable
 
         // Ticket 084: the typo sets and the edit weight are calibrated after the layout sets, on a typo recording.
         Assert.Equal(TypoCalibrationResult.Provenance, thresholds.Provenance.Typo);
-        Assert.Contains("## Typo correction", File.ReadAllText(Path.Combine(_directory, "cal1", "calibration.md")), StringComparison.Ordinal);
+        string report = File.ReadAllText(Path.Combine(_directory, "cal1", "calibration.md"));
+        Assert.Contains("## Typo correction", report, StringComparison.Ordinal);
+        Assert.Contains("the same thresholds as its recording's", report, StringComparison.Ordinal); // the layout sets settled
     }
 
     [Theory]
