@@ -51,6 +51,13 @@ steps 5–8).
 - **From 061:** the settings hold the mode as `UserSettings.TypoCorrection` (`TypoCorrectionMode` in UserData: `Off`, `Hotkey`, `Hint` default, `Auto`; JSON `off|hotkey|hint|auto`) and `HideHintText`; Core's `EngineSettings.TypoMode` takes its own enum, which 093 maps. The store checks profile overrides with `AppProfiles.WithUserOverrides`, so overrides that use `typo` are invalid (their default, none, is used and their text kept in the file) until this ticket adds `typo` to the profiles format.
 
 **Out:** tray (087); settings and journal UI (092–095); the SQLite store (086).
+- **From 082 (2026-12-15):** `EngineSettings.TypoMode` (Core's `TypoMode`: `Off`, `Hotkey`, `Hint` default, `Auto`) is read
+  when the engine is created. A hint is `Decision.Hint(reason, as-typed, suggestion)`: the engine counts
+  `TypoDiagnostic.Hint` and replays the boundary as for the reason (`Engine.DecideAsync`); publish it there. A typo
+  correction is `Decision.Convert` with `Kind = CorrectionKind.Typo` and set `TypoAutoVerified`/`TypoAutoUnverified`; the
+  journal entry and its undo carry the kind (`CorrectionJournalEntry.Kind`), and the undo records no exception yet (its
+  `UndoExceptions` are empty for a typo text): add the typo exception there. Profiles do not limit the mode yet; a profile
+  requiring verification the text cannot give lets the verified set decide and verification stop the correction.
 
 ## References
 ARCHITECTURE §4.2, §5.6, §5.7, §6; ADR-0014, ADR-0024, ADR-0025, ADR-0027, ADR-0035; CONTEXT *Typo hint*, *Ignored hint*, *Typo-correction mode*, *Conversion cycle*; tickets 027, 028, 031.

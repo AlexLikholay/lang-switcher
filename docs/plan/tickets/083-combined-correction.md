@@ -35,6 +35,15 @@ sets, so that two uncertainties never pass where one would not.
   generator (`TypoCandidates`) takes any core and pack: reuse it on each candidate layout's rendering.
 
 **Out:** calibration (084); hints and the hotkey (085).
+- **From 082 (2026-12-15):** `DecisionPolicy.DecideTypo` scores the current language's typo candidates into a `ScoredToken`
+  with no text candidates (`Typos`: `ScoredTypo` terms and edit term) and decides them with `ScoredToken.ChooseTypo`, whose
+  Margin already runs over every text, typo or text candidate. `TypoEditTerm` judges keys in the current layout's map; a
+  combined candidate's edit is in the candidate layout's rendering, so judge it in that layout's map. The sets of a combined
+  correction are new members of the format 3 `typo` object's sibling (`combined`), which `Thresholds.Parse` must then
+  require. Measured with today's engine (gate split, provisional sets): combined uk→ru and ru→uk show 31 and 56 wrong fixes
+  (5.0 and 4.0 per 1,000 typo tokens): a Russian word with a typo typed on the Ukrainian layout (and back), whose rendering
+  the typo stage corrects into a word of the current language. The combined candidate must win over that, or the stage
+  must stand back there.
 
 ## References
 ARCHITECTURE §5.4, §5.5, §5.6, §5.7; ADR-0026, ADR-0035; ticket 082.

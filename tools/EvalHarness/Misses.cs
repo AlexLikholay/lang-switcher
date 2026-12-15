@@ -93,7 +93,7 @@ internal static class Misses
                 }
 
                 var observer = new Observer();
-                (string[] surface, _) = Evaluation.Play(typed, current, clean, setup, timing, observer);
+                (string[] surface, _) = Evaluation.Play(typed, current, clean, setup, timing, observer, clean ? TypoMode.Auto : TypoMode.Hint);
                 int[] decided = [.. Enumerable.Range(0, typed.Count).Where(i => typed[i].Keys.Length >= 3)];
                 for (int d = 0; d < decided.Length; d++)
                 {
@@ -121,8 +121,14 @@ internal static class Misses
     private static Miss MissOf(
         MissKind kind, string from, string to, string asTyped, string truth, string surface, Keystroke[] keys, Observed observed, EvalSetup setup)
     {
-        NoActionReason? reason = observed.Decision is Decision.NoAction noAction ? noAction.Reason : null;
+        NoActionReason? reason = observed.Decision switch
+        {
+            Decision.NoAction noAction => noAction.Reason,
+            Decision.Hint hint => hint.Reason,
+            _ => null,
+        };
         string history = string.Join(' ', observed.History);
+
         if (observed.Scored is not { } scored)
         {
             return new Miss(kind, from, to, reason, asTyped, truth, surface, double.NaN, double.NaN, double.NaN, history, []);
@@ -130,6 +136,14 @@ internal static class Misses
 
         ScoringWeights weights = setup.Thresholds.Weights;
         var context = new ScoreContext(weights, observed.History);
+
+        // A token scored for its typo candidates alone (ticket 082): the best one's Evidence and Margin, no text candidate to list.
+        if (scored.Texts.Length == 0)
+        {
+            (_, double evidence, double margin) = scored.AnalyseTypos(weights, observed.History);
+            return new Miss(kind, from, to, reason, asTyped, truth, surface, context.ScoreOfAsTyped(scored.AsTyped, scored.CurrentLanguage), evidence, margin, history, []);
+        }
+
         ScoreAnalysis analysis = scored.Analyse(weights, observed.History, observed.LastManualLayouts);
         MissText[] texts = [.. scored.Texts.Select(layouts => TextOf(layouts, keys, context, setup.Installed))];
         return new Miss(

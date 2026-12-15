@@ -17,8 +17,8 @@ public sealed class ThresholdsTests
     /// <summary>A valid document whose numbers all differ, so that a mix-up shows.</summary>
     private const string Valid = """
         {
-          "format": 1,
-          "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5 },
+          "format": 3,
+          "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5 },
           "normal": {
             "verified": { "act": 10, "margin": 2 },
             "unverified": { "act": 11, "margin": 3 }
@@ -27,7 +27,14 @@ public sealed class ThresholdsTests
             "verified": { "act": 12, "margin": 4 },
             "unverified": { "act": 13, "margin": 5 }
           },
-          "pair": { "act": 14, "margin": 6 }
+          "pair": { "act": 14, "margin": 6 },
+          "typo": {
+            "hint": { "act": 15, "margin": 7 },
+            "auto": {
+              "verified": { "act": 16, "margin": 8 },
+              "unverified": { "act": 17, "margin": 9 }
+            }
+          }
         }
         """;
 
@@ -36,12 +43,15 @@ public sealed class ThresholdsTests
     {
         Thresholds thresholds = Thresholds.Parse(Valid);
 
-        Assert.Equal(new ScoringWeights(LexiconFrequency: 1.5, CharModel: 2.5, ContextPrior: 3.5, UserLexicon: 4.5), thresholds.Weights);
+        Assert.Equal(new ScoringWeights(LexiconFrequency: 1.5, CharModel: 2.5, ContextPrior: 3.5, UserLexicon: 4.5, Edit: 5.5), thresholds.Weights);
         Assert.Equal(new ThresholdSet(Act: 10, Margin: 2), thresholds.NormalVerified);
         Assert.Equal(new ThresholdSet(Act: 11, Margin: 3), thresholds.NormalUnverified);
         Assert.Equal(new ThresholdSet(Act: 12, Margin: 4), thresholds.StrictVerified);
         Assert.Equal(new ThresholdSet(Act: 13, Margin: 5), thresholds.StrictUnverified);
         Assert.Equal(new ThresholdSet(Act: 14, Margin: 6), thresholds.Pair);
+        Assert.Equal(new ThresholdSet(Act: 15, Margin: 7), thresholds.Typo.Hint);
+        Assert.Equal(new ThresholdSet(Act: 16, Margin: 8), thresholds.Typo.AutoVerified);
+        Assert.Equal(new ThresholdSet(Act: 17, Margin: 9), thresholds.Typo.AutoUnverified);
     }
 
     [Fact]
@@ -53,6 +63,8 @@ public sealed class ThresholdsTests
         Assert.Equal(thresholds.NormalUnverified, thresholds[ThresholdSetId.NormalUnverified]);
         Assert.Equal(thresholds.StrictVerified, thresholds[ThresholdSetId.StrictVerified]);
         Assert.Equal(thresholds.StrictUnverified, thresholds[ThresholdSetId.StrictUnverified]);
+        Assert.Equal(thresholds.Typo.AutoVerified, thresholds[ThresholdSetId.TypoAutoVerified]);
+        Assert.Equal(thresholds.Typo.AutoUnverified, thresholds[ThresholdSetId.TypoAutoUnverified]);
     }
 
     [Fact]
@@ -65,6 +77,9 @@ public sealed class ThresholdsTests
         Assert.Equal(Thresholds.FormatVersion, JsonNode.Parse(json)!["format"]!.GetValue<int>());
         Assert.Equal(TestThresholds.Committed.Weights, thresholds.Weights);
         Assert.NotNull(thresholds.Provenance);
+
+        // Ticket 082: the typo sets and the edit weight are provisional until ticket 084 calibrates them, and say so.
+        Assert.Contains("provisional", thresholds.Provenance.Typo, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -108,6 +123,7 @@ public sealed class ThresholdsTests
     [InlineData("weights.charModel")]
     [InlineData("weights.contextPrior")]
     [InlineData("weights.userLexicon")]
+    [InlineData("weights.edit")]
     [InlineData("normal")]
     [InlineData("normal.verified")]
     [InlineData("normal.unverified")]
@@ -121,6 +137,14 @@ public sealed class ThresholdsTests
     [InlineData("strict.unverified.act")]
     [InlineData("pair.act")]
     [InlineData("pair.margin")]
+    [InlineData("typo")]
+    [InlineData("typo.hint")]
+    [InlineData("typo.auto")]
+    [InlineData("typo.auto.verified")]
+    [InlineData("typo.auto.unverified")]
+    [InlineData("typo.hint.act")]
+    [InlineData("typo.auto.verified.margin")]
+    [InlineData("typo.auto.unverified.act")]
     public void AMissingMember_IsRejected_ByItsPath(string path)
     {
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(Valid, path)));
@@ -174,6 +198,19 @@ public sealed class ThresholdsTests
         Assert.Contains(Invariant($"{strict} ({strictValue}) is below {path}"), error.Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("typo.auto.verified.act", 14.5, "typo.hint.act")]
+    [InlineData("typo.auto.verified.margin", 6.5, "typo.hint.margin")]
+    [InlineData("typo.auto.unverified.act", 15.5, "typo.auto.verified.act")]
+    [InlineData("typo.auto.unverified.margin", 7.5, "typo.auto.verified.margin")]
+    public void ATypoSetBelowItsFloor_IsRejected(string path, double value, string floor)
+    {
+        // Ticket 082 (ADR-0035): an auto set is at least the hint set, an unverified set at least its verified set.
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, path, value)));
+
+        Assert.Contains(Invariant($"{path} ({value}) is below {floor}"), error.Message, StringComparison.Ordinal);
+    }
+
     // Values.
 
     [Theory]
@@ -185,6 +222,9 @@ public sealed class ThresholdsTests
     [InlineData("normal.verified.margin", -2)]
     [InlineData("pair.act", -1)]
     [InlineData("pair.margin", 0)]
+    [InlineData("weights.edit", 0)]
+    [InlineData("typo.hint.act", -1)]
+    [InlineData("typo.auto.unverified.margin", 0)]
     public void ANumberThatIsNotPositive_IsRejected(string path, double value)
     {
         // A threshold of 0 would convert a candidate that scores no higher than the as-typed text, or than another text.
@@ -206,46 +246,67 @@ public sealed class ThresholdsTests
     public void ThresholdsBuiltInMemory_AreValidatedAsTheFileIs()
     {
         // Tests and tools build thresholds in memory; they keep the rules of the file.
-        var weights = new ScoringWeights(1, 1, 1, 1);
+        var weights = new ScoringWeights(1, 1, 1, 1, 1);
         var set = new ThresholdSet(5, 2);
+        var typo = new TypoThresholdSets(set, set, set);
 
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { CharModel = double.NaN }, set, set, set, set, set));
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set with { Act = double.PositiveInfinity }));
-        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set with { Margin = 1 }, set, set, set));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { CharModel = double.NaN }, set, set, set, set, set, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights with { Edit = -1 }, set, set, set, set, set, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set with { Act = double.PositiveInfinity }, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set with { Margin = 1 }, set, set, set, typo));
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set, typo with { AutoUnverified = set with { Act = 4 } }));
     }
 
     // The format.
 
-    [Fact]
-    public void AnotherFormatVersion_IsRejected()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(4)]
+    public void AnotherFormatVersion_IsRejected(int format)
     {
-        // Format 2 is read since ticket 052; the next one is not.
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", 3)));
+        // Format 3 (ticket 082) is the only one read: formats 1 and 2 have no typo sets, and the next one is not known.
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", format)));
 
-        Assert.Contains("format 3 is not supported", error.Message, StringComparison.Ordinal);
+        Assert.Contains(Invariant($"format {format} is not supported"), error.Message, StringComparison.Ordinal);
     }
 
-    // Format 2 (ticket 052): format 1 with the provenance of calibrated values.
+    [Fact]
+    public void AFormat2Document_WithoutTheTypoMembers_IsRejected()
+    {
+        // The calibrated file of tickets 052 to 081, as it was.
+        string json = With(ValidCalibrated, document =>
+        {
+            document["format"] = 2;
+            document.Remove("typo");
+            document["weights"]!.AsObject().Remove("edit");
+            document["provenance"]!.AsObject().Remove("typo");
+        });
+
+        Assert.Throws<InvalidDataException>(() => Thresholds.Parse(json));
+    }
+
+    // The provenance (ticket 052): calibrated values say where they come from; ticket 082 adds where the typo values do.
 
     private const string Hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
 
-    /// <summary><see cref="Valid"/> in format 2, with a provenance.</summary>
-    private static string ValidFormat2 => With(Valid, document =>
+    /// <summary><see cref="Valid"/> with a provenance: calibrated values.</summary>
+    private static string ValidCalibrated => With(Valid, document =>
     {
-        document["format"] = 2;
         document["provenance"] = new JsonObject
         {
             ["harness"] = "052.1",
             ["split"] = "calibration",
             ["packs"] = new JsonObject { ["ru"] = Hash.Replace('0', 'f'), ["en"] = Hash },
             ["corpora"] = new JsonObject { ["corpus"] = Hash.Replace('1', 'e') },
+            ["typo"] = "provisional",
         };
     });
 
     [Fact]
-    public void AFormat2Document_IsRead_WithItsProvenance()
+    public void ACalibratedDocument_IsRead_WithItsProvenance()
     {
-        Thresholds thresholds = Thresholds.Parse(ValidFormat2);
+        Thresholds thresholds = Thresholds.Parse(ValidCalibrated);
 
         Assert.Equal(new ThresholdSet(14, 6), thresholds.Pair);
         ThresholdsProvenance provenance = Assert.IsType<ThresholdsProvenance>(thresholds.Provenance);
@@ -253,36 +314,21 @@ public sealed class ThresholdsTests
         Assert.Equal(["en", "ru"], provenance.Packs.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(Hash.Replace('0', 'f'), provenance.Packs["ru"]);
         Assert.Equal(Hash.Replace('1', 'e'), provenance.Corpora["corpus"]);
+        Assert.Equal("provisional", provenance.Typo);
     }
 
     [Fact]
-    public void AFormat1Document_HasNoProvenance() => Assert.Null(Thresholds.Parse(Valid).Provenance);
-
-    [Fact]
-    public void Format2WithoutAProvenance_IsRejected()
-    {
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(ValidFormat2, "provenance")));
-
-        Assert.Contains("provenance is missing", error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Format1WithAProvenance_IsRejected()
-    {
-        // Format 1 has no provenance: a document that has one says it is format 2.
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidFormat2, "format", 1)));
-
-        Assert.Contains("provenance", error.Message, StringComparison.Ordinal);
-    }
+    public void ADocumentWithoutAProvenance_IsUncalibrated() => Assert.Null(Thresholds.Parse(Valid).Provenance);
 
     [Theory]
     [InlineData("provenance.harness")]
     [InlineData("provenance.split")]
     [InlineData("provenance.packs")]
     [InlineData("provenance.corpora")]
+    [InlineData("provenance.typo")]
     public void AMissingProvenanceMember_IsRejected_ByItsPath(string path)
     {
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(ValidFormat2, path)));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Without(ValidCalibrated, path)));
 
         Assert.Contains($"{path} is missing", error.Message, StringComparison.Ordinal);
     }
@@ -290,13 +336,14 @@ public sealed class ThresholdsTests
     [Theory]
     [InlineData("provenance.harness", "")]
     [InlineData("provenance.split", " ")]
+    [InlineData("provenance.typo", "")]
     [InlineData("provenance.packs.en", "0123")]
     [InlineData("provenance.packs.en", "0123456789ABCDEF0123456789abcdef0123456789abcdef0123456789abcdef")]
     [InlineData("provenance.corpora.corpus", "g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef")]
     public void AProvenanceValueThatBreaksItsRule_IsRejected_ByItsPath(string path, string value)
     {
         // Names are not blank; a hash is a SHA-256 in lowercase hex.
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidFormat2, path, value)));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidCalibrated, path, value)));
 
         Assert.Contains(path, error.Message, StringComparison.Ordinal);
     }
@@ -306,7 +353,7 @@ public sealed class ThresholdsTests
     [InlineData("provenance.corpora")]
     public void AnEmptyProvenanceMap_IsRejected(string path)
     {
-        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidFormat2, path, new JsonObject())));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(ValidCalibrated, path, new JsonObject())));
 
         Assert.Contains(path, error.Message, StringComparison.Ordinal);
     }
@@ -314,7 +361,7 @@ public sealed class ThresholdsTests
     [Fact]
     public void AnUnknownProvenanceMember_IsRejected()
     {
-        string json = With(ValidFormat2, document => document["provenance"]!["date"] = "2026-12-05");
+        string json = With(ValidCalibrated, document => document["provenance"]!["date"] = "2026-12-05");
 
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(json));
 
@@ -326,7 +373,7 @@ public sealed class ThresholdsTests
     [Fact]
     public void ThresholdsWritten_AreReadBackTheSame_InTheirFormat()
     {
-        foreach (string json in (string[])[Valid, ValidFormat2])
+        foreach (string json in (string[])[Valid, ValidCalibrated])
         {
             Thresholds thresholds = Thresholds.Parse(json);
 
@@ -337,7 +384,8 @@ public sealed class ThresholdsTests
             Assert.Equal(
                 [thresholds.NormalVerified, thresholds.NormalUnverified, thresholds.StrictVerified, thresholds.StrictUnverified, thresholds.Pair],
                 [read.NormalVerified, read.NormalUnverified, read.StrictVerified, read.StrictUnverified, read.Pair]);
-            Assert.Equal(JsonNode.Parse(json)!["format"]!.GetValue<int>(), JsonNode.Parse(written)!["format"]!.GetValue<int>());
+            Assert.Equal(thresholds.Typo, read.Typo);
+            Assert.Equal(thresholds.Provenance?.Typo, read.Provenance?.Typo);
             Assert.Equal(thresholds.Provenance?.Packs.Count, read.Provenance?.Packs.Count);
             Assert.Equal(written, read.ToJson());
         }
@@ -346,17 +394,18 @@ public sealed class ThresholdsTests
     [Fact]
     public void ThresholdsAreWritten_AsTheReadmeLaysThemOut()
     {
-        string written = Thresholds.Parse(With(ValidFormat2, document => document["weights"]!["charModel"] = 0.1 + 0.2)).ToJson();
+        string written = Thresholds.Parse(With(ValidCalibrated, document => document["weights"]!["charModel"] = 0.1 + 0.2)).ToJson();
 
         Assert.Equal(
             """
             {
-              "format": 2,
+              "format": 3,
               "weights": {
                 "lexiconFrequency": 1.5,
                 "charModel": 0.30000000000000004,
                 "contextPrior": 3.5,
-                "userLexicon": 4.5
+                "userLexicon": 4.5,
+                "edit": 5.5
               },
               "normal": {
                 "verified": { "act": 10, "margin": 2 },
@@ -367,6 +416,13 @@ public sealed class ThresholdsTests
                 "unverified": { "act": 13, "margin": 5 }
               },
               "pair": { "act": 14, "margin": 6 },
+              "typo": {
+                "hint": { "act": 15, "margin": 7 },
+                "auto": {
+                  "verified": { "act": 16, "margin": 8 },
+                  "unverified": { "act": 17, "margin": 9 }
+                }
+              },
               "provenance": {
                 "harness": "052.1",
                 "split": "calibration",
@@ -376,7 +432,8 @@ public sealed class ThresholdsTests
                 },
                 "corpora": {
                   "corpus": "0e23456789abcdef0e23456789abcdef0e23456789abcdef0e23456789abcdef"
-                }
+                },
+                "typo": "provisional"
               }
             }
 

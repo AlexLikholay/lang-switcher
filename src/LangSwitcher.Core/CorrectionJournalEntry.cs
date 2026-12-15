@@ -33,6 +33,10 @@ namespace LangSwitcher.Core;
 /// Whether the entry is a manual conversion (ticket 028): the text a conversion cycle ended on, in place of the text on screen
 /// before its first press, in the layout active then (<paramref name="SourceLayout"/>).
 /// </param>
+/// <param name="Kind">
+/// A layout conversion or a typo correction (ADR-0035, ticket 082): the kind of the correction an entry records, and of an
+/// undo the kind of the correction it undid; a manual conversion is a layout one until ticket 085.
+/// </param>
 internal sealed record CorrectionJournalEntry(
     DateTimeOffset At,
     FocusContextId Focus,
@@ -46,11 +50,12 @@ internal sealed record CorrectionJournalEntry(
     BoundaryKind Boundary,
     IReadOnlyList<UndoException> UndoExceptions,
     bool IsUndo,
-    bool IsManual = false)
+    bool IsManual = false,
+    CorrectionKind Kind = CorrectionKind.Layout)
 {
     /// <summary>A content-free description: lengths, boundary and whether the layout was switched, never the texts.</summary>
     /// <returns>The description.</returns>
     public override string ToString() => string.Create(
         CultureInfo.InvariantCulture,
-        $"CorrectionJournalEntry {{ AsTypedLength = {AsTyped.Length}, TextLength = {Text.Length}, Boundary = {Boundary}, LayoutSwitched = {LayoutSwitched}, IsUndo = {IsUndo}, IsManual = {IsManual} }}");
+        $"CorrectionJournalEntry {{ AsTypedLength = {AsTyped.Length}, TextLength = {Text.Length}, Boundary = {Boundary}, LayoutSwitched = {LayoutSwitched}, IsUndo = {IsUndo}, IsManual = {IsManual}, Kind = {Kind} }}");
 }

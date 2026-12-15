@@ -21,7 +21,8 @@ internal static class GoldenRunner
     /// </summary>
     private static readonly ThresholdSet _lowestSet = new(double.Epsilon, double.Epsilon);
 
-    private static readonly Thresholds Lowest = new(new ScoringWeights(1, 1, 1, 1), _lowestSet, _lowestSet, _lowestSet, _lowestSet, pair: _lowestSet);
+    private static readonly Thresholds Lowest =
+        new(new ScoringWeights(1, 1, 1, 1, 1), _lowestSet, _lowestSet, _lowestSet, _lowestSet, pair: _lowestSet, typo: new TypoThresholdSets(_lowestSet, _lowestSet, _lowestSet));
 
     /// <summary>The layouts installed when the setup names none.</summary>
     private static readonly string[] _defaultInstalled = ["00000409", "00000419"];
@@ -91,6 +92,7 @@ internal static class GoldenRunner
             {
                 RetroactivePairCorrection = setup.TryGetValue("retro", out string? retro) && (retro == "on" ? true : throw Unknown("retro", retro)),
                 Profiles = setup.TryGetValue("profile", out string? profile) ? Profiles(profile, process, diagnostics) : AppProfiles.BuiltIn,
+                TypoMode = setup.TryGetValue("typo", out string? typo) ? TypoModeOf(typo) : EngineSettings.Default.TypoMode,
             });
         if (setup.ContainsKey("paused"))
         {
@@ -101,6 +103,16 @@ internal static class GoldenRunner
 
         return new GoldenOutcome(platform.Surface.Text, platform.Layouts.Current.Value, ReasonOf(diagnostics.Events));
     }
+
+    /// <summary>The typo mode of the <c>typo</c> setup (ticket 082): <c>off</c>, <c>hotkey</c>, <c>hint</c> or <c>auto</c>.</summary>
+    private static TypoMode TypoModeOf(string typo) => typo switch
+    {
+        "off" => TypoMode.Off,
+        "hotkey" => TypoMode.Hotkey,
+        "hint" => TypoMode.Hint,
+        "auto" => TypoMode.Auto,
+        _ => throw Unknown("typo", typo),
+    };
 
     /// <summary>Checks that the runner knows a case's layouts, action and typed tokens, without running it.</summary>
     /// <param name="golden">The case.</param>

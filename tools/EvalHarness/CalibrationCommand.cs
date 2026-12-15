@@ -27,7 +27,7 @@ internal static class CalibrationCommand
     /// <summary>Whether two thresholds have the same weights and sets.</summary>
     internal static bool SameValues(Thresholds a, Thresholds b) =>
         a.Weights == b.Weights && a.NormalVerified == b.NormalVerified && a.NormalUnverified == b.NormalUnverified
-        && a.StrictVerified == b.StrictVerified && a.StrictUnverified == b.StrictUnverified && a.Pair == b.Pair;
+        && a.StrictVerified == b.StrictVerified && a.StrictUnverified == b.StrictUnverified && a.Pair == b.Pair && a.Typo == b.Typo;
 
     /// <summary>Runs the command.</summary>
     internal static int Run(string corpusDirectory, string authoredDirectory, string packDirectory, string outDirectory, TextWriter output, TextWriter error)
@@ -50,7 +50,8 @@ internal static class CalibrationCommand
                 Version,
                 "calibration",
                 packFiles.ToDictionary(pack => pack.Key, pack => Cli.Sha256(pack.Value), StringComparer.Ordinal),
-                new Dictionary<string, string>(StringComparer.Ordinal) { ["corpus"] = DirectoryHash(corpusDirectory), ["authored"] = DirectoryHash(authoredDirectory) });
+                new Dictionary<string, string>(StringComparer.Ordinal) { ["corpus"] = DirectoryHash(corpusDirectory), ["authored"] = DirectoryHash(authoredDirectory) },
+                ProvisionalTypo.Provenance);
 
             // The engine's own conversions change what it sees after them in mixed text (a switched token converted), so
             // the corpus is recorded again with the thresholds calibrated on it, until they repeat.

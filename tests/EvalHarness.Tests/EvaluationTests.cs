@@ -153,10 +153,21 @@ public sealed class EvaluationTests
         Assert.Throws<InvalidOperationException>(() => Evaluation.Run([new CorpusDocument("de", "hallo")], Fixture.Setup()));
 
     /// <summary>Every decision counts one <c>NoAction</c> or <c>Outcome</c> counter; the filter's and the typo stage's reasons come with them.</summary>
+    /// <summary>
+    /// Every decision counted once: by its outcome or no-action reason. Filter reasons, typo reasons and hints (ticket 082:
+    /// counted beside the hint's no action) are no decisions of their own.
+    /// </summary>
     private static int TotalDecisions() =>
-        _result.Value.Clean.Sum(clean => clean.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal) && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)).Sum(pair => pair.Value))
-        + _result.Value.Broken.Sum(broken => broken.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal) && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)).Sum(pair => pair.Value))
-        + _result.Value.Typo.Concat(_result.Value.Combined).Sum(typo => typo.Counters.Counts.Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal) && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)).Sum(pair => pair.Value));
+        _result.Value.Clean.Sum(clean => Decisions(clean.Counters))
+        + _result.Value.Broken.Sum(broken => Decisions(broken.Counters))
+        + _result.Value.Typo.Concat(_result.Value.Combined).Sum(typo => Decisions(typo.Counters));
+
+    private static int Decisions(Counters counters) =>
+        counters.Counts
+            .Where(pair => !pair.Key.StartsWith("Filter.", StringComparison.Ordinal)
+                && !pair.Key.StartsWith("TypoReason.", StringComparison.Ordinal)
+                && pair.Key != Counters.TypoHint)
+            .Sum(pair => pair.Value);
 
     private static CleanMetrics Clean(string language) => _result.Value.Clean.Single(clean => clean.Language == language);
 

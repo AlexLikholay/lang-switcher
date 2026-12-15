@@ -44,9 +44,37 @@ internal sealed record SearchResult(ThresholdSet Set, SearchScore Score, ReplayM
 /// <param name="Pair">The <c>pair</c> set, with the exact replay of the chosen sets with it.</param>
 internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, WeightResult Chosen, SearchResult Pair)
 {
-    /// <summary>The thresholds: <c>normal.verified</c>, the stricter set as <c>normal.unverified</c> and <c>strict.*</c>, and <c>pair</c>.</summary>
+    /// <summary>
+    /// The thresholds: <c>normal.verified</c>, the stricter set as <c>normal.unverified</c> and <c>strict.*</c>, and <c>pair</c>;
+    /// the edit weight and the typo sets are <see cref="ProvisionalTypo"/>'s, which this calibrator does not calibrate (ticket 084 will).
+    /// </summary>
     internal Thresholds ThresholdsWith(ThresholdsProvenance provenance) =>
-        new(Chosen.Weights, Chosen.NormalVerified.Set, Chosen.Stricter.Set, Chosen.Stricter.Set, Chosen.Stricter.Set, Pair.Set, provenance);
+        new(
+            Chosen.Weights with { Edit = ProvisionalTypo.EditWeight },
+            Chosen.NormalVerified.Set,
+            Chosen.Stricter.Set,
+            Chosen.Stricter.Set,
+            Chosen.Stricter.Set,
+            Pair.Set,
+            ProvisionalTypo.Sets,
+            provenance with { Typo = ProvisionalTypo.Provenance });
+}
+
+/// <summary>
+/// The provisional edit weight and typo sets of ticket 082 (ARCHITECTURE §5.7, ADR-0035): conservative, chosen by hand above the
+/// layout sets, and not calibrated until ticket 084. The calibrator writes them as they are, and the committed thresholds hold
+/// them (<c>CalibrationTests</c> checks both agree).
+/// </summary>
+internal static class ProvisionalTypo
+{
+    /// <summary><c>w5</c>: what a distant key costs a typo candidate.</summary>
+    internal const double EditWeight = 2;
+
+    /// <summary>The provenance of the typo values.</summary>
+    internal const string Provenance = "provisional: conservative values of ticket 082, not calibrated; ticket 084 calibrates them";
+
+    /// <summary><c>typo.hint</c>, <c>typo.auto.verified</c> and <c>typo.auto.unverified</c>.</summary>
+    internal static TypoThresholdSets Sets { get; } = new(new ThresholdSet(14, 6), new ThresholdSet(24, 7), new ThresholdSet(26, 8));
 }
 
 /// <summary>

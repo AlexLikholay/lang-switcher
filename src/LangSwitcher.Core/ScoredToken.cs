@@ -3,6 +3,14 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Core;
 
 /// <summary>
+/// A typo candidate as the scores see it (ARCHITECTURE §5.7 step 3, ticket 082): the terms of its word in the current
+/// language and its edit term (<see cref="TypoEditTerm"/>). Numbers only, content-free.
+/// </summary>
+/// <param name="Terms">The terms of the candidate's word.</param>
+/// <param name="Edit">Its edit term: 0 for a plausible edit, −1 for a distant key.</param>
+internal readonly record struct ScoredTypo(ScoreTerms Terms, double Edit);
+
+/// <summary>
 /// The terms of a word's score that do not depend on its context (ARCHITECTURE §5.4 step 6, ticket 052): its frequency
 /// class, its character model's log-probability per symbol and whether its language's user lexicon has it. Numbers only,
 /// content-free; the context prior comes from the context history when the score is taken.
@@ -61,6 +69,64 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
     /// <summary>The token's unseen twins (ADR-0038); none by default.</summary>
     internal ScoredTwin[] Twins { get; init; } = [];
+
+    /// <summary>
+    /// The token's typo candidates as the scores see them (ARCHITECTURE §5.7 step 3, ticket 082), in the order of the typo
+    /// stage; none by default. A token with typo candidates has no text candidates in ticket 082 (§5.4 left none), and its
+    /// <see cref="Set"/> is the auto set of typo correction its path and case pick.
+    /// </summary>
+    internal ScoredTypo[] Typos { get; init; } = [];
+
+    /// <summary>
+    /// What the scores decide of the typo candidates (ARCHITECTURE §5.7 steps 3–4, ADR-0035, ticket 082): each scores as a word
+    /// of the current language with its context prior, plus <c>w5</c> times its edit term. The best one's Evidence is its score
+    /// less the as-typed text's; its Margin its score less every other text's, typo candidate or text candidate (+∞ with
+    /// none). It is a correction where both reach the auto set the token's <see cref="Set"/> names, a hint where both reach
+    /// <c>typo.hint</c>, else nothing: below <c>typo.hint</c>'s act, too little Evidence, else two plausible fixes. The
+    /// comparisons are written so that a score that is not a number fails them.
+    /// </summary>
+    /// <param name="weights">The weights of the terms, <c>w5</c> included.</param>
+    /// <param name="sets">The typo sets.</param>
+    /// <param name="history">The languages of the context history's labels, oldest first.</param>
+    /// <returns>The choice.</returns>
+    internal TypoChoice ChooseTypo(ScoringWeights weights, TypoThresholdSets sets, IReadOnlyList<string> history)
+    {
+        (int best, double evidence, double margin) = AnalyseTypos(weights, history);
+        ThresholdSet auto = Set == ThresholdSetId.TypoAutoUnverified ? sets.AutoUnverified : sets.AutoVerified;
+        if (evidence >= auto.Act && margin >= auto.Margin)
+        {
+            return new TypoChoice.Auto(best);
+        }
+
+        if (evidence >= sets.Hint.Act && margin >= sets.Hint.Margin)
+        {
+            return new TypoChoice.Hint(best);
+        }
+
+        return new TypoChoice.None(evidence >= sets.Hint.Act ? TypoReason.Ambiguous : TypoReason.InsufficientEvidence);
+    }
+
+    /// <summary>
+    /// What <see cref="ChooseTypo"/> compares with the typo sets (ticket 082): the best typo candidate, the first of equal
+    /// scores, with its Evidence and its Margin over every other text; for ticket 084's calibration.
+    /// </summary>
+    /// <param name="weights">The weights of the terms, <c>w5</c> included.</param>
+    /// <param name="history">The languages of the context history's labels, oldest first.</param>
+    /// <returns>The index of the best typo candidate, its Evidence and its Margin; not a number where a score is none.</returns>
+    internal (int Best, double Evidence, double Margin) AnalyseTypos(ScoringWeights weights, IReadOnlyList<string> history)
+    {
+        var context = new ScoreContext(weights, history);
+        double[] scores = [.. Typos.Select(typo => context.ScoreOf(typo.Terms, CurrentLanguage) + (weights.Edit * typo.Edit))];
+        int best = IndexOfBest(scores);
+        double margin = MarginOf(scores, best, besides: best);
+        foreach (ScoredLayout[] text in Texts)
+        {
+            // Math.Min keeps a NaN.
+            margin = Math.Min(margin, scores[best] - context.ScoreOf(text));
+        }
+
+        return (best, scores[best] - context.ScoreOfAsTyped(AsTyped, CurrentLanguage), margin);
+    }
 
     /// <summary>
     /// Steps 6 to 8: scores the text candidates, and converts to the best when its Evidence over the as-typed text reaches
@@ -444,6 +510,26 @@ internal abstract record ScoreChoice
     /// </param>
     /// <param name="TargetLanguage">The language of the layouts left, when they share one.</param>
     internal sealed record Convert(int Text, ScoredLayout[] Layouts, string? TargetLanguage) : ScoreChoice;
+}
+
+/// <summary>What the scores and the typo sets decide of a <see cref="ScoredToken"/>'s typo candidates (ticket 082).</summary>
+internal abstract record TypoChoice
+{
+    private TypoChoice()
+    {
+    }
+
+    /// <summary>Neither a hint nor a correction: <see cref="TypoReason.InsufficientEvidence"/> or <see cref="TypoReason.Ambiguous"/>.</summary>
+    /// <param name="Reason">Why.</param>
+    internal sealed record None(TypoReason Reason) : TypoChoice;
+
+    /// <summary>The typo candidate meets <c>typo.hint</c> and not its auto set: a typo hint.</summary>
+    /// <param name="Typo">Its index among the token's typo candidates.</param>
+    internal sealed record Hint(int Typo) : TypoChoice;
+
+    /// <summary>The typo candidate meets its auto set: a typo correction where the mode is <see cref="TypoMode.Auto"/>, else a hint.</summary>
+    /// <param name="Typo">Its index among the token's typo candidates.</param>
+    internal sealed record Auto(int Typo) : TypoChoice;
 }
 
 /// <summary>

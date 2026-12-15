@@ -156,7 +156,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [077](tickets/077-layout-switch-fallback.md) | Layout-switch fallback (conditional) | M6 | win | S | 017, 073 | Not needed (ADR-0034) |
 | [080](tickets/080-typo-corpora-metrics.md) | Typo corpora and metrics in EvalHarness | M9 | cloud | M | 052 | Done |
 | [081](tickets/081-typo-candidates.md) | Typo candidates and their hard rules | M9 | cloud | M | 055, 058 | Done |
-| [082](tickets/082-typo-scoring-sets.md) | Typo scoring, threshold sets, automatic typo correction | M9 | cloud | M | 080, 081 | Todo |
+| [082](tickets/082-typo-scoring-sets.md) | Typo scoring, threshold sets, automatic typo correction | M9 | cloud | M | 080, 081 | Done |
 | [083](tickets/083-combined-correction.md) | Combined correction: layout plus one edit | M9 | cloud | M | 082 | Todo |
 | [084](tickets/084-typo-calibration-gates.md) | Typo calibration and CI gates | M9 | cloud | M | 054, 080, 082, 083 | Todo |
 | [085](tickets/085-typo-modes-hints-hotkey.md) | Typo modes, hints, hotkey, undo, learning | M9 | cloud | M | 028, 031, 083 | Todo |

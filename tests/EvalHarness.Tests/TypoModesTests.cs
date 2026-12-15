@@ -1,10 +1,14 @@
+using LangSwitcher.Core;
 using EvalHarness.Tests.Support;
 using LangSwitcher.Core.Tests.TestSupport;
 using LangSwitcher.Platform.Abstractions;
 
 namespace EvalHarness.Tests;
 
-/// <summary>Typo and combined modes (ticket 080) on the fixture lexicon, with today's engine, which corrects no typo.</summary>
+/// <summary>
+/// Typo and combined modes (ticket 080) on the fixture lexicon, with the fixture thresholds: the typo modes run with
+/// <see cref="TypoMode.Auto"/> (ticket 082), combined candidates are not generated yet (ticket 083).
+/// </summary>
 public sealed class TypoModesTests
 {
     /// <summary>Russian documents of fixture words: привет has 6 letters, so it gets typos; the short words never do.</summary>
@@ -41,11 +45,42 @@ public sealed class TypoModesTests
     }
 
     [Fact]
-    public void WithTodaysEngine_NoTypoIsCorrected_AndNoHintIsShown()
+    public void TypoMode_CorrectsTheCorrectableTypos_InAuto()
     {
-        Assert.All([Typo, .. _result.Value.Combined], metrics =>
-            Assert.Equal((0, 0, 0), (metrics.Corrected, metrics.CorrectableCorrected, metrics.Hints)));
+        // Ticket 082: the typo modes run with TypoMode.Auto. Every typo of привет scores its class 15 and −2 per symbol against
+        // −4.5 per symbol: Evidence 18.5, less 2 for a distant key, over the fixture's typo.auto.verified (14).
+        Assert.True(Typo.Corrected > 0, "No typo corrected.");
+        Assert.Equal((Typo.Corrected, 0, 0), (Typo.CorrectableCorrected, Typo.WrongFixes, Typo.Hints));
+    }
+
+    [Fact]
+    public void CombinedMode_CorrectsNothingYet_AndCleanTextIsNotTypoCorrected()
+    {
+        // Combined candidates are ticket 083's; the fixture's clean words are all words or short.
+        Assert.All(_result.Value.Combined, metrics => Assert.Equal((0, 0), (metrics.Corrected, metrics.Hints)));
         Assert.All(_result.Value.Clean, clean => Assert.Equal((0, 0), (clean.TypoCorrections, clean.TypoHints)));
+    }
+
+    [Fact]
+    public void AHint_IsCountedAsTypoHint_WhereTheAutoSetIsNotMet()
+    {
+        // The auto sets out of reach: every typo the hint set takes is a hint, counted from the engine's diagnostic Typo.Hint.
+        Thresholds fixture = Fixture.Thresholds;
+        var unreachable = new ThresholdSet(1_000, 1_000);
+        var thresholds = new Thresholds(
+            fixture.Weights,
+            fixture.NormalVerified,
+            fixture.NormalUnverified,
+            fixture.StrictVerified,
+            fixture.StrictUnverified,
+            fixture.Pair,
+            new TypoThresholdSets(fixture.Typo.Hint, unreachable, unreachable));
+
+        TypoMetrics typo = Evaluation.Run(_documents, Fixture.Setup() with { Thresholds = thresholds }).Typo.Single();
+
+        Assert.Equal(0, typo.Corrected);
+        Assert.Equal(Typo.Corrected, typo.Hints);
+        Assert.Equal(typo.Hints, typo.Counters.Counts[Counters.TypoHint]);
     }
 
     [Fact]

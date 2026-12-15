@@ -49,6 +49,22 @@ breach.
   before 080). Calibration's recording (`Recording`) does not type the typo modes yet.
 
 **Out:** raising the recall target (a later decision on data).
+- **From 082 (2026-12-15):** the typo sets and `w5` are in `thresholds.json` (format 3) with provisional values (`typo.hint`
+  14/6, `typo.auto.verified` 24/7, `typo.auto.unverified` 26/8, `w5` 2; `provenance.typo` says so), which
+  `EvalHarness calibrate` writes unchanged (`ProvisionalTypo` in `Calibrator.cs`; a test checks it equals the committed
+  file): replace both when calibrating. Recording keeps only scored tokens with text candidates (`Recording.cs`); a
+  typo-only scored token is replayable with `ScoredToken.ChooseTypo`/`AnalyseTypos` (best typo, Evidence, Margin). The
+  clean passes run with `TypoMode.Auto` and count every change as a false positive (decision of 2026-12-15); `eval misses`
+  lists clean typo corrections with their Evidence and Margin. What the gate split shows (`normal.verified`): at
+  `typo.auto.verified` act 14 recall was 71–73 % but clean typo corrections 7.2 / 3.2 / 3.3 per 10,000 words (en / ru /
+  uk); at 22: 20–29 % and 0.63 / 0.53 / 0.25; at 24 (committed): 12–18 % and 0.35 / 0.30 / 0.12; at 26: 5–9 % and
+  0.25 / 0.08 / 0. Most clean "false positives" with high Evidence are real misspellings of the corpus corrected rightly
+  (`becouse`, `seperate`, `thouhgt`); the harmful ones are **British spellings the en lexicon lacks** (`favourite`,
+  `colour`, `neighbour`, `centre`, `travelling`, `judgement` → their US forms; Evidence 14–19), apostrophe-less
+  contractions (`thats`, `theres`, `Theyre` → `that`, `there`, `There`; Evidence 25–27), names (`Jeffs`, `Mayko`) and
+  the OOV case `upsert` → `upset` (regression set, failed at act 14). The recall gate (60 %) cannot be met by thresholds
+  alone while these count against FP: the en lexicon's British forms are a data question, contractions without an
+  apostrophe a rule question; decide them before calibrating.
 
 ## References
 ARCHITECTURE §11.1; ADR-0015, ADR-0023, ADR-0035; tickets 052, 054.

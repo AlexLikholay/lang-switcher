@@ -29,9 +29,23 @@ internal static class TestThresholds
     /// </summary>
     internal static Thresholds Lowest { get; } = Uniform(new ThresholdSet(double.Epsilon, double.Epsilon));
 
-    /// <summary>Every weight 1, the threshold sets given, and the strictest of them as the pair set.</summary>
+    /// <summary>Every weight 1, the threshold sets given, and the strictest of them as the pair set and every typo set.</summary>
     internal static Thresholds With(ThresholdSet normalVerified, ThresholdSet normalUnverified, ThresholdSet strictVerified, ThresholdSet strictUnverified) =>
-        new(new ScoringWeights(1, 1, 1, 1), normalVerified, normalUnverified, strictVerified, strictUnverified, pair: strictUnverified);
+        new(
+            new ScoringWeights(1, 1, 1, 1, 1),
+            normalVerified,
+            normalUnverified,
+            strictVerified,
+            strictUnverified,
+            pair: strictUnverified,
+            typo: new TypoThresholdSets(strictUnverified, strictUnverified, strictUnverified));
+
+    /// <summary><see cref="Lowest"/> with the typo sets and edit weight given (ticket 082).</summary>
+    internal static Thresholds WithTypo(TypoThresholdSets typo, double editWeight = 1)
+    {
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        return new(new ScoringWeights(1, 1, 1, 1, editWeight), lowest, lowest, lowest, lowest, lowest, typo);
+    }
 
     /// <summary>Every weight 1 and every threshold set the one given.</summary>
     internal static Thresholds Uniform(ThresholdSet set) => With(set, set, set, set);
