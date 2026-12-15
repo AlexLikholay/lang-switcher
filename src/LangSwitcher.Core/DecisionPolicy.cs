@@ -63,7 +63,9 @@ namespace LangSwitcher.Core;
 /// rules them out, counted as its <see cref="TypoReason"/>. Where the typo mode is <see cref="TypoMode.Hint"/> or
 /// <see cref="TypoMode.Auto"/>, they are scored (§5.7 steps 3–5, ticket 082): the best one is a typo correction in
 /// <c>Auto</c> where it meets the auto set of its path, else a typo hint where it meets <c>typo.hint</c>; otherwise the
-/// decision stays §5.4's, and why the best one is neither is counted.
+/// decision stays §5.4's, and why the best one is neither is counted. Ticket 083 adds combined candidates: each candidate
+/// layout's rendering edited once, in one Margin with the current language's, decided with the <c>combined</c> sets and
+/// switching the layout as a conversion does.
 /// </item>
 /// </list>
 /// When every candidate the filter passed is dropped, the reason is the latest of theirs, in the order of

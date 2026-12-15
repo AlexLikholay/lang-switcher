@@ -65,6 +65,15 @@ breach.
   the OOV case `upsert` → `upset` (regression set, failed at act 14). The recall gate (60 %) cannot be met by thresholds
   alone while these count against FP: the en lexicon's British forms are a data question, contractions without an
   apostrophe a rule question; decide them before calibrating.
+- **From 083 (2026-12-15):** the `combined` sets are in `thresholds.json` (format 3, each at least the `typo` set of its use)
+  with provisional values (`combined.hint` 16/7, `combined.auto.verified` 32/8, `combined.auto.unverified` 34/9;
+  `ProvisionalTypo.Combined`, which `calibrate` writes unchanged). Sweep of the gate split (act 24, 28, 32 of
+  `combined.auto.verified`): wrong fixes per 1,000 typo tokens 0.98–1.89, 0.65–1.28, 0.46–0.68; recall 37–83 %, 17–75 %,
+  5–57 %; clean text identical at all three (no combined correction on clean text). The scored token's `Typos` are now
+  typo *texts* (`ScoredTypo[][]`, each candidate with its layout, `Combined` flag), `ChooseTypo` takes the typo and the
+  combined sets and `AnalyseTypos` is unchanged in shape: calibration can replay combined texts as typo ones, the set picked
+  by `IsCombined`. Typo recall in ru and uk fell by 0.09 points because combined candidates of the other Cyrillic layout
+  now compete in the Margin (accepted, 2026-12-15).
 
 ## References
 ARCHITECTURE §11.1; ADR-0015, ADR-0023, ADR-0035; tickets 052, 054.

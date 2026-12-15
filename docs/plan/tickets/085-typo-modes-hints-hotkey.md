@@ -58,6 +58,12 @@ steps 5–8).
   journal entry and its undo carry the kind (`CorrectionJournalEntry.Kind`), and the undo records no exception yet (its
   `UndoExceptions` are empty for a typo text): add the typo exception there. Profiles do not limit the mode yet; a profile
   requiring verification the text cannot give lets the verified set decide and verification stop the correction.
+- **From 083 (2026-12-15):** a combined correction is `Decision.Convert` with `CorrectionKind.Typo`, a combined set
+  (`ThresholdSetId.CombinedAuto*`) and `CombinedExceptions` (the layout exceptions its undo records, already recorded by
+  the engine's undo with source `undo`); its journal entry has those `UndoExceptions`, a typo correction's has none, which is
+  how the undo's typo exception (`undo`) must tell them apart: record it only for a typo entry without layout exceptions. A
+  hint may be a combined text (`Decision.Hint` with the combined text as the suggestion, `combined.hint` met). The cycle's
+  typo texts (ADR-0035) can come from `TypoStage.Combined` too.
 
 ## References
 ARCHITECTURE §4.2, §5.6, §5.7, §6; ADR-0014, ADR-0024, ADR-0025, ADR-0027, ADR-0035; CONTEXT *Typo hint*, *Ignored hint*, *Typo-correction mode*, *Conversion cycle*; tickets 027, 028, 031.

@@ -208,9 +208,10 @@ it); broken passes with `TypoMode.Hint`, which leaves the text as typed; calibra
   rendered, short word (as-typed core or own core under 5 letters), filtered (the token filter blocks its own layout),
   veto or a word of another enabled language (its as-typed core, or its own core's keys rendered as typed, is a word of
   the language typed in or of another installed layout's language, any frequency), exact conversion (another layout makes
-  it a correctable token of ADR-0023), not at a sentence start (a Title-case core whose document token before it does not
-  end in `.`, `!`, `?` or `…`; the first token of a document follows none; ALL CAPS is no Title case, decision of
-  2026-12-13), not eligible.
+  it a correctable token of ADR-0023), not at a sentence start (a Title-case core whose token played before it does not
+  end in `.`, `!`, `?` or `…`, as its document has it; the first token played follows none; ALL CAPS is no Title case,
+  decision of 2026-12-13; ticket 083: combined mode leaves out the tokens of other layouts, and the engine reads the
+  token before in the combined candidate's layout, which types its document text), not eligible.
 - **Metrics**: per language (typo) and direction (combined): typo tokens and their edit kinds, correctable ones and those
   corrected (*typo recall*, %), every typo token turned into its original, *wrong fixes* (turned into a text that is
   neither its original nor as typed, a layout conversion included) per 1,000 typo tokens, hints per 1,000 typo tokens,
