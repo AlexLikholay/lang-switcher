@@ -40,6 +40,10 @@ clean words, ADR-0038):
   *corpus typo fix*: reported per language, left out of the false positives and of the typo hints, in every rate (the
   layout gate's included). Every other change is a false positive, as before: a listed misspelling turned into another
   word too. The calibration counts the same way.
+- **The authored sets are capped apart in the typo calibration,** by their own words, as the gate checks them (decision of
+  the user of 2026-12-15, after the first calibration let two typo corrections of the OOV word `upsert` into en's
+  pooled budget and the regression set's forbidden case `authored/oov-en-upsert` failed): at a few thousand words per
+  language, no typo or combined correction of authored text is allowed. The layout calibration (ticket 052) is unchanged.
 - **Typo recall is reported, not gated,** until the gate split meets ADR-0035's target (60 % per language for
   `typo.auto.verified`); a ticket then makes it a gate again. The target stays; it is not lowered. The calibration still
   chooses, among the sets that meet their false-positive and wrong-fix targets, the one with the highest lowest recall.

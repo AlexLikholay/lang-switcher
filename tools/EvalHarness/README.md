@@ -112,12 +112,14 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   it keeps the recording's context history, so a typo correction's label is not replayed (`eval run` measures the engine).
   For each edit weight `w5` of a grid (0.5 to 8), under 80 % of each target: `typo.auto.unverified` (every typo text
   deciding with it), then `typo.auto.verified` at most it (ALL CAPS with the unverified set): typo corrections of clean text
-  ≤ 1/30,000 words per language, wrong fixes ≤ 1/1,000 typo tokens per language and combined direction (a layout
+  ≤ 1/30,000 words per language, the corpus's and the authored sets' each by their own words (as the gate checks them; at a
+  few thousand authored words per language that is none, decision of the user of 2026-12-15), wrong fixes ≤ 1/1,000 typo tokens per language and combined direction (a layout
   conversion's included), the highest lowest typo recall; combined texts correct nothing meanwhile. Then the combined auto
   sets alike, each at least the typo set of its use, the typo sets deciding the typo texts: combined corrections ≤
-  1/100,000, the same wrong-fix targets, the highest lowest combined recall; where no cell meets them both are set at the
+  1/100,000 (corpus and authored sets apart), the same wrong-fix targets, the highest lowest combined recall; where no cell meets them both are set at the
   grid's bound (60 / 30), so that combined corrections stay hints (ADR-0035). Then `typo.hint` and `combined.hint`, at most
-  their verified auto set (the combined one at least `typo.hint`): hints of clean text ≤ 1/1,000 words, the most correctable
+  their verified auto set (the combined one at least `typo.hint`): hints of clean text ≤ 1/1,000 words (corpus and authored
+  sets together), the most correctable
   typo tokens hinted or corrected. Ties go to the higher `act`, then `margin`; the `w5` whose `typo.auto.verified` scores
   best wins, then `combined.auto.verified`'s. `calibration.md` gains *Typo correction*: the sets, their metrics against the
   caps and the `w5` grid.

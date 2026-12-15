@@ -45,7 +45,11 @@ internal enum TypoTextOutcome : byte
 /// <param name="Correctable">Whether it is a correctable typo token (typo and combined runs).</param>
 /// <param name="Hinted">Whether the engine showed a hint of it while it was recorded (the replay's check).</param>
 internal sealed record RecordedTypo(
-    TypoRunKind Kind, int Group, ScoredToken Scored, string[] History, TypoTextOutcome[] Texts, bool Correctable, bool Hinted = false);
+    TypoRunKind Kind, int Group, ScoredToken Scored, string[] History, TypoTextOutcome[] Texts, bool Correctable, bool Hinted = false)
+{
+    /// <summary>Whether it is of the authored sets' clean text (decision of the user of 2026-12-15: capped apart, as the gate checks them).</summary>
+    internal bool Authored { get; init; }
+}
 
 /// <summary>
 /// A corpus recorded for the typo calibration (ticket 084): the tokens the typo stage scored, and the counts the rates are
@@ -54,7 +58,8 @@ internal sealed record RecordedTypo(
 /// </summary>
 /// <param name="Languages">The languages, in ordinal order.</param>
 /// <param name="Directions">The combined directions (the current layout's language, the document's).</param>
-/// <param name="CleanWords">The clean words of each language, the authored sets' included.</param>
+/// <param name="CleanWords">The clean words of each language's corpus.</param>
+/// <param name="AuthoredWords">The clean words of each language's authored sets, whose corrections are capped apart.</param>
 /// <param name="TypoTokens">The typo tokens of each language's typo mode.</param>
 /// <param name="TypoCorrectable">The correctable ones.</param>
 /// <param name="TypoBaseWrong">The ones a layout conversion changed into another text.</param>
@@ -66,6 +71,7 @@ internal sealed record RecordedTypoCorpus(
     string[] Languages,
     (string From, string To)[] Directions,
     long[] CleanWords,
+    long[] AuthoredWords,
     long[] TypoTokens,
     long[] TypoCorrectable,
     long[] TypoBaseWrong,
@@ -85,6 +91,12 @@ internal sealed class TypoReplayMetrics(RecordedTypoCorpus corpus)
 
     /// <summary>Combined corrections of clean text: false positives of <c>combined.auto</c>.</summary>
     internal long[] CleanCombined { get; } = new long[corpus.Languages.Length];
+
+    /// <summary>Typo corrections of the authored sets' clean text: false positives of <c>typo.auto</c>.</summary>
+    internal long[] AuthoredTypo { get; } = new long[corpus.Languages.Length];
+
+    /// <summary>Combined corrections of the authored sets' clean text: false positives of <c>combined.auto</c>.</summary>
+    internal long[] AuthoredCombined { get; } = new long[corpus.Languages.Length];
 
     /// <summary>Typo hints of clean text, a listed misspelling's left out.</summary>
     internal long[] CleanHints { get; } = new long[corpus.Languages.Length];
@@ -143,6 +155,7 @@ internal static class TypoRecording
         (string From, string To)[] directions =
             [.. languages.SelectMany(to => installed.Where(layout => layout.Language != to && documents.Any(document => document.Language == to)).Select(layout => (layout.Language, to)))];
         long[] cleanWords = new long[languages.Length];
+        long[] authoredWords = new long[languages.Length];
         long[] typoTokens = new long[languages.Length];
         long[] typoCorrectable = new long[languages.Length];
         long[] typoBaseWrong = new long[languages.Length];
@@ -163,7 +176,7 @@ internal static class TypoRecording
             }
 
             int language = Array.IndexOf(languages, document.Language);
-            cleanWords[language] += cleanTokens.Count;
+            (typosToo ? cleanWords : authoredWords)[language] += cleanTokens.Count;
             Observed[] clean = Play(cleanTokens, own, clean: true, setup, timing, out _);
             for (int i = 0; i < cleanTokens.Count; i++)
             {
@@ -175,7 +188,7 @@ internal static class TypoRecording
                         !typo.Any(candidate => candidate.Combined) && corpusTypos.IsFix(typedIn.Language, text, WordOf(observed.Stage!, typo[0].Candidate))
                             ? TypoTextOutcome.CorpusFix
                             : TypoTextOutcome.FalsePositive)];
-                    tokens.Add(new RecordedTypo(TypoRunKind.Clean, language, scored, observed.History, outcomes, Correctable: false, observed.Hinted));
+                    tokens.Add(new RecordedTypo(TypoRunKind.Clean, language, scored, observed.History, outcomes, Correctable: false, observed.Hinted) { Authored = !typosToo });
                 }
             }
 
@@ -221,7 +234,7 @@ internal static class TypoRecording
             }
         }
 
-        return new RecordedTypoCorpus(languages, directions, cleanWords, typoTokens, typoCorrectable, typoBaseWrong, combinedTokens, combinedCorrectable, combinedBaseWrong, tokens);
+        return new RecordedTypoCorpus(languages, directions, cleanWords, authoredWords, typoTokens, typoCorrectable, typoBaseWrong, combinedTokens, combinedCorrectable, combinedBaseWrong, tokens);
     }
 
     /// <summary>
@@ -291,7 +304,8 @@ internal static class TypoReplay
             switch (token.Kind)
             {
                 case TypoRunKind.Clean:
-                    (isCombined ? metrics.CleanCombined : metrics.CleanTypo)[g] += corrected && outcome == TypoTextOutcome.FalsePositive ? 1 : 0;
+                    (token.Authored ? isCombined ? metrics.AuthoredCombined : metrics.AuthoredTypo : isCombined ? metrics.CleanCombined : metrics.CleanTypo)[g] +=
+                        corrected && outcome == TypoTextOutcome.FalsePositive ? 1 : 0;
                     metrics.CorpusFixes[g] += corrected && outcome == TypoTextOutcome.CorpusFix ? 1 : 0;
                     metrics.CleanHints[g] += hinted && outcome == TypoTextOutcome.FalsePositive ? 1 : 0;
                     break;
@@ -465,8 +479,8 @@ internal static class TypoCalibrator
 
     /// <summary>
     /// The search of one family's sets: the typo texts' or the combined texts'. The metrics, by index: its false positives
-    /// per language, the wrong fixes per language (typo mode) and direction (combined mode), the correctable typo tokens
-    /// corrected per language and direction.
+    /// per language in the corpus, the wrong fixes per language (typo mode) and direction (combined mode), the correctable
+    /// typo tokens corrected per language and direction, its false positives per language in the authored sets.
     /// </summary>
     private sealed record Family(RecordedTypoCorpus Corpus, ThresholdGrid Grid, Analysis[] Tokens, bool Combined)
     {
@@ -474,7 +488,7 @@ internal static class TypoCalibrator
 
         private int D => Corpus.Directions.Length;
 
-        private int Metrics => (3 * L) + (2 * D);
+        private int Metrics => (4 * L) + (2 * D);
 
         /// <summary>An auto set: <paramref name="caps"/> decides ALL CAPS where given; <paramref name="other"/> the other family's texts, which correct nothing where none.</summary>
         internal SearchResultOf Auto(ThresholdSet? caps, TypoThresholdSets? other, ThresholdSet? floor, ThresholdSet? ceiling)
@@ -535,7 +549,7 @@ internal static class TypoCalibrator
                 if (token.Combined != Combined)
                 {
                     // The other family's texts: what its sets decide, but its false positives are its own target's.
-                    if (autoOnGrid && other is { } sets && metric >= L && token.Meets(token.Caps ? sets.AutoUnverified : sets.AutoVerified))
+                    if (autoOnGrid && other is { } sets && metric >= L && metric < (3 * L) + (2 * D) && token.Meets(token.Caps ? sets.AutoUnverified : sets.AutoVerified))
                     {
                         constant[metric]++;
                     }
@@ -556,7 +570,7 @@ internal static class TypoCalibrator
         /// <summary>The metric a correction to a token's best text counts in; none where it counts in none.</summary>
         private int? MetricOf(Analysis token) => token.Token.Kind switch
         {
-            TypoRunKind.Clean when token.Outcome == TypoTextOutcome.FalsePositive => token.Token.Group,
+            TypoRunKind.Clean when token.Outcome == TypoTextOutcome.FalsePositive => (token.Token.Authored ? (3 * L) + (2 * D) : 0) + token.Token.Group,
             TypoRunKind.Typo when token.Outcome == TypoTextOutcome.Wrong => L + token.Token.Group,
             TypoRunKind.Combined when token.Outcome == TypoTextOutcome.Wrong => (2 * L) + token.Token.Group,
             TypoRunKind.Typo when token.Outcome == TypoTextOutcome.Correct && token.Token.Correctable => (2 * L) + D + token.Token.Group,
@@ -595,12 +609,18 @@ internal static class TypoCalibrator
             double excess = 0;
             for (int l = 0; l < L; l++)
             {
-                double cap = (hints is not null ? CalibrationTargets.Hint : Combined ? CalibrationTargets.Combined : CalibrationTargets.Typo) * Corpus.CleanWords[l];
-                excess = Math.Max(excess, Over(At(l) - (hints?[l] ?? 0), cap));
-                if (hints is null)
+                int authored = (3 * L) + (2 * D) + l;
+                if (hints is not null)
                 {
-                    excess = Math.Max(excess, Over(At(L + l), CalibrationTargets.WrongFix * Corpus.TypoTokens[l]));
+                    // Hints of clean text, the authored sets' with the corpus's.
+                    excess = Math.Max(excess, Over(At(l) + At(authored) - hints[l], CalibrationTargets.Hint * (Corpus.CleanWords[l] + Corpus.AuthoredWords[l])));
+                    continue;
                 }
+
+                double rate = Combined ? CalibrationTargets.Combined : CalibrationTargets.Typo;
+                excess = Math.Max(excess, Over(At(l), rate * Corpus.CleanWords[l]));
+                excess = Math.Max(excess, Over(At(authored), rate * Corpus.AuthoredWords[l]));
+                excess = Math.Max(excess, Over(At(L + l), CalibrationTargets.WrongFix * Corpus.TypoTokens[l]));
             }
 
             if (hints is null)

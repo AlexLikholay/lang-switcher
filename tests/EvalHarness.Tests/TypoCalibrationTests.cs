@@ -87,6 +87,31 @@ public sealed class TypoCalibrationTests
     }
 
     [Fact]
+    public void TheAuthoredSets_HaveCapsOfTheirOwn_AsTheGateChecksThem()
+    {
+        // 2,600 authored words allow no typo correction (80 % of 1 per 30,000: 0.07), though the corpus allows 1: a clean
+        // authored text of Evidence 19 keeps act above 19 (ticket 084, decision of the user of 2026-12-15).
+        RecordedTypoCorpus corpus = Synthetic([Clean(17, authored: true), Fix(16), Fix(18)]);
+
+        TypoPoint point = TypoCalibrator.AtEditWeight(corpus, ThresholdGrid.Default, _weights, 2);
+
+        Assert.Equal(20, point.TypoVerified.Set.Act);
+        Assert.Equal((0L, 0L), (point.Metrics.AuthoredTypo[0], point.Metrics.CleanTypo[0]));
+    }
+
+    [Fact]
+    public void TheTypoRecording_CountsTheAuthoredSetsApart()
+    {
+        CorpusDocument[] authored = [new("ru", "как мир это пирвет")];
+        RecordedTypoCorpus corpus = TypoRecording.Record([], authored, Fixture.Setup().Installed, Fixture.Lexicons(), Fixture.Thresholds, CorpusTypoList.Empty);
+
+        Assert.Equal([0L], corpus.CleanWords);
+        Assert.Equal([4L], corpus.AuthoredWords);
+        Assert.All(corpus.Tokens, token => Assert.True(token.Authored));
+        Assert.Equal(1L, TypoReplay.Measure(corpus, Fixture.Thresholds.Weights, Fixture.Thresholds.Typo, Fixture.Thresholds.Combined).AuthoredTypo[0]);
+    }
+
+    [Fact]
     public void TheWrongFixTarget_BindsTheTypoSetsToo()
     {
         // Nine wrong fixes of Evidence 16 against 8 allowed: act above 16; the correct fix of Evidence 20 keeps it at most 20.
@@ -174,8 +199,8 @@ public sealed class TypoCalibrationTests
     private static RecordedTypoCorpus Record(CorpusTypoList? list = null) =>
         TypoRecording.Record(_documents, [], Fixture.Setup().Installed, Fixture.Lexicons(), Fixture.Thresholds, list ?? CorpusTypoList.Empty);
 
-    private static RecordedTypo Clean(byte frequencyClass, bool combined = false, int edit = 0) =>
-        Token(TypoRunKind.Clean, 0, frequencyClass, TypoTextOutcome.FalsePositive, correctable: false, combined, edit);
+    private static RecordedTypo Clean(byte frequencyClass, bool combined = false, int edit = 0, bool authored = false) =>
+        Token(TypoRunKind.Clean, 0, frequencyClass, TypoTextOutcome.FalsePositive, correctable: false, combined, edit) with { Authored = authored };
 
     private static RecordedTypo Fix(byte frequencyClass, bool combined = false, int edit = 0) =>
         Token(combined ? TypoRunKind.Combined : TypoRunKind.Typo, 0, frequencyClass, TypoTextOutcome.Correct, correctable: true, combined, edit);
@@ -193,12 +218,13 @@ public sealed class TypoCalibrationTests
         return new RecordedTypo(kind, group, scored, [], [outcome], correctable);
     }
 
-    /// <summary>A typo corpus of ru (37,500 clean words, 10,000 typo tokens) and en→ru (10,000 typo tokens).</summary>
+    /// <summary>A typo corpus of ru (37,500 clean words, 2,600 authored words, 10,000 typo tokens) and en→ru (10,000 typo tokens).</summary>
     private static RecordedTypoCorpus Synthetic(RecordedTypo[] tokens) =>
         new(
             ["ru"],
             [("en", "ru")],
             [37_500],
+            [2_600],
             [10_000],
             [Math.Max(1, tokens.Count(token => token.Kind == TypoRunKind.Typo && token.Correctable))],
             [0],

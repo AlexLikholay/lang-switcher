@@ -209,12 +209,29 @@ internal static class CalibrationCommand
 
         Line(md);
         TypoReplayMetrics metrics = chosen.Metrics;
-        Line(md, "| Language | Clean words | Typo corrections | Cap | Combined corrections | Cap | Corpus typo fixes | Hints | Cap |");
-        Line(md, "|---|---|---|---|---|---|---|---|---|");
+        Line(md, "Clean text of the corpus, then of the authored sets, each capped apart as the gate checks them (decision of the user of 2026-12-15); hints of both together.");
+        Line(md);
+        Line(md, "| Language | Text | Clean words | Typo corrections | Cap | Combined corrections | Cap |");
+        Line(md, "|---|---|---|---|---|---|---|");
         for (int l = 0; l < corpus.Languages.Length; l++)
         {
-            long words = corpus.CleanWords[l];
-            Line(md, $"| {corpus.Languages[l]} | {words:N0} | {metrics.CleanTypo[l]} | {N(Math.Round(CalibrationTargets.Typo * words, 2))} | {metrics.CleanCombined[l]} | {N(Math.Round(CalibrationTargets.Combined * words, 2))} | {metrics.CorpusFixes[l]} | {metrics.CleanHints[l]} | {N(Math.Round(CalibrationTargets.Hint * words, 2))} |");
+            foreach ((string text, long words, long typo, long combined) in new[]
+            {
+                ("corpus", corpus.CleanWords[l], metrics.CleanTypo[l], metrics.CleanCombined[l]),
+                ("authored", corpus.AuthoredWords[l], metrics.AuthoredTypo[l], metrics.AuthoredCombined[l]),
+            })
+            {
+                Line(md, $"| {corpus.Languages[l]} | {text} | {words:N0} | {typo} | {N(Math.Round(CalibrationTargets.Typo * words, 2))} | {combined} | {N(Math.Round(CalibrationTargets.Combined * words, 2))} |");
+            }
+        }
+
+        Line(md);
+        Line(md, "| Language | Corpus typo fixes | Hints | Cap |");
+        Line(md, "|---|---|---|---|");
+        for (int l = 0; l < corpus.Languages.Length; l++)
+        {
+            long words = corpus.CleanWords[l] + corpus.AuthoredWords[l];
+            Line(md, $"| {corpus.Languages[l]} | {metrics.CorpusFixes[l]} | {metrics.CleanHints[l]} | {N(Math.Round(CalibrationTargets.Hint * words, 2))} |");
         }
 
         Line(md);
