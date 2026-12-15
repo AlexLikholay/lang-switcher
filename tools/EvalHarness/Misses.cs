@@ -93,7 +93,7 @@ internal static class Misses
                 }
 
                 var observer = new Observer();
-                (string[] surface, _) = Evaluation.Play(typed, current, clean, setup, timing, observer, clean ? TypoMode.Auto : TypoMode.Hint);
+                (string[] surface, _, TokenDecision[] decisions) = Evaluation.Play(typed, current, clean, setup, timing, observer, clean ? TypoMode.Auto : TypoMode.Hint);
                 int[] decided = [.. Enumerable.Range(0, typed.Count).Where(i => typed[i].Keys.Length >= 3)];
                 for (int d = 0; d < decided.Length; d++)
                 {
@@ -101,8 +101,9 @@ internal static class Misses
                     (string truth, Keystroke[] keys, LayoutInfo layout) = typed[i];
                     LayoutInfo typedIn = clean ? layout : current;
                     string asTyped = Evaluation.AsTyped(keys, typedIn.Map);
+                    // A corpus typo fix (ADR-0041) is no false positive.
                     MissKind? kind = clean
-                        ? surface[i] != truth ? MissKind.FalsePositive : null
+                        ? surface[i] != truth && !(decisions[i].Change == TokenChange.Typo && setup.CorpusTypos.IsFix(layout.Language, truth, surface[i])) ? MissKind.FalsePositive : null
                         : surface[i] != asTyped && surface[i] != truth ? MissKind.Wrong
                         : surface[i] == asTyped && asTyped != truth
                             && CorrectableClassifier.Classify(keys, current, own, setup.Installed, setup.Lexicons).Result == Correctability.Correctable ? MissKind.Missed

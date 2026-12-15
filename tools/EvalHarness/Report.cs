@@ -10,8 +10,13 @@ namespace EvalHarness;
 /// <param name="Packs">Each pack's language and the SHA-256 of its file, by language (ordinal).</param>
 /// <param name="ThresholdsSha256">The SHA-256 of the thresholds file.</param>
 /// <param name="Set">The threshold set measured (ticket 052).</param>
+/// <param name="CorpusTyposSha256">The SHA-256 of the corpus typo list (ADR-0041, ticket 084); none where the run had none.</param>
 internal sealed record EvalInputs(
-    CorpusSplit Split, IReadOnlyList<(string Language, string Sha256)> Packs, string ThresholdsSha256, EvalSet Set = EvalSet.NormalVerified);
+    CorpusSplit Split,
+    IReadOnlyList<(string Language, string Sha256)> Packs,
+    string ThresholdsSha256,
+    EvalSet Set = EvalSet.NormalVerified,
+    string? CorpusTyposSha256 = null);
 
 /// <summary>The deterministic report of a run (ADR-0023 metrics).</summary>
 /// <param name="Inputs">What it read.</param>
@@ -75,6 +80,15 @@ internal static class ReportWriter
             json.WriteEndObject();
             json.WriteString("thresholdsSha256", report.Inputs.ThresholdsSha256);
             json.WriteString("set", SetName(report.Inputs.Set));
+            if (report.Inputs.CorpusTyposSha256 is { } corpusTypos)
+            {
+                json.WriteString("corpusTyposSha256", corpusTypos);
+            }
+            else
+            {
+                json.WriteNull("corpusTyposSha256");
+            }
+
             json.WriteEndObject();
 
             json.WriteStartArray("clean");
@@ -93,8 +107,12 @@ internal static class ReportWriter
                 Rate(json, "capitalisedFalsePositivesPer10k", PerTenThousand(clean.CapitalisedFalsePositives, clean.CapitalisedWords));
                 json.WriteNumber("typoCorrections", clean.TypoCorrections);
                 Rate(json, "typoCorrectionsPer10k", PerTenThousand(clean.TypoCorrections, clean.Words));
+                json.WriteNumber("combinedCorrections", clean.CombinedCorrections);
+                Rate(json, "combinedCorrectionsPer10k", PerTenThousand(clean.CombinedCorrections, clean.Words));
+                json.WriteNumber("corpusTypoFixes", clean.CorpusTypoFixes);
                 json.WriteNumber("typoHints", clean.TypoHints);
                 Rate(json, "typoHintsPer1k", PerThousand(clean.TypoHints, clean.Words));
+                json.WriteNumber("corpusTypoHints", clean.CorpusTypoHints);
                 Counts(json, clean.Counters);
                 json.WriteEndObject();
             }
@@ -154,6 +172,11 @@ internal static class ReportWriter
         Line(md, $"Split: {Name(report.Inputs.Split)}. Thresholds: `{report.Inputs.ThresholdsSha256}`. Packs: {string.Join(", ", report.Inputs.Packs.Select(pack => $"{pack.Language} `{pack.Sha256}`"))}.");
         Line(md);
         Line(md, $"Set: `{SetName(report.Inputs.Set)}`. {SetDescription(report.Inputs.Set)}");
+        if (report.Inputs.CorpusTyposSha256 is { } corpusTypos)
+        {
+            Line(md);
+            Line(md, $"With the corpus typo list `{corpusTypos}` (ADR-0041): a typo correction of a listed misspelling into its word is a corpus typo fix, no false positive.");
+        }
         Line(md);
         Line(md, "Every document is typed into a field of its own from session start, once in its own layout (clean) and once with its layout's keys in each other installed layout (broken); the engine's switches are refused. In clean text a token its layout cannot type is typed in another installed layout after the user's own switch (Switched); one no installed layout types is skipped. Rates per 10,000 words; recall over correctable tokens (ADR-0023), raw recall over broken tokens.");
         Line(md);
@@ -270,11 +293,13 @@ internal static class ReportWriter
         Line(md);
         Line(md, "### Clean text");
         Line(md);
-        Line(md, "| Language | Words | Typo corrections | Typo corrections / 10k | Typo hints | Typo hints / 1k |");
-        Line(md, "|---|---|---|---|---|---|");
+        Line(md, "Typo and combined corrections are false positives; corpus typo fixes and hints (ADR-0041) are not, and are left out of the false positives and the typo hints.");
+        Line(md);
+        Line(md, "| Language | Words | Typo corrections | Typo corrections / 10k | Combined corrections | Combined corrections / 10k | Corpus typo fixes | Typo hints | Typo hints / 1k | Corpus typo hints |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|");
         foreach (CleanMetrics clean in corpus.Clean)
         {
-            Line(md, $"| {clean.Language} | {N(clean.Words)} | {N(clean.TypoCorrections)} | {R(PerTenThousand(clean.TypoCorrections, clean.Words))} | {N(clean.TypoHints)} | {R(PerThousand(clean.TypoHints, clean.Words))} |");
+            Line(md, $"| {clean.Language} | {N(clean.Words)} | {N(clean.TypoCorrections)} | {R(PerTenThousand(clean.TypoCorrections, clean.Words))} | {N(clean.CombinedCorrections)} | {R(PerTenThousand(clean.CombinedCorrections, clean.Words))} | {N(clean.CorpusTypoFixes)} | {N(clean.TypoHints)} | {R(PerThousand(clean.TypoHints, clean.Words))} | {N(clean.CorpusTypoHints)} |");
         }
 
         TypoMetrics[] runs = [.. corpus.Typo, .. corpus.Combined];

@@ -69,7 +69,20 @@ public sealed class ReportWriterTests
 
         JsonElement clean = root.GetProperty("clean")[0];
         Assert.Equal((1, 2000.0), (clean.GetProperty("typoCorrections").GetInt32(), clean.GetProperty("typoCorrectionsPer10k").GetDouble()));
-        Assert.Equal((0, 0.0), (clean.GetProperty("typoHints").GetInt32(), clean.GetProperty("typoHintsPer1k").GetDouble()));
+        Assert.Equal((4, 800.0), (clean.GetProperty("typoHints").GetInt32(), clean.GetProperty("typoHintsPer1k").GetDouble()));
+        Assert.Equal((2, 4000.0), (clean.GetProperty("combinedCorrections").GetInt32(), clean.GetProperty("combinedCorrectionsPer10k").GetDouble()));
+        Assert.Equal((3, 1), (clean.GetProperty("corpusTypoFixes").GetInt32(), clean.GetProperty("corpusTypoHints").GetInt32()));
+        Assert.Equal(JsonValueKind.Null, root.GetProperty("inputs").GetProperty("corpusTyposSha256").ValueKind); // no list
+    }
+
+    [Fact]
+    public void Json_NamesTheCorpusTypoList_ItRanWith()
+    {
+        EvalReport report = TypoReport() with { Inputs = _inputs with { CorpusTyposSha256 = "dd" } };
+        using JsonDocument json = JsonDocument.Parse(ReportWriter.Json(report));
+
+        Assert.Equal("dd", json.RootElement.GetProperty("inputs").GetProperty("corpusTyposSha256").GetString());
+        Assert.Contains("corpus typo list `dd`", ReportWriter.Markdown(report), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -81,7 +94,7 @@ public sealed class ReportWriterTests
         Assert.Contains("| en→ru combined | 0 | 0 | 0 | 0 | 0 | – | 0 | 0 | – | 0 | – |", md, StringComparison.Ordinal);
         Assert.Contains("| ru typo | 5 (62.5 %) | 0 (0 %) | 0 (0 %) | 0 (0 %) | 3 (37.5 %) |", md, StringComparison.Ordinal);
         Assert.Contains("| ru typo | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |", md, StringComparison.Ordinal); // NotSentenceStart 2
-        Assert.Contains("| en | 5 | 1 | 2000 | 0 | 0 |", md, StringComparison.Ordinal);
+        Assert.Contains("| en | 5 | 1 | 2000 | 2 | 4000 | 3 | 4 | 800 | 1 |", md, StringComparison.Ordinal);
         Assert.Contains("| Counter | en clean | ru clean | en→ru | ru typo | en→ru combined |", md, StringComparison.Ordinal);
     }
 
@@ -135,7 +148,7 @@ public sealed class ReportWriterTests
     /// <summary>A report with hand-made typo metrics: 8 ru typo tokens, 6 correctable, 3 of them corrected, 2 hints.</summary>
     private static EvalReport TypoReport()
     {
-        CleanMetrics en = new("en") { Documents = 1, Words = 5, FalsePositives = 1, TypoCorrections = 1 };
+        CleanMetrics en = new("en") { Documents = 1, Words = 5, FalsePositives = 3, TypoCorrections = 1, CombinedCorrections = 2, CorpusTypoFixes = 3, TypoHints = 4, CorpusTypoHints = 1 };
         CleanMetrics ru = new("ru") { Documents = 2, Words = 10 };
         BrokenMetrics enRu = new("en", "ru") { Words = 10 };
         TypoMetrics typo = new("ru", "ru") { Documents = 2, Words = 40, TypoTokens = 8, Correctable = 6, CorrectableCorrected = 3, Corrected = 4, WrongFixes = 1 };
