@@ -141,6 +141,9 @@ Core.Tests unit tests, golden cases, replayed keystroke streams on the fake plat
   action). Whole suite on Linux 2,937 → 3,005, none failed or skipped. Stability (`docs/TEST-STABILITY.md` §1): no
   wall-clock bound, thread or desktop; engine tests on the fake platform and fake time; failures name the values. §2: the
   changed classes (Core 347, EvalHarness 107 tests) ran 10 times with LanguagePacks.Tests as load: 10 of 10 green.
+- **CI:** [run 49543934546](https://github.com/AlexLikholay/lang-switcher/actions/runs/49543934546) (push) on `c3bee6c`:
+  every job green: build and test on `ubuntu-latest` 3,005 tests and on `windows-latest` 3,748, none failed or skipped;
+  Language packs; the five quality gates; Perf gate against the reference (081's commit).
 - **Open for later tickets:** 083 (combined candidates, edit term in the candidate's layout, the uk↔ru wrong fixes), 084
   (calibrate `w5` and the typo sets; British spellings and contractions before the recall gate), 085 (publish the hint,
   profiles, the undo's typo exception).
