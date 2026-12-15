@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 028, 031, 083 |
 | Blocks | 087, 092, 093, 094, 095 |
 
@@ -72,29 +72,81 @@ ARCHITECTURE §4.2, §5.6, §5.7, §6; ADR-0014, ADR-0024, ADR-0025, ADR-0027, A
 `src/LangSwitcher.Core` (`Engine`, `EngineSettings`, `AppProfiles`, `CorrectionJournal`, the conversion cycle), `data/profiles`, `tests/LangSwitcher.Core.Tests`, `tests/golden`.
 
 ## Acceptance criteria
-- [ ] Replayed streams for each mode on `пирвет␣`:
+- [x] Replayed streams for each mode on `пирвет␣`:
   - `Off`: nothing, and no typo text in the cycle;
   - `Hotkey`: no hint, and the cycle gives `привет`;
   - `Hint`: a hint, and the hotkey gives `привет`;
   - `Auto`: corrected.
-- [ ] The hint ends on the next token's first key, a mouse click, a focus change, a Backspace into its word, and after
+- [x] The hint ends on the next token's first key, a mouse click, a focus change, a Backspace into its word, and after
       Enter or Tab is never raised.
-- [ ] Three ignored hints of one word record one typo exception; after it, no hint for that word; a restart (new
+- [x] Three ignored hints of one word record one typo exception; after it, no hint for that word; a restart (new
       engine) starts the counters again.
-- [ ] `typo: off` in a profile stops hints and corrections there; `strict` gives hints only; `Paused` gives none.
-- [ ] Undo of an automatic typo correction records a typo exception; the journal shows the entry's kind; "Never like
+- [x] `typo: off` in a profile stops hints and corrections there; `strict` gives hints only; `Paused` gives none.
+- [x] Undo of an automatic typo correction records a typo exception; the journal shows the entry's kind; "Never like
       this" records one.
-- [ ] No hint and no typo text where the password status is `Unknown`, even with `passwordUnknown: allow`.
+- [x] No hint and no typo text where the password status is `Unknown`, even with `passwordUnknown: allow`.
 
 ## Test plan
 Core.Tests: replayed keystroke streams on the fake platform, golden cases for each mode, unit tests of the hint lifetime and counters.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: unchanged on the gate split
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ARCHITECTURE §5.6, §5.7, §6, CONTEXT, `data/profiles/README.md`, ticket status, ROADMAP board); commit message references `#085`
-- [ ] Report: test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates: unchanged on the gate split
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §5.6, §5.7, §6, CONTEXT, `data/profiles/README.md`, ticket status, ROADMAP board); commit message references `#085`
+- [x] Report: test counts, deferred items, open questions
+
+## Implementation notes (2026-12-15)
+- **Decisions of the user (2026-12-15):** (1) the conversion cycle's typo texts follow every rule of the typo stage
+  (081/083) but the case rule, as the ticket and ARCHITECTURE §5.7 step 7 say (ADR-0035's shorter list read as a summary);
+  (2) an app profile's `typo` is a cap on the user's mode, `Off` < `Hotkey` < `Hint` < `Auto`: `typo: off` gives `Off`, so
+  the cycle has no typo texts there either, `typo: hint` and `strict` give at most `Hint`; (3) "never like this" on a
+  combined entry records a typo exception (ADR-0035 to the letter), while its undo keeps 083's layout exceptions.
+- **Profiles** (`AppProfile.Typo`, `TypoLimit`, `AppProfile.TypoModeFor`; `AppProfiles` reads `typo: hint|off`, format
+  still 1, merged field by field): the policy decides typo correction with the profile's mode (`DecideOnce`, `DecideTypo`);
+  an unknown limit is `Off`, an unknown mode caps at `Hint`. User overrides with `typo` are valid now (061's note).
+- **The hint** (`Engine.TypoHintChanged`, public `TypoHint(AsTyped, Suggestion, Language)`, `ToString` lengths only):
+  `Decision.Hint` now carries the language and layout of the text's narrowed layouts (as a conversion's) and the as-typed
+  core with its language (`TypoWord`). Shown only at a held Space (the hint's word is the buffer's previous token and the
+  last word); the policy still counts `TypoDiagnostic.Hint` after Enter or Tab, so EvalHarness's hint rate is unchanged.
+  Ended by every input that closes an undo window (non-modifier key-down, held boundary, mouse button, foreign input, the
+  user's layout switch), a focus snapshot that resets the buffer, a pause, a manual or selection conversion, its
+  acceptance, a fault and the end of the run; not by modifiers, key-ups or a hotkey chord. A handler's fault is counted.
+- **Ignored hints** (`IgnoredHints`, in memory): only a printable non-shortcut key starting the next token counts; the third
+  of one (language, lower-cased form) records `AddTypoException(…, Ignored)`, and the count starts again.
+- **Accept typo fix** (`Engine.AcceptTypoFix()`, `AcceptTypoFixCommand`; `HotkeyPressed(AcceptTypoFix)`): types the hint's
+  text and Space over its word and Space under no closing, verified where the text can be read, switches to the hint's
+  layout (a combined hint), labels its language, marks the token manual, drops the last word (no rendering of the keys),
+  counts `CorrectionOutcome.ManuallyConverted` and journals a manual entry of kind `Typo` with its `TypoWord`.
+- **Cycle** (`DecisionPolicy.ManualTargetsFor(…, ManualTypos)`, `TypoTextsFor`): asked of a second policy that counts
+  nothing and has no observer; the typo stage runs on the token as shown with `caseRule: false`, texts scored as their best
+  candidate (prior + `w5·edit`) in that candidate's layout, the best 3 merged by score after the layout texts; a pending hint
+  of the token puts its text first. `ManualTarget.Typo`: a typo text teaches nothing, is journalled as kind `Typo`, leaves
+  no last word. `DecideTypo`'s text building moved to `TypoTextsOf` (shared).
+- **Undo, journal, never like this:** `Decision.Convert.TypoException` and `CorrectionJournalEntry.TypoException` (typo and
+  combined corrections); the undo records it where the entry has no layout exceptions (so combined keeps 083's). Internal
+  `Engine.NeverLikeThis(entry)` (`NeverLikeThisCommand`): typo entry → typo exception, layout entry → its undo exceptions,
+  each `manual`; undo entries nothing.
+- **`eval run` on the real packs, gate split** (`normal.verified`), against master `207afe2` run beside it: every metric of
+  the corpora and of the authored sets identical (report.json equal outside the golden section), gate passed on both. No
+  ignored hint reached a typo exception there, as a document is typed once. Golden suite on the real packs: 125 → 145
+  cases, its differences 17 → 20 (the new `typo/пирвет-hotkey-manual×3`, `typo/пирвет-auto-accept` and
+  `typo/пирвет-undo-then-again`, which the real lexicon and thresholds decide otherwise, as 082's cases), listed, not failed.
+- **Tests:** written first against stubs (no-op `AcceptTypoFix`, `NeverLikeThis`, no hint events, `TypoModeFor` returning
+  the user's mode): 24 `TypoHintTests`, 9 profile and 3 policy tests failed for that; `IgnoredHintsTests` checked by breaking
+  the threshold and the lower-casing (5 failed). The 20 golden cases were run on master's code beside the branch: the 10
+  that change behaviour failed there (accept, cycle, profiles, undo's exception), the 10 guards passed. Changed tests:
+  `HotkeyTests.TheAcceptTypoFixHotkey_…` renamed (*without a typo hint*: still nothing, as the ticket foresaw);
+  `EngineStatesTests.ManualConversion_ReachesALanguageWithoutAPack_…` now sets `TypoMode.Off`, as in the default `Hint` its
+  cycle gets the typo text `привет` (one edit from `привыт`), which is this ticket's behaviour, its assertion unchanged; the
+  `Decision.Hint` assertions name the new members. Core.Tests 1,438 → 1,520 (`TypoHintTests` 36, `IgnoredHintsTests` 3,
+  profiles 20, policy 3, 20 golden cases); whole suite on Linux 3,090 → 3,172, none failed or skipped. Stability
+  (`docs/TEST-STABILITY.md` §1): no wall-clock bound; engine tests on the fake platform and fake time; the accept command
+  sent from the hint handler is ordered (the fake source ends only once the gate holds nothing); failures name the values.
+  §2: the changed classes (374 tests) ran 10 times with LanguagePacks.Tests beside them as load: 10 of 10 green.
+- **Open for later tickets** (also noted there): 086 (the three typo-exception sources), 087 (`TypoHintChanged`; a tray
+  click is a mouse button down, which ends the hint), 092 (`Kind`, `TypoException`, `NeverLikeThis`; still no read model),
+  093 (map `TypoCorrectionMode`), 094 (the accept chord), 095 (`typo` in the format).
