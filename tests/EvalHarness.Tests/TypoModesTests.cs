@@ -120,12 +120,13 @@ public sealed class TypoModesTests
         Assert.Equal(expected, Evaluation.OutcomeOf(original, asTyped, surface));
 
     [Fact]
-    public void ACleanTokensChange_IsATypoCorrection_OnlyWhereNoLayoutTypesTheNewText()
+    public void ACleanTokensLayoutConversion_IsAFalsePositive_ButNoTypoOrCombinedCorrection()
     {
-        Keystroke[] rfr = Evaluation.KeysOf("rfr", Layouts.Us)!;
-        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+        // Ticket 084 (replacing 080's test of the surface rule): a change is a typo or combined correction by the sets that
+        // decided it. rfr, in the fixture's English document, is converted to как by the layout sets.
+        CleanMetrics en = Evaluation.Run(Fixture.Documents, Fixture.Setup()).Clean.Single(clean => clean.Language == "en");
 
-        Assert.False(Evaluation.IsTypoCorrection(rfr, "как", installed));
-        Assert.True(Evaluation.IsTypoCorrection(rfr, "rfrf", installed));
+        Assert.True(en.FalsePositives > 0, "rfr is converted.");
+        Assert.Equal((0, 0), (en.TypoCorrections, en.CombinedCorrections));
     }
 }

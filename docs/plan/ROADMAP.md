@@ -49,7 +49,7 @@ Questions raised while reading the baseline and the answers given; recorded as A
 | M6 | Full Platform.Windows | 070–075 (077 not needed, ADR-0034) | win | Focus/password/elevation, verification, selection/clipboard, layout service, hotkeys, hook resilience — each with integration tests |
 | M7 | App, UI, onboarding | 090–098 | win | Composed tray app with settings, journal, onboarding; privacy and memory budgets verified; real-app matrix passed |
 | M8 | Packaging, signing, release | 100–104 | win | Velopack installer, release pipeline, opt-in update check, release readiness; signing after the first release |
-| M9 | Typo correction (ADR-0035) | 080–088 (and 058 in M4) | 8 cloud, 1 win | Typo and combined corrections decided under calibrated `typo.*`/`combined.*` sets with CI gates; modes, tray hint, hotkey, undo, typo exceptions; runs after M4/M5 and before the M7 tickets that show it, so it ships in v1.0 |
+| M9 | Typo correction (ADR-0035) | 080–089 (and 058 in M4) | 9 cloud, 1 win | Typo and combined corrections decided under calibrated `typo.*`/`combined.*` sets with CI gates; modes, tray hint, hotkey, undo, typo exceptions; runs after M4/M5 and before the M7 tickets that show it, so it ships in v1.0 |
 
 ### Why this order (deviations from the proposed one)
 
@@ -158,11 +158,12 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [081](tickets/081-typo-candidates.md) | Typo candidates and their hard rules | M9 | cloud | M | 055, 058 | Done |
 | [082](tickets/082-typo-scoring-sets.md) | Typo scoring, threshold sets, automatic typo correction | M9 | cloud | M | 080, 081 | Done |
 | [083](tickets/083-combined-correction.md) | Combined correction: layout plus one edit | M9 | cloud | M | 082 | Done |
-| [084](tickets/084-typo-calibration-gates.md) | Typo calibration and CI gates | M9 | cloud | M | 054, 080, 082, 083 | Todo |
+| [084](tickets/084-typo-calibration-gates.md) | Typo calibration and CI gates | M9 | cloud | M | 054, 080, 082, 083 | Done (typo recall reported: 089) |
 | [085](tickets/085-typo-modes-hints-hotkey.md) | Typo modes, hints, hotkey, undo, learning | M9 | cloud | M | 028, 031, 083 | Todo |
 | [086](tickets/086-typo-exceptions-store.md) | Typo exceptions in the user store | M9 | cloud | S | 060, 062, 081 | Todo |
 | [087](tickets/087-tray-typo-hint.md) | Typo hint in the tray | M9 | win | S | 085, 091 | Todo |
 | [088](tickets/088-real-typo-corpora.md) | Real-typo corpora in EvalHarness | M9 | cloud | M | 080 | Todo |
+| [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Todo |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Todo |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Todo |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Todo |
@@ -178,7 +179,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-80 tickets: 50 cloud, 30 win (088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+81 tickets: 51 cloud, 30 win (089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -218,12 +219,13 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0032 UIA timeouts of 50 ms, caller deadlines | 016, 070, 071 |
 | 0033 Resolved element (positive evidence of no password field) | 016, 031, 070 |
 | 0034 No hotkey-emulation fallback for layout switching | 017, 073, 077 |
-| 0035 Typo correction | 058, 080–088, 061, 074, 092–098, 104 |
+| 0035 Typo correction | 058, 080–089, 061, 074, 092–098, 104 |
 | 0036 Word of another enabled language | 055 |
 | 0037 wordfreq frequencies for ru and uk | 056 |
 | 0038 Shared words, unseen twins, calibration headroom | 059, 054 |
 | 0039 Perf gate against a reference measured in the same job | 054 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
+| 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

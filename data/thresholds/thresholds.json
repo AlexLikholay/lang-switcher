@@ -5,7 +5,7 @@
     "charModel": 2,
     "contextPrior": 6,
     "userLexicon": 10,
-    "edit": 2
+    "edit": 8
   },
   "normal": {
     "verified": { "act": 10.75, "margin": 5.5 },
@@ -17,21 +17,21 @@
   },
   "pair": { "act": 14.25, "margin": 6.25 },
   "typo": {
-    "hint": { "act": 14, "margin": 6 },
+    "hint": { "act": 11.5, "margin": 0.5 },
     "auto": {
-      "verified": { "act": 24, "margin": 7 },
-      "unverified": { "act": 26, "margin": 8 }
+      "verified": { "act": 19.5, "margin": 19 },
+      "unverified": { "act": 19.5, "margin": 19 }
     }
   },
   "combined": {
-    "hint": { "act": 16, "margin": 7 },
+    "hint": { "act": 11.5, "margin": 0.5 },
     "auto": {
-      "verified": { "act": 32, "margin": 8 },
-      "unverified": { "act": 34, "margin": 9 }
+      "verified": { "act": 21, "margin": 20.25 },
+      "unverified": { "act": 21, "margin": 20.25 }
     }
   },
   "provenance": {
-    "harness": "059.1",
+    "harness": "084.1",
     "split": "calibration",
     "packs": {
       "en": "e35f28159ea5c8253ce5909f2a4ffa71aa80db71e7eb1a575fd6732cf3bbfce4",
@@ -39,9 +39,10 @@
       "uk": "7b09a5fd80135850a3fa22e9f97694eecdbf27212f24d4b9d5c62a28d6517a42"
     },
     "corpora": {
-      "authored": "e2a859b7e261c4030be4abdbcd15f8c37f02296f52a05c83d415aaf44eace3e4",
-      "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed"
+      "authored": "b2b8bdbe27f94d07a2ef863efc06469e03bb49e8dc04a026e917e34b24b1f90c",
+      "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed",
+      "corpusTypos": "47e1e586af9c110f06ddaab3b00cdadb4c5c00ebb5681c887c4019593db1091c"
     },
-    "typo": "provisional: conservative typo values of ticket 082 and combined values of ticket 083, not calibrated; ticket 084 calibrates them"
+    "typo": "calibrated (ticket 084, ADR-0041): the edit weight and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed"
   }
 }

@@ -9,7 +9,8 @@ namespace EvalHarness;
 /// <summary>
 /// The command line (ticket 050):
 /// <c>eval run --corpus &lt;dir&gt; --packs &lt;dir&gt; --thresholds &lt;file&gt; --split calibration|gate --out &lt;dir&gt;
-/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;]</c>; and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
+/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;] [--corpus-typos &lt;dir&gt;]</c> (the corpus typo list of ADR-0041, ticket 084, for
+/// <c>run</c> and <c>misses</c>); and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
 /// <c>check --manifests &lt;dir&gt;</c>, <c>fetch --manifests &lt;dir&gt; --out &lt;dir&gt; [--cache &lt;dir&gt;] [--offline]</c>,
 /// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>); and
 /// <c>misses</c> (ticket 059), <c>run</c>'s corpus options without the golden cases, which lists the tokens behind each
@@ -24,9 +25,9 @@ internal static class Cli
 {
     internal const string Usage =
         """
-        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>]
-               eval misses --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>]
-               eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir>
+        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>] [--corpus-typos <dir>]
+               eval misses --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--corpus-typos <dir>]
+               eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir> [--corpus-typos <dir>]
                eval check --manifests <dir>
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
                eval stats --corpus <dir> --out <file.md>
@@ -37,7 +38,7 @@ internal static class Cli
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
 
-    private static readonly string[] _optional = ["--golden", "--regression", "--set"];
+    private static readonly string[] _optional = ["--golden", "--regression", "--set", "--corpus-typos"];
 
     /// <summary>The sets <c>--set</c> names, as the thresholds file writes them (ticket 052).</summary>
     private static readonly Dictionary<string, EvalSet> _sets = Enum.GetValues<EvalSet>().ToDictionary(ReportWriter.SetName, StringComparer.Ordinal);
@@ -59,8 +60,8 @@ internal static class Cli
                     ? CorpusCommands.Fetch(fetch["--manifests"]!, fetch["--out"]!, fetch.GetValueOrDefault("--cache") ?? CorpusCommands.DefaultCache, fetch.ContainsKey("--offline"), handler, output, error)
                     : UsageError(error);
             case "calibrate":
-                return Options(args, ["--corpus", "--authored", "--packs", "--out"], []) is { } calibrate
-                    ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, output, error)
+                return Options(args, ["--corpus", "--authored", "--packs", "--out"], ["--corpus-typos"]) is { } calibrate
+                    ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, calibrate.GetValueOrDefault("--corpus-typos"), output, error)
                     : UsageError(error);
             case "perf":
                 return Options(args, ["--corpus", "--packs", "--thresholds", "--runner-class", "--out"], ["--runs", "--words"]) is { } perf
@@ -77,7 +78,7 @@ internal static class Cli
                     ? Gate(gate["--report"]!, gate["--authored"]!, gate.GetValueOrDefault("--out"), output, error)
                     : UsageError(error);
             case "misses":
-                return Options(args, ["--corpus", "--packs", "--thresholds", "--split", "--out"], ["--set"]) is { } misses
+                return Options(args, ["--corpus", "--packs", "--thresholds", "--split", "--out"], ["--set", "--corpus-typos"]) is { } misses
                     && misses["--split"] is "calibration" or "gate"
                     && (misses.GetValueOrDefault("--set") is not { } missesSet || _sets.ContainsKey(missesSet))
                     ? ListMisses(misses, output, error)
@@ -113,7 +114,8 @@ internal static class Cli
                 LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
                 IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"], split);
                 output.WriteLine($"{documents.Count} documents of the {options["--split"]} split.");
-                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds, set));
+                CorpusTypoList? corpusTypos = options.TryGetValue("--corpus-typos", out string? corpusTyposDirectory) ? CorpusTypoList.Load(corpusTyposDirectory) : null;
+                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds, set) { CorpusTypos = corpusTypos ?? CorpusTypoList.Empty });
                 GoldenResult? golden = options.TryGetValue("--golden", out string? goldenFile)
                     ? GoldenRegression.Run(GoldenRegression.ReadFile(goldenFile), GoldenRegression.OnPacks(packs, thresholds))
                     : null;
@@ -121,7 +123,7 @@ internal static class Cli
                     ? GoldenRegression.Run(GoldenRegression.ReadDirectory(regressionDirectory), GoldenRegression.OnPacks(packs, thresholds))
                     : null;
                 report = new EvalReport(
-                    new EvalInputs(split, [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))], Sha256(thresholdsFile), set),
+                    new EvalInputs(split, [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))], Sha256(thresholdsFile), set, corpusTypos?.Sha256),
                     corpus,
                     golden,
                     regression);
@@ -170,7 +172,8 @@ internal static class Cli
                 LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
                 IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"]!, split);
                 output.WriteLine($"{documents.Count} documents of the {options["--split"]} split.");
-                misses = Misses.Find(documents, new EvalSetup(installed, packs, thresholds, set));
+                CorpusTypoList corpusTypos = options.GetValueOrDefault("--corpus-typos") is { } corpusTyposDirectory ? CorpusTypoList.Load(corpusTyposDirectory) : CorpusTypoList.Empty;
+                misses = Misses.Find(documents, new EvalSetup(installed, packs, thresholds, set) { CorpusTypos = corpusTypos });
             }
 
             string outDirectory = options["--out"]!;

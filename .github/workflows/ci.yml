@@ -194,7 +194,11 @@ jobs:
   # regression set and the golden suite, and the authored sets as a corpus of their own, `eval gate` fails the job on an FP
   # rate above 1 per 10,000 clean words (corpora and authored sets), a wrong-language rate above 1 per 10,000 broken words
   # or a correctable recall below 90 % (per direction), or a failed regression case. The golden suite's differences on the
-  # real packs are listed for review, not failed. The other sets are measured for the report.
+  # real packs are listed for review, not failed. The other sets are measured for the report. Ticket 084 (ADR-0035,
+  # ADR-0041): the same gate fails on typo corrections of clean text above 1 per 30,000 words, combined corrections above
+  # 1 per 100,000 (corpora and authored sets, per language) or wrong fixes above 1 per 1,000 typo tokens (per language and
+  # combined direction); a typo correction of a misspelling of the corpus text listed in data/eval/corpus-typos into its
+  # word is no false positive. Typo recall, combined recall and hints are reported.
   quality-gate:
     name: Quality gate (${{ matrix.set }})
     needs: language-packs
@@ -252,7 +256,7 @@ jobs:
           SET: ${{ matrix.set }}
         run: |
           eval_run() { dotnet run --project tools/EvalHarness -c Release --no-build -- run --packs artifacts/packs \
-            --thresholds data/thresholds/thresholds.json --split gate --set "$SET" "$@"; }
+            --thresholds data/thresholds/thresholds.json --corpus-typos data/eval/corpus-typos --split gate --set "$SET" "$@"; }
           if [ "$SET" = normal.verified ]; then
             eval_run --corpus eval/corpora --out artifacts/eval/corpora \
               --golden tests/golden/golden-pairs.tsv --regression data/eval/regression

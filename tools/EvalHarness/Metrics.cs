@@ -68,13 +68,25 @@ internal sealed class CleanMetrics(string language)
     internal int CapitalisedFalsePositives { get; set; }
 
     /// <summary>
-    /// The false positives that are typo corrections (ticket 080): tokens changed into a text that no installed layout types
-    /// with their keys, so an edit, not a layout conversion, made it.
+    /// The false positives that are typo corrections of the current language (tickets 080, 084): changed by a correction of
+    /// the typo sets, a corpus typo fix left out.
     /// </summary>
     internal int TypoCorrections { get; set; }
 
-    /// <summary>The typo hints shown on the language's clean text (ticket 080).</summary>
-    internal int TypoHints => Counters.Counts.GetValueOrDefault(Counters.TypoHint);
+    /// <summary>The false positives that are combined corrections (ticket 084): changed by a correction of the combined sets.</summary>
+    internal int CombinedCorrections { get; set; }
+
+    /// <summary>
+    /// The typo corrections of listed misspellings into their word (ADR-0041, ticket 084): corpus typo fixes, no false
+    /// positives.
+    /// </summary>
+    internal int CorpusTypoFixes { get; set; }
+
+    /// <summary>The typo hints shown on the language's clean text (tickets 080, 084), a hint of a listed misspelling's word left out.</summary>
+    internal int TypoHints { get; set; }
+
+    /// <summary>The typo hints of a listed misspelling's word (ADR-0041, ticket 084): no hint the target counts.</summary>
+    internal int CorpusTypoHints { get; set; }
 
     /// <summary>The engine's diagnostics.</summary>
     internal Counters Counters { get; } = new();

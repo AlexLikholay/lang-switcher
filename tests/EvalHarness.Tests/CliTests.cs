@@ -8,6 +8,9 @@ public sealed class CliTests : IDisposable
 {
     private readonly string _directory = Directory.CreateTempSubdirectory("eval-cli-").FullName;
 
+    /// <summary>The thresholds <c>run</c> and <c>misses</c> are given: the committed ones, unless a test sets others.</summary>
+    private string _thresholds = Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json");
+
     public CliTests()
     {
         Directory.CreateDirectory(Path.Combine(_directory, "packs"));
@@ -90,6 +93,12 @@ public sealed class CliTests : IDisposable
         Assert.NotNull(thresholds.Provenance);
         Assert.Equal(["en", "ru", "uk"], thresholds.Provenance.Packs.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(CalibrationCommand.DirectoryHash(corpus), thresholds.Provenance.Corpora["corpus"]);
+
+        // Ticket 084: the typo sets and the edit weight are calibrated after the layout sets, on a typo recording.
+        Assert.Equal(TypoCalibrationResult.Provenance, thresholds.Provenance.Typo);
+        string report = File.ReadAllText(Path.Combine(_directory, "cal1", "calibration.md"));
+        Assert.Contains("## Typo correction", report, StringComparison.Ordinal);
+        Assert.Contains("the same thresholds as its recording's", report, StringComparison.Ordinal); // the layout sets settled
     }
 
     [Theory]
@@ -152,6 +161,33 @@ public sealed class CliTests : IDisposable
         Assert.Equal(1, Run("out").Code);
     }
 
+    [Fact]
+    public void Run_AndMisses_ReadTheCorpusTypoList_AndTheReportNamesIt()
+    {
+        // ADR-0041, ticket 084: the fixture's en document is typed with a misspelling the list knows (hellp → hello, Evidence
+        // 17.5 over the fixture's typo.auto.verified, 14), so that the clean text has a corpus typo fix and no false positive of it.
+        File.AppendAllText(Path.Combine(_directory, "corpus", "en", "a.txt"), "world hellp it\n");
+        string list = Path.Combine(_directory, "corpus-typos");
+        Directory.CreateDirectory(list);
+        File.WriteAllText(Path.Combine(list, "en.tsv"), "hellp\thello\n");
+
+        _thresholds = Path.Combine(AppContext.BaseDirectory, "golden", "thresholds.json");
+
+        Assert.Equal(0, Run("without").Code);
+        Assert.Equal(0, Run("with", "--corpus-typos", list).Code);
+        Assert.Equal(0, Misses("misses-without", "gate").Code);
+        Assert.Equal(0, Misses("misses-with", "gate", "--corpus-typos", list).Code);
+
+        using JsonDocument without = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "without", "report.json")));
+        using JsonDocument with = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "with", "report.json")));
+        JsonElement En(JsonDocument report) => report.RootElement.GetProperty("clean").EnumerateArray().Single(clean => clean.GetProperty("language").GetString() == "en");
+        Assert.Equal(En(without).GetProperty("falsePositives").GetInt32() - 1, En(with).GetProperty("falsePositives").GetInt32());
+        Assert.Equal(1, En(with).GetProperty("corpusTypoFixes").GetInt32());
+        Assert.Equal(64, with.RootElement.GetProperty("inputs").GetProperty("corpusTyposSha256").GetString()!.Length);
+        Assert.Contains("hellp", File.ReadAllText(Path.Combine(_directory, "misses-without", "misses.tsv")), StringComparison.Ordinal);
+        Assert.DoesNotContain("hellp", File.ReadAllText(Path.Combine(_directory, "misses-with", "misses.tsv")), StringComparison.Ordinal);
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private (int Code, string Output, string Error) Run(string outDirectory, params string[] more)
@@ -163,7 +199,7 @@ public sealed class CliTests : IDisposable
                 "run",
                 "--corpus", Path.Combine(_directory, "corpus"),
                 "--packs", Path.Combine(_directory, "packs"),
-                "--thresholds", Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json"),
+                "--thresholds", _thresholds,
                 "--split", "gate",
                 "--out", Path.Combine(_directory, outDirectory),
                 "--regression", Path.Combine(AppContext.BaseDirectory, "Fixtures", "regression"),
@@ -183,7 +219,7 @@ public sealed class CliTests : IDisposable
                 "misses",
                 "--corpus", Path.Combine(_directory, "corpus"),
                 "--packs", Path.Combine(_directory, "packs"),
-                "--thresholds", Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json"),
+                "--thresholds", _thresholds,
                 "--split", split,
                 "--out", Path.Combine(_directory, outDirectory),
                 .. more,

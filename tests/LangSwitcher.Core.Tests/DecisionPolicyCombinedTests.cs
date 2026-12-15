@@ -147,6 +147,17 @@ public sealed class DecisionPolicyCombinedTests
     }
 
     [Fact]
+    public void EachScoredCandidate_NamesItsCandidateOfTheStage()
+    {
+        // Ticket 084: calibration tells which typo text is a token's original by the stage's candidate each scored candidate
+        // stands for: the current language's in their order, then the combined ones after them.
+        Decided decided = Decide("gbhdtn", Lexicons(en: "gbhdtm", enClass: 20));
+
+        Assert.Equal([[(0, false)], [(1, true)]], decided.Scored!.Typos.Select(text => text.Select(typo => (typo.Candidate, typo.Combined)).ToArray()).ToArray());
+        Assert.Equal(("gbhdtm", "привет"), (decided.Stage!.Candidates[0].Word, decided.Stage.Combined[0].Candidate.Word));
+    }
+
+    [Fact]
     public void ATypoOfTheCurrentLanguage_ThatWins_KeepsTheLayout()
     {
         Decided decided = Decide("gbhdtn", Lexicons(en: "gbhdtm", enClass: 40));

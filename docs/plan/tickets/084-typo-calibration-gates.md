@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 054, 080, 082, 083 |
 | Blocks | 098, 104 |
 
@@ -82,19 +82,99 @@ ARCHITECTURE §11.1; ADR-0015, ADR-0023, ADR-0035; tickets 052, 054.
 `tools/EvalHarness` (calibrate, run), `data/thresholds/thresholds.json`, `.github/workflows/`.
 
 ## Acceptance criteria
-- [ ] Calibrated sets committed; gate-split metrics per set, language and direction reported against the targets.
-- [ ] The CI gate fails on a throwaway branch with `typo.auto` lowered (run link in the report; branch deleted).
-- [ ] Layout gates unchanged by the calibration (same `report.json` layout metrics).
+- [x] Calibrated sets committed; gate-split metrics per set, language and direction reported against the targets.
+- [x] The CI gate fails on a throwaway branch with `typo.auto` lowered (run link in the report; branch deleted).
+- [x] Layout gates unchanged by the calibration (same `report.json` layout metrics).
 
 ## Test plan
 `EvalHarness.Tests` for the search and the gate's reading of `report.json`; calibration and gate runs; one red CI demonstration.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates: all green on the gate split
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ARCHITECTURE §11.1, `tools/EvalHarness/README.md`, RISKS R28, ticket status, ROADMAP board); commit message references `#084`
-- [ ] Report: metrics per set, language and direction, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates: all green on the gate split
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §11.1, `tools/EvalHarness/README.md`, RISKS R28, ticket status, ROADMAP board); commit message references `#084`
+- [x] Report: metrics per set, language and direction, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-15)
+- **Decisions of the user (2026-12-15):** before calibrating, a diagnosis of the calibration split (`eval misses`, every typo
+  set at 14 / 6) showed clean typo corrections en 233, ru 80, uk 79 at act 14 (typo recall ~72 %) against a budget of ~7,
+  most at high Evidence real misspellings of the corpora fixed rightly. Chosen: (1) a **corpus typo list** reviewed by hand,
+  whose fixes are no false positives; (2) **typo recall reported, not gated**, until the data meet 60 % (both ADR-0041);
+  (3) British spellings and contractions without an apostrophe left to **ticket 089**. After the first calibration let two
+  typo corrections of the OOV word `upsert` (authored set, calibration split, Evidence 19.3) into en's pooled budget and the
+  regression case `authored/oov-en-upsert` failed: (4) the **authored sets are capped apart** in the typo calibration, by
+  their own words, as the gate checks them (ADR-0041).
+- **Corpus typo list** (`data/eval/corpus-typos/<language>.tsv`, `CorpusTypoList`): reviewed from every clean typo correction
+  of both splits at act 11 / margin 2: 1,147 pairs (en 511, ru 370, uk 266), 458 listed (en 191, ru 126, uk 141); names,
+  terms, Latin, slang, dialect and informal forms, contractions, British and other variants and unclear cases were left out.
+  `eval run`, `misses` and `calibrate` take `--corpus-typos`; `report.json` gains per clean language `combinedCorrections`,
+  `corpusTypoFixes`, `corpusTypoHints` and `inputs.corpusTyposSha256`. A clean change is a typo or combined correction by the
+  sets that decided it (`Evaluation.Play` returns each token's decision, `TokenDecision`), replacing 080's surface rule
+  (`IsTypoCorrection` and its test removed; `TypoModesTests` checks a layout conversion is neither).
+- **Calibration** (`TypoCalibration.cs`, calibrator `084.1`): after the layout loop (unchanged; its thresholds now carry the
+  lowest typo sets and `w5` 1), a typo recording types the calibration split in clean, typo and combined mode with the typo
+  mode `Hint` and keeps every typo-scored token with its history and each text's outcome (`ScoredTypo.Candidate`, a new
+  content-free index of the stage's candidate, tells a token's original); the replay must hint as the engine did (206,831
+  tokens, 0 mismatches). For `w5` in 0.5–8: `typo.auto.unverified` then `.verified`, the combined auto sets (at least the
+  typo ones; at the grid's bound where no cell meets the targets), then the hint sets; targets at 80 % (ADR-0038). The
+  replay keeps the recording's context history: the history label of a typo correction is not replayed; the fixture test
+  shows the replay measuring what `eval run` measures. `ProvisionalTypo` is gone; `calibration.md` (copied to
+  `docs/eval/CALIBRATION.md`) gains *Typo correction*. A defect found on the way: the report compared the final thresholds,
+  typo sets included, with the recording's and said the recordings did not settle (fixed, `CliTests` checks it).
+- **Calibrated values** (calibration split): `w5` 8 (the grid's top: recall still rose with it, by 0.8 points from 6; open
+  question below), `typo.hint` 11.5 / 0.5, `typo.auto.*` 19.5 / 19, `combined.hint` 11.5 / 0.5, `combined.auto.*` 21 / 20.25;
+  every target met; the layout weights and sets as before. The first calibration (authored pooled) had given `w5` 6,
+  `typo.auto` 17.75 / 20.5 and typo recall 41–47 % on the gate split.
+- **Gate** (`QualityGate`): typo corrections of clean text ≤ 1/30,000 words and combined ones ≤ 1/100,000 per language
+  (corpora and authored sets), wrong fixes ≤ 1/1,000 typo tokens per language and combined direction; typo recall, combined
+  recall and clean typo hints are rows with the verdict `reported`. CI passes the list to `eval run`.
+- **`eval run` on the real packs, gate split** (`normal.verified`, with the list), against master `f3ef785` run beside it:
+  gate passed; broken metrics identical; layout false positives of clean text unchanged (en 4, ru 1, uk 8); regression 73
+  cases, 0 failures; authored sets FP 0 / 0 / 0.
+  | Language | Clean typo corrections (/ 10k) | Combined | Corpus typo fixes | Typo hints / 1k |
+  |---|---|---|---|---|
+  | en | 10 → 1 (0.04) | 0 | 13 | 0.71 → 0.70 |
+  | ru | 8 → 4 (0.15) | 0 | 9 | 0.34 → 0.37 |
+  | uk | 2 → 1 (0.04) | 0 | 7 | 0.32 → 0.29 |
+  | Mode | Typo tokens | Recall master → 084 | Wrong fixes (/ 1k) | Hints / 1k |
+  |---|---|---|---|---|
+  | en typo | 28,020 | 11.58 → 30.80 % | 7 → 1 (0.04) | 479 |
+  | ru typo | 39,113 | 14.95 → 34.89 % | 16 → 15 (0.38) | 486 |
+  | uk typo | 34,237 | 17.49 → 39.34 % | 14 → 12 (0.35) | 439 |
+  | ru→en combined | 28,020 | 57.02 → 75.61 % | 19 → 26 (0.93) | 187 |
+  | uk→en combined | 28,020 | 52.86 → 75.55 % | 13 → 20 (0.71) | 188 |
+  | en→ru combined | 39,113 | 37.86 → 69.44 % | 26 → 26 (0.66) | 250 |
+  | uk→ru combined | 6,145 | 5.14 → 43.28 % | 3 → 2 (0.33) | 1,107 |
+  | en→uk combined | 34,237 | 36.85 → 67.61 % | 17 → 15 (0.44) | 262 |
+  | ru→uk combined | 14,124 | 20.27 → 62.63 % | 8 → 11 (0.78) | 562 |
+  Typo recall stays under ADR-0035's 60 % (reported, ADR-0041). The golden suite on the real packs lists 3 more differences
+  (17 against 14): `typo/пирвет-auto`, `-enter`, `-undo` now leave `пирвет` as typed (a hint at most), as the real-pack
+  Evidence and Margin of `пирвет` → `привет` fall short of 19.5 / 19; the unit golden suite runs on the fixture thresholds.
+- **Tests:** written first against stubs (corpus list 17, report/CLI, gate 7, typo calibration 10 + 2, Core index 1,
+  `TheCommittedTypoValues_AreCalibrated` until the values were committed; all failed for that). Core.Tests 1,437 → 1,438
+  (`EachScoredCandidate_NamesItsCandidateOfTheStage`; `TheCommittedThresholds_AreValid` now expects calibrated values, as its
+  comment had foreseen), EvalHarness.Tests 297 → 337 (`CorpusTypoListTests` 20, `TypoCalibrationTests` 12, gate 7, CLI 1,
+  report 1; `TheProvisionalTypoValues_AreTheCommittedOnes` replaced by `TheCommittedTypoValues_AreCalibrated`). Whole suite
+  on Linux 3,049 → 3,090, none failed or skipped. Stability (`docs/TEST-STABILITY.md` §1): no wall-clock bound, thread or
+  desktop; engine runs on the fake platform and fake time; the searches deterministic (`Parallel.For` writes by index);
+  failures name the values. §2: the changed classes (EvalHarness 117, Core 131 tests) ran 10 times with the in-process
+  runner and LanguagePacks.Tests beside them as load: 10 of 10 green.
+- **Run times** (cloud container): `eval calibrate` 674 s (two layout recordings and the typo recording); `eval run` of the
+  gate split 285–304 s.
+- **CI:** [run 49609987450](https://github.com/AlexLikholay/lang-switcher/actions/runs/49609987450) (push) on `8fb0bef`:
+  every job green: build and test on `ubuntu-latest` and `windows-latest`, Language packs, the five quality gates, Perf gate.
+  **Red demonstration:** throwaway branch `claude/084-red-typo-gate` (`typo.auto` 12 / 0.5),
+  [run 49615706887](https://github.com/AlexLikholay/lang-switcher/actions/runs/49615706887): `Quality gate (normal.verified)`
+  failed (exit 3) on the typo checks: typo FP per 10k en 6.31, ru 3.39, uk 2.75 (corpora) and en 5.69, ru 2.74 (authored);
+  typo wrong fixes 14.8–16.8 per 1,000; combined wrong fixes ru→en 1.07, ru→uk 4.81, uk→ru 15.6; with them the layout FP rows
+  (typo corrections are false positives too) and 2 regression cases. Its Perf gate failed too, on `typoCandidates.en.max`
+  alone (+73 %; the thresholds do not reach candidate generation: a maximum's noise, ARCHITECTURE §5.7's note on maxima).
+  The branch is deleted by the user (cloud sessions cannot delete branches).
+- **Open questions:** `w5` chose the grid's top (8); a wider grid might raise recall a little more (decision for 089's
+  recalibration). The replay leaves out the history label of a typo correction; if 089 lowers the sets much, compare the
+  replay with `eval run` on the calibration split again.
+

@@ -14,7 +14,35 @@ namespace EvalHarness;
 /// <param name="Lexicons">The packs of the layouts' languages.</param>
 /// <param name="Thresholds">The weights and threshold sets.</param>
 /// <param name="Set">The threshold set measured (ticket 052): the focus and profile the documents are typed in.</param>
-internal sealed record EvalSetup(IReadOnlyList<LayoutInfo> Installed, ILexiconProvider Lexicons, Thresholds Thresholds, EvalSet Set = EvalSet.NormalVerified);
+internal sealed record EvalSetup(IReadOnlyList<LayoutInfo> Installed, ILexiconProvider Lexicons, Thresholds Thresholds, EvalSet Set = EvalSet.NormalVerified)
+{
+    /// <summary>The corpus typo list (ADR-0041, ticket 084); none by default, so that every change of clean text is a false positive.</summary>
+    internal CorpusTypoList CorpusTypos { get; init; } = CorpusTypoList.Empty;
+}
+
+/// <summary>What a decision of a played token did (ticket 084): nothing, a layout conversion, a typo or combined correction, or a hint.</summary>
+internal enum TokenChange
+{
+    /// <summary>Nothing.</summary>
+    None,
+
+    /// <summary>A layout conversion.</summary>
+    Layout,
+
+    /// <summary>A typo correction of the current language (the typo sets).</summary>
+    Typo,
+
+    /// <summary>A combined correction (the combined sets).</summary>
+    Combined,
+
+    /// <summary>A typo hint.</summary>
+    Hint,
+}
+
+/// <summary>What the engine decided of a played token (ticket 084): the change, and a hint's suggestion.</summary>
+/// <param name="Change">The change.</param>
+/// <param name="Suggestion">A hint's suggestion; none otherwise.</param>
+internal readonly record struct TokenDecision(TokenChange Change, string? Suggestion = null);
 
 /// <summary>
 /// The threshold set a run measures (ticket 052), by the field the documents are typed in: one whose text can be read
@@ -123,14 +151,14 @@ internal static class Evaluation
             {
                 if (current == own)
                 {
-                    (string[] surface, Counters counters) = Play(cleanTokens, own, clean: true, setup, timing, typoMode: TypoMode.Auto);
+                    (string[] surface, Counters counters, TokenDecision[] decided) = Play(cleanTokens, own, clean: true, setup, timing, typoMode: TypoMode.Auto);
                     typed += cleanTokens.Count;
-                    Score(cleanMetrics, cleanTokens, surface, setup.Installed);
+                    Score(cleanMetrics, cleanTokens, surface, decided, setup.CorpusTypos);
                     cleanMetrics.Counters.Add(counters);
                 }
                 else if (tokens.Count > 0)
                 {
-                    (string[] surface, Counters counters) = Play(tokens, current, clean: false, setup, timing, typoMode: TypoMode.Hint);
+                    (string[] surface, Counters counters, _) = Play(tokens, current, clean: false, setup, timing, typoMode: TypoMode.Hint);
                     typed += tokens.Count;
                     if (!broken.TryGetValue((current.Language, own.Language), out BrokenMetrics? brokenMetrics))
                     {
@@ -183,21 +211,13 @@ internal static class Evaluation
         SortedDictionary<string, TypoMetrics> typo,
         Dictionary<(string From, string To), TypoMetrics> combined)
     {
-        List<TypedToken> typoTokens = [.. cleanTokens];
-        foreach (TypoToken token in typos)
-        {
-            typoTokens[token.Index] = new TypedToken(
-                token.Edit.Typo,
-                KeysOf(token.Edit.Typo, own) ?? throw new InvalidOperationException("A typo its own layout cannot type."),
-                own);
-        }
-
+        List<TypedToken> typoTokens = WithTypos(cleanTokens, typos, own);
         int typed = 0;
         foreach (LayoutInfo current in setup.Installed)
         {
             bool isOwn = current == own;
-            int[] played = [.. Enumerable.Range(0, typoTokens.Count).Where(i => isOwn || typoTokens[i].Layout == own)];
-            (string[] surface, Counters counters) = Play([.. played.Select(i => typoTokens[i])], current, clean: isOwn, setup, timing, typoMode: TypoMode.Auto);
+            int[] played = Played(typoTokens, current, own);
+            (string[] surface, Counters counters, _) = Play([.. played.Select(i => typoTokens[i])], current, clean: isOwn, setup, timing, typoMode: TypoMode.Auto);
             typed += played.Length;
             (string From, string To) key = (current.Language, language);
             TypoMetrics metrics = isOwn
@@ -217,6 +237,28 @@ internal static class Evaluation
 
         return typed;
     }
+
+    /// <summary>A document's tokens with its typo tokens typed in its own layout in place of their originals (ticket 080).</summary>
+    internal static List<TypedToken> WithTypos(List<TypedToken> cleanTokens, IReadOnlyList<TypoToken> typos, LayoutInfo own)
+    {
+        List<TypedToken> typoTokens = [.. cleanTokens];
+        foreach (TypoToken token in typos)
+        {
+            typoTokens[token.Index] = new TypedToken(
+                token.Edit.Typo,
+                KeysOf(token.Edit.Typo, own) ?? throw new InvalidOperationException("A typo its own layout cannot type."),
+                own);
+        }
+
+        return typoTokens;
+    }
+
+    /// <summary>
+    /// The indexes of the tokens played with a layout current (ticket 080): every token in its own layout (typo mode), its own
+    /// layout's tokens alone in another (combined mode).
+    /// </summary>
+    internal static int[] Played(List<TypedToken> typoTokens, LayoutInfo current, LayoutInfo own) =>
+        [.. Enumerable.Range(0, typoTokens.Count).Where(i => current == own || typoTokens[i].Layout == own)];
 
     /// <summary>
     /// The text of the token played before the one given, as its document has it; none for the first played. A combined
@@ -260,16 +302,6 @@ internal static class Evaluation
     /// <param name="surface">What the surface shows afterwards.</param>
     internal static TypoOutcome OutcomeOf(string original, string asTyped, string surface) =>
         surface == original ? TypoOutcome.Corrected : surface == asTyped ? TypoOutcome.Unchanged : TypoOutcome.WrongFix;
-
-    /// <summary>
-    /// Whether a change of a clean token is a typo correction (ticket 080): its new text is none that an installed layout types
-    /// with its keys, so no layout conversion made it.
-    /// </summary>
-    /// <param name="keys">The token's keys.</param>
-    /// <param name="surface">What the surface shows afterwards.</param>
-    /// <param name="installed">The installed layouts.</param>
-    internal static bool IsTypoCorrection(Keystroke[] keys, string surface, IReadOnlyList<LayoutInfo> installed) =>
-        !installed.Any(layout => AsTyped(keys, layout.Map) == surface);
 
     /// <summary>
     /// How a token is typed in clean text of a language: with its own layout's keys, or else (ticket 051: mixed-language
@@ -317,9 +349,11 @@ internal static class Evaluation
     /// broken mode every token is of the document's own layout and typed while another is current: no switch is scripted.
     /// The engine's typo mode is the one given (ticket 082): <c>Auto</c> in clean, typo and combined mode, so that typo
     /// corrections are measured, false positives included; <c>Hint</c> in broken mode, which leaves the layout metrics as
-    /// they were and counts hints; <c>Hint</c>, the engine's default, for calibration's recording.
+    /// they were and counts hints; <c>Hint</c>, the engine's default, for calibration's recording. It also returns what the
+    /// engine decided of each token (ticket 084): a decision is made after each token of 3 printable keys or more; none
+    /// for the others.
     /// </summary>
-    internal static (string[] Surface, Counters Counters) Play(
+    internal static (string[] Surface, Counters Counters, TokenDecision[] Decisions) Play(
         List<TypedToken> tokens,
         LayoutInfo current,
         bool clean,
@@ -351,7 +385,7 @@ internal static class Evaluation
             CanReadText: setup.Set is EvalSet.NormalVerified or EvalSet.StrictVerified or EvalSet.Pair,
             CanReadSelection: true));
         var sink = new EvalSink(timing.Decisions);
-        var pairs = new PairCounter();
+        var log = new DecisionLog(observer);
         var engine = new Engine(
             platform.Keyboard,
             platform.Layouts,
@@ -366,19 +400,35 @@ internal static class Evaluation
             setup.Thresholds,
             sink,
             new LatencyClock(platform.Time),
-            SettingsFor(setup.Set, observer ?? pairs, typoMode));
+            SettingsFor(setup.Set, log, typoMode));
         engine.Run();
 
-        if (pairs.Count > 0)
+        // The retroactive pair's conversions are counted where no observer of the caller's sees the decisions (ticket 052).
+        if (observer is null && log.Pairs > 0)
         {
-            sink.Counters.Add("Pair.Converted", pairs.Count);
+            sink.Counters.Add("Pair.Converted", log.Pairs);
         }
 
         string text = platform.Surface.Text;
         string[] surface = text.EndsWith(' ') ? text[..^1].Split(' ') : [];
-        return surface.Length == tokens.Count
-            ? (surface, sink.Counters)
-            : throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
+        if (surface.Length != tokens.Count)
+        {
+            throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
+        }
+
+        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= 3)];
+        if (decided.Length != log.Decisions.Count)
+        {
+            throw new InvalidOperationException($"The engine made {log.Decisions.Count} decisions on {decided.Length} tokens of 3 keys or more.");
+        }
+
+        var decisions = new TokenDecision[tokens.Count];
+        for (int i = 0; i < decided.Length; i++)
+        {
+            decisions[decided[i]] = log.Decisions[i];
+        }
+
+        return (surface, sink.Counters, decisions);
     }
 
     /// <summary>The process name of the application the documents are typed in.</summary>
@@ -399,27 +449,69 @@ internal static class Evaluation
         Observer = observer,
     };
 
-    /// <summary>Counts the conversions the retroactive pair extended (ticket 052): every one in clean text is a false positive.</summary>
-    private sealed class PairCounter : IDecisionObserver
+    /// <summary>
+    /// Keeps what the engine decided of each token, in order (ticket 084), and counts the conversions the retroactive pair
+    /// extended (ticket 052: every one in clean text is a false positive); passes each decision on to the caller's observer.
+    /// </summary>
+    private sealed class DecisionLog(IDecisionObserver? inner) : IDecisionObserver
     {
-        internal int Count { get; private set; }
+        internal List<TokenDecision> Decisions { get; } = [];
+
+        internal int Pairs { get; private set; }
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
-            Count += decision is Decision.Convert { Pair: not null } ? 1 : 0;
+            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        {
+            Pairs += decision is Decision.Convert { Pair: not null } ? 1 : 0;
+            Decisions.Add(decision switch
+            {
+                Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),
+                Decision.Convert { Kind: CorrectionKind.Typo } => new TokenDecision(TokenChange.Typo),
+                Decision.Convert => new TokenDecision(TokenChange.Layout),
+                Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion),
+                _ => new TokenDecision(TokenChange.None),
+            });
+            inner?.Decided(decision, scored, pair, typo, contextHistory, lastManualLayouts);
+        }
     }
 
-    private static void Score(CleanMetrics metrics, List<TypedToken> tokens, string[] surface, IReadOnlyList<LayoutInfo> installed)
+    /// <summary>
+    /// Scores clean text: every change is a false positive (ticket 082) but a corpus typo fix (ADR-0041): a typo correction
+    /// of a listed misspelling into its word. A change is a typo or combined correction by the sets that decided it, a hint
+    /// of a listed misspelling's word a corpus typo hint.
+    /// </summary>
+    private static void Score(CleanMetrics metrics, List<TypedToken> tokens, string[] surface, TokenDecision[] decisions, CorpusTypoList corpusTypos)
     {
         for (int i = 0; i < tokens.Count; i++)
         {
-            bool capitalised = IsCapitalised(tokens[i].Text);
-            bool changed = surface[i] != tokens[i].Text;
+            (string text, _, LayoutInfo layout) = tokens[i];
+            bool capitalised = IsCapitalised(text);
+            TokenDecision decision = decisions[i];
+            bool changed = surface[i] != text;
             metrics.Words++;
             metrics.CapitalisedWords += capitalised ? 1 : 0;
-            metrics.FalsePositives += changed ? 1 : 0;
-            metrics.CapitalisedFalsePositives += capitalised && changed ? 1 : 0;
-            metrics.TypoCorrections += changed && IsTypoCorrection(tokens[i].Keys, surface[i], installed) ? 1 : 0;
+            if (decision.Change == TokenChange.Hint)
+            {
+                bool listed = corpusTypos.IsFix(layout.Language, text, decision.Suggestion!);
+                metrics.CorpusTypoHints += listed ? 1 : 0;
+                metrics.TypoHints += listed ? 0 : 1;
+            }
+
+            if (!changed)
+            {
+                continue;
+            }
+
+            if (decision.Change == TokenChange.Typo && corpusTypos.IsFix(layout.Language, text, surface[i]))
+            {
+                metrics.CorpusTypoFixes++;
+                continue;
+            }
+
+            metrics.FalsePositives++;
+            metrics.CapitalisedFalsePositives += capitalised ? 1 : 0;
+            metrics.TypoCorrections += decision.Change == TokenChange.Typo ? 1 : 0;
+            metrics.CombinedCorrections += decision.Change == TokenChange.Combined ? 1 : 0;
         }
     }
 

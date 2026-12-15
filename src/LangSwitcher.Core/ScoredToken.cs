@@ -13,7 +13,11 @@ namespace LangSwitcher.Core;
 /// </param>
 /// <param name="Edit">Its edit term: 0 for a plausible edit, −1 for a distant key.</param>
 /// <param name="Combined">Whether it is a combined candidate (ticket 083): another layout's rendering edited.</param>
-internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false);
+/// <param name="Candidate">
+/// The index of the stage's candidate it stands for (ticket 084): among <see cref="TypoStage.Candidates"/>, then
+/// <see cref="TypoStage.Combined"/> after them; so that calibration can tell which text a token's own is.
+/// </param>
+internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false, int Candidate = 0);
 
 /// <summary>
 /// The terms of a word's score that do not depend on its context (ARCHITECTURE §5.4 step 6, ticket 052): its frequency
