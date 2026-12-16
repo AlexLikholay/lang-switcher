@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails (CI stability, as 005–009) |
 | Environment | `cloud` (measured through CI runs on `ubuntu-latest`) |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 054 |
 | Blocks | — (CI must be green on `master`; human task H8 makes `Perf gate` a required merge check) |
 
@@ -73,12 +73,12 @@ ADR-0015, ADR-0023, ADR-0039; ARCHITECTURE §11.1 (*Performance*, *The gates in 
 (*Performance*).
 
 ## Acceptance criteria
-- [ ] The cause of each failure in *Evidence* is named, with the measurements that show it, and the suspected bias of
+- [x] The cause of each failure in *Evidence* is named, with the measurements that show it, and the suspected bias of
       `lexiconLookup.mean` since 2026-12-14 is confirmed as a real change or explained away.
-- [ ] The gate on unchanged code: at least 30 repeated `Perf gate` runs on one commit, 0 failures (the run recorded here);
+- [x] The gate on unchanged code: at least 30 repeated `Perf gate` runs on one commit, 0 failures (the run recorded here);
       the same count before the change, for comparison.
-- [ ] A slowdown of more than 20 % of a measured path still fails the gate (red demonstration, the run recorded here).
-- [ ] Any change to what the gate checks (a metric reported instead of gated, another statistic) is a new ADR accepted by
+- [x] A slowdown of more than 20 % of a measured path still fails the gate (red demonstration, the run recorded here).
+- [x] Any change to what the gate checks (a metric reported instead of gated, another statistic) is a new ADR accepted by
       the user; otherwise ADR-0039 holds as it is.
 
 ## Test plan
@@ -86,11 +86,62 @@ ADR-0015, ADR-0023, ADR-0039; ARCHITECTURE §11.1 (*Performance*, *The gates in 
 repeated CI runs of `Perf gate` on an unchanged commit; a red demonstration branch.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] EvalHarness gates unchanged in what they check (unless the user accepts a new ADR)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ARCHITECTURE §11.1, `tools/EvalHarness/README.md`, RISKS R22, ticket status, ROADMAP board); commit message references `#018`
-- [ ] Report: causes, repeated-run counts before and after, the red demonstration, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (no EvalHarness code changed; the repeated runs before the change and the red run are the evidence)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] EvalHarness gates unchanged in what they check (unless the user accepts a new ADR)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ARCHITECTURE §11.1, `tools/EvalHarness/README.md`, RISKS R22, ticket status, ROADMAP board); commit message references `#018`
+- [x] Report: causes, repeated-run counts before and after, the red demonstration, deferred items, open questions
+
+## Implementation notes (2026-12-16)
+- **Causes, measured.**
+  - *The machine, not the code.* On a shared runner the memory-latency-bound metrics (`lexiconLookup.mean`: a binary
+    search per state of the DAFSA in the mapped pack; `charModelQuery.mean`) move by 20–35 % with the machine over seconds
+    to minutes: in run 49847878403 the head's third process measured the lookup +30 %, the character model +15 % and
+    `decision.p50` +14 % at once. In one process two copies of the packs, one loaded once and one reloaded each cycle,
+    measured in alternate passes (a throwaway program in the cloud container, 14 cycles of 6 passes each) moved together
+    from 148 to 176 ns while their difference stayed within ±3.4 %, and an arithmetic loop beside them stayed within 1 %:
+    neither the mapping nor the pack is the cause. No collection ran during the passes (counted per round in an
+    instrumented local run, not committed); turning Dynamic PGO off (`DOTNET_TieredPGO=0`) changed nothing systematic.
+  - *Three pairs were too few for that drift.* Over the 136 CI runs since ADR-0039 (red demonstrations aside) a single
+    pair's lookup change exceeded 20 % in 2.7 % of pairs, and the median of three failed in 1.5 % of runs, seven times
+    what independent pairs would give: a disturbed stretch covers more than one process (about a minute each, 3 rounds),
+    and the order R H | H R | R H puts two heads, then two references, next to each other. The 088 failures are this:
+    run 49839463424 pairs −0.6, +38.6, +20.6 % (references 2 and 3, adjacent, fast); run 49847878403 +23.3, +2.4, +31.8 %.
+  - *A maximum is one sample.* `typoCandidates.<language>.max` is the slowest of thousands of cores, so one preemption decides
+    it: +20.8 % at 088's merge, +73 % in 084's red demonstration (which did not reach candidate generation), and +143 %
+    in this ticket's repetitions on an unchanged commit.
+  - *The bias since 2026-12-14 is explained away.* The lookup's code (`LexiconSection`, `LexiconForms`) is unchanged
+    since the reference `94e38b4`; over the 120 pairs of the 40 repetitions below the lookup's median change is −0.3 %
+    (−0.2 % over the 360 pairs of the new scheme), and no position in the order shows a drift (136 CI runs: under 1 % per
+    position). The +3.5 % median of 2026-12-14 to 16 was the runners those 34 runs got.
+- **Changed** (ADR-0039 holds: the same metrics, the 20 % bound, the median of the pairs' changes): the measurement moved
+  from `ci.yml` into `tools/perf-gate.sh` (pairs and rounds as inputs, the reference first in odd pairs), and `Perf gate`
+  now measures **9 pairs of 1 round** each after a warm-up, with `dotnet build-server shutdown` before (shorter processes
+  taken in turn, and a median of nine that one disturbed stretch cannot move). Measuring takes 11.4 min instead of 7.2
+  (the job about 16 min instead of 7). No EvalHarness code changed, so no unit test changed; the scheme is measured by
+  `.github/workflows/perf-rate.yml` (new): the gate's measurement repeated on one commit, one runner per repetition, per
+  scheme, with a report of the failed repetitions and each metric's spread.
+- **Repeated runs on an unchanged commit:** [run 49862179570](https://github.com/AlexLikholay/lang-switcher/actions/runs/49862179570)
+  on `955711e`, 40 repetitions per scheme:
+  - before, 3 pairs of 3 rounds: **3 of 40 failed** (`typoCandidates.ru.max` +22.1 %, +25.9 %; `typoCandidates.en.max`
+    +143.1 % with `ru.max` +21.8 %); highest lookup change +13.3 %;
+  - after, 9 pairs of 1 round, build servers shut down: **0 of 40 failed**; highest changes `lexiconLookup.mean` +14.4 %,
+    `typoCandidates.*.max` +10.7 %, every other metric within +5.8 %.
+  - The first 3, 5 and 7 pairs of the same runs would have failed 4, 1 and 1 of 40 (`typoCandidates.en.max` +46 %): nine
+    pairs are needed. Taking each process's lowest round instead of the median (3 pairs of 3, the same data) would also
+    have failed 0 of 40 at no extra time, but it is another statistic (a new ADR); the user chose the nine pairs
+    (2026-12-16).
+- **Red demonstration:** on the throwaway branch `claude/018-red-demo` (`3b8b5a3`: every lexicon lookup also tries the
+  exact form once more), [run 49875724435](https://github.com/AlexLikholay/lang-switcher/actions/runs/49875724435): only
+  `Perf gate` failed (9 pairs of 1 round): `lexiconLookup.mean` +41.0 % (every pair +30.6 … +48.2 %), and the typo stage,
+  which looks its candidates up, `typoCandidates.en.p99` +54.6 %, `.en.max` +55.5 %, `.uk.p99` +20.6 %; every other job
+  green. The branch is left for the user to delete (the session cannot delete remote branches).
+- **CI:** [run 49875625668](https://github.com/AlexLikholay/lang-switcher/actions/runs/49875625668) (push) on `6a87710`:
+  every job green; `Perf gate` 15.4 min, 9 pairs, highest change +1.5 % (`typoCandidates.en.max`). Locally on the synced
+  branch `dotnet build -warnaserror` and `dotnet test`: 3250 tests in 8 projects, none failed or skipped (no .NET code
+  changed by this ticket).
+- **Open for later tickets:** none; `perf-rate.yml` stays for measuring the gate again (e.g. after moving the reference).
+- **Open questions:** none.

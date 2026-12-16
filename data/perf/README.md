@@ -3,8 +3,9 @@
 `reference.json` names the *perf reference* of the perf gate (ADR-0039, ticket 054): the commit that CI's `Perf gate`
 job checks out in a worktree and measures in the same job, on the same machine, as the commit under test. The job builds
 the reference's `EvalHarness` and packs (cached by the commit), and runs its `eval perf` with its thresholds and the head's
-corpus slice, in three pairs with the head's own run, taken in turn (`tools/EvalHarness/README.md`). `eval perf-check`
-fails the head when a metric's median change over the pairs is more than 20 %, or the decision's p99 is at or above 5 ms.
+corpus slice, in nine pairs of one round with the head's own run, taken in turn (ticket 018, `tools/perf-gate.sh`,
+`tools/EvalHarness/README.md`). `eval perf-check` fails the head when a metric's median change over the pairs is more
+than 20 %, or the decision's p99 is at or above 5 ms.
 
 ## Format 1
 
