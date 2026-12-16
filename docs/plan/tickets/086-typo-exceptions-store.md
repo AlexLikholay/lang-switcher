@@ -103,4 +103,10 @@ UserData.Tests on temporary directories.
   attempts; the new calls are warmed up before measuring; reads during writes are covered by the store's existing
   ordering (every assertion after `Dispose`, which drains the writer); failures name the record and the query.
   §2: UserData.Tests 10 times with the in-process runner, LanguagePacks.Tests beside each as load: 10 of 10 green.
+  As `NonBlockingTests` is timing-bound and the store's tests use the writer thread:
+  [flake-rate run 49811599501](https://github.com/AlexLikholay/lang-switcher/actions/runs/49811599501) on `5fea8bf`,
+  `project` tests/LangSwitcher.UserData.Tests (every test), 50 `windows-latest` and 20 `ubuntu-latest` runs: no test failed.
+- **CI:** [run 49811586243](https://github.com/AlexLikholay/lang-switcher/actions/runs/49811586243) (push) on `5fea8bf`:
+  every job green (Linux 139 s, Windows 184 s; packs, perf gate, five quality gates); on `ubuntu-latest` 3,183 tests in
+  8 projects, on `windows-latest` 3,926 in 11 (UserData.Tests 164 on both), none failed or skipped.
 
