@@ -143,5 +143,6 @@ repeated CI runs of `Perf gate` on an unchanged commit; a red demonstration bran
   every job green; `Perf gate` 15.4 min, 9 pairs, highest change +1.5 % (`typoCandidates.en.max`). Locally on the synced
   branch `dotnet build -warnaserror` and `dotnet test`: 3250 tests in 8 projects, none failed or skipped (no .NET code
   changed by this ticket).
+  The documented head `f2f8bc3`: [run 49880789724](https://github.com/AlexLikholay/lang-switcher/actions/runs/49880789724), every job green.
 - **Open for later tickets:** none; `perf-rate.yml` stays for measuring the gate again (e.g. after moving the reference).
 - **Open questions:** none.
