@@ -1,0 +1,16 @@
+{
+  "language": "en",
+  "sources": [
+    {
+      "name": "Wikipedia misspellings (en)",
+      "adapter": "misspellings",
+      "version": "Wikipedia:Lists of common misspellings/For machines, revision 1199637275 (2024-01-27)",
+      "url": "https://en.wikipedia.org/w/index.php?oldid=1199637275&action=raw",
+      "sha256": "3b6a9290e5aaad968da7ec769a5174adb45247688ef7ae097fd2dd80237a3050",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Wikipedia:Lists of common misspellings/For machines by Wikipedia contributors (the revision at its URL), CC BY-SA 4.0; pairs of one correction.",
+      "nonCommercial": false,
+      "noDerivatives": false
+    }
+  ]
+}

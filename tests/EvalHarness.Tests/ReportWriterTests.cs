@@ -99,6 +99,40 @@ public sealed class ReportWriterTests
     }
 
     [Fact]
+    public void Json_GivesTheRealTypoMode_WithItsSkippedTyposAndNeighbouringKeys()
+    {
+        using JsonDocument json = JsonDocument.Parse(ReportWriter.Json(TypoReport()));
+        JsonElement ru = json.RootElement.GetProperty("realTypo")[0];
+
+        Assert.Equal("ru", ru.GetProperty("language").GetString());
+        Assert.Equal((3, 30, 10, 2, 3), (ru.GetProperty("documents").GetInt32(), ru.GetProperty("words").GetInt32(), ru.GetProperty("typoTokens").GetInt32(), ru.GetProperty("skipped").GetInt32(), ru.GetProperty("neighbourKeys").GetInt32()));
+        Assert.Equal((50.0, 100.0), (ru.GetProperty("recallPercent").GetDouble(), ru.GetProperty("wrongFixesPer1k").GetDouble()));
+        Assert.Equal((6, 4, 0), (ru.GetProperty("kinds").GetProperty("Substitution").GetInt32(), ru.GetProperty("kinds").GetProperty("Deletion").GetInt32(), ru.GetProperty("kinds").GetProperty("Swap").GetInt32()));
+        Assert.Equal(2, ru.GetProperty("notCorrectable").GetProperty("Veto").GetInt32());
+        Assert.False(json.RootElement.GetProperty("typo")[0].TryGetProperty("skipped", out _)); // synthetic typos skip nothing
+    }
+
+    [Fact]
+    public void Markdown_HasTheRealTypoTables_AndTheEditKindsOfSyntheticAndRealTyposSideBySide()
+    {
+        string md = ReportWriter.Markdown(TypoReport());
+
+        Assert.Contains("## Real typos", md, StringComparison.Ordinal);
+        Assert.Contains("| ru real typo | 3 | 30 | 10 | 2 | 8 | 4 | 50 | 5 | 1 | 100 | 0 | 0 |", md, StringComparison.Ordinal);
+        Assert.Contains("| ru | 62.5 % | 60 % | 0 % | 40 % | 0 % | 0 % | 0 % | 0 % | 37.5 % | 0 % | 3 (50 %) |", md, StringComparison.Ordinal);
+        Assert.Contains("| ru real typo | 0 | 0 | 0 | 0 | 2 | 0 | 0 | 0 | 0 |", md, StringComparison.Ordinal); // Veto 2
+        Assert.Contains("| Counter | en clean | ru clean | en→ru | ru typo | en→ru combined | ru real typo |", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Markdown_SaysSo_WhereNoRealTypoCorpusRan()
+    {
+        string md = ReportWriter.Markdown(Report());
+
+        Assert.Contains("## Real typos\n\nNot run.", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TwoRunsOnTheSameInputs_GiveIdenticalReports()
     {
         EvalReport first = new(_inputs, Evaluation.Run(Fixture.Documents, Fixture.Setup()), null, null);
@@ -145,7 +179,10 @@ public sealed class ReportWriterTests
 
     private static TimeSpan Us(double microseconds) => TimeSpan.FromMicroseconds(microseconds);
 
-    /// <summary>A report with hand-made typo metrics: 8 ru typo tokens, 6 correctable, 3 of them corrected, 2 hints.</summary>
+    /// <summary>
+    /// A report with hand-made typo metrics: 8 ru typo tokens, 6 correctable, 3 of them corrected, 2 hints; and 10 real ru
+    /// typo tokens, 8 correctable, 4 of them corrected (ticket 088).
+    /// </summary>
     private static EvalReport TypoReport()
     {
         CleanMetrics en = new("en") { Documents = 1, Words = 5, FalsePositives = 3, TypoCorrections = 1, CombinedCorrections = 2, CorpusTypoFixes = 3, TypoHints = 4, CorpusTypoHints = 1 };
@@ -157,7 +194,11 @@ public sealed class ReportWriterTests
         typo.NotCorrectable[TypoCorrectability.NotSentenceStart] = 2;
         typo.Counters.Add(Counters.TypoHint, 2);
         TypoMetrics combined = new("en", "ru");
-        return new EvalReport(_inputs, new CorpusResult([en, ru], [enRu], new EvalTiming(), [typo], [combined]), null, null);
+        TypoMetrics real = new("ru", "ru") { Documents = 3, Words = 30, TypoTokens = 10, Skipped = 2, NeighbourKeys = 3, Correctable = 8, CorrectableCorrected = 4, Corrected = 5, WrongFixes = 1 };
+        real.Kinds[TypoEditKind.Substitution] = 6;
+        real.Kinds[TypoEditKind.Deletion] = 4;
+        real.NotCorrectable[TypoCorrectability.Veto] = 2;
+        return new EvalReport(_inputs, new CorpusResult([en, ru], [enRu], new EvalTiming(), [typo], [combined]) { RealTypo = [real] }, null, null);
     }
 
     private static EvalReport Report() => new(

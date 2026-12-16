@@ -9,6 +9,7 @@ data/downloads/
 artifacts/
 *.lspack
 eval/corpora/
+eval/real-typos/
 CLAUDE.local.md
 .claude/settings.local.json
 .idea/

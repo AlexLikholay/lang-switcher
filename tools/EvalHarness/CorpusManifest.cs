@@ -15,11 +15,16 @@ internal sealed record CorpusSource(SourceEntry Entry, int? MaxWords);
 /// one language's evaluation sources, each pinned by HTTPS URL and SHA-256 with its licence ledger entry, as the source
 /// manifests of the packs (ticket 043) are. One exists only when its JSON is well formed and every source passes the
 /// packs' licence policy (<see cref="LicensePolicy"/>, ADR-0018): no NC or ND source, even for evaluation (ADR-0023).
+/// A real-typo manifest (ticket 088, <c>data/eval/real-typos/&lt;language&gt;.json</c>) has the same format; its sources are
+/// read by real-typo adapters (<see cref="RealTypoAdapters"/>) alone and take no word limit.
 /// </summary>
 /// <param name="Language">The language.</param>
 /// <param name="Sources">The sources, in the file's order.</param>
 internal sealed partial record CorpusManifest(string Language, IReadOnlyList<CorpusSource> Sources)
 {
+    /// <summary>Whether this is a real-typo manifest (ticket 088): its sources are read by real-typo adapters.</summary>
+    internal bool IsRealTypos => Sources.All(source => RealTypoAdapters.Names.Contains(source.Entry.Adapter));
+
     private static readonly JsonSerializerOptions _options = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -92,6 +97,11 @@ internal sealed partial record CorpusManifest(string Language, IReadOnlyList<Cor
             }
         }
 
+        if (file.Sources is { Count: > 0 } all && all.Any(source => IsRealTypoAdapter(source?.Adapter)) && all.Any(source => !IsRealTypoAdapter(source?.Adapter)))
+        {
+            problems.Add($"{origin}: it mixes corpus adapters and real-typo adapters.");
+        }
+
         return problems.Count > 0 ? throw new BuildException(problems) : new CorpusManifest(file.Language!, sources);
     }
 
@@ -106,9 +116,14 @@ internal sealed partial record CorpusManifest(string Language, IReadOnlyList<Cor
             }
         }
 
-        if (!string.IsNullOrWhiteSpace(source.Adapter) && !CorpusAdapters.Names.Contains(source.Adapter))
+        if (!string.IsNullOrWhiteSpace(source.Adapter) && !CorpusAdapters.Names.Contains(source.Adapter) && !IsRealTypoAdapter(source.Adapter))
         {
-            yield return $"it names an unknown adapter '{source.Adapter}' (known: {string.Join(", ", CorpusAdapters.Names)})";
+            yield return $"it names an unknown adapter '{source.Adapter}' (known: {string.Join(", ", CorpusAdapters.Names.Concat(RealTypoAdapters.Names))})";
+        }
+
+        if (IsRealTypoAdapter(source.Adapter) && source.MaxWords is not null)
+        {
+            yield return "a real-typo source takes no 'maxWords'";
         }
 
         if (source.MaxWords is < 1)
@@ -160,6 +175,8 @@ internal sealed partial record CorpusManifest(string Language, IReadOnlyList<Cor
             yield return $"{owner} SHA-256 is not 64 lower-case hex digits";
         }
     }
+
+    private static bool IsRealTypoAdapter(string? adapter) => adapter is not null && RealTypoAdapters.Names.Contains(adapter);
 
     [GeneratedRegex("^[0-9a-f]{64}$")]
     private static partial Regex Sha256Hex();

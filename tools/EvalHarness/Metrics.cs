@@ -96,7 +96,8 @@ internal sealed class CleanMetrics(string language)
 /// The metrics of typo text (ticket 080, ADR-0035): the documents with synthetic typos, typed in their own layout (typo
 /// mode: <see cref="From"/> and <see cref="To"/> are the document's language) or with its layout's keys in another installed
 /// layout (combined mode: from that layout's language to the document's). Only documents with a typo are typed; only the
-/// typo tokens are scored, and in combined mode only those whose keys type other text in the layout typed in.
+/// typo tokens are scored, and in combined mode only those whose keys type other text in the layout typed in. The real-typo
+/// mode (ticket 088) counts the documents of a real-typo corpus, typed in their own layout, alike.
 /// </summary>
 /// <param name="from">The language of the layout typed in.</param>
 /// <param name="to">The documents' language.</param>
@@ -140,6 +141,18 @@ internal sealed class TypoMetrics(string from, string to)
 
     /// <summary>The typo tokens that are not correctable, by the first rule that rules them out.</summary>
     internal SortedDictionary<TypoCorrectability, int> NotCorrectable { get; } = [];
+
+    /// <summary>
+    /// Real-typo mode only (ticket 088): the real typos not typed, as their own layout cannot type the typo or its original
+    /// (a character of another script). Synthetic typos are made typable.
+    /// </summary>
+    internal int Skipped { get; set; }
+
+    /// <summary>
+    /// Real-typo mode only (ticket 088): the typo tokens whose substitution or insertion is a key that neighbours the letters'
+    /// own (<see cref="RealTypoPairs.ByNeighbourKey"/>); every synthetic substitution and insertion is.
+    /// </summary>
+    internal int NeighbourKeys { get; set; }
 
     /// <summary>The engine's diagnostics.</summary>
     internal Counters Counters { get; } = new();
@@ -215,5 +228,10 @@ internal sealed class EvalTiming
 /// <param name="Timing">The measured side.</param>
 /// <param name="Typo">Typo mode, per language (ordinal); empty where no document had a typo (ticket 080).</param>
 /// <param name="Combined">Combined mode, per direction in the order of <paramref name="Broken"/> (ticket 080).</param>
+/// <remarks><see cref="RealTypo"/>: the real-typo mode per language (ordinal), where a real-typo corpus was given (ticket 088).</remarks>
 internal sealed record CorpusResult(
-    IReadOnlyList<CleanMetrics> Clean, IReadOnlyList<BrokenMetrics> Broken, EvalTiming Timing, IReadOnlyList<TypoMetrics> Typo, IReadOnlyList<TypoMetrics> Combined);
+    IReadOnlyList<CleanMetrics> Clean, IReadOnlyList<BrokenMetrics> Broken, EvalTiming Timing, IReadOnlyList<TypoMetrics> Typo, IReadOnlyList<TypoMetrics> Combined)
+{
+    /// <summary>The real-typo mode, per language (ordinal); empty where no real-typo corpus was given (ticket 088).</summary>
+    internal IReadOnlyList<TypoMetrics> RealTypo { get; init; } = [];
+}

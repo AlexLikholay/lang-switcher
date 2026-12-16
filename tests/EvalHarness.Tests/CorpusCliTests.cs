@@ -85,6 +85,40 @@ public sealed class CorpusCliTests : IDisposable
     }
 
     [Fact]
+    public void Fetch_WritesTheRealTypoPairsOfARealTypoManifest_AsATsvFileOfItsLanguage()
+    {
+        // Ticket 088: a manifest of real-typo adapters gives <source>.tsv files of "typed<TAB>text" lines.
+        const string benchmark = "{\"source\": \"очень класная тетка\", \"correction\": \"очень классная тетка\"}\n";
+        _handler["https://example.org/ru.json"] = Encoding.UTF8.GetBytes(benchmark);
+        string manifests = Path.Combine(_directory, "real-typo-manifests");
+        Directory.CreateDirectory(manifests);
+        File.WriteAllText(
+            Path.Combine(manifests, "ru.json"),
+            $$"""
+            {
+              "language": "ru",
+              "sources": [
+                {
+                  "name": "RUSpellRU", "adapter": "spellcheck-benchmark", "version": "1",
+                  "url": "https://example.org/ru.json", "sha256": "{{Sha256(benchmark)}}",
+                  "license": "MIT", "attribution": "ai-forever.", "nonCommercial": false, "noDerivatives": false
+                }
+              ]
+            }
+            """);
+        string stale = Path.Combine(_directory, "real-typos", "ru", "old.tsv");
+        Directory.CreateDirectory(Path.GetDirectoryName(stale)!);
+        File.WriteAllText(stale, "old\told\n");
+
+        (int code, string output, _) = Run("fetch", "--manifests", manifests, "--out", Path.Combine(_directory, "real-typos"), "--cache", Path.Combine(_directory, "cache"));
+
+        Assert.Equal(0, code);
+        Assert.Equal("очень класная тетка\tочень классная тетка\n", File.ReadAllText(Path.Combine(_directory, "real-typos", "ru", "ruspellru.tsv")));
+        Assert.False(File.Exists(stale));
+        Assert.Contains("ru: RUSpellRU: 1 real-typo documents, 1 typo tokens.", output, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Stats_WritesTheReport()
     {
         Assert.Equal(0, Run("fetch", "--manifests", Path.Combine(_directory, "manifests"), "--out", Path.Combine(_directory, "corpus"), "--cache", Path.Combine(_directory, "cache")).Code);
