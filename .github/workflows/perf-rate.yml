@@ -1,0 +1,267 @@
+# Ticket 018: how often the perf gate fails on an unchanged commit. The `Perf gate` measurement of ci.yml (tools/perf-gate.sh,
+# ADR-0039) repeated on ubuntu-latest, each repetition on a runner of its own, for one or more schemes of pairs and rounds,
+# then one report (job summary) per scheme: how many repetitions failed, and the spread of each metric's change against the
+# perf reference (data/perf/reference.json, measured with its own harness and packs, as ci.yml does). Runs on demand from
+# master, and on a push that changes this file (how a branch measures before and after its change). A scheme is <pairs>x<rounds>, with "+quiet" when the build servers are shut down before measuring.
+name: Perf gate rate
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Repetitions of each scheme
+        default: '40'
+      schemes:
+        description: Comma-separated schemes, <pairs>x<rounds>[+quiet] (3x3 is the gate before ticket 018)
+        default: '3x3,9x1+quiet'
+      commit:
+        description: Full SHA of the commit to measure (empty for the workflow's own)
+        default: ''
+  push:
+    paths:
+      - .github/workflows/perf-rate.yml
+
+permissions:
+  contents: read
+
+# Every run measures its own inputs: a later push does not cancel an earlier measurement.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.run_id }}
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_NOLOGO: true
+
+jobs:
+  plan:
+    name: Plan the runs
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - id: matrix
+        shell: python3 {0}
+        env:
+          RUNS: ${{ inputs.runs || '40' }}
+          SCHEMES: ${{ inputs.schemes || '3x3,9x1+quiet' }}
+        run: |
+          import json, os, re
+          include = []
+          for scheme in os.environ["SCHEMES"].split(","):
+              match = re.fullmatch(r"(\d+)x(\d+)(\+quiet)?", scheme.strip())
+              assert match, f"a scheme is <pairs>x<rounds>[+quiet], not {scheme!r}"
+              pairs, rounds, quiet = int(match[1]), int(match[2]), bool(match[3])
+              assert 1 <= pairs <= 15 and 1 <= rounds <= 7, f"{scheme}: 1-15 pairs of 1-7 rounds"
+              include += [{"scheme": scheme.strip().replace("+", "-"), "pairs": pairs, "rounds": rounds, "quiet": quiet, "run": run}
+                          for run in range(1, int(os.environ["RUNS"]) + 1)]
+          assert 0 < len(include) <= 255, "a workflow run holds at most 256 jobs"
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
+              output.write("matrix=" + json.dumps({"include": include}) + "\n")
+
+  # The packs of the commit measured, built once for every repetition (as ci.yml's `Language packs`).
+  packs:
+    name: Language packs
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore NuGet packages from the cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Restore the pack sources from the cache
+        uses: actions/cache/restore@v6
+        with:
+          path: data/downloads
+          key: pack-sources-${{ hashFiles('data/sources/*.json') }}
+
+      - name: Build the language packs
+        run: |
+          dotnet build tools/LangPackBuilder -c Release -warnaserror
+          for lang in en ru uk; do
+            dotnet run --project tools/LangPackBuilder -c Release --no-build -- build --lang "$lang" \
+              --sources "data/sources/$lang.json" --out artifacts/packs > /dev/null
+          done
+
+      - name: Upload the language packs
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-rate-packs
+          path: artifacts/packs/
+          if-no-files-found: error
+
+  measure:
+    name: Measure (${{ matrix.scheme }}, run ${{ matrix.run }})
+    needs: [plan, packs]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      NUGET_PACKAGES: ${{ github.workspace }}/.nuget/packages
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.commit || github.sha }}
+          persist-credentials: false
+          # The reference commit is in master's history.
+          fetch-depth: 0
+
+      - name: Set up .NET SDK (global.json)
+        id: setup-dotnet
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restore NuGet packages from the cache
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.NUGET_PACKAGES }}
+          key: nuget-${{ runner.os }}-${{ steps.setup-dotnet.outputs.dotnet-version }}-${{ hashFiles('global.json', '**/Directory.Packages.props', '**/Directory.Build.props', '**/*.csproj') }}
+          restore-keys: nuget-${{ runner.os }}-
+
+      - name: Download the language packs
+        uses: actions/download-artifact@v8
+        with:
+          name: perf-rate-packs
+          path: artifacts/packs
+
+      - name: Restore the evaluation corpus sources from the cache
+        uses: actions/cache/restore@v6
+        with:
+          path: artifacts/eval-sources
+          key: eval-sources-${{ hashFiles('data/eval/corpora/*.json') }}
+
+      - name: Fetch the evaluation corpora
+        run: |
+          dotnet build tools/EvalHarness -c Release -warnaserror
+          for attempt in 1 2 3 4; do
+            dotnet run --project tools/EvalHarness -c Release --no-build -- fetch --manifests data/eval/corpora \
+              --out eval/corpora --cache artifacts/eval-sources && break
+            if [ "$attempt" = 4 ]; then exit 1; fi
+            sleep 30
+          done
+
+      - name: Check out the perf reference
+        id: reference
+        run: |
+          commit=$(jq -r .commit data/perf/reference.json)
+          git worktree add --detach "$RUNNER_TEMP/reference" "$commit"
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the perf reference's packs from the cache
+        id: reference-packs
+        uses: actions/cache/restore@v6
+        with:
+          path: artifacts/reference-packs
+          key: perf-reference-packs-${{ steps.reference.outputs.commit }}
+
+      - name: Build the perf reference
+        working-directory: ${{ runner.temp }}/reference
+        env:
+          BUILD_PACKS: ${{ steps.reference-packs.outputs.cache-hit != 'true' }}
+        run: |
+          dotnet build tools/EvalHarness -c Release -warnaserror
+          if [ "$BUILD_PACKS" = true ]; then
+            dotnet build tools/LangPackBuilder -c Release -warnaserror
+            for lang in en ru uk; do
+              dotnet run --project tools/LangPackBuilder -c Release --no-build -- build --lang "$lang" \
+                --sources "data/sources/$lang.json" --out "$GITHUB_WORKSPACE/artifacts/reference-packs" > /dev/null
+            done
+          fi
+
+      - name: Shut down the build servers
+        if: ${{ matrix.quiet }}
+        run: dotnet build-server shutdown
+
+      # The verdict is recorded, not failed: the report counts the failures.
+      - name: Measure performance against the reference
+        env:
+          PERF_REFERENCE: ${{ runner.temp }}/reference
+          PERF_REFERENCE_PACKS: artifacts/reference-packs
+          PERF_PACKS: artifacts/packs
+          PERF_CORPUS: eval/corpora
+          PERF_OUT: artifacts/perf
+          PERF_PAIRS: ${{ matrix.pairs }}
+          PERF_RUNS: ${{ matrix.rounds }}
+          PERF_RUNNER_CLASS: github-ubuntu-latest
+        run: |
+          start=$(date +%s)
+          status=0
+          bash tools/perf-gate.sh || status=$?
+          echo "{\"status\": $status, \"seconds\": $(( $(date +%s) - start ))}" > artifacts/perf/verdict.json
+          cat artifacts/perf/perf-check.md >> "$GITHUB_STEP_SUMMARY" || true
+          if [ "$status" != 0 ] && [ "$status" != 3 ]; then exit "$status"; fi
+
+      - name: Upload the performance measurements
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: perf-${{ matrix.scheme }}-${{ matrix.run }}
+          path: artifacts/perf/
+          if-no-files-found: error
+
+  report:
+    name: Report
+    needs: measure
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: perf-*x*
+          path: results
+
+      # Per scheme: the repetitions that failed (perf-check's exit 3), and each metric's change against the reference (the
+      # median over the pairs, as perf-check takes it): its median, 95th percentile and highest over the repetitions.
+      - name: Failures and spread per scheme
+        shell: python3 {0}
+        env:
+          MEASURED: ${{ inputs.commit || github.sha }}
+        run: |
+          import collections, json, os, pathlib, statistics
+          schemes = collections.defaultdict(list)
+          for job in sorted(pathlib.Path("results").iterdir()):
+              scheme, run = job.name[len("perf-"):].rsplit("-", 1)
+              verdict = json.loads((job / "verdict.json").read_text())
+              pairs = sorted(int(p.name.split("-")[1]) for p in job.glob("head-*"))
+              changes = collections.defaultdict(list)
+              for pair in pairs:
+                  reference = {m["name"]: m["median"] for m in json.loads((job / f"reference-{pair}" / "perf.json").read_text())["metrics"]}
+                  head = {m["name"]: m["median"] for m in json.loads((job / f"head-{pair}" / "perf.json").read_text())["metrics"]}
+                  for name, value in reference.items():
+                      changes[name].append(head[name] / value - 1 if value > 0 else 0)
+              schemes[scheme].append((int(run), verdict, {name: statistics.median(c) for name, c in changes.items()}))
+          lines = ["## Perf gate rate", "", f"Measured: `{os.environ['MEASURED']}`", ""]
+          for scheme, runs in sorted(schemes.items()):
+              failed = sorted(run for run, verdict, _ in runs if verdict["status"] == 3)
+              minutes = statistics.median(verdict["seconds"] for _, verdict, _ in runs) / 60
+              lines += [f"### {scheme}: {len(failed)} of {len(runs)} failed{' (runs ' + ', '.join(map(str, failed)) + ')' if failed else ''}; "
+                        f"measuring took {minutes:.1f} min (median)", "",
+                        "| Metric | Median change | 95th percentile | Highest |", "|---|---|---|---|"]
+              for name in runs[0][2]:
+                  values = sorted(changes[name] for _, _, changes in runs if name in changes)
+                  p95 = values[max(0, -(-95 * len(values) // 100) - 1)]
+                  lines.append(f"| {name} | {statistics.median(values) * 100:+.1f} % | {p95 * 100:+.1f} % | {values[-1] * 100:+.1f} % |")
+              lines.append("")
+          report = "\n".join(lines) + "\n"
+          print(report)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as summary:
+              summary.write(report)

@@ -297,9 +297,11 @@ jobs:
   # Ticket 053, gated by ticket 054 (ADR-0039): the engine-side performance measurements (decision p50 and p99, lexicon
   # lookup, character-model query, pack opens, the packs' memory; tools/EvalHarness/README.md) of this commit against the
   # perf reference, the commit named in data/perf/reference.json, measured in this job on this machine: its EvalHarness and
-  # packs (cached by the commit) and thresholds, on this commit's corpus slice. Three pairs, measured in turn (reference
-  # first, then this commit first, then the reference first), 3 rounds each after a warm-up; a metric's change is the median
-  # of the pairs' changes, so that the machine's drift cancels. `eval perf-check` fails the job on a metric more than 20 %
+  # packs (cached by the commit) and thresholds, on this commit's corpus slice. Nine pairs, measured in turn (the reference
+  # first in odd pairs, this commit first in even ones), 1 round each after a warm-up, with the build servers shut down
+  # (ticket 018: the runner's memory-bound speed drifts by 20-35 % over seconds to minutes, so short processes taken in turn
+  # and the median of nine pairs; 0 of 40 repetitions failed on an unchanged commit, 3 of 40 with 3 pairs of 3 rounds,
+  # perf-rate.yml); a metric's change is the median of the pairs' changes, so that the machine's drift cancels. `eval perf-check` fails the job on a metric more than 20 %
   # above the reference or a decision p99 at or above 5 ms. The reference moves only by a deliberate commit (data/perf/README.md).
   perf-gate:
     name: Perf gate
@@ -379,31 +381,24 @@ jobs:
             done
           fi
 
+      # Ticket 018: the compiler server and MSBuild nodes of the builds above do not run beside the measurement.
+      - name: Shut down the build servers
+        run: dotnet build-server shutdown
+
       - name: Measure performance against the reference
         env:
-          REFERENCE: ${{ runner.temp }}/reference
+          PERF_REFERENCE: ${{ runner.temp }}/reference
+          PERF_REFERENCE_PACKS: artifacts/reference-packs
+          PERF_PACKS: artifacts/packs
+          PERF_CORPUS: eval/corpora
+          PERF_OUT: artifacts/perf
+          PERF_PAIRS: 9
+          PERF_RUNS: 1
+          PERF_RUNNER_CLASS: github-ubuntu-latest
           REFERENCE_COMMIT: ${{ steps.reference.outputs.commit }}
         run: |
-          perf_of() {  # perf_of <reference|head> <pair>
-            if [ "$1" = reference ]; then
-              (cd "$REFERENCE" && dotnet run --project tools/EvalHarness -c Release --no-build -- perf \
-                --corpus "$GITHUB_WORKSPACE/eval/corpora" --packs "$GITHUB_WORKSPACE/artifacts/reference-packs" \
-                --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest --runs 3 \
-                --out "$GITHUB_WORKSPACE/artifacts/perf/reference-$2" > /dev/null)
-            else
-              dotnet run --project tools/EvalHarness -c Release --no-build -- perf --corpus eval/corpora \
-                --packs artifacts/packs --thresholds data/thresholds/thresholds.json --runner-class github-ubuntu-latest \
-                --runs 3 --out "artifacts/perf/head-$2" > /dev/null
-            fi
-          }
-          perf_of reference 1; perf_of head 1
-          perf_of head 2; perf_of reference 2
-          perf_of reference 3; perf_of head 3
           status=0
-          dotnet run --project tools/EvalHarness -c Release --no-build -- perf-check \
-            --baseline artifacts/perf/reference-1/perf.json,artifacts/perf/reference-2/perf.json,artifacts/perf/reference-3/perf.json \
-            --current artifacts/perf/head-1/perf.json,artifacts/perf/head-2/perf.json,artifacts/perf/head-3/perf.json \
-            --out artifacts/perf/perf-check.md > /dev/null || status=$?
+          bash tools/perf-gate.sh || status=$?
           { echo "Perf reference: \`$REFERENCE_COMMIT\` (data/perf/reference.json)."; echo;
             cat artifacts/perf/perf-check.md; echo; cat artifacts/perf/head-1/perf.md; } >> "$GITHUB_STEP_SUMMARY" || true
           exit "$status"

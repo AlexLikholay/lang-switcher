@@ -162,7 +162,13 @@ dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline <perf
   machine (the i-th of each list is a pair); a metric's change is then the median over the pairs of the current median
   divided by the baseline's, so that the machine's drift cancels, and the budget is checked on the median of the current
   medians. CI's `Perf gate` job measures the *perf reference* (`data/perf/reference.json`, `data/perf/README.md`) and the
-  head in three pairs of 3 rounds each and fails on exit 3.
+  head in nine pairs of 1 round each (ticket 018; `tools/perf-gate.sh`, the build servers shut down first) and fails on
+  exit 3. `.github/workflows/perf-rate.yml` repeats that measurement on one commit, one runner per repetition, for
+  schemes of pairs and rounds, and reports the failed repetitions and each metric's spread (ticket 018: 3 pairs of 3
+  rounds failed 3 of 40 on an unchanged commit, 9 pairs of 1 round 0 of 40). On a shared runner a memory-bound metric
+  (the lexicon lookup, the character-model query) moves by 20–35 % over seconds to minutes with the machine, and a
+  maximum (`typoCandidates.<language>.max`) is one sample: short processes taken in turn and the median of nine pairs
+  keep both under the bound.
 
 Exit codes: 0 done, 1 the inputs cannot be used (a missing directory, a rejected pack, an invalid thresholds file),
 2 a usage error, 3 `perf-check` or `gate` failed (tickets 053, 054). `run` exits 0 whatever its metrics; `gate` reads them.
