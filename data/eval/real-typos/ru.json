@@ -1,0 +1,24 @@
+{
+  "language": "ru",
+  "sources": [
+    {
+      "name": "RUSpellRU",
+      "adapter": "spellcheck-benchmark",
+      "version": "spellcheck_benchmark revision 3395aa5, train and test",
+      "files": [
+        {
+          "url": "https://huggingface.co/datasets/ai-forever/spellcheck_benchmark/resolve/3395aa540689e4393c3e18d063e73a5b99d7f047/data/RUSpellRU/train.json",
+          "sha256": "fb0eee97d0a4c6fe5d807ffe3888554bc6e88396b2acec3272b11884dd57e90b"
+        },
+        {
+          "url": "https://huggingface.co/datasets/ai-forever/spellcheck_benchmark/resolve/3395aa540689e4393c3e18d063e73a5b99d7f047/data/RUSpellRU/test.json",
+          "sha256": "e6435c9b0d0b78efea114856f9ba3ea7f89e3733d293e247edbb407b5f64d9c9"
+        }
+      ],
+      "license": "MIT",
+      "attribution": "RUSpellRU of ai-forever's spellcheck benchmark (SAGE, Martynov et al. 2024, https://huggingface.co/datasets/ai-forever/spellcheck_benchmark), MIT; sentences from LiveJournal with their corrections by annotators.",
+      "nonCommercial": false,
+      "noDerivatives": false
+    }
+  ]
+}

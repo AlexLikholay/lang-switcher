@@ -39,6 +39,9 @@ Commons Attribution 2.0 France, which the SPDX list has no id for: attribution o
   (`/w/index.php?oldid=<revision>&action=raw`), whose bytes never change.
 - `raw.githubusercontent.com`: the UD treebanks' CoNLL-U files, pinned by the release tag `r2.19`.
 - `object.pouta.csc.fi`: OPUS's Tatoeba release v2023-04-12, one gzipped file of sentences per language.
+- `huggingface.co`: the real-typo corpus of ru (ticket 088), the spellcheck benchmark's files pinned by the dataset's
+  revision (`/resolve/<revision>/…`, which redirects to `/api/resolve-cache/…` on the same host). The real-typo corpora of
+  uk and en come from `raw.githubusercontent.com` (UA-GEC pinned by commit) and `en.wikipedia.org` (a revision).
 
 The packs' sources add none (`data/sources/README.md`).
 
@@ -158,4 +161,45 @@ corrections under licences without NC or ND terms (the licence policy):
 | GitHub Typo Corpus 1.0.0 (Hagiwara & Mita) | multi | none of its own: each commit's text keeps its repository's terms | 350k edits from GitHub commits | Not usable: no single licence the policy can check |
 
 Decision of 2026-12-13: none is pinned in ticket 080. Using them needs a corpus adapter per format and a mode that types
-the recorded (original, misspelling) pairs instead of generated typos: ticket 088 pins them and adds that mode.
+the recorded (original, misspelling) pairs instead of generated typos: ticket 088 pins them and adds that mode (below).
+
+## Real-typo corpora (ticket 088)
+
+The real-typo data above, pinned in the real-typo manifests `data/eval/real-typos/<language>.json` (the corpus manifests'
+format and licence policy; `eval check` in CI; `RepositoryCorporaTests` keeps this table complete):
+
+| Language | Source | Version | Licence | Files | Documents (typo tokens) | Attribution |
+|---|---|---|---|---|---|---|
+| uk | UA-GEC 2.0 | commit 4757f72 (no release), GEC-only annotations, train and test, first annotator | `CC-BY-4.0` | 1,872 | 1,355 (1,819) | UA-GEC: Grammatical Error Correction and Fluency Corpus for the Ukrainian Language, Grammarly (Syvokon, Nahorna, Kuchmiichuk, Gotsulia 2023, https://github.com/grammarly/ua-gec), CC BY 4.0; its spelling corrections, other corrections applied. |
+| ru | RUSpellRU | spellcheck_benchmark revision 3395aa5, train and test | `MIT` | 2 | 1,523 (1,838) | RUSpellRU of ai-forever's spellcheck benchmark (SAGE, Martynov et al. 2024, https://huggingface.co/datasets/ai-forever/spellcheck_benchmark), MIT; sentences from LiveJournal with their corrections by annotators. |
+| en | Wikipedia misspellings (en) | Wikipedia:Lists of common misspellings/For machines, revision 1199637275 (2024-01-27) | `CC-BY-SA-4.0` | 1 | 3,326 (3,326) | Wikipedia:Lists of common misspellings/For machines by Wikipedia contributors (the revision at its URL), CC BY-SA 4.0; pairs of one correction. |
+
+- **UA-GEC:** the repository has no release or tag; the commit current on 2026-12-16 (`4757f72f192c4a41e4c8fb1d9690a948f87cf6d6`)
+  pins each annotated file of the GEC-only layer (`data/gec-only/{train,test}/annotated/*.a1.ann`, the first annotator of
+  each document; the second annotator's files of the double-annotated documents are left out), each by its
+  `raw.githubusercontent.com` URL at that commit and SHA-256. The manifest lists the 1,872 files.
+- **RUSpellRU (decision of the user of 2026-12-16):** pinned under the dataset card's MIT licence. The sentences are
+  LiveJournal posts, whose authors keep their rights; the benchmark's authors publish them under MIT for research, and
+  this project only downloads them for evaluation, never commits or redistributes them (as every corpus here). Should the
+  terms change, the source is dropped.
+- **Wikipedia:** the list's wikitext at revision 1199637275, the latest on 2026-12-16 (from 2024-01-27).
+
+`eval fetch --manifests data/eval/real-typos --out eval/real-typos [--cache data/downloads]` writes
+`eval/real-typos/<language>/<source>.tsv` (git-ignored), one document per line, `typed<TAB>text`: the text as typed with its
+real typos and the text corrected, of as many tokens. Built per adapter (`RealTypoAdapters`, `RealTypoPairs`):
+
+1. **Pairs:** `ua-gec` takes each line of an annotated file (a paragraph) with every annotation applied but the `Spelling`
+   ones whose error and edit hold no white space, which keep the error; `spellcheck-benchmark` takes each JSON line's
+   `source` and `correction`; `misspellings` takes each line `misspelling->correction` with one correction and no white
+   space, a document of one word.
+2. **Alignment:** both texts normalised as the corpora are (`CorpusText`) and aligned token by token (the longest common
+   subsequence of tokens); where a run of tokens is replaced by as many, each pair is a *real typo* if its cores (the letters
+   from the first to the last, letters only) are one edit apart (Damerau–Levenshtein 1), the original's core has 5 letters
+   or more and the first letter is kept, case included; the typed token is then the original's edges around the typed
+   core. Every other correction is applied, so that the rest of the text is clean. A document with no real typo is dropped.
+3. **Deduplication:** a line met before, in this source or an earlier one, is dropped. No sampling.
+
+A document's split is that of its corrected text (`Corpus.SplitOf`), so that a later calibration on real typos keeps the
+gate split held out. Counted on 2026-12-16 (both splits): of UA-GEC's 7,685 spelling annotations of the first annotator,
+1,820 are real typos by this rule (517 more differ only in the first letter's case as well); RUSpellRU's 4,008 sentences
+give 1,523 documents; Wikipedia's 4,103 pairs of one correction give 3,326.

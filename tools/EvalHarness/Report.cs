@@ -31,7 +31,8 @@ internal sealed record EvalReport(EvalInputs Inputs, CorpusResult Corpus, Golden
 /// Rates are given with their counts: false positives and wrong-language conversions per 10,000 words, recall in percent,
 /// each rounded to 4 decimals; <c>null</c> (Markdown: –) where nothing was counted. Ticket 080 adds the typo and combined
 /// modes (<c>typo</c>, <c>combined</c>): typo recall in percent, wrong fixes and hints per 1,000 typo tokens; and on clean
-/// text typo corrections per 10,000 words and typo hints per 1,000.
+/// text typo corrections per 10,000 words and typo hints per 1,000. Ticket 088 adds the real-typo mode (<c>realTypo</c>,
+/// empty where no real-typo corpus was given), and in Markdown the edit kinds of real and synthetic typos side by side.
 /// </summary>
 internal static class ReportWriter
 {
@@ -155,6 +156,7 @@ internal static class ReportWriter
             json.WriteEndArray();
             Typos(json, "typo", report.Corpus.Typo);
             Typos(json, "combined", report.Corpus.Combined);
+            Typos(json, "realTypo", report.Corpus.RealTypo, real: true);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -211,6 +213,7 @@ internal static class ReportWriter
         }
 
         Typos(md, report.Corpus);
+        RealTypos(md, report.Corpus);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -220,6 +223,7 @@ internal static class ReportWriter
             .. report.Corpus.Broken.Select(broken => ($"{broken.From}→{broken.To}", broken.Counters)),
             .. report.Corpus.Typo.Select(typo => ($"{typo.To} typo", typo.Counters)),
             .. report.Corpus.Combined.Select(combined => ($"{combined.From}→{combined.To} combined", combined.Counters)),
+            .. report.Corpus.RealTypo.Select(real => ($"{real.To} real typo", real.Counters)),
         ];
         string[] names = [.. runs.SelectMany(run => run.Counters.Counts.Keys).Distinct().Order(StringComparer.Ordinal)];
         Line(md, $"| Counter | {string.Join(" | ", runs.Select(run => run.Name))} |");
@@ -234,8 +238,11 @@ internal static class ReportWriter
         return md.ToString();
     }
 
-    /// <summary>The typo and combined modes as JSON (ticket 080): rates <c>null</c> where nothing was counted.</summary>
-    private static void Typos(Utf8JsonWriter json, string name, IReadOnlyList<TypoMetrics> runs)
+    /// <summary>
+    /// The typo, combined and real-typo modes as JSON (tickets 080, 088): rates <c>null</c> where nothing was counted; the
+    /// real-typo mode adds its skipped typos and its edits made with a neighbouring key.
+    /// </summary>
+    private static void Typos(Utf8JsonWriter json, string name, IReadOnlyList<TypoMetrics> runs, bool real = false)
     {
         json.WriteStartArray(name);
         foreach (TypoMetrics typo in runs)
@@ -261,6 +268,12 @@ internal static class ReportWriter
             }
 
             json.WriteEndObject();
+            if (real)
+            {
+                json.WriteNumber("skipped", typo.Skipped);
+                json.WriteNumber("neighbourKeys", typo.NeighbourKeys);
+            }
+
             json.WriteNumber("correctable", typo.Correctable);
             json.WriteNumber("correctableCorrected", typo.CorrectableCorrected);
             Rate(json, "recallPercent", Percent(typo.CorrectableCorrected, typo.Correctable));
@@ -324,17 +337,73 @@ internal static class ReportWriter
             Line(md, $"| {ModeName(typo)} | {string.Join(" | ", kinds.Select(kind => $"{N(typo.Kinds.GetValueOrDefault(kind))} ({R(Percent(typo.Kinds.GetValueOrDefault(kind), typo.TypoTokens))} %)"))} |");
         }
 
+        NotCorrectable(md, "### Typo tokens that are not correctable", runs, ModeName);
+    }
+
+    /// <summary>The typo tokens of each run that are not correctable, by the first rule that rules them out.</summary>
+    private static void NotCorrectable(StringBuilder md, string heading, IEnumerable<TypoMetrics> runs, Func<TypoMetrics, string> name)
+    {
         TypoCorrectability[] reasons = [.. Enum.GetValues<TypoCorrectability>().Where(reason => reason is not TypoCorrectability.Correctable and not TypoCorrectability.NotBroken)];
         Line(md);
-        Line(md, "### Typo tokens that are not correctable");
+        Line(md, heading);
         Line(md);
         Line(md, $"| Mode | {string.Join(" | ", reasons)} |");
         Line(md, $"|---|{string.Concat(reasons.Select(_ => "---|"))}");
         foreach (TypoMetrics typo in runs)
         {
-            Line(md, $"| {ModeName(typo)} | {string.Join(" | ", reasons.Select(reason => N(typo.NotCorrectable.GetValueOrDefault(reason))))} |");
+            Line(md, $"| {name(typo)} | {string.Join(" | ", reasons.Select(reason => N(typo.NotCorrectable.GetValueOrDefault(reason))))} |");
         }
     }
+
+    /// <summary>
+    /// The real-typo sections of the Markdown report (ticket 088): the real-typo mode per language, the edit kinds of the
+    /// real typos beside those of the synthetic ones (typo mode) in percent, with the share of real substitutions and
+    /// insertions made with a neighbouring key, and the real typo tokens that are not correctable.
+    /// </summary>
+    private static void RealTypos(StringBuilder md, CorpusResult corpus)
+    {
+        Line(md);
+        Line(md, "## Real typos");
+        Line(md);
+        if (corpus.RealTypo.Count == 0)
+        {
+            Line(md, "Not run.");
+            return;
+        }
+
+        Line(md, "Documents of the real-typo corpora (ticket 088): real misspellings of one edit of a token of 5 letters or more whose first letter is kept, every other correction applied, typed in their own layout as typo mode types synthetic typos. A real typo may be any letter and may make a word; one whose typo or original its layout cannot type is skipped. Typo recall over correctable typo tokens; wrong fixes and hints per 1,000 typo tokens.");
+        Line(md);
+        Line(md, "| Mode | Documents | Words | Typo tokens | Skipped | Correctable | Corrected | Typo recall % | All corrected | Wrong fixes | Wrong fixes / 1k | Hints | Hints / 1k |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (TypoMetrics real in corpus.RealTypo)
+        {
+            Line(md, $"| {RealName(real)} | {N(real.Documents)} | {N(real.Words)} | {N(real.TypoTokens)} | {N(real.Skipped)} | {N(real.Correctable)} | {N(real.CorrectableCorrected)} | {R(Percent(real.CorrectableCorrected, real.Correctable))} | {N(real.Corrected)} | {N(real.WrongFixes)} | {R(PerThousand(real.WrongFixes, real.TypoTokens))} | {N(real.Hints)} | {R(PerThousand(real.Hints, real.TypoTokens))} |");
+        }
+
+        TypoEditKind[] kinds = Enum.GetValues<TypoEditKind>();
+        Line(md);
+        Line(md, "### Edit kinds: synthetic and real");
+        Line(md);
+        Line(md, "Each kind's share of the typo tokens of typo mode (synthetic) and of real-typo mode (real). Every synthetic substitution and insertion is a neighbouring key; the last column counts the real ones that are, with their share of the real substitutions and insertions.");
+        Line(md);
+        Line(md, $"| Language | {string.Join(" | ", kinds.Select(kind => $"{kind} synthetic | {kind} real"))} | Neighbouring keys (real) |");
+        Line(md, $"|---|{string.Concat(kinds.Select(_ => "---|---|"))}---|");
+        foreach (TypoMetrics real in corpus.RealTypo)
+        {
+            TypoMetrics? synthetic = corpus.Typo.FirstOrDefault(typo => typo.To == real.To);
+            int keyed = real.Kinds.GetValueOrDefault(TypoEditKind.Substitution) + real.Kinds.GetValueOrDefault(TypoEditKind.Insertion);
+            string shares = string.Join(" | ", kinds.Select(kind =>
+                $"{Share(synthetic?.Kinds.GetValueOrDefault(kind) ?? 0, synthetic?.TypoTokens ?? 0)} | {Share(real.Kinds.GetValueOrDefault(kind), real.TypoTokens)}"));
+            Line(md, $"| {real.To} | {shares} | {N(real.NeighbourKeys)} ({Share(real.NeighbourKeys, keyed)}) |");
+        }
+
+        NotCorrectable(md, "### Real typo tokens that are not correctable", corpus.RealTypo, RealName);
+    }
+
+    private static string RealName(TypoMetrics real) => $"{real.To} real typo";
+
+    /// <summary>A count's share in percent, or – where nothing was counted.</summary>
+    private static string Share(int count, int of) => of == 0 ? "–" : $"{R(Percent(count, of))} %";
 
     private static string ModeName(TypoMetrics typo) => typo.Combined ? $"{typo.From}→{typo.To} combined" : $"{typo.To} typo";
 

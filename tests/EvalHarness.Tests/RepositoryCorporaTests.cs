@@ -4,7 +4,7 @@ namespace EvalHarness.Tests;
 
 /// <summary>
 /// The committed evaluation data of ticket 051, copied next to the tests: the corpus manifests of en, ru and uk, which pass
-/// the licence policy; the ledger <c>docs/eval/CORPORA.md</c>, which names each source and host; the authored sets; and
+/// the licence policy, and the real-typo manifests of ticket 088; the ledger <c>docs/eval/CORPORA.md</c>, which names each source and host; the authored sets; and
 /// the regression set made from their forbidden cases.
 /// </summary>
 public sealed class RepositoryCorporaTests
@@ -12,6 +12,9 @@ public sealed class RepositoryCorporaTests
     private static readonly string _manifests = Path.Combine(AppContext.BaseDirectory, "corpora");
 
     private static readonly string _authored = Path.Combine(AppContext.BaseDirectory, "authored");
+
+    /// <summary>The real-typo manifests of ticket 088.</summary>
+    private static readonly string _realTypos = Path.Combine(AppContext.BaseDirectory, "real-typos");
 
     /// <summary>
     /// The authored categories of each language (decision of 2026-12-05: where they are meaningful); <c>oov-words</c> in each
@@ -36,11 +39,23 @@ public sealed class RepositoryCorporaTests
     }
 
     [Fact]
+    public void TheRealTypoManifestsOfEnRuAndUk_AreCommitted_EachForItsLanguage_OfRealTypoAdapters_AndPassThePolicy()
+    {
+        Assert.Equal(["en.json", "ru.json", "uk.json"], Directory.GetFiles(_realTypos, "*.json").Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        foreach (string language in (string[])["en", "ru", "uk"])
+        {
+            string path = Path.Combine(_realTypos, $"{language}.json");
+            CorpusManifest manifest = CorpusManifest.Parse(File.ReadAllText(path), path);
+            Assert.Equal((language, true), (manifest.Language, manifest.IsRealTypos));
+        }
+    }
+
+    [Fact]
     public void TheLedger_NamesEverySourceWithItsVersionAndLicence_AndEveryHost()
     {
         string ledger = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "CORPORA.md"));
 
-        foreach (string path in Directory.GetFiles(_manifests, "*.json"))
+        foreach (string path in Directory.GetFiles(_manifests, "*.json").Concat(Directory.GetFiles(_realTypos, "*.json")))
         {
             foreach (CorpusSource source in CorpusManifest.Parse(File.ReadAllText(path), path).Sources)
             {

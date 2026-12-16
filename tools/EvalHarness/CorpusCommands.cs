@@ -10,7 +10,8 @@ namespace EvalHarness;
 /// downloading (the CI step). <c>fetch</c> downloads every source of every manifest through the source cache (pinned
 /// SHA-256, HTTPS only; offline, the cache only), reads it with its adapter and writes each language's corpus as
 /// <c>&lt;out&gt;/&lt;language&gt;/&lt;source&gt;.txt</c> (<see cref="CorpusBuilder"/>), replacing that language's files; nothing
-/// is written unless every source of every manifest could be had. <c>stats</c> writes the stats report.
+/// is written unless every source of every manifest could be had. A real-typo manifest (ticket 088) is read by its
+/// real-typo adapters into <c>&lt;out&gt;/&lt;language&gt;/&lt;source&gt;.tsv</c> (<see cref="RealTypoCorpus"/>). <c>stats</c> writes the stats report.
 /// Exit codes: 0 done, 1 a problem (each on standard error).
 /// </summary>
 internal static class CorpusCommands
@@ -61,6 +62,12 @@ internal static class CorpusCommands
 
             foreach ((CorpusManifest manifest, IReadOnlyList<IReadOnlyList<string>> paths) in fetched)
             {
+                if (manifest.IsRealTypos)
+                {
+                    WriteRealTypos(manifest, paths, outDirectory, output);
+                    continue;
+                }
+
                 IReadOnlyList<CorpusPart> parts = CorpusBuilder.Assemble(manifest.Sources.Select((source, i) =>
                     (source.Entry.Name, CorpusAdapters.Read(source.Entry.Adapter, paths[i]), source.MaxWords)));
                 string language = Path.Combine(outDirectory, manifest.Language);
@@ -82,6 +89,26 @@ internal static class CorpusCommands
         catch (Exception exception) when (exception is BuildException or IOException or UnauthorizedAccessException)
         {
             return Fail(exception, error);
+        }
+    }
+
+    /// <summary>Writes a real-typo manifest's corpus (ticket 088), replacing its language's files.</summary>
+    private static void WriteRealTypos(CorpusManifest manifest, IReadOnlyList<IReadOnlyList<string>> paths, string outDirectory, TextWriter output)
+    {
+        IReadOnlyList<(string Source, IReadOnlyList<string> Lines)> parts = RealTypoCorpus.Assemble(manifest.Sources.Select((source, i) =>
+            (source.Entry.Name, RealTypoAdapters.Read(source.Entry.Adapter, paths[i]))));
+        string language = Path.Combine(outDirectory, manifest.Language);
+        Directory.CreateDirectory(language);
+        foreach (string stale in Directory.GetFiles(language, "*.tsv"))
+        {
+            File.Delete(stale);
+        }
+
+        foreach ((string source, IReadOnlyList<string> lines) in parts)
+        {
+            File.WriteAllText(Path.Combine(language, Path.ChangeExtension(CorpusBuilder.FileName(source), ".tsv")), string.Concat(lines.Select(line => line + "\n")), _utf8);
+            int typos = lines.Sum(line => line.Split('\t') is [string typed, string text] ? Corpus.Tokens(typed).Zip(Corpus.Tokens(text)).Count(pair => pair.First != pair.Second) : 0);
+            output.WriteLine($"{manifest.Language}: {source}: {lines.Count} real-typo documents, {typos} typo tokens.");
         }
     }
 

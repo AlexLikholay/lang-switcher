@@ -188,6 +188,28 @@ public sealed class CliTests : IDisposable
         Assert.DoesNotContain("hellp", File.ReadAllText(Path.Combine(_directory, "misses-with", "misses.tsv")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Run_TypesTheRealTypoCorpusOfItsSplit_WhereItIsGiven()
+    {
+        // Ticket 088: a real-typo document of the gate split and one of the calibration split, each with пирвет for привет.
+        string[] lines = [.. Enumerable.Range(0, 64).Select(i => $"пирвет мир {i}\tпривет мир {i}")];
+        string gate = lines.First(line => Corpus.SplitOf(line.Split('\t')[1]) == CorpusSplit.Gate);
+        string calibration = lines.First(line => Corpus.SplitOf(line.Split('\t')[1]) == CorpusSplit.Calibration);
+        string realTypos = Path.Combine(_directory, "real-typos");
+        Directory.CreateDirectory(Path.Combine(realTypos, "ru"));
+        File.WriteAllText(Path.Combine(realTypos, "ru", "source.tsv"), $"{gate}\n{calibration}\n");
+
+        Assert.Equal(0, Run("without").Code);
+        Assert.Equal(0, Run("with", "--real-typos", realTypos).Code);
+
+        using JsonDocument without = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "without", "report.json")));
+        using JsonDocument with = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "with", "report.json")));
+        Assert.Equal(0, without.RootElement.GetProperty("realTypo").GetArrayLength());
+        JsonElement ru = with.RootElement.GetProperty("realTypo").EnumerateArray().Single();
+        Assert.Equal(("ru", 1, 1), (ru.GetProperty("language").GetString(), ru.GetProperty("documents").GetInt32(), ru.GetProperty("typoTokens").GetInt32()));
+        Assert.Contains("| ru real typo |", File.ReadAllText(Path.Combine(_directory, "with", "report.md")), StringComparison.Ordinal);
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private (int Code, string Output, string Error) Run(string outDirectory, params string[] more)

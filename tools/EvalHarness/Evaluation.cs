@@ -99,12 +99,15 @@ internal sealed record TypedToken(string Text, Keystroke[] Keys, LayoutInfo Layo
 /// </summary>
 internal static class Evaluation
 {
-    /// <summary>Runs the documents.</summary>
+    /// <summary>Runs the documents, and the documents of a real-typo corpus in real-typo mode (ticket 088).</summary>
     /// <param name="documents">The documents.</param>
     /// <param name="setup">The layouts, packs and thresholds.</param>
+    /// <param name="realTypos">The real-typo documents; none by default.</param>
     /// <returns>The metrics and the timing.</returns>
-    /// <exception cref="InvalidOperationException">A document's language has no installed layout.</exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup)
+    /// <exception cref="InvalidOperationException">
+    /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
+    /// </exception>
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -192,13 +195,74 @@ internal static class Evaluation
                 .Select(layout => combined[(layout.Language, language)]));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections);
+        var realTypo = new SortedDictionary<string, TypoMetrics>(StringComparer.Ordinal);
+        foreach (RealTypoDocument document in realTypos ?? [])
+        {
+            long start = Stopwatch.GetTimestamp();
+            int typed = PlayRealTypos(document, setup, timing, realTypo);
+            (long words, TimeSpan elapsed) = timing.ByLanguage.GetValueOrDefault(document.Language);
+            timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
+        }
+
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values] };
+    }
+
+    /// <summary>
+    /// Types a real-typo document (ticket 088) in its own layout with its real typos, as typo mode types a document with
+    /// synthetic ones: its tokens of other layouts after the user's own switch, a token no installed layout types left out.
+    /// A real typo whose original or typo its own layout cannot type is skipped and counted; a document without a typo left
+    /// is not typed.
+    /// </summary>
+    /// <returns>The tokens typed.</returns>
+    private static int PlayRealTypos(RealTypoDocument document, EvalSetup setup, EvalTiming timing, SortedDictionary<string, TypoMetrics> realTypo)
+    {
+        LayoutInfo own = setup.Installed.FirstOrDefault(layout => layout.Language == document.Language)
+            ?? throw new InvalidOperationException($"No installed layout is of the real-typo corpus language {document.Language}.");
+        if (!realTypo.TryGetValue(document.Language, out TypoMetrics? metrics))
+        {
+            realTypo[document.Language] = metrics = new TypoMetrics(document.Language, document.Language);
+        }
+
+        IReadOnlyList<string> text = Corpus.Tokens(document.Text);
+        IReadOnlyList<string> typedText = Corpus.Tokens(document.Typed);
+        if (text.Count != typedText.Count)
+        {
+            throw new InvalidOperationException($"A real-typo document's texts have {typedText.Count} and {text.Count} tokens.");
+        }
+
+        List<TypedToken> cleanTokens = [];
+        List<TypoToken> typos = [];
+        for (int i = 0; i < text.Count; i++)
+        {
+            TypedToken? token = TypedIn(text[i], own, setup.Installed);
+            if (typedText[i] != text[i])
+            {
+                TypoEdit edit = RealTypoPairs.EditOf(text[i], typedText[i])
+                    ?? throw new InvalidOperationException($"A real-typo document's tokens {i + 1} are no real typo of each other.");
+                if (token?.Layout == own && KeysOf(typedText[i], own) is not null)
+                {
+                    typos.Add(new TypoToken(cleanTokens.Count, text[i], edit));
+                }
+                else
+                {
+                    metrics.Skipped++;
+                }
+            }
+
+            if (token is not null)
+            {
+                cleanTokens.Add(token);
+            }
+        }
+
+        return typos.Count > 0 ? PlayTypos(document.Language, cleanTokens, typos, own, setup, timing, realTypo, combined: null) : 0;
     }
 
     /// <summary>
     /// Types a document with its synthetic typos (ticket 080): once in its own layout (typo mode), with its tokens of other
     /// layouts after the user's own switch as in clean mode, and once with its own layout's keys in each other installed
-    /// layout (combined mode), its tokens of other layouts left out as in broken mode; scores the typo tokens.
+    /// layout (combined mode), its tokens of other layouts left out as in broken mode; scores the typo tokens. Without
+    /// combined metrics (real-typo mode, ticket 088), only in its own layout, counting the edits made with a neighbouring key.
     /// </summary>
     /// <returns>The tokens typed.</returns>
     private static int PlayTypos(
@@ -209,11 +273,11 @@ internal static class Evaluation
         EvalSetup setup,
         EvalTiming timing,
         SortedDictionary<string, TypoMetrics> typo,
-        Dictionary<(string From, string To), TypoMetrics> combined)
+        Dictionary<(string From, string To), TypoMetrics>? combined)
     {
         List<TypedToken> typoTokens = WithTypos(cleanTokens, typos, own);
         int typed = 0;
-        foreach (LayoutInfo current in setup.Installed)
+        foreach (LayoutInfo current in combined is null ? [own] : setup.Installed)
         {
             bool isOwn = current == own;
             int[] played = Played(typoTokens, current, own);
@@ -222,7 +286,7 @@ internal static class Evaluation
             (string From, string To) key = (current.Language, language);
             TypoMetrics metrics = isOwn
                 ? typo.TryGetValue(language, out TypoMetrics? typoMetrics) ? typoMetrics : typo[language] = new TypoMetrics(language, language)
-                : combined.TryGetValue(key, out TypoMetrics? combinedMetrics) ? combinedMetrics : combined[key] = new TypoMetrics(current.Language, language);
+                : combined!.TryGetValue(key, out TypoMetrics? combinedMetrics) ? combinedMetrics : combined[key] = new TypoMetrics(current.Language, language);
             metrics.Documents++;
             metrics.Words += played.Length;
             metrics.Counters.Add(counters);
@@ -231,7 +295,8 @@ internal static class Evaluation
                 int at = Array.IndexOf(played, token.Index);
                 // The token the engine saw before (ticket 083): in combined mode, tokens of other layouts are left out.
                 string? previous = PreviousPlayed(typoTokens, played, token.Index);
-                Score(metrics, token, typoTokens[token.Index].Keys, surface[at], current, own, TypoClassifier.IsSentenceStart(previous), setup);
+                bool scored = Score(metrics, token, typoTokens[token.Index].Keys, surface[at], current, own, TypoClassifier.IsSentenceStart(previous), setup);
+                metrics.NeighbourKeys += scored && combined is null && RealTypoPairs.ByNeighbourKey(token.Original, token.Edit, own) ? 1 : 0;
             }
         }
 
@@ -270,14 +335,14 @@ internal static class Evaluation
     internal static string? PreviousPlayed(IReadOnlyList<TypedToken> tokens, int[] played, int index) =>
         Array.IndexOf(played, index) is > 0 and int at ? tokens[played[at - 1]].Text : null;
 
-    /// <summary>Scores one typo token of a typo or combined run.</summary>
-    private static void Score(
+    /// <summary>Scores one typo token of a typo or combined run; whether it was scored (in combined mode, it may not be broken).</summary>
+    private static bool Score(
         TypoMetrics metrics, TypoToken token, Keystroke[] keys, string surface, LayoutInfo current, LayoutInfo own, bool sentenceStart, EvalSetup setup)
     {
         TypoCorrectability result = TypoClassifier.Classify(keys, current, own, token.Original, sentenceStart, setup.Installed, setup.Lexicons);
         if (result == TypoCorrectability.NotBroken)
         {
-            return;
+            return false;
         }
 
         TypoOutcome outcome = OutcomeOf(token.Original, AsTyped(keys, current.Map), surface);
@@ -294,6 +359,8 @@ internal static class Evaluation
         {
             metrics.NotCorrectable[result] = metrics.NotCorrectable.GetValueOrDefault(result) + 1;
         }
+
+        return true;
     }
 
     /// <summary>What the engine did with a typo token: corrected it into its original, changed it into another text, or neither.</summary>

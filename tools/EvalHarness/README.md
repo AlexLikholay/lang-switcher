@@ -8,7 +8,8 @@ below) and the CI gate (054) build on it.
 dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
-  --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos]
+  --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos] \
+  [--real-typos eval/real-typos]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -28,6 +29,9 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--corpus-typos` (ticket 084, optional; also for `misses` and `calibrate`): the corpus typo list
   (`data/eval/corpus-typos/README.md`, ADR-0041): a typo correction of a listed misspelling of clean text into its word is
   a corpus typo fix, not a false positive. CI passes it.
+- `--real-typos` (ticket 088, optional): a real-typo corpus (`eval fetch --manifests data/eval/real-typos --out
+  eval/real-typos`, `docs/eval/CORPORA.md`), whose documents of the split are typed in real-typo mode (below). CI does not
+  pass it: the mode is reported, not gated.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 
@@ -255,3 +259,26 @@ it); broken passes with `TypoMode.Hint`, which leaves the text as typed; calibra
   clean text are counted from the decisions (ticket 084), so that a corpus typo hint is told apart. In `Auto` a hint is a typo candidate that
   meets `typo.hint` and not its auto set.
 - A run of the gate split takes about twice as long as before (every document with a typo is typed three more times).
+
+## Real-typo mode (ticket 088)
+
+Synthetic typos model real ones only roughly (ADR-0035, RISKS R28). With `--real-typos <dir>`, `run` also types the
+documents of a real-typo corpus (`<dir>/<language>/*.tsv`, lines `typed<TAB>text`; how they are made: `docs/eval/CORPORA.md`,
+*Real-typo corpora*) of the split given, the split read on the corrected text, and reports them in `realTypo` of
+`report.json` (Markdown: *Real typos*), empty where no real-typo corpus was given. The other modes are not touched.
+
+- **Real typos** (`RealTypoPairs`): the pairs of a correction one edit apart (Damerau–Levenshtein 1) in a core of 5
+  letters or more, letters only, whose first letter is kept, case included, the token's edges the same; other corrections
+  are applied in the corpus. The edit kinds are those of the synthetic typos (a letter added next to the same letter is a
+  doubled letter); unlike them, a real substitution or insertion may be any letter, and a real typo may make a word (it is
+  then classified `Veto` or `OtherLanguageWord`) or only exchange spelling variants.
+- **The mode**: each document typed in its own layout with its real typos, as typo mode types a document with synthetic
+  ones (`TypoMode.Auto`, tokens of other layouts after the user's own switch, the sentence start on the token played
+  before), its typo tokens classified by `TypoClassifier`; no combined pass. A real typo whose typo or original its own
+  layout cannot type (a character of another script) is *skipped* and counted; a document without a typo left is not
+  typed.
+- **Metrics**: per language, as typo mode's (typo tokens and edit kinds, correctable, typo recall, every typo turned into
+  its original, wrong fixes and hints per 1,000 typo tokens, the tokens that are not correctable by rule, the engine's
+  counters), and `skipped` and `neighbourKeys`: the real substitutions and insertions whose key neighbours the letters'
+  own (`IsoKeyboard`; every synthetic one does). The Markdown report puts each edit kind's share of the real typos beside
+  its share of typo mode's synthetic ones (*Edit kinds: synthetic and real*).
