@@ -8,10 +8,10 @@ using Microsoft.Data.Sqlite;
 namespace LangSwitcher.UserData;
 
 /// <summary>
-/// The user store (ADR-0013, ADR-0027, ARCHITECTURE §8; ticket 060): the user lexicon and the exceptions, in
-/// <c>user.db</c> in the data directory the App gives it; typo exceptions (ADR-0035) in memory only until ticket 086. Everything is loaded into memory when it opens; reads are
-/// lock-free and allocation-free, from any thread; a write updates memory at once and is persisted by a background
-/// writer, so neither ever waits on SQLite. A corrupt database, or one from a newer version, is set aside and the store
+/// The user store (ADR-0013, ADR-0027, ARCHITECTURE §8; ticket 060): the user lexicon, the exceptions and the typo
+/// exceptions (ADR-0035, ticket 086), in <c>user.db</c> in the data directory the App gives it. Everything is loaded into
+/// memory when it opens; reads are lock-free and allocation-free, from any thread; a write (or a removal) updates memory
+/// at once and is persisted by a background writer, so neither ever waits on SQLite. A corrupt database, or one from a newer version, is set aside and the store
 /// starts empty, with a content-free diagnostic (fail-open). Dispose it to write what is queued.
 /// </summary>
 public sealed class SqliteUserStore : IUserStore, IDisposable
@@ -29,9 +29,9 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     private readonly ConcurrentDictionary<string, UserException> _exceptions = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<string, UserLexiconEntry>.AlternateLookup<ReadOnlySpan<char>> _wordLookup;
 
-    /// <summary>The typo exceptions by their key (language and lower-cased lookup form, as a word's), in memory only (ticket 081; 086 persists them).</summary>
-    private readonly ConcurrentDictionary<string, byte> _typoExceptions = new(StringComparer.Ordinal);
-    private readonly ConcurrentDictionary<string, byte>.AlternateLookup<ReadOnlySpan<char>> _typoExceptionLookup;
+    /// <summary>The typo exceptions by their key: language and lower-cased lookup form, as a word's (ticket 086).</summary>
+    private readonly ConcurrentDictionary<string, UserTypoException> _typoExceptions = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, UserTypoException>.AlternateLookup<ReadOnlySpan<char>> _typoExceptionLookup;
     private readonly ConcurrentDictionary<string, UserException>.AlternateLookup<ReadOnlySpan<char>> _exceptionLookup;
     private readonly string _directory;
     private readonly TimeProvider _timeProvider;
@@ -41,6 +41,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     private readonly Lock _mutation = new();
     private ImmutableList<UserLexiconEntry> _wordList = [];
     private ImmutableList<UserException> _exceptionList = [];
+    private ImmutableList<UserTypoException> _typoExceptionList = [];
 
     private SqliteUserStore(string directory, TimeProvider timeProvider, UserStoreWriter? writer)
     {
@@ -75,7 +76,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         ArgumentNullException.ThrowIfNull(timeProvider);
 
         string path = Path.Combine(dataDirectory, FileName);
-        (List<UserLexiconEntry> Words, List<UserException> Exceptions)? loaded = Load(dataDirectory, path, diagnostics, timeProvider);
+        LoadedRecords? loaded = Load(dataDirectory, path, diagnostics, timeProvider);
         var store = new SqliteUserStore(dataDirectory, timeProvider, loaded is null ? null : new UserStoreWriter(path, diagnostics, beforeEachWrite));
         if (loaded is { } records)
         {
@@ -87,6 +88,11 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
             foreach (UserException exception in records.Exceptions)
             {
                 _ = store.TryCache(exception);
+            }
+
+            foreach (UserTypoException typoException in records.TypoExceptions)
+            {
+                _ = store.TryCache(typoException);
             }
         }
 
@@ -134,7 +140,6 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     }
 
     /// <inheritdoc/>
-    /// <remarks>In memory only until ticket 086 persists typo exceptions: they last until the store is closed.</remarks>
     public bool HasTypoException(string language, ReadOnlySpan<char> word)
     {
         int length = language.Length + 1 + word.Length;
@@ -144,16 +149,36 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     }
 
     /// <inheritdoc/>
-    /// <remarks>In memory only until ticket 086 persists typo exceptions: they last until the store is closed.</remarks>
+    /// <remarks>The word is kept as its lower-cased lookup form (<see cref="UserTypoException.Word"/>).</remarks>
     public void AddTypoException(string language, string word, TypoExceptionSource source)
     {
         ArgumentException.ThrowIfNullOrEmpty(language);
         ArgumentException.ThrowIfNullOrEmpty(word);
-        char[] key = new char[language.Length + 1 + word.Length];
-        WriteWordKey(language, word, key);
+        _ = TryAddTypoException(language, word, source);
+    }
+
+    /// <summary>
+    /// Removes a typo exception (the settings' list, ticket 096): at once from memory, then from the database through the
+    /// background writer.
+    /// </summary>
+    /// <param name="language">Its BCP-47 language.</param>
+    /// <param name="word">Its word, in any case (matched as <see cref="HasTypoException"/> matches).</param>
+    /// <returns><see langword="true"/> if it was removed; <see langword="false"/> if the store has none for the word.</returns>
+    public bool RemoveTypoException(string language, string word)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(language);
+        ArgumentException.ThrowIfNullOrEmpty(word);
+        string key = WordKey(language, word);
         lock (_mutation)
         {
-            _ = _typoExceptions.TryAdd(new string(key), 0);
+            if (!_typoExceptions.TryRemove(key, out UserTypoException? removed))
+            {
+                return false;
+            }
+
+            ImmutableInterlocked.Update(ref _typoExceptionList, (list, gone) => list.Remove(gone), removed);
+            _writer?.Enqueue(new TypoExceptionRemoval(removed.Language, removed.Word));
+            return true;
         }
     }
 
@@ -166,6 +191,14 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     /// <returns><see langword="true"/> if it was added; <see langword="false"/> if it exists.</returns>
     internal bool TryAddException(string form, string fromLanguage, string toLanguage, ExceptionSource source) =>
         TryAdd(new UserException(form, fromLanguage, toLanguage, source, _timeProvider.GetUtcNow()), TryCache);
+
+    /// <summary>Adds a typo exception, as <see cref="AddTypoException"/> does (an import).</summary>
+    /// <returns><see langword="true"/> if it was added; <see langword="false"/> if it matches one.</returns>
+    internal bool TryAddTypoException(string language, string word, TypoExceptionSource source)
+    {
+        string key = WordKey(language, word);
+        return TryAdd(new UserTypoException(language, key[(language.Length + 1)..], source, _timeProvider.GetUtcNow()), TryCache);
+    }
 
     /// <summary>
     /// Empties the store and deletes its files (<c>user.db</c>, its journal and the databases set aside), after what was
@@ -183,6 +216,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
             _typoExceptions.Clear();
             Volatile.Write(ref _wordList, []);
             Volatile.Write(ref _exceptionList, []);
+            Volatile.Write(ref _typoExceptionList, []);
             deletion = _writer?.EnqueueDeletion();
         }
 
@@ -207,6 +241,15 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     /// <returns>Every exception.</returns>
     public IReadOnlyList<UserException> Exceptions() => Volatile.Read(ref _exceptionList);
 
+    /// <summary>The typo exceptions, in the order they were added: a snapshot, for the UI.</summary>
+    /// <returns>Every typo exception.</returns>
+    public IReadOnlyList<UserTypoException> TypoExceptions() => Volatile.Read(ref _typoExceptionList);
+
+    /// <summary>The typo exceptions of one source (manual, undo or ignored), in the order they were added, for the UI.</summary>
+    /// <param name="source">The source.</param>
+    /// <returns>The typo exceptions of that source.</returns>
+    public IReadOnlyList<UserTypoException> TypoExceptions(TypoExceptionSource source) => [.. TypoExceptions().Where(exception => exception.Source == source)];
+
     /// <summary>Waits until every write asked for before the call has been persisted or has failed (tests).</summary>
     internal void Flush() => _writer?.Flush();
 
@@ -220,7 +263,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     /// Loads the database, setting aside one that is corrupt or from a newer version; <see langword="null"/> when no
     /// database is available (any other failure, e.g. a file locked by another process, which is left as it is).
     /// </summary>
-    private static (List<UserLexiconEntry> Words, List<UserException> Exceptions)? Load(string directory, string path, IDiagnosticsSink diagnostics, TimeProvider timeProvider)
+    private static LoadedRecords? Load(string directory, string path, IDiagnosticsSink diagnostics, TimeProvider timeProvider)
     {
         UserStoreDiagnostic reason;
         try
@@ -312,6 +355,21 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         ImmutableInterlocked.Update(ref _exceptionList, (list, added) => list.Add(added), exception);
         return true;
     }
+
+    private bool TryCache(UserTypoException exception)
+    {
+        if (!_typoExceptions.TryAdd(WordKey(exception.Language, exception.Word), exception))
+        {
+            return false;
+        }
+
+        ImmutableInterlocked.Update(ref _typoExceptionList, (list, added) => list.Add(added), exception);
+        return true;
+    }
+
+    /// <summary>The cache key of a word as a string (<see cref="WriteWordKey"/>), for a write.</summary>
+    private static string WordKey(string language, string word) =>
+        string.Create(language.Length + 1 + word.Length, (language, word), static (key, state) => WriteWordKey(state.language, state.word, key));
 
     /// <summary>The cache key of a word: its language, a NUL, then its lower-cased lookup form (<see cref="LexiconForms.Lowered"/>).</summary>
     private static void WriteWordKey(string language, ReadOnlySpan<char> word, Span<char> key)

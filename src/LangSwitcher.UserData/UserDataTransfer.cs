@@ -6,7 +6,8 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.UserData;
 
 /// <summary>
-/// Import and export of the user lexicon and the exceptions as UTF-8 text (ADR-0013, ticket 062): one record per line, its
+/// Import and export of the user lexicon, the exceptions and the typo exceptions as UTF-8 text (ADR-0013, ticket 062; typo
+/// exceptions, ticket 086): one record per line, its
 /// kind first, the fields separated by tabs, <c>#</c> comments; the format is <c>docs/user-data-format.md</c>.
 /// </summary>
 public static class UserDataTransfer
@@ -15,7 +16,7 @@ public static class UserDataTransfer
     public const int MaxImportBytes = 16 * 1024 * 1024;
 
     private const string Header = "# Lang Switcher user data, format 1 (docs/user-data-format.md)";
-    private const string LexiconKind = "lexicon", ExceptionKind = "exception";
+    private const string LexiconKind = "lexicon", ExceptionKind = "exception", TypoKind = "typo";
 
     /// <summary>The modifiers a stored key may have, in the order they are written.</summary>
     private static readonly (ModifierState Flag, string Name)[] _modifiers =
@@ -24,7 +25,7 @@ public static class UserDataTransfer
     private static readonly UTF8Encoding _utf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     /// <summary>
-    /// Writes the store's user lexicon, then its exceptions, each in the order added, as UTF-8 without a byte-order mark,
+    /// Writes the store's user lexicon, then its exceptions, then its typo exceptions, each in the order added, as UTF-8 without a byte-order mark,
     /// lines ended by LF. Creation times are not written.
     /// </summary>
     /// <param name="store">The user store.</param>
@@ -50,6 +51,11 @@ public static class UserDataTransfer
             string line = string.Join('\t', ExceptionKind, exception.FromLanguage, exception.ToLanguage, FormatKeys(exception.Keys), exception.Source == ExceptionSource.Undo ? "undo" : "manual");
             string? text = hint?.Invoke(exception.Keys);
             writer.WriteLine(string.IsNullOrEmpty(text) || text.Any(char.IsControl) ? line : line + "\t# " + text);
+        }
+
+        foreach (UserTypoException exception in store.TypoExceptions())
+        {
+            writer.WriteLine(string.Join('\t', TypoKind, exception.Language, exception.Word, UserDatabase.SourceText(exception.Source)));
         }
     }
 
@@ -136,7 +142,7 @@ public static class UserDataTransfer
         string[] fields = line.Split('\t');
         int count = fields[0] switch
         {
-            LexiconKind => 4,
+            LexiconKind or TypoKind => 4,
             ExceptionKind => 5,
             _ => 0,
         };
@@ -151,21 +157,34 @@ public static class UserDataTransfer
             return UserDataLineError.WrongFieldCount;
         }
 
-        return fields[0] == LexiconKind ? ParseWord(store, fields, out add) : ParseException(store, fields, out add);
+        return fields[0] switch
+        {
+            LexiconKind => ParseWord(store, fields, out add),
+            TypoKind => ParseTypoException(store, fields, out add),
+            _ => ParseException(store, fields, out add),
+        };
+    }
+
+    /// <summary>Checks a record's language and word as the <c>lexicon</c> and <c>typo</c> kinds have them.</summary>
+    private static UserDataLineError? CheckLanguageAndWord(string language, string word)
+    {
+        if (!LanguageSubtags.IsPrimarySubtag(language))
+        {
+            return UserDataLineError.InvalidLanguage;
+        }
+
+        return word.Length == 0 || word.Any(character => char.IsWhiteSpace(character) || char.IsControl(character))
+            ? UserDataLineError.InvalidWord
+            : null;
     }
 
     private static UserDataLineError? ParseWord(SqliteUserStore store, string[] fields, out Func<bool>? add)
     {
         add = null;
         string language = fields[1], word = fields[2];
-        if (!LanguageSubtags.IsPrimarySubtag(language))
+        if (CheckLanguageAndWord(language, word) is { } error)
         {
-            return UserDataLineError.InvalidLanguage;
-        }
-
-        if (word.Length == 0 || word.Any(character => char.IsWhiteSpace(character) || char.IsControl(character)))
-        {
-            return UserDataLineError.InvalidWord;
+            return error;
         }
 
         UserLexiconSource? source = fields[3] switch
@@ -180,6 +199,24 @@ public static class UserDataTransfer
         }
 
         add = () => store.TryAddWord(language, word, wordSource);
+        return null;
+    }
+
+    private static UserDataLineError? ParseTypoException(SqliteUserStore store, string[] fields, out Func<bool>? add)
+    {
+        add = null;
+        string language = fields[1], word = fields[2];
+        if (CheckLanguageAndWord(language, word) is { } error)
+        {
+            return error;
+        }
+
+        if (UserDatabase.TypoSourceOf(fields[3]) is not { } source)
+        {
+            return UserDataLineError.InvalidSource;
+        }
+
+        add = () => store.TryAddTypoException(language, word, source);
         return null;
     }
 

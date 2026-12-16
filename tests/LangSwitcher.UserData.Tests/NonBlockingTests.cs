@@ -6,7 +6,7 @@ using LangSwitcher.UserData.Tests.TestSupport;
 namespace LangSwitcher.UserData.Tests;
 
 /// <summary>
-/// Reads and writes never block the engine (ADR-0027, ticket 060): with the background writer delayed by 1 s, the
+/// Reads and writes never block the engine (ADR-0027, ticket 060; typo exceptions, ticket 086): with the background writer delayed by 1 s, the
 /// engine-side calls return within 1 ms and see what was added: the slowest of 100 rounds, the median of 5 attempts,
 /// measured with no other test of the project running (ticket 008).
 /// </summary>
@@ -45,6 +45,8 @@ public sealed class NonBlockingTests(ITestOutputHelper output) : IDisposable
         store.AddException(Keys.Typing("warmup"), "en", "ru", ExceptionSource.Undo);
         _ = store.ContainsWord("en", "warmup");
         _ = store.HasException(Keys.Typing("warmup"), "en", "ru");
+        store.AddTypoException("en", "warmupp", TypoExceptionSource.Ignored);
+        _ = store.HasTypoException("en", "warmupp");
         Assert.True(writerDelayed.Wait(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         // A real wait on the writer costs every round 1 s; a preemption by the OS scheduler (about 4 ms, seen on a loaded
@@ -70,7 +72,9 @@ public sealed class NonBlockingTests(ITestOutputHelper output) : IDisposable
                 long started = Stopwatch.GetTimestamp();
                 store.AddWord("en", word, UserLexiconSource.Learned);
                 store.AddException(keys, "en", "uk", ExceptionSource.Undo);
-                bool found = store.ContainsWord("en", word) && store.HasException(keys, "en", "uk") && !store.ContainsWord("ru", word);
+                store.AddTypoException("en", "Typo" + word, TypoExceptionSource.Ignored);
+                bool found = store.ContainsWord("en", word) && store.HasException(keys, "en", "uk") && !store.ContainsWord("ru", word)
+                    && store.HasTypoException("en", "typo" + word) && !store.HasTypoException("ru", "typo" + word);
                 TimeSpan elapsed = Stopwatch.GetElapsedTime(started);
 
                 Assert.True(found);
@@ -91,6 +95,7 @@ public sealed class NonBlockingTests(ITestOutputHelper output) : IDisposable
         output.WriteLine(measured);
         Assert.True(median < _budget, measured);
         Assert.Empty(Database.Query(_directory.DatabasePath, "SELECT word FROM user_lexicon WHERE word LIKE 'word%'"));
+        Assert.Empty(Database.Query(_directory.DatabasePath, "SELECT word FROM typo_exceptions WHERE word LIKE 'typoword%'"));
     }
 
     /// <summary>
