@@ -112,6 +112,9 @@ LangPackBuilder tests for the source; Core tests and golden cases for the rule; 
   bound, thread, desktop or allocation count; the policy on fakes and fixed lexicons; failures name the reason and
   candidates. §2: the changed classes (Core 217, EvalHarness 38, LangPackBuilder 26 tests) ran 10 times with the
   in-process runner and LanguagePacks.Tests beside them as load: 10 of 10 green.
+- **CI:** [run 49917666896](https://github.com/AlexLikholay/lang-switcher/actions/runs/49917666896) (push) on `388df10`:
+  every job green: build and test on `ubuntu-latest` and `windows-latest`, Language packs (the new en source fetched
+  through SourceForge's redirect, the spot list found), the five quality gates, Perf gate.
 - **Open for later tickets:** whether the authored OOV cap should keep a single word (`upsert`) from setting `typo.auto`
   (a decision on ADR-0041); `w5` at the grid's top again (084's question stands); informal `-in`/`-in'` forms and names
   are the next harm in en.
