@@ -67,6 +67,7 @@ public sealed class DeleteAllTests : IDisposable
             SettingsStore settings = OpenSettings();
             userStore.AddWord("ru", "Привет", UserLexiconSource.Learned);
             userStore.AddException(Keys.Typing("ghbdtn"), "en", "ru", ExceptionSource.Undo);
+            userStore.AddTypoException("ru", "Пирвет", TypoExceptionSource.Ignored);
             settings.Save(SettingsFiles.NonDefault);
             List<SettingsChangedEventArgs> changes = [];
             settings.Changed += (_, change) => changes.Add(change);
@@ -77,6 +78,8 @@ public sealed class DeleteAllTests : IDisposable
             Assert.Empty(userStore.Exceptions());
             Assert.False(userStore.ContainsWord("ru", "привет"));
             Assert.False(userStore.HasException(Keys.Typing("ghbdtn"), "en", "ru"));
+            Assert.Empty(userStore.TypoExceptions());
+            Assert.False(userStore.HasTypoException("ru", "пирвет"));
             Assert.Equal(UserSettings.Default, settings.Current);
             SettingsChangedEventArgs change = Assert.Single(changes);
             Assert.Equal((SettingsFiles.NonDefault, UserSettings.Default), (change.Previous, change.Current));
@@ -88,6 +91,7 @@ public sealed class DeleteAllTests : IDisposable
         using SqliteUserStore reopened = OpenUserStore();
         Assert.Equal(["слово"], reopened.Words().Select(entry => entry.Word));
         Assert.Empty(reopened.Exceptions());
+        Assert.Empty(reopened.TypoExceptions());
         Assert.Equal(UserSettings.Default with { Autostart = true }, OpenSettings().Current);
         Assert.DoesNotContain(_diagnostics.Counted, counted => counted is UserStoreDiagnostic.WriteFailed or SettingsDiagnostic.WriteFailed);
     }
@@ -100,6 +104,7 @@ public sealed class DeleteAllTests : IDisposable
         {
             userStore.AddWord("ru", "Привет", UserLexiconSource.Learned);
             userStore.AddException(Keys.Typing("ghbdtn"), "en", "ru", ExceptionSource.Undo);
+            userStore.AddTypoException("ru", "пирвет", TypoExceptionSource.Undo);
             DeleteAllResult? result = null;
             var deletion = new Thread(() => result = UserDataEraser.DeleteAll(_directory.Path, userStore, OpenSettings()));
             deletion.Start();
@@ -114,6 +119,7 @@ public sealed class DeleteAllTests : IDisposable
         using SqliteUserStore reopened = OpenUserStore();
         Assert.Empty(reopened.Words());
         Assert.Empty(reopened.Exceptions());
+        Assert.Empty(reopened.TypoExceptions());
     }
 
     [Fact]

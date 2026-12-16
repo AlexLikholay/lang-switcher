@@ -7,7 +7,7 @@ using Microsoft.Data.Sqlite;
 namespace LangSwitcher.UserData;
 
 /// <summary>
-/// The database file of the user store (ARCHITECTURE §8, ticket 060): its schema, the forward-only migrations to it, the
+/// The database file of the user store (ARCHITECTURE §8, ticket 060; typo exceptions, ticket 086): its schema, the forward-only migrations to it, the
 /// records it holds and their encoding. A key sequence is stored as its key-sequence form, each character as an unsigned
 /// 16-bit little-endian integer (scan code, then the modifiers other than Shift and Caps Lock, for each key).
 /// </summary>
@@ -33,6 +33,15 @@ internal static class UserDatabase
             source TEXT NOT NULL CHECK (source IN ('manual', 'undo')),
             created_at INTEGER NOT NULL,
             UNIQUE (key_seq, from_lang, to_lang));
+        """,
+        """
+        CREATE TABLE typo_exceptions(
+            id INTEGER PRIMARY KEY,
+            lang TEXT NOT NULL,
+            word TEXT NOT NULL,
+            source TEXT NOT NULL CHECK (source IN ('manual', 'undo', 'ignored')),
+            created_at INTEGER NOT NULL,
+            UNIQUE (lang, word));
         """,
     ];
 
@@ -65,7 +74,7 @@ internal static class UserDatabase
     /// <summary>Opens or creates a database file, migrates it to the current version and reads its records.</summary>
     /// <exception cref="UnreadableDatabaseException">The file is no user database this build can read.</exception>
     /// <exception cref="SqliteException">SQLite could not read or write it.</exception>
-    internal static (List<UserLexiconEntry> Words, List<UserException> Exceptions) Load(string path)
+    internal static LoadedRecords Load(string path)
     {
         using SqliteConnection connection = Connect(path, SqliteOpenMode.ReadWriteCreate, LoadTimeoutSeconds);
         if (Scalar(connection, "PRAGMA quick_check") is not "ok")
@@ -87,7 +96,7 @@ internal static class UserDatabase
             transaction.Commit();
         }
 
-        return (ReadWords(connection), ReadExceptions(connection));
+        return new LoadedRecords(ReadWords(connection), ReadExceptions(connection), ReadTypoExceptions(connection));
     }
 
     /// <summary>Inserts a user-lexicon entry.</summary>
@@ -114,6 +123,45 @@ internal static class UserDatabase
         _ = command.Parameters.AddWithValue("$created", exception.CreatedAt.ToUnixTimeMilliseconds());
         _ = command.ExecuteNonQuery();
     }
+
+    /// <summary>Inserts a typo exception; one that exists (its language and word) is left as it is.</summary>
+    internal static void Insert(SqliteConnection connection, UserTypoException exception)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "INSERT OR IGNORE INTO typo_exceptions(lang, word, source, created_at) VALUES ($lang, $word, $source, $created)";
+        _ = command.Parameters.AddWithValue("$lang", exception.Language);
+        _ = command.Parameters.AddWithValue("$word", exception.Word);
+        _ = command.Parameters.AddWithValue("$source", SourceText(exception.Source));
+        _ = command.Parameters.AddWithValue("$created", exception.CreatedAt.ToUnixTimeMilliseconds());
+        _ = command.ExecuteNonQuery();
+    }
+
+    /// <summary>Deletes a typo exception, by its language and word (its lower-cased lookup form).</summary>
+    internal static void Delete(SqliteConnection connection, TypoExceptionRemoval removal)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "DELETE FROM typo_exceptions WHERE lang = $lang AND word = $word";
+        _ = command.Parameters.AddWithValue("$lang", removal.Language);
+        _ = command.Parameters.AddWithValue("$word", removal.Word);
+        _ = command.ExecuteNonQuery();
+    }
+
+    /// <summary>A typo exception's source as stored, and as the user-data file writes it.</summary>
+    internal static string SourceText(TypoExceptionSource source) => source switch
+    {
+        TypoExceptionSource.Undo => "undo",
+        TypoExceptionSource.Ignored => "ignored",
+        _ => "manual",
+    };
+
+    /// <summary>A typo exception's source from its text; null for a text that is none.</summary>
+    internal static TypoExceptionSource? TypoSourceOf(string text) => text switch
+    {
+        "manual" => TypoExceptionSource.Manual,
+        "undo" => TypoExceptionSource.Undo,
+        "ignored" => TypoExceptionSource.Ignored,
+        _ => null,
+    };
 
     /// <summary>The bytes a key-sequence form is stored as.</summary>
     internal static byte[] Encode(string form)
@@ -225,6 +273,21 @@ internal static class UserDatabase
         return exceptions;
     }
 
+    private static List<UserTypoException> ReadTypoExceptions(SqliteConnection connection)
+    {
+        using SqliteCommand command = connection.CreateCommand();
+        command.CommandText = "SELECT lang, word, source, created_at FROM typo_exceptions ORDER BY id";
+        using SqliteDataReader reader = command.ExecuteReader();
+        List<UserTypoException> exceptions = [];
+        while (reader.Read())
+        {
+            TypoExceptionSource source = TypoSourceOf(Text(reader, 2)) ?? throw new UnreadableDatabaseException(UserStoreDiagnostic.DatabaseCorrupt);
+            exceptions.Add(new UserTypoException(Text(reader, 0), Text(reader, 1), source, Time(reader, 3)));
+        }
+
+        return exceptions;
+    }
+
     /// <summary>A text column that must hold a non-empty text.</summary>
     private static string Text(SqliteDataReader reader, int column) =>
         reader.GetValue(column) is string { Length: > 0 } text ? text : throw new UnreadableDatabaseException(UserStoreDiagnostic.DatabaseCorrupt);
@@ -249,6 +312,12 @@ internal static class UserDatabase
         _ = command.ExecuteNonQuery();
     }
 }
+
+/// <summary>The records of a database, each kind in the order added.</summary>
+internal sealed record LoadedRecords(List<UserLexiconEntry> Words, List<UserException> Exceptions, List<UserTypoException> TypoExceptions);
+
+/// <summary>A typo exception to delete from the database (ticket 086): its language and its word's lower-cased lookup form.</summary>
+internal sealed record TypoExceptionRemoval(string Language, string Word);
 
 /// <summary>A database file the store cannot use as it is: corrupt or from a newer version; the store sets it aside.</summary>
 internal sealed class UnreadableDatabaseException(UserStoreDiagnostic reason) : Exception

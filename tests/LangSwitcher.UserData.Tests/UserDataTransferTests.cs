@@ -7,7 +7,8 @@ using Microsoft.Extensions.Time.Testing;
 namespace LangSwitcher.UserData.Tests;
 
 /// <summary>
-/// Import and export of the user lexicon and the exceptions as UTF-8 text (ADR-0013, ticket 062,
+/// Import and export of the user lexicon, the exceptions and the typo exceptions as UTF-8 text (ADR-0013, ticket 062; typo
+/// exceptions, ticket 086;
 /// <c>docs/user-data-format.md</c>): a round trip reproduces the records; a malformed line is reported with its number
 /// and not imported, the valid lines are; a file that cannot be read as a whole applies nothing.
 /// </summary>
@@ -43,6 +44,9 @@ public sealed class UserDataTransferTests : IDisposable
         store.AddException(Keys.Typing("Ghbdtn"), "en", "ru", ExceptionSource.Undo);
         store.AddException(Keys.Typing("ntrcn"), "en", "uk", ExceptionSource.Manual);
         store.AddException(ExtendedAndAltGr(), "uk", "en", ExceptionSource.Manual);
+        store.AddTypoException("ru", "Пирвет", TypoExceptionSource.Undo);
+        store.AddTypoException("uk", "п’ятнця", TypoExceptionSource.Ignored);
+        store.AddTypoException("en", "teh", TypoExceptionSource.Manual);
     }
 
     private static byte[] Export(SqliteUserStore store, Func<IReadOnlyList<ExceptionKey>, string?>? hint = null)
@@ -67,6 +71,9 @@ public sealed class UserDataTransferTests : IDisposable
     private static (string, string, string, ExceptionSource)[] ExceptionsOf(SqliteUserStore store) =>
         [.. store.Exceptions().Select(exception => (string.Join(",", exception.Keys), exception.FromLanguage, exception.ToLanguage, exception.Source))];
 
+    private static (string, string, TypoExceptionSource)[] TypoExceptionsOf(SqliteUserStore store) =>
+        [.. store.TypoExceptions().Select(exception => (exception.Language, exception.Word, exception.Source))];
+
     [Fact]
     public void ExportThenImportIntoAnEmptyStore_ReproducesIdenticalRecords_AcrossARestart()
     {
@@ -80,15 +87,20 @@ public sealed class UserDataTransferTests : IDisposable
 
             Assert.Null(report.Failure);
             Assert.Empty(report.Errors);
-            Assert.Equal(6, report.Added);
+            Assert.Equal(9, report.Added);
             Assert.Equal(0, report.AlreadyPresent);
             Assert.Equal(WordsOf(source), WordsOf(target));
             Assert.Equal(ExceptionsOf(source), ExceptionsOf(target));
+            Assert.Equal(TypoExceptionsOf(source), TypoExceptionsOf(target));
         }
 
         using SqliteUserStore reopened = Open(_target);
         Assert.Equal(WordsOf(source), WordsOf(reopened));
         Assert.Equal(ExceptionsOf(source), ExceptionsOf(reopened));
+        Assert.Equal(TypoExceptionsOf(source), TypoExceptionsOf(reopened));
+        Assert.Equal(3, TypoExceptionsOf(reopened).Length);
+        Assert.True(reopened.HasTypoException("ru", "ПИРВЕТ"));
+        Assert.True(reopened.HasTypoException("uk", "п’ятнця"));
         Assert.True(reopened.HasException(Keys.Typing("ghbdtn"), "en", "ru"));
         Assert.True(reopened.HasException(ExtendedAndAltGr(), "uk", "en"));
         Assert.True(reopened.ContainsWord("ru", "привет"));
@@ -112,6 +124,9 @@ public sealed class UserDataTransferTests : IDisposable
             exception	en	ru	22 23 30 20 14 31	undo	# ghbdtn
             exception	en	uk	31 14 13 2E 31	manual
             exception	uk	en	E038 1E+Ctrl+AltGr 30+Ctrl+AltGr	manual
+            typo	ru	пирвет	undo
+            typo	uk	п'ятнця	ignored
+            typo	en	teh	manual
 
             """.ReplaceLineEndings("\n"),
             new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true).GetString(exported).ReplaceLineEndings("\n"));
@@ -150,7 +165,7 @@ public sealed class UserDataTransferTests : IDisposable
             "exception\ten\tru\t\tundo",                  // 14 no keys
             "exception\ten\tru\t22  23\tundo",            // 15 an empty key
             "exception\ten\tru\tGG\tundo",                // 16 not hexadecimal
-            "typo\tru\tслово\tmanual",                    // 17 a kind this build does not know (ticket 086)
+            "phrase\tru\tдва слова\tmanual",              // 17 a kind this build does not know
             "exception\ten\tuk\t1E 30+AltGr\tundo\t# hint"); // 18 valid
 
         UserDataImportReport report = Import(store, text);
@@ -181,6 +196,67 @@ public sealed class UserDataTransferTests : IDisposable
         UserException exception = Assert.Single(store.Exceptions());
         Assert.Equal(("en", "uk", ExceptionSource.Undo), (exception.FromLanguage, exception.ToLanguage, exception.Source));
         Assert.Equal([new ExceptionKey(new ScanCode(0x1E, false), ModifierState.None), new ExceptionKey(new ScanCode(0x30, false), ModifierState.AltGr)], exception.Keys);
+    }
+
+    [Fact]
+    public void MalformedTypoLines_AreReportedWithTheirNumbers_AndNotImported_TheValidLinesAre()
+    {
+        using SqliteUserStore store = Open(_target);
+        string text = string.Join("\n",
+            "typo\tru\tПирвет\tundo",                     // 1 valid
+            "typo\tru\tслово",                            // 2 too few fields
+            "typo\tru\tслово\tmanual\textra",             // 3 an extra field that is no comment
+            "typo\tRUS\tслово\tmanual",                   // 4 language not a lower-case primary subtag
+            "typo\tru\tдва слова\tmanual",                // 5 a word with white space
+            "typo\tru\t\tmanual",                         // 6 an empty word
+            "typo\tru\tсл\u0007во\tmanual",              // 7 a word with a control character
+            "typo\tru\tслово\tlearned",                   // 8 no typo-exception source
+            "typo\tru\tслово\tUndo",                      // 9 sources are lower case
+            "typo\tuk\tдякуб\tignored\t# a comment",      // 10 valid
+            "typo\ten\tteh\tmanual");                     // 11 valid
+
+        UserDataImportReport report = Import(store, text);
+
+        Assert.Null(report.Failure);
+        Assert.Equal(3, report.Added);
+        Assert.Equal(
+            [
+                new UserDataImportError(2, UserDataLineError.WrongFieldCount),
+                new UserDataImportError(3, UserDataLineError.WrongFieldCount),
+                new UserDataImportError(4, UserDataLineError.InvalidLanguage),
+                new UserDataImportError(5, UserDataLineError.InvalidWord),
+                new UserDataImportError(6, UserDataLineError.InvalidWord),
+                new UserDataImportError(7, UserDataLineError.InvalidWord),
+                new UserDataImportError(8, UserDataLineError.InvalidSource),
+                new UserDataImportError(9, UserDataLineError.InvalidSource),
+            ],
+            report.Errors);
+        Assert.Equal(
+            [("ru", "пирвет", TypoExceptionSource.Undo), ("uk", "дякуб", TypoExceptionSource.Ignored), ("en", "teh", TypoExceptionSource.Manual)],
+            TypoExceptionsOf(store));
+        Assert.Empty(store.Words());
+    }
+
+    [Fact]
+    public void TypoDuplicates_InTheFileAndInTheStore_InAnyCase_AreCounted_AndChangeNothing()
+    {
+        using SqliteUserStore store = Open(_target);
+        store.AddTypoException("ru", "Пирвет", TypoExceptionSource.Undo);
+
+        UserDataImportReport report = Import(store, string.Join("\n",
+            "typo\tru\tПИРВЕТ\tmanual",
+            "typo\tru\tсабака\tmanual",
+            "typo\tru\tСабака\tignored",
+            "typo\tuk\tпирвет\tmanual",
+            "lexicon\tru\tпирвет\tmanual"));
+
+        Assert.Equal(3, report.Added);
+        Assert.Equal(2, report.AlreadyPresent);
+        Assert.Empty(report.Errors);
+        Assert.Equal(
+            [("ru", "пирвет", TypoExceptionSource.Undo), ("ru", "сабака", TypoExceptionSource.Manual), ("uk", "пирвет", TypoExceptionSource.Manual)],
+            TypoExceptionsOf(store));
+        Assert.Equal([("ru", "пирвет", UserLexiconSource.Manual)], WordsOf(store));
     }
 
     [Fact]

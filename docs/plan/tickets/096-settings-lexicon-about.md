@@ -38,6 +38,13 @@ Users can review and manage everything the app stores about them, and see all li
   `Added` and `AlreadyPresent` and the `Errors` (line number and `UserDataLineError`): localise the kinds. "Delete all my
   data" is `UserDataEraser.DeleteAll(dataDirectory, userStore, settingsStore)`; it raises `SettingsStore.Changed` (the
   defaults), and `DeleteAllResult.IsComplete` is false when a file could not be deleted (say so; trying again is safe).
+
+- **From 086 (2026-12-16):** typo exceptions: `SqliteUserStore.TypoExceptions()` / `TypoExceptions(TypoExceptionSource)`
+  (`UserTypoException`: language, word as its lower-cased lookup form, source, `CreatedAt`; `ToString` content-free), add
+  with `AddTypoException(language, word, TypoExceptionSource.Manual)`, remove with `RemoveTypoException(language, word)`
+  (memory at once, then a queued `DELETE`; the pattern for `RemoveWord`/`RemoveException`). "Add to my words" is
+  `AddWord(language, word, UserLexiconSource.Manual)`, leaving the typo exception as it is unless the UI removes it. Import
+  and export carry them as the kind `typo`; "delete all my data" removes them.
   It did not add `RemoveWord` / `RemoveException`: removing records one by one is still this ticket's.
 
 **Out:** —

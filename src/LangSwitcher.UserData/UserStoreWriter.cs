@@ -6,7 +6,7 @@ namespace LangSwitcher.UserData;
 
 /// <summary>
 /// The user store's background writer (ADR-0027, ticket 060): a thread of its own that owns the database connection and
-/// inserts the records it is given, in order, those that wait together in one transaction. Enqueueing never blocks.
+/// inserts the records it is given (and deletes the typo exceptions removed, ticket 086), in order, those that wait together in one transaction. Enqueueing never blocks.
 /// A record that cannot be written is counted (<see cref="UserStoreDiagnostic.WriteFailed"/>) and stays in memory only.
 /// </summary>
 internal sealed class UserStoreWriter : IDisposable
@@ -27,7 +27,10 @@ internal sealed class UserStoreWriter : IDisposable
         _thread.Start();
     }
 
-    /// <summary>Queues a record to insert: a <see cref="UserLexiconEntry"/> or a <see cref="UserException"/>.</summary>
+    /// <summary>
+    /// Queues a record to insert: a <see cref="UserLexiconEntry"/>, a <see cref="UserException"/> or a
+    /// <see cref="UserTypoException"/>; or a <see cref="TypoExceptionRemoval"/> to delete.
+    /// </summary>
     internal void Enqueue(object record)
     {
         if (!TryAdd(record))
@@ -150,8 +153,14 @@ internal sealed class UserStoreWriter : IDisposable
                     case UserException exception:
                         UserDatabase.Insert(_connection, exception);
                         break;
+                    case UserTypoException typoException:
+                        UserDatabase.Insert(_connection, typoException);
+                        break;
+                    case TypoExceptionRemoval removal:
+                        UserDatabase.Delete(_connection, removal);
+                        break;
                     default:
-                        throw new InvalidOperationException("The writer writes user-lexicon entries and exceptions only.");
+                        throw new InvalidOperationException("The writer writes user-lexicon entries, exceptions and typo exceptions only.");
                 }
             }
 
