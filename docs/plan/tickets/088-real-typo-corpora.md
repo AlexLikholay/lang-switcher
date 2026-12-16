@@ -124,6 +124,9 @@ ticket's notes).
   (`docs/TEST-STABILITY.md` §1): no wall-clock bound, thread, desktop or allocation; engine runs on the fake platform and
   fake time; files in a temporary directory of each test; failures name the values. §2: the eight new and changed classes
   (132 tests) ran 10 times with the in-process runner, two `eval run` processes beside them as load: 10 of 10 green.
+- **CI:** [run 49836823099](https://github.com/AlexLikholay/lang-switcher/actions/runs/49836823099) (push) on `b83a44c`:
+  every job green: build and test on `ubuntu-latest` 3,250 tests and on `windows-latest` 3,993, none failed or skipped (the
+  new step *Licence policy of the real-typo corpora* passed on both); Language packs; the five quality gates; Perf gate.
 - **Open questions:** (1) change the generator's edit-kind mix (and substitutions beyond neighbouring keys) towards the real
   one, which would change typo recall and calibration (084's `typo.*` sets)? (2) Calibrate the typo sets on real typos too
   (the split is kept for that)? (3) The one ru wrong fix in 933 typo tokens is 1.07 per 1,000, over the 1/1,000 the typo
