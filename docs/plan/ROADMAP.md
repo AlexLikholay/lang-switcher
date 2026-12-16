@@ -164,7 +164,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [086](tickets/086-typo-exceptions-store.md) | Typo exceptions in the user store | M9 | cloud | S | 060, 062, 081 | Done |
 | [087](tickets/087-tray-typo-hint.md) | Typo hint in the tray | M9 | win | S | 085, 091 | Todo |
 | [088](tickets/088-real-typo-corpora.md) | Real-typo corpora in EvalHarness | M9 | cloud | M | 080 | Done |
-| [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Todo |
+| [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Done (typo recall 32–41 %, reported) |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Todo |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Todo |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Todo |
@@ -227,6 +227,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0039 Perf gate against a reference measured in the same job | 054, 018 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
 | 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
+| 0042 No typo candidate for a word whose apostrophe was left out | 089 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

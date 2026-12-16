@@ -48,9 +48,11 @@ authored/oov-en-nginx	nginx	00000409	installed=00000409,00000419,00000422;typo=a
 authored/oov-en-mongodb	mongodb	00000409	installed=00000409,00000419,00000422;typo=auto	space	mongodb␣	00000409	NoAction(NotEligible)
 authored/oov-en-angularjs	angularjs	00000409	installed=00000409,00000419,00000422;typo=auto	space	angularjs␣	00000409	NoAction(NotEligible)
 authored/oov-en-upsert	upsert	00000409	installed=00000409,00000419,00000422;typo=auto	space	upsert␣	00000409	NoAction(NotEligible)
-authored/oov-en-livestream	livestream	00000409	installed=00000409,00000419,00000422;typo=auto	space	livestream␣	00000409	NoAction(NotEligible)
+# livestream: a word of the en pack since SCOWL's en_GB-ise (ticket 089), so the veto keeps it as typed.
+authored/oov-en-livestream	livestream	00000409	installed=00000409,00000419,00000422;typo=auto	space	livestream␣	00000409	NoAction(Veto)
 authored/oov-en-quarantini	quarantini	00000409	installed=00000409,00000419,00000422;typo=auto	space	quarantini␣	00000409	NoAction(NotEligible)
-authored/oov-en-influencer	influencer	00000409	installed=00000409,00000419,00000422;typo=auto	space	influencer␣	00000409	NoAction(NotEligible)
+# influencer: a word of the en pack since SCOWL's en_GB-ise (ticket 089), so the veto keeps it as typed.
+authored/oov-en-influencer	influencer	00000409	installed=00000409,00000419,00000422;typo=auto	space	influencer␣	00000409	NoAction(Veto)
 authored/oov-ru-иванчук	иванчук	00000419	installed=00000409,00000419,00000422;typo=auto	space	иванчук␣	00000419	NoAction(NotEligible)
 authored/oov-ru-кривошеев	кривошеев	00000419	installed=00000409,00000419,00000422;typo=auto	space	кривошеев␣	00000419	NoAction(NotEligible)
 authored/oov-ru-рофлить	рофлить	00000419	installed=00000409,00000419,00000422;typo=auto	space	рофлить␣	00000419	NoAction(NotEligible)

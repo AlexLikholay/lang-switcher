@@ -20,6 +20,12 @@ public enum TypoReason
     /// <summary>The as-typed core is a word of an enabled language or of the current one: its lexicon at any frequency, or its user lexicon.</summary>
     WordOfEnabledLanguage,
 
+    /// <summary>
+    /// Inserting one apostrophe between two characters of the layout's core rendering gives a word of its language, lexicon
+    /// at any frequency or user lexicon: a word whose apostrophe was left out (<c>thats</c>), never a typo (ADR-0042).
+    /// </summary>
+    LeftOutApostrophe,
+
     /// <summary>A candidate layout types an eligible word without edits: an exact conversion is never replaced by a typo candidate.</summary>
     ExactCandidate,
 

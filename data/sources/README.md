@@ -83,6 +83,8 @@ Hosts the committed source manifests download from (a test keeps this list compl
 - `raw.githubusercontent.com`: the Hunspell dictionaries en_US (SCOWL), ru_RU (Lebedev) and uk_UA (dict_uk) from the
   LibreOffice dictionaries repository, pinned by commit, the OpenSubtitles 2018 frequency list of en
   (hermitdave/FrequencyWords) and the wordfreq large lists of ru and uk (rspeer/wordfreq, pinned by commit; ADR-0037)
+- `downloads.sourceforge.net`: SCOWL's en_GB-ise Hunspell dictionary (speller release 2026.02.25, ticket 089), the British
+  spellings beside en_US; the host redirects to a mirror, the SHA-256 pins the bytes
 
 Expected for a source not pinned yet (ticket 045):
 

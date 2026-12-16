@@ -53,6 +53,17 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
+    public void TheEnglishSourceManifest_ExpandsSCOWLsBritishDictionaryBesideTheAmericanOne_UnderSCOWLsLicence()
+    {
+        // Ticket 089 (decision of the user, 2026-12-16): SCOWL's own en_GB-ise, size 60 like en_US, not LibreOffice's LGPL en_GB.
+        string path = Path.Combine(_directory, "en.json");
+        SourceEntry[] hunspell = [.. SourceManifest.Parse(File.ReadAllText(path), path).Sources.Where(source => source.Adapter == "hunspell")];
+
+        Assert.Equal(["Hunspell en_US (SCOWL)", "Hunspell en_GB-ise (SCOWL)"], hunspell.Select(source => source.Name));
+        Assert.All(hunspell, source => Assert.Equal("LicenseRef-SCOWL", source.License));
+    }
+
+    [Fact]
     public void TheCommittedSpellingVariants_AreYoToYeInRussian_GheToGInUkrainian_AndNoneInEnglish()
     {
         Assert.Equal(new Dictionary<char, char> { ['ё'] = 'е' }, VariantsOf("ru"));

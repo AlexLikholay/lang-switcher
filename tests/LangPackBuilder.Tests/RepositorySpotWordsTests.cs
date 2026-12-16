@@ -34,4 +34,16 @@ public sealed class RepositorySpotWordsTests
     [InlineData("uk", "пʼять")]
     public void TheSpotWords_HoldTheSpotListOfTicket045(string language, string word) =>
         Assert.Contains(word, SpotWords[language]);
+
+    [Theory]
+    [InlineData("colour")]
+    [InlineData("favourite")]
+    [InlineData("centre")]
+    [InlineData("travelling")]
+    [InlineData("organised")]
+    [InlineData("realise")]
+    [InlineData("metres")]
+    [InlineData("behaviour")]
+    public void TheSpotWords_HoldBritishSpellingsOfTicket089(string word) =>
+        Assert.Contains(word, SpotWords["en"]);
 }

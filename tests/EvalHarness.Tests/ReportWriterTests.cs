@@ -93,7 +93,7 @@ public sealed class ReportWriterTests
         Assert.Contains("| ru typo | 2 | 40 | 8 | 6 | 3 | 50 | 4 | 1 | 125 | 2 | 250 |", md, StringComparison.Ordinal);
         Assert.Contains("| en→ru combined | 0 | 0 | 0 | 0 | 0 | – | 0 | 0 | – | 0 | – |", md, StringComparison.Ordinal);
         Assert.Contains("| ru typo | 5 (62.5 %) | 0 (0 %) | 0 (0 %) | 0 (0 %) | 3 (37.5 %) |", md, StringComparison.Ordinal);
-        Assert.Contains("| ru typo | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |", md, StringComparison.Ordinal); // NotSentenceStart 2
+        Assert.Contains("| ru typo | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 2 | 0 |", md, StringComparison.Ordinal); // NotSentenceStart 2, after LeftOutApostrophe (ADR-0042)
         Assert.Contains("| en | 5 | 1 | 2000 | 2 | 4000 | 3 | 4 | 800 | 1 |", md, StringComparison.Ordinal);
         Assert.Contains("| Counter | en clean | ru clean | en→ru | ru typo | en→ru combined |", md, StringComparison.Ordinal);
     }

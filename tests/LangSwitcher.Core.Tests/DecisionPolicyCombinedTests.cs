@@ -263,6 +263,31 @@ public sealed class DecisionPolicyCombinedTests
     private static Keystroke[] WithoutTime(IEnumerable<Keystroke> keys) => [.. keys.Select(key => key with { TimestampMs = 0 })];
 
     /// <summary>The lexicons of the tests, with an English and a Ukrainian word of class 20 or the class given added.</summary>
+    // A left-out apostrophe (ADR-0042), judged per layout like the other rules.
+
+    [Fact]
+    public void ACandidateLayoutsRendering_WithALeftOutApostrophe_HasNoCombinedCandidate()
+    {
+        // gfvznm on US renders память in Ukrainian: пам'ять with its apostrophe left out, not a typo of памяті.
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["пам'ять", "памяті"])).WithClass("uk", "памяті", 20);
+
+        Decided decided = Decide("gfvznm", lexicons, installed: [Layouts.Us, Layouts.Ukrainian], mode: TypoMode.Off);
+
+        // The Ukrainian layout stops at the left-out apostrophe; the stage's reason is the latest any layout reached, US's.
+        Assert.Equal(TypoReason.NoTypoCandidate, decided.Stage!.Reason);
+        Assert.Empty(decided.Stage.Combined);
+    }
+
+    [Fact]
+    public void WithoutTheApostropheForm_TheCandidateLayoutsNeighbourIsACombinedCandidate()
+    {
+        var lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["памяті"])).WithClass("uk", "памяті", 20);
+
+        Decided decided = Decide("gfvznm", lexicons, installed: [Layouts.Us, Layouts.Ukrainian], mode: TypoMode.Off);
+
+        Assert.Equal("памяті", Assert.Single(decided.Stage!.Combined).Candidate.Word);
+    }
+
     private static TestLexicons Lexicons(string? en = null, byte enClass = 20, string? uk = null)
     {
         var lexicons = new TestLexicons(("en", en is null ? ["hello"] : ["hello", en]), ("ru", ["привет"]), ("uk", uk is null ? ["так"] : ["так", uk]))

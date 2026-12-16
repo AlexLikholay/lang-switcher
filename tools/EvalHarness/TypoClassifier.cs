@@ -33,6 +33,9 @@ public enum TypoCorrectability
     /// <summary>Its as-typed core, or its own core's keys rendered as typed, is a word of another enabled language.</summary>
     OtherLanguageWord,
 
+    /// <summary>Its own core with one apostrophe inserted between two characters is a word of its language (ADR-0042).</summary>
+    LeftOutApostrophe,
+
     /// <summary>A layout other than the one typed in types an eligible word with its keys: the exact conversion comes first.</summary>
     ExactConversion,
 
@@ -48,7 +51,8 @@ public enum TypoCorrectability
 /// stages (segmentation, rendering, the token filter): a token typed with its own layout's keys, in that layout (typo mode)
 /// or in another (combined mode). Its as-typed core and its own core must have 5 letters or more; the token filter must let
 /// its own layout through; neither its as-typed core nor its own core's keys rendered as typed may be a word of any enabled
-/// language (the installed layouts' languages, lexicon at any frequency); no other layout may convert it exactly (a
+/// language (the installed layouts' languages, lexicon at any frequency); its own core with one apostrophe inserted may not
+/// be a word of its language (ADR-0042); no other layout may convert it exactly (a
 /// correctable token of ADR-0023 with that layout as the truth); a Title-case core must be at a known sentence start; and
 /// its original's core must be a word of its language. There is no user data and no typo exception.
 /// </summary>
@@ -113,6 +117,11 @@ internal static class TypoClassifier
             {
                 return TypoCorrectability.OtherLanguageWord;
             }
+        }
+
+        if (LeftOutApostrophe.In(trueCore, truthFacts, form => truthLexicon.TryGetFrequency(form, out _)))
+        {
+            return TypoCorrectability.LeftOutApostrophe;
         }
 
         if (installed.Any(layout => layout != typedIn
