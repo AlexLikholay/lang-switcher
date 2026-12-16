@@ -22,6 +22,10 @@ A final, evidence-based go/no-go for the first public release.
 - Docs: README status and usage, ARCHITECTURE current, all ADRs indexed, release notes.
 - Typo correction (ADR-0035): its gates green (084), its rows of the matrix (098), the sentinel test with hints (087).
 
+- **From 086 (2026-12-16):** the user database is at schema 2 (`typo_exceptions`). A build of an earlier schema sets a newer
+  database aside (`user.db.newer-*`) and starts with empty user data, so a downgrade loses the user's data in the app (the
+  file is kept): say so in the release notes, with "export your data first".
+
 **Out:** signing (103, after the first release).
 
 ## References

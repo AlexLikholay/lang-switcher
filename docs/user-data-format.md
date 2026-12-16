@@ -1,7 +1,8 @@
 # User-data file format
 
-Lang Switcher exports the user's own data — the **user lexicon** and the **exceptions** (CONTEXT) — as a text file the
-user can read, edit, keep and import again (ADR-0013, ticket 062). This page is the format's contract. `UserDataTransfer`
+Lang Switcher exports the user's own data — the **user lexicon**, the **exceptions** and the **typo exceptions**
+(CONTEXT) — as a text file the user can read, edit, keep and import again (ADR-0013, ticket 062; typo exceptions,
+ADR-0035, ticket 086). This page is the format's contract. `UserDataTransfer`
 (UserData) writes and reads it; the settings UI (ticket 096) offers it.
 
 ## The file
@@ -42,10 +43,24 @@ exception<TAB>from<TAB>to<TAB>keys<TAB>source[<TAB># hint]
 | source | `manual` (created by the user) or `undo` (implicit learning after an undo). |
 | hint | Optional comment: the keys as the user would read them, e.g. what they type in the source layout. The export writes it when the app can render the keys; an import ignores it. |
 
+### `typo` — never correct a word as a typo (ticket 086)
+
+```
+typo<TAB>language<TAB>word<TAB>source
+```
+
+| Field | Value |
+|---|---|
+| language | BCP-47 primary subtag, as above. |
+| word | The as-typed word. Not empty; no white space, no control character. It matches in any case: the store keeps its lower-cased lookup form (apostrophes unified), and the export writes that form. |
+| source | `manual` (created by the user), `undo` (an undo of a typo correction) or `ignored` (three ignored typo hints). |
+
+A typo exception blocks typo correction of the word, never layout conversion; it is no user-lexicon entry.
+
 ### Kinds added later
 
-The kind field leaves the format open: ticket 086 adds `typo<TAB>language<TAB>word<TAB>source` for typo exceptions
-(ADR-0035). A version that does not know a kind reports its lines as errors (`UnknownKind`) and imports the others.
+The kind field leaves the format open. A version that does not know a kind reports its lines as errors (`UnknownKind`)
+and imports the others: a version before ticket 086 does so with `typo` lines.
 
 ## Example
 
@@ -55,13 +70,15 @@ lexicon	ru	Привет	learned
 lexicon	uk	п’ять	manual
 exception	en	ru	22 23 30 20 14 31	undo	# ghbdtn
 exception	uk	en	E038 1E+AltGr 30+AltGr	manual
+typo	ru	пирвет	undo
 ```
 
 ## Import
 
 - The valid records are **added** to the user's data; nothing is removed or replaced. A record the store already has (a
   word that matches an entry in any case; an exception with the same keys and direction) is left as it is, whatever its
-  source, and so is a repeat of an earlier line: these are counted as *already present*.
+  source, and so is a repeat of an earlier line; likewise a typo exception for a word that matches one in any case, in its
+  language. These are counted as *already present*.
 - A **malformed line** is not imported and is reported with its line number (counting every line of the file, from 1) and
   what is wrong with it: `UnknownKind`, `WrongFieldCount`, `InvalidLanguage`, `InvalidWord`, `InvalidKeys`,
   `InvalidSource`. The valid lines are imported.
@@ -75,4 +92,4 @@ Not part of the file format, but of the same user data (ARCHITECTURE §8): `User
 data directory `user.db` with its journal and the databases set aside (`user.db.corrupt-*`, `user.db.newer-*`),
 `settings.json` with its temporary file and the files set aside (`settings.json.corrupt-*`, `settings.json.newer-*`), and
 the `logs` folder. Other files in the data directory are left as they are. The app goes on with an empty user lexicon, no
-exceptions and the default settings. Export first to keep a copy.
+exceptions, no typo exceptions and the default settings. Export first to keep a copy.
