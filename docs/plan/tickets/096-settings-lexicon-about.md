@@ -49,6 +49,8 @@ Users can review and manage everything the app stores about them, and see all li
 
 **Out:** —
 
+- **From 090:** "Delete all my data" is `AppHost.DeleteAllMyData()`: it closes the diagnostics log, calls `UserDataEraser.DeleteAll` and opens the log again (`DeleteAllResult.EntriesLeft` counts what could not be deleted). Pack load failures: `AppHost.PackFailures`.
+
 ## References
 ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
 

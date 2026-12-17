@@ -91,7 +91,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
     /// </remarks>
     public IAsyncEnumerable<InputEvent> Events => _events;
 
-    /// <summary>How long the keyboard hook's callbacks took (content-free; the tracer host logs it, ticket 015).</summary>
+    /// <summary>How long the keyboard hook's callbacks took (content-free; ticket 011).</summary>
     public CallbackTimingHistogram CallbackTimings => _hook.Timings;
 
     /// <summary>How long the mouse hook's callbacks took, every mouse event's (content-free; ticket 073).</summary>
@@ -102,6 +102,9 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 
     /// <inheritdoc/>
     public void SetArming(GateArming arming) => _gate.SetArming(arming);
+
+    /// <summary>The arming published last (ticket 090: the composed app's tests wait for the engine's).</summary>
+    internal GateArming Arming => _gate.PublishedArming;
 
     /// <inheritdoc/>
     /// <remarks>

@@ -18,6 +18,8 @@
   -->
   <ItemGroup>
     <InternalsVisibleTo Include="LayoutMapDump" />
+    <!-- Ticket 090: the composition root makes the keyboard source that takes test input in its test mode. -->
+    <InternalsVisibleTo Include="LangSwitcher.App" />
     <InternalsVisibleTo Include="LangSwitcher.Platform.Windows.Tests" />
     <InternalsVisibleTo Include="LangSwitcher.E2E.Tests" />
   </ItemGroup>

@@ -155,7 +155,7 @@ jobs:
           path: results
 
       # Content-free: test names, outcomes, the first line of each failure message and of each timing test's output
-      # (timings, counts), and a failed test's output (the E2E tracer sessions print their content-free state, ticket 006).
+      # (timings, counts), and a failed test's output (the E2E app sessions print their content-free state, tickets 006, 090).
       - name: Failures per test and runner
         shell: python3 {0}
         env:

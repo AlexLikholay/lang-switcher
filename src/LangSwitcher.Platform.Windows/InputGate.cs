@@ -191,6 +191,16 @@ internal sealed class InputGate : IHookThreadHandler
     /// <summary>Whether the gate holds keys: a closing is waiting, or a replay is being played back.</summary>
     private bool IsHolding => _first < _held.Count || _replaying;
 
+    /// <summary>The arming published last (ticket 090: the composed app's tests wait for the engine's). Any thread.</summary>
+    internal GateArming PublishedArming
+    {
+        get
+        {
+            long published = Volatile.Read(ref _published);
+            return new GateArming((published & ArmedBit) != 0, (published & UndoPendingBit) != 0);
+        }
+    }
+
     /// <summary>Publishes what the gate may hold from now on (ADR-0021). Any thread; never blocks.</summary>
     internal void SetArming(GateArming arming)
     {

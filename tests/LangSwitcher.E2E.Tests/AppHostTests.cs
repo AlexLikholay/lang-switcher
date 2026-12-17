@@ -1,0 +1,332 @@
+using System.Globalization;
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
+using LangSwitcher.UserData;
+using Xunit.Sdk;
+using Xunit.v3;
+
+// The tests type into the session: they run one at a time (and, through the test run lock, with no other test project
+// beside them).
+[assembly: Parallelization(Mode = ParallelMode.None)]
+
+namespace LangSwitcher.E2E.Tests;
+
+/// <summary>
+/// The composed app end to end (ticket 090; the tracer's tests of ticket 015 moved onto it): the real hook and gate, the
+/// focus provider, the verifier, the engine on the fixture packs and the committed thresholds, the injector and the layout
+/// switch, composed by <see cref="LangSwitcher.App.AppHost"/> in the test process; keys typed as test input into a test
+/// window's Edit control on US. The tests install global hooks and type into the session: run them in an unlocked session
+/// and keep hands off the keyboard and mouse (ADR-0020).
+/// </summary>
+[Trait("Category", TestCategory.RequiresDesktop)]
+public sealed class AppHostTests(ITestOutputHelper output)
+{
+    private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
+
+    /// <summary>The boundary delay aimed at (ticket 015): reported, not asserted.</summary>
+    private static readonly TimeSpan _boundaryDelayTarget = TimeSpan.FromMilliseconds(50);
+
+    private static readonly ScanCode _rightCtrl = new(0x1D, IsExtended: true);
+    private static readonly ScanCode _backspace = new(0x0E, IsExtended: false);
+
+    [Fact]
+    public async Task GhbdtnAndSpace_BecomesPrivetAndASpace_AndTheLayoutSwitchesToRussian()
+    {
+        await using AppSession session = AppSession.Start();
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+        Assert.Single(session.WaitForDurations(EngineMetric.LayoutSwitch, 1));
+        Assert.Equal(EngineState.Active, session.App.State);
+    }
+
+    [Fact]
+    public async Task Ghbdtn_DoubleRightCtrl_BecomesPrivet()
+    {
+        await using AppSession session = AppSession.Start();
+
+        session.Type("ghbdtn");
+        TestInput.Send(session.Window, [.. TestKey.Tap(_rightCtrl), .. TestKey.Tap(_rightCtrl)]);
+
+        Assert.Equal("привет", session.Window.WaitForEditText("привет", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+    }
+
+    [Fact]
+    public async Task ThePauseTrigger_SavedInTheSettings_IsSwallowed_AndConvertsTheWord()
+    {
+        // Ticket 074's note: the chords change live with the settings (ADR-0040); Pause is the manual conversion's binding.
+        await using AppSession session = AppSession.Start();
+        SettingsStore settings = session.App.Settings;
+        settings.Save(settings.Current with { Hotkeys = settings.Current.Hotkeys with { ManualConversion = ManualConversionTrigger.Pause } });
+
+        session.Type("ghbdtn");
+        TestInput.Send(session.Window, TestKey.Tap(new ScanCode(0x45, IsExtended: false)));
+
+        Assert.Equal("привет", session.Window.WaitForEditText("привет", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+    }
+
+    [Fact]
+    public async Task AClickInTheMiddleOfAWord_LeavesItAsTyped()
+    {
+        await using AppSession session = AppSession.Start();
+
+        session.Type("ghb");
+        TestInput.Click(session.Window);
+        session.Type("dtn ");
+
+        Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task GhbdtnAndSpace_InAControlOnAThreadOfItsOwn_IsCorrected_AndThatThreadsLayoutSwitches()
+    {
+        // As in Notepad on Windows 11 (ADR-0031).
+        await using AppSession session = AppSession.Start(edit: TestEdit.SingleLineOnItsOwnThread);
+        _ = session.Window.ActivateLayout(session.RussianHkl.Handle);
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+        Assert.Equal(session.RussianHkl, session.Window.EditLayout);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(3000, false)]
+    [InlineData(3000, true)]
+    public async Task AWordTypedSlowly_IsCorrectedToItsOwnLetters(int pauseBeforeSpaceMs, bool editOnItsOwnThread)
+    {
+        // Reported by the user in Notepad in ticket 015: доброе typed on US key by key, a pause, then Space came out as ееееее.
+        await using AppSession session = AppSession.Start(edit: editOnItsOwnThread ? TestEdit.SingleLineOnItsOwnThread : TestEdit.SingleLine);
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
+
+        await session.TypeSlowlyAsync("lj,hjt", TimeSpan.FromMilliseconds(150));
+        await Task.Delay(pauseBeforeSpaceMs, TestContext.Current.CancellationToken);
+        session.Type(" ");
+
+        Assert.Equal("доброе ", session.Window.WaitForEditText("доброе ", _timeout));
+    }
+
+    [Fact]
+    public async Task RuddshchAndSpace_OnRussian_BecomesHello_AndTheLayoutSwitchesToUs()
+    {
+        await using AppSession session = AppSession.Start();
+        Assert.True(
+            session.Layouts.Installed.Count(layout => layout.Language == "en") == 1,
+            "The session has more than one English layout; unload US-International (F0010409) or sign out and in.");
+        _ = session.Window.ActivateEditLayout(session.RussianHkl.Handle);
+
+        session.Type("hello ");
+
+        Assert.Equal("hello ", session.Window.WaitForEditText("hello ", _timeout));
+        Assert.Equal(session.Us.Id, session.WaitForCurrentLayout(session.Us.Id));
+    }
+
+    [Fact]
+    public async Task AWordTypedSlowly_AfterAWordTypedOnRussian_IsCorrectedToItsOwnLetters()
+    {
+        await using AppSession session = AppSession.Start();
+        _ = session.Window.ActivateEditLayout(session.RussianHkl.Handle);
+        await session.TypeSlowlyAsync("hello ", TimeSpan.FromMilliseconds(150));
+        _ = session.Window.WaitForEditText("hello ", TimeSpan.FromSeconds(2));
+        _ = session.Window.ActivateEditLayout(session.UsHkl.Handle);
+
+        await session.TypeSlowlyAsync("lj,hjt", TimeSpan.FromMilliseconds(150));
+        await Task.Delay(3000, TestContext.Current.CancellationToken);
+        session.Type(" ");
+
+        _ = SpinWait.SpinUntil(() => session.Window.EditText.EndsWith("доброе ", StringComparison.Ordinal), _timeout);
+        Assert.EndsWith("доброе ", session.Window.EditText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task HelloAndSpace_IsLeftAlone_AndTheLayoutStaysUs()
+    {
+        await using AppSession session = AppSession.Start();
+
+        session.Type("hello ");
+
+        Assert.Equal("hello ", session.Window.WaitForEditText("hello ", _timeout));
+        Assert.Single(session.WaitForDurations(KeyboardHookMetric.GateClosed, 1));
+        Assert.Single(session.Recording.DurationsOf(EngineMetric.Decision));
+        Assert.Empty(session.Recording.DurationsOf(EngineMetric.Injection));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task GhbdtnRfrTypedFast_BecomesPrivetKak_AndTheLayoutEndsInRussian()
+    {
+        await using AppSession session = AppSession.Start();
+
+        // rfr and the second Space come while the first Space is held, so rfr is replayed under Russian.
+        session.Type("ghbdtn");
+        session.TypeBurst(" rfr ");
+
+        Assert.Equal("привет как ", session.Window.WaitForEditText("привет как ", _timeout));
+        Assert.Equal(2, session.WaitForDurations(KeyboardHookMetric.GateClosed, 2).Count);
+        Assert.Equal(2, session.Recording.DurationsOf(EngineMetric.Decision).Count);
+        Assert.Single(session.Recording.DurationsOf(EngineMetric.Injection));
+        Assert.Equal(session.Russian.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task InAPasswordField_NothingIsHeldOrChanged()
+    {
+        // The focus provider of ticket 070 in place of the tracer's allowlist: ES_PASSWORD is a password field (ADR-0010).
+        await using AppSession session = AppSession.Start(edit: TestEdit.Password, waitForArming: false);
+        Assert.True(SpinWait.SpinUntil(() => session.App.State == EngineState.PasswordField, _timeout), session.Describe());
+
+        session.Type("ghbdtn ");
+
+        _ = SpinWait.SpinUntil(() => session.Window.EditText.Length == 7, _timeout);
+        Assert.Equal(7, session.Window.EditText.Length);
+        Assert.False(session.App.Keyboard.Arming.IsArmed);
+        Assert.Empty(session.Recording.DurationsOf(KeyboardHookMetric.GateClosed));
+        Assert.Empty(session.Recording.DurationsOf(EngineMetric.Decision));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task WhenADecisionFaults_TheEngineOpensTheGate_AndGoesOn_AndNoKeyStaysDown()
+    {
+        // Every lookup throws (ticket 026: fail-open per input, ADR-0016). The packs cannot be told, so the app is Degraded,
+        // which still arms the gate; each closing is opened at once, so the watchdog never has to.
+        await using AppSession session = AppSession.Start(lexicons: _ => new ThrowingLexicons());
+
+        session.Type("ghbdtn rfr ");
+
+        Assert.Equal("ghbdtn rfr ", session.Window.WaitForEditText("ghbdtn rfr ", _timeout));
+        Assert.Equal(2, session.WaitForDurations(KeyboardHookMetric.GateClosed, 2).Count);
+        Assert.False(session.App.EngineRun.IsCompleted);
+        Assert.True(session.App.Keyboard.Arming.IsArmed);
+        Assert.Equal(EngineState.Degraded, session.App.State);
+
+        session.Type("ghbdtn ");
+        Assert.Equal("ghbdtn rfr ghbdtn ", session.Window.WaitForEditText("ghbdtn rfr ghbdtn ", _timeout));
+        Assert.Equal(3, session.WaitForDurations(KeyboardHookMetric.GateClosed, 3).Count);
+        Assert.Equal(0, session.Recording.CountOf(KeyboardHookDiagnostic.GateForceOpened));
+        Assert.False(session.App.EngineRun.IsCompleted);
+        AssertNoKeyIsDown(0x20, 0x47, 0x48, 0x42, 0x44, 0x54, 0x4E, 0x52, 0x46); // Space, G, H, B, D, T, N, R, F
+    }
+
+    [Fact]
+    public async Task AnEmptyPacksFolder_RunsDegraded_AndTypingIsUnaffected()
+    {
+        await using AppSession session = AppSession.Start(emptyPacks: true);
+
+        session.Type("ghbdtn hello ");
+
+        Assert.Equal("ghbdtn hello ", session.Window.WaitForEditText("ghbdtn hello ", _timeout));
+        Assert.Equal(EngineState.Degraded, session.App.State);
+        Assert.Equal(["en", "ru"], session.App.PackFailures.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(2, session.WaitForDurations(KeyboardHookMetric.GateClosed, 2).Count);
+        Assert.Equal(0, session.Recording.CountOf(KeyboardHookDiagnostic.GateForceOpened));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task AnInvalidThresholdsFile_RunsDegraded_TypingIsUnaffected_AndManualConversionWorks()
+    {
+        await using AppSession session = AppSession.Start(thresholds: """{ "format": 3, "weights": {} }""");
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
+        Assert.True(session.App.Thresholds.IsUnavailable);
+        Assert.Equal(EngineState.Degraded, session.App.State);
+        Assert.Equal(1, session.Recording.CountOf(LangSwitcher.App.AppDiagnostic.ThresholdsInvalid));
+
+        session.Type("ghbdtn");
+        TestInput.Send(session.Window, [.. TestKey.Tap(_rightCtrl), .. TestKey.Tap(_rightCtrl)]);
+        Assert.Equal("ghbdtn привет", session.Window.WaitForEditText("ghbdtn привет", _timeout));
+    }
+
+    [Fact]
+    public async Task Stopped_TheAppLeavesNoHook_AndTypingPassesAsTyped()
+    {
+        await using AppSession session = AppSession.Start();
+        session.StopApp();
+
+        session.Type("ghbdtn ");
+
+        Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+        Assert.True(session.App.EngineRun.IsCompletedSuccessfully);
+    }
+
+    [Fact]
+    public async Task DeleteAllMyData_DeletesTheFilesAndTheLog_AndTheLogGoesOn()
+    {
+        await using AppSession session = AppSession.Start();
+        session.Type("ghbdtn ");
+        _ = session.Window.WaitForEditText("привет ", _timeout);
+        session.App.UserStore.AddWord("ru", "слово", UserLexiconSource.Manual);
+        session.Log!.Flush();
+
+        DeleteAllResult result = session.App.DeleteAllMyData();
+
+        Assert.Equal(0, result.EntriesLeft);
+        Assert.Empty(session.App.UserStore.Words());
+        Assert.False(File.Exists(Path.Combine(session.DataDirectory, SqliteUserStore.FileName)));
+        session.Log.Stopped(0);
+        using var stream = new FileStream(Path.Combine(session.DataDirectory, "logs", "langswitcher.log"), FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var reader = new StreamReader(stream);
+        Assert.Single(reader.ReadToEnd().Split(Environment.NewLine), line => line.Length > 0);
+    }
+
+    /// <summary>
+    /// Measures the composed app's latency over corrections and boundaries without action and reports it (ticket 015). The
+    /// rounds must all come out right; the durations are printed, not asserted (RISKS R22).
+    /// </summary>
+    [Fact]
+    public async Task Latency_OfCorrectionsAndNoActions_IsMeasured()
+    {
+        const int Rounds = 15;
+        await using AppSession session = AppSession.Start();
+        string expected = string.Empty;
+
+        for (int round = 0; round < Rounds; round++)
+        {
+            session.Type("ghbdtn ");
+            expected += "привет ";
+            Assert.Equal(expected, session.Window.WaitForEditText(expected, _timeout));
+            Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+            await session.SwitchBackToUsAsync();
+
+            session.Type("hello ");
+            expected += "hello ";
+            Assert.Equal(expected, session.Window.WaitForEditText(expected, _timeout));
+        }
+
+        IReadOnlyList<TimeSpan> boundaryDelays = session.WaitForDurations(KeyboardHookMetric.GateClosed, 2 * Rounds);
+        output.WriteLine(Describe("Boundary delay, corrections", [.. boundaryDelays.Where((_, index) => index % 2 == 0)]));
+        output.WriteLine(Describe("Boundary delay, no action", [.. boundaryDelays.Where((_, index) => index % 2 == 1)]));
+        output.WriteLine(Describe("Decision, every one (the first after the warm-up)", [.. session.Recording.DurationsOf(EngineMetric.Decision)]));
+        output.WriteLine(Describe("Verification", [.. session.Recording.DurationsOf(EngineMetric.Verification)]));
+        TimeSpan p95 = RecordingSink.Percentile(boundaryDelays, 0.95);
+        output.WriteLine(string.Create(
+            CultureInfo.InvariantCulture,
+            $"Boundary delay p95 {p95.TotalMilliseconds:F3} ms; the target is under {_boundaryDelayTarget.TotalMilliseconds} ms: {(p95 < _boundaryDelayTarget ? "met" : "missed")}."));
+
+        Assert.Equal(2 * Rounds, boundaryDelays.Count);
+        Assert.Equal(Rounds, session.Recording.DurationsOf(EngineMetric.Injection).Count);
+    }
+
+    private static string Describe(string what, TimeSpan[] durations) => durations.Length == 0
+        ? $"{what}: none"
+        : string.Create(
+            CultureInfo.InvariantCulture,
+            $"{what}: n={durations.Length}, first {durations[0].TotalMilliseconds:F3} ms, p50 {RecordingSink.Percentile(durations, 0.5).TotalMilliseconds:F3} ms, "
+            + $"p95 {RecordingSink.Percentile(durations, 0.95).TotalMilliseconds:F3} ms, max {durations.Max().TotalMilliseconds:F3} ms");
+
+    private static void AssertNoKeyIsDown(params int[] virtualKeys) =>
+        Assert.All(virtualKeys, vk => Assert.False((TestInterop.GetAsyncKeyState(vk) & 0x8000) != 0, $"Virtual key 0x{vk:X2} is still down."));
+}

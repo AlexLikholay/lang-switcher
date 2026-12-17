@@ -237,6 +237,61 @@ public sealed class EngineStatesTests
     }
 
     [Fact]
+    public void UnavailableThresholds_MakeTheEngineDegraded_AndNothingIsCorrectedAutomatically()
+    {
+        // Ticket 090: a thresholds file that is missing or invalid leaves the app Degraded (decision of the user,
+        // 2026-12-17): no score reaches Thresholds.Unavailable, and the gate is still armed, so typing goes on as typed.
+        FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), FocusSnapshots.TextField);
+        var keyboard = new RecordingKeyboard(platform.Keyboard);
+
+        RecordedEngine engine = Run(platform, keyboard: keyboard, thresholds: Thresholds.Unavailable);
+
+        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Equal(EngineState.Degraded, engine.State);
+        Assert.Equal([EngineState.Degraded], engine.StatesRaised);
+        Assert.True(keyboard.Armings[0].IsArmed);
+        Assert.Equal(1, _diagnostics.CountOf(NoActionReason.InsufficientEvidence));
+    }
+
+    [Fact]
+    public void UnavailableThresholds_ShowNoTypoHint_AndCorrectNoTypo()
+    {
+        FakePlatform platform = On(new KeystrokeScript().Type("пирвет ", Layouts.Russian), FocusSnapshots.TextField, Layouts.Russian, Layouts.Us, Layouts.Russian);
+        var hints = new List<TypoHint?>();
+
+        RecordedEngine engine = Run(
+            platform,
+            settings: new EngineSettings { TypoMode = TypoMode.Auto },
+            thresholds: Thresholds.Unavailable,
+            beforeRun: e => e.TypoHintChanged += (_, hint) => hints.Add(hint));
+
+        Assert.Equal("пирвет ", platform.Surface.Text);
+        Assert.Empty(hints);
+        Assert.Equal(0, _diagnostics.CountOf(TypoDiagnostic.Hint));
+        Assert.Equal(EngineState.Degraded, engine.State);
+    }
+
+    [Fact]
+    public void UnavailableThresholds_LeaveManualConversionWorking()
+    {
+        FakePlatform platform = On(DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn", Layouts.Us)), FocusSnapshots.TextField);
+
+        Run(platform, thresholds: Thresholds.Unavailable);
+
+        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void ThresholdsUnavailable_IsOneInstance_ThatParsedThresholdsAreNot()
+    {
+        Assert.Same(Thresholds.Unavailable, Thresholds.Unavailable);
+        Assert.True(Thresholds.Unavailable.IsUnavailable);
+        Assert.False(TestThresholds.Committed.IsUnavailable);
+    }
+
+    [Fact]
     public void BeforeTheRun_TheStateIsActive_ForThePacksAreLookedUpOnTheEngineThread()
     {
         FakePlatform platform = On(new KeystrokeScript(), FocusSnapshots.TextField);
@@ -263,7 +318,12 @@ public sealed class EngineStatesTests
     /// given enabled (en and ru by default), the lowest thresholds and the settings given; it reports to the test's sink.
     /// </summary>
     private RecordedEngine Run(
-        FakePlatform platform, IKeyboardSource? keyboard = null, EngineSettings? settings = null, IReadOnlySet<string>? enabled = null, Action<Engine>? beforeRun = null)
+        FakePlatform platform,
+        IKeyboardSource? keyboard = null,
+        EngineSettings? settings = null,
+        IReadOnlySet<string>? enabled = null,
+        Action<Engine>? beforeRun = null,
+        Thresholds? thresholds = null)
     {
         var engine = new Engine(
             keyboard ?? platform.Keyboard,
@@ -276,7 +336,7 @@ public sealed class EngineStatesTests
             Golden,
             new TestUserData(),
             enabled ?? _enRu,
-            TestThresholds.Lowest,
+            thresholds ?? TestThresholds.Lowest,
             _diagnostics,
             platform.Time,
             settings);
