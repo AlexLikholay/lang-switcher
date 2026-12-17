@@ -92,7 +92,7 @@ public sealed class AppProcessTests(ITestOutputHelper output)
                 .Where(file => file.Contains("LangSwitcher", StringComparison.OrdinalIgnoreCase)),
             .. FileScan.WrittenSince(Path.Combine(localAppData, "CrashDumps"), start),
         ];
-        Assert.Empty(dumps);
+        Assert.True(dumps.Length == 0, $"Files written since the start: {string.Join("; ", dumps.Select(file => $"{file} ({new FileInfo(file).Length} bytes)"))}.");
 
         // Windows' event log records the fixed message the app ends itself with, never the exception's.
         string events = ApplicationEventsSince(start);

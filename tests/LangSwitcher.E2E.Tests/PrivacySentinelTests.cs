@@ -33,6 +33,10 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
         // Corrected automatically, then undone by Backspace (an exception, source undo, ADR-0025).
         session.Type(SentinelOnUs + " ");
         Assert.Equal(Sentinel + " ", session.Window.WaitForEditText(Sentinel + " ", _timeout));
+
+        // The text shows the correction before the engine has switched the layout and opened the undo window (ADR-0025);
+        // a Backspace that soon would be an ordinary key (found by flake-rate: 8 of 100). A person's comes later.
+        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
         TestInput.Send(session.Window, TestKey.Tap(_backspace));
         Assert.Equal(SentinelOnUs + " ", session.Window.WaitForEditText(SentinelOnUs + " ", _timeout));
 
