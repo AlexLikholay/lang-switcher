@@ -5,7 +5,7 @@ it, regenerate it (see "Regenerating" below). CI builds the packs from the pinne
 that a second build gives identical bytes, writes this report and keeps the packs, their attribution texts and the
 report as the `language-packs` artifact of the run.
 
-Measured on: Ubuntu 24.04.5 LTS, .NET 10.0.15, 4 logical processors, Release build. Load time: the median of 5 loads of the pack through the app's provider
+Measured on: Ubuntu 24.04.5 LTS, .NET 10.0.16, 4 logical processors, Release build. Load time: the median of 5 loads of the pack through the app's provider
 (`PackLexiconProvider`: open, map, body checksum, manifest, section checks), after a warm-up load of every pack, the file in
 the OS cache. Mapped memory: the resident pages of the pack's mapping after one load (`Rss` in `/proc/self/smaps`;
 on another OS, how much the process working set grew); the body checksum reads every page, so it is about the
@@ -16,15 +16,15 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,754,566 | 123,679 | 1,256,100 | 1,497,334 | 4.3 ms | 2.76 MB | 11.2 KB |
-| ru | 0.1.0 | 7,682,234 | 1,437,349 | 5,007,040 | 2,673,762 | 11.8 ms | 7.68 MB | 9.5 KB |
-| uk | 0.1.0 | 12,054,290 | 3,530,521 | 7,453,966 | 4,598,978 | 18.9 ms | 12.05 MB | 6.3 KB |
+| en | 0.1.0 | 2,829,138 | 129,427 | 1,302,588 | 1,524,914 | 4.0 ms | 2.83 MB | 12.2 KB |
+| ru | 0.1.0 | 7,682,234 | 1,437,349 | 5,007,040 | 2,673,762 | 11.9 ms | 7.68 MB | 6.4 KB |
+| uk | 0.1.0 | 12,054,290 | 3,530,521 | 7,453,966 | 4,598,978 | 19.0 ms | 12.05 MB | 6.3 KB |
 
 ## SHA-256 of the pack files
 
 | Language | SHA-256 |
 |---|---|
-| en | `e35f28159ea5c8253ce5909f2a4ffa71aa80db71e7eb1a575fd6732cf3bbfce4` |
+| en | `e6647bc015b2cf2ee8499eb5c206780acaad58e7dbe6b73c6cc968dd2bab2e29` |
 | ru | `433bcc5ecff09f131c1b542e9d8a567f203480249b928e1be5f4c2cb603a3d76` |
 | uk | `7b09a5fd80135850a3fa22e9f97694eecdbf27212f24d4b9d5c62a28d6517a42` |
 
@@ -40,6 +40,14 @@ Each found through the provider, as the engine looks words up.
 |---|---|---|
 | en | hello | 20 |
 | en | don't | 0 |
+| en | colour | 15 |
+| en | favourite | 15 |
+| en | centre | 15 |
+| en | travelling | 14 |
+| en | organised | 12 |
+| en | realise | 15 |
+| en | metres | 13 |
+| en | behaviour | 14 |
 | ru | привет | 18 |
 | ru | люблю | 18 |
 | ru | ещё | 22 |
@@ -65,6 +73,7 @@ Licences: CC-BY-SA-4.0, LicenseRef-SCOWL.
 | Source | Version | Licence | Attribution |
 |---|---|---|---|
 | Hunspell en_US (SCOWL) | 2025.04.01 (SCOWL size 60; LibreOffice/dictionaries 79195b0) | LicenseRef-SCOWL | en_US Hunspell dictionary from SCOWL (http://wordlist.aspell.net), Copyright 2000-2018 by Kevin Atkinson, with the copyrights of its sources; affix file derived from Geoff Kuenning's Ispell (BSD licence). Expanded into word forms. |
+| Hunspell en_GB-ise (SCOWL) | 2026.02.25 (SCOWL size 60, British -ise spelling; speller release of wordlist.aspell.net) | LicenseRef-SCOWL | en_GB-ise Hunspell dictionary from SCOWL (https://wordlist.aspell.net), Copyright 2000-2026 by Kevin Atkinson, with the copyrights of its sources; affix file derived from Geoff Kuenning's Ispell (BSD licence). Expanded into word forms; adds the British spellings to en_US's. |
 | OpenSubtitles 2018 frequency list (en) | 2018 (hermitdave/FrequencyWords, en_full) | CC-BY-SA-4.0 | FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0, from the OpenSubtitles 2018 corpus (http://www.opensubtitles.org, via OPUS). |
 
 ### ru

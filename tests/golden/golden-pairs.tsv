@@ -68,6 +68,9 @@ typo/пирвет-undo	пирвет	00000419	typo=auto	undo	пирвет␣	0000
 typo/ПИРВЕТ-auto	ПИРВЕТ	00000419	typo=auto	space	ПРИВЕТ␣	00000419	Applied
 typo/пирвет-unreadable	пирвет	00000419	typo=auto;focus=unreadable	space	привет␣	00000419	Applied
 typo/пирвет-enter	пирвет	00000419	typo=auto	enter	привет⏎	00000419	Applied
+typo/thats-left-out-apostrophe	thats	00000409	typo=auto;word=en:that's,en:that	space	thats␣	00000409	NoAction(NotEligible)
+typo/theres-left-out-apostrophe	theres	00000409	typo=auto;word=en:there's,en:there	space	theres␣	00000409	NoAction(NotEligible)
+typo/thats-without-contraction	thats	00000409	typo=auto;word=en:that	space	that␣	00000409	Applied
 typo/gbhdtn-combined-auto	gbhdtn	00000409	typo=auto	space	привет␣	00000419	Applied
 typo/gbhdtn-combined-default	gbhdtn	00000409	-	space	gbhdtn␣	00000409	NoAction(NotEligible)
 typo/GBHDTN-combined-auto	GBHDTN	00000409	typo=auto	space	ПРИВЕТ␣	00000419	Applied

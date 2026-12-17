@@ -50,6 +50,24 @@ public sealed class TypoClassifierTests
     }
 
     [Fact]
+    public void ATypoThatIsAWordWithItsApostropheLeftOut_IsNoCorrectableTypo()
+    {
+        // theres is there's without its apostrophe (ADR-0042): the policy gives it no typo candidate.
+        TestLexicons lexicons = new(("en", ["there", "there's"]), ("ru", ["привет"]), ("uk", ["привіт"]));
+
+        Assert.Equal(TypoCorrectability.LeftOutApostrophe, Classify("theres", "there", Layouts.Us, truth: Layouts.Us, lexicons: lexicons));
+    }
+
+    [Fact]
+    public void ACombinedTypoWhoseOwnCoreHasItsApostropheLeftOut_IsNoCorrectableTypo()
+    {
+        // память typed with the Ukrainian keys on US: пам'ять without its apostrophe.
+        TestLexicons lexicons = new(("en", ["hello"]), ("ru", ["привет"]), ("uk", ["пам'ять", "памяті"]));
+
+        Assert.Equal(TypoCorrectability.LeftOutApostrophe, Classify("память", "памяті", Layouts.Us, truth: Layouts.Ukrainian, lexicons: lexicons));
+    }
+
+    [Fact]
     public void ATypoWhoseKeysTypeAWordInAnotherLayout_IsAnExactConversion()
     {
         // руддщ typed in Russian is hello on US: the layout conversion comes first (ADR-0035).

@@ -128,6 +128,80 @@ public sealed class DecisionPolicyTypoTests
         AssertReason(TypoReason.WordOfEnabledLanguage, Decide(_privet, "пирвет", new TestUserData().WithWord("ru", "Пирвет")));
     }
 
+    // A left-out apostrophe (ADR-0042): a word whose apostrophe was left out is no typo of another word.
+
+    [Theory]
+    [InlineData("thats", "that's", "that")]
+    [InlineData("theres", "there's", "there")]
+    [InlineData("havent", "haven't", "haven")]
+    public void AContractionWithoutItsApostrophe_HasNone(string typed, string contraction, string neighbour)
+    {
+        var lexicons = new TestLexicons(("en", [contraction, neighbour]));
+
+        AssertReason(TypoReason.LeftOutApostrophe, Decide(lexicons, typed, installed: [Layouts.Us], current: Layouts.Us));
+    }
+
+    [Fact]
+    public void WithoutTheContractionInTheLexicon_TheNeighbourIsACandidate()
+    {
+        Decided decided = Decide(new TestLexicons(("en", ["that"])), "thats", installed: [Layouts.Us], current: Layouts.Us);
+
+        Assert.Equal(["that"], decided.Typo!.Candidates.Select(candidate => candidate.Word));
+    }
+
+    [Fact]
+    public void ALeftOutApostrophe_InTitleCase_IsFoundThroughTheLookupForms()
+    {
+        var lexicons = new TestLexicons(("en", ["they're", "there"]));
+
+        AssertReason(
+            TypoReason.LeftOutApostrophe,
+            Decide(lexicons, "Theyre", installed: [Layouts.Us], current: Layouts.Us, previous: new Token(Typing.Keys(Layouts.Us, "so."), BoundaryKind.Space, isIncomplete: false)));
+    }
+
+    [Fact]
+    public void ALeftOutApostrophe_OfAUserLexiconWord_HasNone()
+    {
+        AssertReason(
+            TypoReason.LeftOutApostrophe,
+            Decide(new TestLexicons(("en", ["there"])), "theyre", new TestUserData().WithWord("en", "They're"), installed: [Layouts.Us], current: Layouts.Us));
+    }
+
+    [Fact]
+    public void ALeftOutApostrophe_InUkrainian_HasNone()
+    {
+        var lexicons = new TestLexicons(("uk", ["пам'ять", "памяті"]));
+
+        AssertReason(TypoReason.LeftOutApostrophe, Decide(lexicons, "память", installed: [Layouts.Ukrainian], current: Layouts.Ukrainian));
+    }
+
+    [Fact]
+    public void ALeftOutHyphen_IsNoRule_OnlyTheApostropheIs()
+    {
+        // re-sign is a word, but the rule inserts only an apostrophe (decision of the user, 2026-12-16).
+        Decided decided = Decide(new TestLexicons(("en", ["re-sign", "resigns"])), "resign", installed: [Layouts.Us], current: Layouts.Us);
+
+        Assert.Equal(["resigns"], decided.Typo!.Candidates.Select(candidate => candidate.Word));
+    }
+
+    [Fact]
+    public void AnApostropheAtAnEdge_IsNoLeftOutApostrophe()
+    {
+        // 'thats and thats' are no inner insertions: in-word characters never stand at an edge.
+        Decided decided = Decide(new TestLexicons(("en", ["'thats", "thats'", "that"])), "thats", installed: [Layouts.Us], current: Layouts.Us);
+
+        Assert.Equal(["that"], decided.Typo!.Candidates.Select(candidate => candidate.Word));
+    }
+
+    [Fact]
+    public void ALanguageWithoutAnApostrophe_IsNotAffected()
+    {
+        // Russian's in-word characters have no apostrophe: no form is looked up with one.
+        var lexicons = new TestLexicons(("ru", ["привет", "пир'вет"]));
+
+        Assert.Equal(["привет"], Decide(lexicons, "пирвет").Typo!.Candidates.Select(candidate => candidate.Word));
+    }
+
     [Fact]
     public void AnExactEligibleCandidate_ThatDoesNotConvert_HasNone()
     {

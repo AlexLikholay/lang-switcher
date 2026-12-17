@@ -602,7 +602,8 @@ internal sealed class DecisionPolicy(
     /// Then, for the current layout and each candidate layout, in this order: the as-typed core and the layout's rendering of
     /// its core have 5 letters or more; the token filter passes the layout; the as-typed core and the layout's core keys
     /// rendered in the current layout are no word of the current language nor of an enabled one with a pack (lexicon at any
-    /// frequency, or user lexicon); §5.4 left no text candidate; a rendering in Title case follows a known sentence start, the
+    /// frequency, or user lexicon); the layout's rendering of its core with one apostrophe inserted is no word of its language
+    /// (ADR-0042); §5.4 left no text candidate; a rendering in Title case follows a known sentence start, the
     /// token before rendered in that layout; no typo exception names the as-typed word in the current language. Where no
     /// layout has a candidate, the reason is the latest any layout reached, in the order of <see cref="TypoReason"/>. §5.4's
     /// token filter and its veto's verdict (<c>word</c>: a word at the veto's frequency) are reused. <c>combinedLayouts</c>
@@ -628,7 +629,7 @@ internal sealed class DecisionPolicy(
 
         string language = source.Layout.Language;
         var token = new TypoToken(asTypedCore, source, exactCandidate) { AsTypedWord = word ? true : null };
-        TypoReason? latest = TypoReasonOf(token, filter, previous, source.Layout, source.Pack.Facts, asTypedCore, asTypedCore, caseRule);
+        TypoReason? latest = TypoReasonOf(token, filter, previous, source.Layout, source.Pack.Facts, source.Pack.Lexicon, asTypedCore, asTypedCore, caseRule);
         IReadOnlyList<TypoCandidate> own = [];
         if (latest is null)
         {
@@ -646,7 +647,7 @@ internal sealed class DecisionPolicy(
             }
 
             string target = candidate.Layout.Language;
-            TypoReason? reason = TypoReasonOf(token, filter, previous, candidate.Layout, candidate.Pack.Facts, candidate.Word, candidate.AsTypedCore, caseRule);
+            TypoReason? reason = TypoReasonOf(token, filter, previous, candidate.Layout, candidate.Pack.Facts, candidate.Pack.Lexicon, candidate.Word, candidate.AsTypedCore, caseRule);
             if (reason is null)
             {
                 IReadOnlyList<TypoCandidate> found = GeneratorOf(target, candidate.Pack.Facts).Of(candidate.Word, candidate.Pack.Lexicon, _userData, target);
@@ -673,7 +674,8 @@ internal sealed class DecisionPolicy(
     /// <summary>
     /// The first rule of the typo stage that rules out one layout's typo candidates (ticket 083), in the order of
     /// <see cref="TypoReason"/>: the token's own rules (its as-typed core's length and words, an exact candidate, a typo
-    /// exception) and the layout's (its core's length, the token filter, its core keys' word as typed, Title case at a sentence
+    /// exception) and the layout's (its core's length, the token filter, its core keys' word as typed, a left-out apostrophe in
+    /// its core (ADR-0042), Title case at a sentence
     /// start read in that layout); <see langword="null"/> where none does. The token's answers are kept for the next layout.
     /// </summary>
     /// <param name="token">The token's own rules.</param>
@@ -681,11 +683,12 @@ internal sealed class DecisionPolicy(
     /// <param name="previous">The token before, for the sentence start.</param>
     /// <param name="layout">The layout whose rendering is edited.</param>
     /// <param name="facts">Its language's pack facts.</param>
+    /// <param name="lexicon">Its language's lexicon, for a left-out apostrophe (ADR-0042).</param>
     /// <param name="core">Its rendering of its core.</param>
     /// <param name="coreAsTyped">Its core keys rendered in the current layout.</param>
     /// <param name="caseRule">Whether the case rule applies: not to the conversion cycle's typo texts (ADR-0035, ticket 085).</param>
     private TypoReason? TypoReasonOf(
-        TypoToken token, TokenFilter filter, Token previous, LayoutInfo layout, ILanguageInfo facts, string core, string coreAsTyped, bool caseRule)
+        TypoToken token, TokenFilter filter, Token previous, LayoutInfo layout, ILanguageInfo facts, ILexicon lexicon, string core, string coreAsTyped, bool caseRule)
     {
         string asTypedCore = token.AsTypedCore;
         if (Scalars(asTypedCore) < TypoMinLetters || Scalars(core) < TypoMinLetters)
@@ -702,6 +705,11 @@ internal sealed class DecisionPolicy(
         if (token.AsTypedWord.Value || (coreAsTyped != asTypedCore && IsWordOfAnyEnabledLanguage(token.Source, coreAsTyped)))
         {
             return TypoReason.WordOfEnabledLanguage;
+        }
+
+        if (LeftOutApostrophe.In(core, facts, form => lexicon.TryGetFrequency(form, out _) || _userData.ContainsWord(layout.Language, form)))
+        {
+            return TypoReason.LeftOutApostrophe;
         }
 
         if (token.ExactCandidate)
