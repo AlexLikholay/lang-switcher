@@ -1,6 +1,6 @@
 using LangSwitcher.Core;
 using LangSwitcher.Platform.Abstractions;
-using LangSwitcher.Platform.Windows;
+using LangSwitcher.Platform.Fake;
 
 namespace LangSwitcher.App.Tests;
 
@@ -70,14 +70,11 @@ public sealed class DecisionWarmUpTests : IDisposable
         Assert.Equal(1, _diagnostics.CountOf(AppDiagnostic.WarmUpFailed));
     }
 
-    /// <summary>US and the session's Russian layout, as the layout service builds their maps.</summary>
+    /// <summary>US and Russian from the committed layout-map snapshots (ticket 010), whatever the session has installed.</summary>
     private static IReadOnlyList<LayoutInfo> UsAndRussian()
     {
-        using var layouts = new WindowsLayoutService();
-        LayoutInfo? us = layouts.Installed.FirstOrDefault(layout => layout.Id == new LayoutId("00000409"));
-        LayoutInfo? russian = layouts.Installed.FirstOrDefault(layout => layout.Language == "ru");
-        Assert.SkipWhen(us is null || russian is null, "The session has no US or no Russian layout.");
-        return [us!, russian!];
+        string directory = Path.Combine(AppContext.BaseDirectory, "layouts");
+        return [LayoutMapSnapshot.Load(directory, "00000409").ToLayoutInfo(), LayoutMapSnapshot.Load(directory, "00000419").ToLayoutInfo()];
     }
 
     private sealed class CountingLexicons(ILexiconProvider inner) : ILexiconProvider

@@ -11,6 +11,12 @@
     <ProjectReference Include="..\..\src\LangSwitcher.App\LangSwitcher.App.csproj" />
     <!-- The diagnostics log's line times on a clock of the test's own. -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
+    <!-- The warm-up's layouts: the committed layout-map snapshots (ticket 010), on any session; only App itself may not reference Fake (ADR-0020). -->
+    <ProjectReference Include="..\..\src\LangSwitcher.Platform.Fake\LangSwitcher.Platform.Fake.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\..\data\layouts\00000409.json;..\..\data\layouts\00000419.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Ticket 090: the fixture packs, the recording sink and the temporary directories, shared with the E2E tests. -->
