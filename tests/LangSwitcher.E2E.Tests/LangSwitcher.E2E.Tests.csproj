@@ -8,7 +8,7 @@
     <!-- Ticket 015: the shared test window and SendInput use pointers; [LibraryImport] marshalling code uses them too (SYSLIB1062). -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <!--
-      Ticket 006: the tests type into the session, and the tracer fails open when a decision comes after the gate's 150 ms
+      Ticket 006: the tests type into the session, and the app fails open when a decision comes after the gate's 150 ms
       watchdog: beside the other test projects' load, 21 of 100 runs on windows-latest let a word through. They run with no
       other test project beside them (tests/Shared/TestRunLock.cs).
     -->
@@ -16,7 +16,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <!-- Ticket 015: the tracer host composes the real hook, gate, engine, injector and layout switch. -->
+    <!-- Ticket 090: the composed app; its executable is copied next to the tests for the tests of its process. -->
     <ProjectReference Include="..\..\src\LangSwitcher.App\LangSwitcher.App.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Platform.Windows\LangSwitcher.Platform.Windows.csproj" />
     <ProjectReference Include="..\..\src\LangSwitcher.Core\LangSwitcher.Core.csproj" />
@@ -27,6 +27,7 @@
   -->
   <ItemGroup>
     <Compile Include="..\Shared\Desktop\*.cs" LinkBase="Shared\Desktop" />
+    <Compile Include="..\Shared\App\*.cs" LinkBase="Shared\App" />
     <Using Include="LangSwitcher.Tests.Shared" />
   </ItemGroup>
 

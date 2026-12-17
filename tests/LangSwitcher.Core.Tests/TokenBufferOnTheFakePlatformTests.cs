@@ -8,7 +8,7 @@ namespace LangSwitcher.Core.Tests;
 /// The token buffer of ticket 021 in replayed keystroke streams through the fake platform (ticket 020): the real engine,
 /// the golden lexicon {ru: привет, как; en: hello}, the result read from the text surface. Typed in one go,
 /// <c>ghbdtn␣</c> becomes <c>привет␣</c>; split by a buffer reset trigger, or not seen whole by the buffer, it stays as
-/// typed. The test arms the gate, as the tracer host does (the engine publishes no arming before ticket 026).
+/// typed. The test arms the gate, as the tracer host of ticket 015 did (the engine publishes no arming before ticket 026).
 /// </summary>
 public sealed class TokenBufferOnTheFakePlatformTests
 {

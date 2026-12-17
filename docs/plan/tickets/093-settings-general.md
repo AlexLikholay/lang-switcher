@@ -26,6 +26,7 @@ The settings window shell and its general pages.
 - **From 061:** the view models change `SettingsStore.Current` with `with` and call `Save` (synchronous; invalid settings throw `ArgumentException`); `Changed` (raised on the saving thread, after the write, only when something changed) is where the live application starts. Fields: `EnabledLanguages` (ordered, may be empty), `Feedback.Flash`/`Sound`, `RetroactivePairCorrection`, `UiLanguage` (`System` default), `Autostart`, `UpdateCheck`, `TypoCorrection`, `HideHintText`.
 
 - **From 085 (2026-12-15):** map `UserSettings.TypoCorrection` (`TypoCorrectionMode`) to `EngineSettings.TypoMode` (`Off`, `Hotkey`, `Hint`, `Auto`); the engine reads it when it is created. App profiles cap it per application (`typo: hint|off`, `strict` caps at hint), so the setting is the user's ceiling, not what every app does.
+- **From 090:** `AppHost` applies the hotkey chords and autostart live on `SettingsStore.Changed`; the engine's settings (enabled languages, trigger, interval, typo mode, retroactive pair, profiles; `EngineConfiguration.For`) are read when the engine is created, so applying them live needs a new engine (or the engine's own live update): decide which here.
 
 **Out:** hotkeys (094), profiles (095), lexicon/data/about (096).
 

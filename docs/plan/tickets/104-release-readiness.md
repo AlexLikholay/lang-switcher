@@ -23,6 +23,7 @@ A final, evidence-based go/no-go for the first public release.
 - Typo correction (ADR-0035): its gates green (084), its rows of the matrix (098), the sentinel test with hints (087).
 
 - **From 086 (2026-12-16):** the user database is at schema 2 (`typo_exceptions`). A build of an earlier schema sets a newer
+- **From 090:** the privacy sentinel is `PrivacySentinelTests` (E2E); the forced crash is `AppProcessTests.AForcedCrash_…` (`--test`, stdin `crash <text>`). WER's `LocalDumps`, which an administrator may set under HKLM, are configured apart from the rest of WER (Windows' documentation): the exclusion cannot stop them; say so in the release notes or the privacy statement.
   database aside (`user.db.newer-*`) and starts with empty user data, so a downgrade loses the user's data in the app (the
   file is kept): say so in the release notes, with "export your data first".
 

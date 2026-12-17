@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <!--
-      Ticket 015: the tracer host is a console application: its content-free latency log goes to the console and Ctrl+C
-      stops it. The tray of ticket 091 makes App a Windows application (WinExe) again.
+      Tickets 015, 090: a console application until the tray of ticket 091 makes App a Windows application (WinExe) again:
+      Ctrl+C and closing the console stop it.
     -->
     <OutputType>Exe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
@@ -18,12 +18,15 @@
     <ProjectReference Include="..\LangSwitcher.Updates\LangSwitcher.Updates.csproj" />
   </ItemGroup>
 
-  <!-- Ticket 024: the tracer host decides with the committed thresholds, read from thresholds/ next to the app. -->
+  <!--
+    Tickets 024, 090: the app decides with the committed thresholds, read from thresholds/ next to the app. Its packs are
+    read from packs/ next to it (<language>.lspack), which the installer fills (ticket 100); without them it runs Degraded.
+  -->
   <ItemGroup>
     <None Include="..\..\data\thresholds\thresholds.json" LinkBase="thresholds" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- Ticket 015: the tests drive the tracer host and its parts directly. -->
+  <!-- Ticket 090: the tests drive the composition root and its parts directly. -->
   <ItemGroup>
     <InternalsVisibleTo Include="LangSwitcher.App.Tests" />
     <InternalsVisibleTo Include="LangSwitcher.E2E.Tests" />

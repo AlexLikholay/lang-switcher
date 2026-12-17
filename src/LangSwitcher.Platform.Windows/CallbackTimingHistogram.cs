@@ -3,7 +3,7 @@ namespace LangSwitcher.Platform.Windows;
 /// <summary>
 /// How long the hook callbacks took (ticket 011): content-free counts of durations in 1 µs buckets up to 1 ms, one more
 /// bucket beyond, and the longest. Recorded by the hook thread without locks; read from any thread (the tests, the
-/// tracer host's latency log of ticket 015, the diagnostics of ticket 075 later).
+/// diagnostics of ticket 075).
 /// </summary>
 public sealed class CallbackTimingHistogram
 {

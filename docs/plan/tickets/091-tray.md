@@ -21,6 +21,7 @@ The Avalonia tray shell: current language and engine state at a glance, correcti
 - Windows are unloaded when closed (memory target).
 
 - **From 015:** `App` is a console application (`OutputType Exe`) for the tracer host; the tray makes it a Windows application (`WinExe`) again.
+- **From 090:** the composed app is `AppProcess.Run` (mutex, diagnostics log, WER, crash handler, stop signals) around `AppHost` (data, platform, engine; `Engine.State`, `Engine.StateChanged` on the engine thread). The UI thread is the main thread, which `AppProcess` now parks on a wait for a stop or the engine's end: the tray takes its place and stops the host on Exit. The test mode's stdin commands need stdin, which a `WinExe` started by a test still has (redirected). The app's state includes `Degraded` for unavailable thresholds (`Thresholds.Unavailable`) and for packs that did not load (`AppHost.PackFailures`).
 - **From 073:** the current language to show follows `ILayoutService.Changed` (every change of the current layout: the
   user's, the engine's, and a foreground change that brings another layout; raised off the hook thread, marshal it to the
   UI thread) and `WindowsLayoutService.InstalledChanged` (the layout list changed).

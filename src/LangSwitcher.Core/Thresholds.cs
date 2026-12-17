@@ -69,6 +69,24 @@ public sealed class Thresholds
         Provenance = provenance;
     }
 
+    /// <summary>
+    /// The thresholds of an app whose thresholds file is missing or invalid (ticket 090, decision of the user, 2026-12-17):
+    /// every weight 1 and every threshold <see cref="double.MaxValue"/>, which no score reaches, so nothing is corrected
+    /// and no typo hint is shown automatically, while manual conversion, which reads no threshold, still works. An engine
+    /// given them is <see cref="EngineState.Degraded"/> (ARCHITECTURE §4.2).
+    /// </summary>
+    public static Thresholds Unavailable { get; } = CreateUnavailable();
+
+    /// <summary>Whether these are <see cref="Unavailable"/>.</summary>
+    public bool IsUnavailable { get; private init; }
+
+    private static Thresholds CreateUnavailable()
+    {
+        var never = new ThresholdSet(double.MaxValue, double.MaxValue);
+        var sets = new TypoThresholdSets(never, never, never);
+        return new Thresholds(new ScoringWeights(1, 1, 1, 1, 1), never, never, never, never, never, sets, sets) { IsUnavailable = true };
+    }
+
     /// <summary>The weights of the score's terms.</summary>
     internal ScoringWeights Weights { get; }
 

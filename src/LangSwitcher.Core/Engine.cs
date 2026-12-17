@@ -92,6 +92,9 @@ public sealed class Engine
     /// <summary>The languages enabled in the settings, which the engine looks up when it starts: one without a pack degrades it.</summary>
     private readonly string[] _enabledLanguages;
 
+    /// <summary>Whether the engine decides with <see cref="Thresholds.Unavailable"/> (ticket 090): it is then Degraded.</summary>
+    private readonly bool _thresholdsUnavailable;
+
     /// <summary>The state as <see cref="State"/> reads it from any thread: the <see cref="EngineState"/> value.</summary>
     private int _state;
     private readonly Channel<EngineInput> _inputs = Channel.CreateUnbounded<EngineInput>(new UnboundedChannelOptions { SingleReader = true });
@@ -291,6 +294,7 @@ public sealed class Engine
         _cyclePolicy = new DecisionPolicy(
             lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, NoDiagnostics.Instance, typoMode: settings.TypoMode);
         _enabledLanguages = [.. enabledLanguages];
+        _thresholdsUnavailable = thresholds.IsUnavailable;
 
         // Whether a language has a pack is read on the engine thread, when the engine starts (ports are the engine thread's).
         _states = new EngineStateMachine(degraded: false);
@@ -426,7 +430,8 @@ public sealed class Engine
     }
 
     /// <summary>
-    /// An enabled language without a pack makes the engine Degraded (ticket 031); published with the first focus. A pack
+    /// An enabled language without a pack makes the engine Degraded (ticket 031), as do unavailable thresholds (ticket 090);
+    /// published with the first focus. A pack
     /// that failed to load gives neither its facts nor its character model; its lexicon is looked up only to decide. A fault
     /// while looking is counted and leaves the engine Degraded, as the packs cannot be told (fail-open, ADR-0016).
     /// </summary>
@@ -443,7 +448,7 @@ public sealed class Engine
             missing = true;
         }
 
-        if (missing)
+        if (missing || _thresholdsUnavailable)
         {
             _ = _states.Degrade();
         }

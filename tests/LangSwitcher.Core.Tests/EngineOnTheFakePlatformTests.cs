@@ -8,7 +8,7 @@ namespace LangSwitcher.Core.Tests;
 /// The tracer slice of ticket 014 on the fake platform (ticket 020): a keystroke script typed through the fake keyboard
 /// source and its input gate, the real engine deciding with the golden lexicon {ru: привет, en: hello} unless a test
 /// authors its own, and the result read from the text surface. The engine publishes no arming before ticket 026, so the
-/// test arms the gate, as the tracer host does; the focus is a classified text field that is no password field (ticket
+/// test arms the gate, as the tracer host of ticket 015 did; the focus is a classified text field that is no password field (ticket
 /// 021). The hard rules of ticket 023 in replayed streams: short words, the veto, text candidates, exceptions, the user
 /// lexicon and the languages enabled in the settings. The engine decides with the lowest thresholds unless a test says
 /// otherwise; ticket 024's threshold set follows the focus. Ticket 025: the context history each focus context records

@@ -1,0 +1,34 @@
+namespace LangSwitcher.Tests.Shared;
+
+/// <summary>A directory of the test's own under the temp folder, deleted when disposed (what can be deleted).</summary>
+internal sealed class TemporaryDirectory : IDisposable
+{
+    internal TemporaryDirectory() => Directory.CreateDirectory(Path);
+
+    /// <summary>The directory.</summary>
+    internal string Path { get; } = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "LangSwitcher.Tests", Guid.NewGuid().ToString("N"));
+
+    /// <summary>A path inside it.</summary>
+    internal string Combine(params string[] parts) => System.IO.Path.Combine([Path, .. parts]);
+
+    /// <summary>Writes the settings file of a data directory with only the enabled languages given (ticket 061).</summary>
+    internal void WriteSettings(string dataDirectory, params string[] enabledLanguages)
+    {
+        _ = Directory.CreateDirectory(dataDirectory);
+        File.WriteAllText(
+            System.IO.Path.Combine(dataDirectory, "settings.json"),
+            $"{{ \"format\": 1, \"enabledLanguages\": [{string.Join(", ", enabledLanguages.Select(language => $"\"{language}\""))}] }}");
+    }
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Path, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A file still held (a mapped pack until the finalizer, a log another process writes): left to the temp folder.
+        }
+    }
+}

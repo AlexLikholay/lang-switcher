@@ -19,7 +19,7 @@ namespace LangSwitcher.Tests.Shared;
 /// 041); since tickets 006 and 071 the projects that type into the session run <c>Alone</c>, and LanguagePacks.Tests is
 /// the one <c>Desktop</c> project.</item>
 /// <item><c>Alone</c>: E2E.Tests and Platform.Windows.Tests hold every permit at once, so no other test project runs
-/// beside them; they type into the session, so they never run beside each other either. The tracer fails open: a held
+/// beside them; they type into the session, so they never run beside each other either. The app fails open: a held
 /// boundary the engine has not decided on within the gate's 150 ms watchdog is let through as typed, and on a hosted
 /// runner the other projects' load delayed its decisions, injections and switches past it (ticket 006: 21 of 21 failures
 /// in 100 runs ran beside another project, none of the runs without one failed). Platform.Windows.Tests hold the text
