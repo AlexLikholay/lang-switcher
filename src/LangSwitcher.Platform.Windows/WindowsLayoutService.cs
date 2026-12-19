@@ -175,6 +175,20 @@ public sealed class WindowsLayoutService : ILayoutService, IDisposable
         }
     }
 
+    /// <summary>
+    /// Gives the calling thread the layout the user types in, so that a window it opens (the tray's menu) brings no other
+    /// layout to the foreground (ticket 091). Only where each application has a layout of its own: without the setting
+    /// Windows hands the layout on itself.
+    /// </summary>
+    /// <param name="perAppWindow">Whether the setting is on (<see cref="InputMethodPerAppWindow"/>).</param>
+    internal static void AdoptCurrent(bool perAppWindow)
+    {
+        if (perAppWindow && FocusInput.Read().Layout is Hkl hkl)
+        {
+            _ = NativeMethods.ActivateKeyboardLayout(hkl.Handle, 0);
+        }
+    }
+
     /// <summary>The id of a layout (ARCHITECTURE §5.2): that of its <see cref="Installed"/> entry, else the same rule's.</summary>
     internal LayoutId IdOf(Hkl hkl)
     {

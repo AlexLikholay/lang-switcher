@@ -1,0 +1,9 @@
+<Project>
+  <!--
+    Ticket 091: Avalonia's package Avalonia.BuildServices reports every build (a machine id, the machine's kind, the tools
+    around it) to avaloniaui.net through its target AvaloniaStats. A build without an Avalonia licence may opt out (the
+    package's README); this repository does, for every project and machine: imported after the packages' targets, this empty
+    target replaces it. It never was part of the app.
+  -->
+  <Target Name="AvaloniaStats" />
+</Project>

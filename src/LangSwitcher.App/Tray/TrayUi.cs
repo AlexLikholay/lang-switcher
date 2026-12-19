@@ -1,0 +1,54 @@
+using System.Globalization;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
+using Avalonia.Threading;
+using LangSwitcher.Platform.Windows;
+
+namespace LangSwitcher.App.Tray;
+
+/// <summary>
+/// The UI thread's loop (ARCHITECTURE §4.1, ticket 091): the process's main thread shows the tray of a running app until the
+/// user exits from its menu, a stop is asked for, the engine's run ends, or Windows signs out or shuts down.
+/// </summary>
+internal static class TrayUi
+{
+    /// <summary>Shows the tray and returns once the app is to stop, and is stopped: <paramref name="app"/> is disposed.</summary>
+    /// <param name="app">The running app.</param>
+    /// <param name="stop">Completes when the app is asked to stop.</param>
+    /// <param name="shown">Called on the UI thread once the tray is shown.</param>
+    internal static void Run(AppHost app, Task stop, Action shown)
+    {
+        using var lifetime = new ClassicDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnExplicitShutdown };
+        using var host = new AppTrayHost(app);
+        TrayViewModel? viewModel = null;
+        _ = AppBuilder
+            .Configure(() => new TrayApplication(() => viewModel = new TrayViewModel(
+                host,
+                action => Dispatcher.UIThread.Post(action),
+                TimeProvider.System,
+                CultureInfo.CurrentUICulture,
+                CorrectionSound.Play,
+                () => lifetime.Shutdown())))
+            .UseWin32()
+            .UseSkia()
+            .UseHarfBuzz()
+            .With(new Win32PlatformOptions
+            {
+                // A menu and a few forms need no GPU, whose driver would take more memory than the app (ticket 091).
+                RenderingMode = [Win32RenderingMode.Software],
+            })
+            .SetupWithLifetime(lifetime);
+
+        // Stopped here, not once the loop has ended: at a sign-out Windows may end the process as soon as this returns.
+        lifetime.Exit += (_, _) =>
+        {
+            viewModel?.Dispose();
+            app.Dispose();
+        };
+        _ = Task.WhenAny(stop, app.EngineRun).ContinueWith(
+            _ => Dispatcher.UIThread.Post(() => lifetime.Shutdown()), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
+        Dispatcher.UIThread.Post(shown);
+        _ = lifetime.Start();
+    }
+}

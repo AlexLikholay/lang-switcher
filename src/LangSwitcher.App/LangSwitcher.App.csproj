@@ -1,14 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <!--
-      Tickets 015, 090: a console application until the tray of ticket 091 makes App a Windows application (WinExe) again:
-      Ctrl+C and closing the console stop it.
-    -->
-    <OutputType>Exe</OutputType>
+    <OutputType>WinExe</OutputType>
     <TargetFramework>net10.0-windows</TargetFramework>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <!-- Ticket 091: per-monitor DPI awareness from the start, since the platform makes windows before Avalonia starts. -->
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The UI's texts: English in the app, Russian and Ukrainian in satellite assemblies (Resources/Strings.*.resx). -->
+    <NeutralLanguage>en</NeutralLanguage>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" />
+    <PackageReference Include="Avalonia.HarfBuzz" />
+    <PackageReference Include="Avalonia.Skia" />
+    <PackageReference Include="Avalonia.Themes.Fluent" />
+    <PackageReference Include="Avalonia.Win32" />
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\LangSwitcher.Core\LangSwitcher.Core.csproj" />

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AppName" xml:space="preserve">
+    <value>Lang Switcher</value>
+  </data>
+  <data name="StateActive" xml:space="preserve">
+    <value>Увімкнено</value>
+  </data>
+  <data name="StatePaused" xml:space="preserve">
+    <value>Призупинено</value>
+  </data>
+  <data name="StateExcluded" xml:space="preserve">
+    <value>Вимкнено в цій програмі</value>
+  </data>
+  <data name="StatePasswordField" xml:space="preserve">
+    <value>Вимкнено в полях пароля</value>
+  </data>
+  <data name="StateUnsupported" xml:space="preserve">
+    <value>Вимкнено: вікно запущено від імені адміністратора</value>
+  </data>
+  <data name="StateDegraded" xml:space="preserve">
+    <value>Обмежено: автоматичних виправлень немає</value>
+  </data>
+  <data name="StateDegradedNoDictionary" xml:space="preserve">
+    <value>Обмежено: немає словника для {0}</value>
+  </data>
+  <data name="TooltipLayout" xml:space="preserve">
+    <value>Розкладка: {0}</value>
+  </data>
+  <data name="MenuPause" xml:space="preserve">
+    <value>Призупинити</value>
+  </data>
+  <data name="MenuResume" xml:space="preserve">
+    <value>Відновити</value>
+  </data>
+  <data name="MenuAddLastWord" xml:space="preserve">
+    <value>Додати останнє слово до словника</value>
+  </data>
+  <data name="MenuJournal" xml:space="preserve">
+    <value>Журнал виправлень</value>
+  </data>
+  <data name="MenuSettings" xml:space="preserve">
+    <value>Налаштування</value>
+  </data>
+  <data name="MenuExit" xml:space="preserve">
+    <value>Вийти</value>
+  </data>
+</root>

@@ -5,10 +5,15 @@
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <!-- Windows-only tests are not test projects on non-Windows hosts (ADR-0020). -->
     <IsTestProject Condition="'$(OS)' != 'Windows_NT'">false</IsTestProject>
+    <!-- Ticket 091: the icon tests read a bitmap's pixels. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\LangSwitcher.App\LangSwitcher.App.csproj" />
+    <!-- Ticket 091: the tray's XAML and icons, drawn by Skia without a window or a taskbar. -->
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
     <!-- The diagnostics log's line times on a clock of the test's own. -->
     <PackageReference Include="Microsoft.Extensions.TimeProvider.Testing" />
     <!-- The warm-up's layouts: the committed layout-map snapshots (ticket 010), on any session; only App itself may not reference Fake (ADR-0020). -->

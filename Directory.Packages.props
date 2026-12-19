@@ -35,4 +35,18 @@
   <ItemGroup Label="User data">
     <PackageVersion Include="Microsoft.Data.Sqlite" Version="10.0.16" />
   </ItemGroup>
+
+  <!--
+    The UI (ticket 091, ADR-0001): Avalonia (MIT) with its Windows, Skia and HarfBuzz parts alone, not Avalonia.Desktop, which
+    brings X11 and macOS; CommunityToolkit.Mvvm (MIT) for the view models; Avalonia.Headless (MIT) for their tests.
+  -->
+  <ItemGroup Label="UI">
+    <PackageVersion Include="Avalonia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.HarfBuzz" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Skia" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
+    <PackageVersion Include="Avalonia.Win32" Version="12.2.2" />
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
 </Project>

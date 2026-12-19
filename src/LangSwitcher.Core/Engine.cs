@@ -380,6 +380,14 @@ public sealed class Engine
     public event EventHandler<EngineState>? StateChanged;
 
     /// <summary>
+    /// Raised on the engine thread after each automatic correction the platform applied (ticket 091), with its kind, once the
+    /// gate was asked to open: what the tray's feedback follows (ARCHITECTURE §10). Not raised for an undo, a manual
+    /// conversion or an accepted typo hint, which the user asked for. Content-free. A handler must return at once, as the
+    /// engine waits for it; one that throws is counted (<see cref="NoActionReason.InternalError"/>) and the engine goes on.
+    /// </summary>
+    public event EventHandler<CorrectionKind>? Corrected;
+
+    /// <summary>
     /// Runs the engine on the calling thread, which becomes the engine thread (CONTEXT), until the keyboard source's
     /// events end or <paramref name="cancellationToken"/> is cancelled. The engine handles its inputs on this thread,
     /// one at a time, a correction's awaited port calls included: their continuations come back to this thread, so no
@@ -914,6 +922,7 @@ public sealed class Engine
                 }
 
                 _keyboard.OpenGate(new GateRelease(epoch, ReplayClosingKey: false, switched ? plan.TargetLayout : null));
+                PublishCorrected(conversion.Kind);
                 return;
 
             case InjectionStatus.GateTimeout:
@@ -1550,6 +1559,19 @@ public sealed class Engine
         if (ignored && _ignoredHints.Count(hint.Word))
         {
             _userData.AddTypoException(hint.Word.Language, hint.Word.Word, TypoExceptionSource.Ignored);
+        }
+    }
+
+    /// <summary>Raises <see cref="Corrected"/>; a handler's fault is counted and goes no further (ADR-0016).</summary>
+    private void PublishCorrected(CorrectionKind kind)
+    {
+        try
+        {
+            Corrected?.Invoke(this, kind);
+        }
+        catch (Exception)
+        {
+            _diagnostics.Count(NoActionReason.InternalError);
         }
     }
 
