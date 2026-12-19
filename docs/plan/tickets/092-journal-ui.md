@@ -28,6 +28,8 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
 
 - **From 085 (2026-12-15):** `CorrectionJournalEntry.Kind` tells the tabs; a typo entry has `TypoException` (the as-typed core and its language). Manual conversions that kept a typo text and accepted typo hints are typo entries with `IsManual`. "Never like this" is `Engine.NeverLikeThis(entry)` (internal, an engine input from any thread): a typo entry (a combined one included, decision of the user 2026-12-15) records its typo exception, a layout entry its `UndoExceptions`, each with source `manual`; an undo entry records nothing. There is still no read model or change event of the journal for a UI.
 
+- **From 091 (2026-12-19):** the menu's item is there, disabled (`TrayApplication.axaml`): bind a command. The app has no window yet; the lifetime shuts down only explicitly (`TrayUi`), so a window may close freely and must be released then (no field keeps it). `AppTrayHost.IsTray` takes every Avalonia window of the process for the tray's menu: the language shown stays the last app's while the journal is in front. Texts go into `TextKey` and the three `Strings*.resx`.
+
 **Out:** tray (091).
 
 ## References

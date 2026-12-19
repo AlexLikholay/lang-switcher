@@ -167,7 +167,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [088](tickets/088-real-typo-corpora.md) | Real-typo corpora in EvalHarness | M9 | cloud | M | 080 | Done |
 | [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Done (typo recall 32–41 %, reported) |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Done |
-| [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Todo |
+| [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Done |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Todo |
 | [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 061, 085, 091 | Todo |
 | [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Todo |

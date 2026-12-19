@@ -24,6 +24,8 @@ The user sees that a typo hint is pending, and what it suggests, without anythin
 
 - **From 085 (2026-12-15):** subscribe to `Engine.TypoHintChanged` (`EventHandler<TypoHint?>`, raised on the engine thread: marshal to the UI thread, return at once): a `TypoHint` (`AsTyped`, `Suggestion`, `Language`, the language possibly null) while a hint is pending, `null` when it ends (also when the engine stops). It holds typed content: never log it (its `ToString` prints lengths only); the tooltip shows `AsTyped → Suggestion` unless *hide hint text* is set. A tray action "accept" calls `Engine.AcceptTypoFix()` (any thread); note that the tray click itself is a buffer reset trigger only once the engine sees it as one (a mouse button down ends the hint), so accept from the tray menu needs a design where the click does not end the hint first, or accept stays on the hotkeys.
 
+- **From 091 (2026-12-19):** `TrayViewModel` reads everything anew on the UI thread (`ITrayHost.Changed`): add the hint to `ITrayHost` and `TrayIconLook`, its picture to `TrayIconDrawing`/`TrayIconPalette`. Windows cuts a tooltip at 127 characters. Avalonia names the menu's window after the tooltip, in memory only. A right click on the icon is a mouse button down, so it ends the hint before the menu opens.
+
 **Out:** settings pages (093–096).
 
 ## References
