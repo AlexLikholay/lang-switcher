@@ -28,9 +28,15 @@ internal static class AppProcess
 
         /// <summary>The command line was not understood.</summary>
         internal const int BadArguments = 3;
+
+        /// <summary>An unhandled exception: recorded content-free, then the process ended itself (ticket 019).</summary>
+        internal const int Crashed = 4;
     }
 
-    /// <summary>The text Windows records when the app ends itself after an unhandled exception: fixed, so content-free.</summary>
+    /// <summary>
+    /// The text Windows records if the app cannot end itself unreported after an unhandled exception and fails fast instead:
+    /// fixed, so content-free.
+    /// </summary>
     internal const string FailFastMessage = "Lang Switcher stopped after an unhandled exception; see its content-free diagnostics log.";
 
     private static DiagnosticsLog? _crashLog;
@@ -111,9 +117,11 @@ internal static class AppProcess
     }
 
     /// <summary>
-    /// An unhandled exception is written to the log content-free (ADR-0029), then the process ends itself with a fixed
-    /// message, so that neither the runtime's own report nor Windows' event log quotes the exception's message. A task's
-    /// fault nobody observed is counted and observed.
+    /// An unhandled exception is written to the log content-free (ADR-0029), then the process ends itself as an ordinary
+    /// termination (ticket 019): neither the runtime's own report, which quotes the exception's message in Windows' event
+    /// log, nor Windows Error Reporting, which can write a dump on a machine with its local dumps turned on whatever the
+    /// exclusion says, sees a crash. Should Windows refuse, the process fails fast with a fixed message. A task's fault
+    /// nobody observed is counted and observed.
     /// </summary>
     private static void InstallCrashHandling(DiagnosticsLog log)
     {
@@ -137,6 +145,7 @@ internal static class AppProcess
         }
         finally
         {
+            _ = WindowsErrorReporting.EndProcessUnreported(ExitCodes.Crashed);
             Environment.FailFast(FailFastMessage);
         }
     }

@@ -81,7 +81,7 @@ public sealed class AppProcessTests(ITestOutputHelper output)
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Exit code 0x{app.ExitCode:X8}."));
         DateTime exit = app.ExitTimeUtc;
         output.WriteLine($"Error reporting processes at the exit: {ErrorReportingProbe.ReportingProcesses()}.");
-        Assert.NotEqual(AppProcess.ExitCodes.Stopped, app.ExitCode);
+        Assert.Equal(AppProcess.ExitCodes.Crashed, app.ExitCode);
 
         string log = ReadLog(session);
         Assert.Contains("crash app=", log, StringComparison.Ordinal);
