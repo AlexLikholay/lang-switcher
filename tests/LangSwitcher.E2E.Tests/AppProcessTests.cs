@@ -66,6 +66,12 @@ public sealed class AppProcessTests(ITestOutputHelper output)
         using ChildApp app = ChildApp.Start(session);
         _ = app.WaitReady();
         AssertExcludedFromErrorReporting();
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string crashDumps = Path.Combine(localAppData, "CrashDumps");
+
+        // Ticket 019: what decides whether the crash leaves a dump, content-free, on every run.
+        output.WriteLine($"App process {app.Id}. Error reporting settings:{Environment.NewLine}{ErrorReportingProbe.Settings()}");
+        output.WriteLine($"CrashDumps before the crash: {ErrorReportingProbe.FilesAgainst(crashDumps, start)}.");
 
         // The sentinel in the app's memory: typed, corrected, then the exception's message.
         Assert.True(TypeUntilCorrected(session, PrivacySentinelTests.SentinelOnUs + " ", PrivacySentinelTests.Sentinel + " "), "The sentinel was not corrected.");
@@ -73,6 +79,8 @@ public sealed class AppProcessTests(ITestOutputHelper output)
 
         Assert.True(app.WaitForExit(_timeout), "The app did not end after the forced crash.");
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Exit code 0x{app.ExitCode:X8}."));
+        DateTime exit = app.ExitTimeUtc;
+        output.WriteLine($"Error reporting processes at the exit: {ErrorReportingProbe.ReportingProcesses()}.");
         Assert.NotEqual(AppProcess.ExitCodes.Stopped, app.ExitCode);
 
         string log = ReadLog(session);
@@ -83,14 +91,15 @@ public sealed class AppProcessTests(ITestOutputHelper output)
         Assert.DoesNotContain(PrivacySentinelTests.Sentinel, log, StringComparison.Ordinal);
 
         // No dump: Windows Error Reporting's folders and the local dump folder hold nothing of the app's written since the start.
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        output.WriteLine($"CrashDumps after the exit (times from the exit): {ErrorReportingProbe.FilesAgainst(crashDumps, exit)}.");
+        output.WriteLine($"Application events since the start: {ErrorReportingProbe.EventSources(ApplicationEventsSince(start))}.");
         string programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         string[] dumps =
         [
             .. new[] { Path.Combine(localAppData, @"Microsoft\Windows\WER"), Path.Combine(programData, @"Microsoft\Windows\WER") }
                 .SelectMany(folder => FileScan.WrittenSince(folder, start))
                 .Where(file => file.Contains("LangSwitcher", StringComparison.OrdinalIgnoreCase)),
-            .. FileScan.WrittenSince(Path.Combine(localAppData, "CrashDumps"), start),
+            .. FileScan.WrittenSince(crashDumps, start),
         ];
         Assert.True(dumps.Length == 0, $"Files written since the start: {string.Join("; ", dumps.Select(file => $"{file} ({new FileInfo(file).Length} bytes)"))}.");
 
