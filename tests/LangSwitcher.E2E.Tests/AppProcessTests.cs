@@ -103,12 +103,15 @@ public sealed class AppProcessTests(ITestOutputHelper output)
         ];
         Assert.True(dumps.Length == 0, $"Files written since the start: {string.Join("; ", dumps.Select(file => $"{file} ({new FileInfo(file).Length} bytes)"))}.");
 
-        // Windows' event log records the fixed message the app ends itself with, never the exception's.
+        // Windows' event log never records the exception's message.
         string events = ApplicationEventsSince(start);
         Assert.DoesNotContain(marker, events, StringComparison.Ordinal);
         Assert.DoesNotContain(PrivacySentinelTests.Sentinel, events, StringComparison.Ordinal);
-        output.WriteLine($"Application events since the start mention the app: {events.Contains("LangSwitcher.App", StringComparison.Ordinal)}; "
-            + $"the fixed message: {events.Contains(AppProcess.FailFastMessage, StringComparison.Ordinal)}.");
+
+        // Ticket 019: the crash goes neither through the runtime's fatal error nor through Windows Error Reporting, which can
+        // write a dump whatever the exclusion says (a machine with WER's LocalDumps, as the windows-latest image).
+        List<string> reports = ErrorReportingProbe.CrashReportEvents(events, "LangSwitcher.App");
+        Assert.True(reports.Count == 0, $"The crash was reported: {string.Join("; ", reports)}.");
 
         // The hooks went with the process: typed on US, nothing is held or converted.
         await session.SwitchBackToUsAsync();

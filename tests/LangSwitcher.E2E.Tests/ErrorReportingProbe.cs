@@ -98,6 +98,28 @@ internal static partial class ErrorReportingProbe
             : string.Join("; ", matches.Select(match => $"{match.Groups["source"].Value.Trim()} {match.Groups["id"].Value} at {match.Groups["date"].Value.Trim()}"));
     }
 
+    /// <summary>
+    /// The Application events of a crash's report that name the app (<c>wevtutil qe /f:text</c> output), as their source and
+    /// id: the runtime's fatal error (.NET Runtime), Windows' record of a faulting application (Application Error) and Windows
+    /// Error Reporting's. Each means the crash went the way that can end in a dump.
+    /// </summary>
+    internal static List<string> CrashReportEvents(string events, string appName)
+    {
+        string[] sources = [".NET Runtime", "Application Error", "Windows Error Reporting"];
+        List<string> found = [];
+        foreach (string block in events.Split("Event[", StringSplitOptions.RemoveEmptyEntries))
+        {
+            Match match = EventPattern().Match(block);
+            string source = match.Groups["source"].Value.Trim();
+            if (match.Success && sources.Contains(source, StringComparer.Ordinal) && block.Contains(appName, StringComparison.OrdinalIgnoreCase))
+            {
+                found.Add($"{source} {match.Groups["id"].Value}");
+            }
+        }
+
+        return found;
+    }
+
     /// <summary>The files of a folder with their times against a moment (ms; negative before it), whatever their age.</summary>
     internal static string FilesAgainst(string directory, DateTime momentUtc)
     {
