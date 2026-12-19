@@ -145,3 +145,4 @@ ADR-0011, ADR-0027, ADR-0029; RISKS R18; `docs/TEST-STABILITY.md`; tickets 090 (
 - **CI:** [run 50482100136](https://github.com/AlexLikholay/lang-switcher/actions/runs/50482100136) (push) on `083fb32`:
   every job green; `windows-latest` 4052 tests in 11 projects (E2E.Tests 25, `Platform.Windows.Tests` 657), `ubuntu-latest`
   3280 in 8, none failed or skipped.
+  The notes' commit: [run 50488287011](https://github.com/AlexLikholay/lang-switcher/actions/runs/50488287011) (push) on `e2f3c7a`: every job green, perf gate included.
