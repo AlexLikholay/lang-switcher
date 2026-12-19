@@ -66,6 +66,12 @@ public sealed class AppProcessTests(ITestOutputHelper output)
         using ChildApp app = ChildApp.Start(session);
         _ = app.WaitReady();
         AssertExcludedFromErrorReporting();
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string crashDumps = Path.Combine(localAppData, "CrashDumps");
+
+        // Ticket 019: what decides whether the crash leaves a dump, content-free, on every run.
+        output.WriteLine($"App process {app.Id}. Error reporting settings:{Environment.NewLine}{ErrorReportingProbe.Settings()}");
+        output.WriteLine($"CrashDumps before the crash: {ErrorReportingProbe.FilesAgainst(crashDumps, start)}.");
 
         // The sentinel in the app's memory: typed, corrected, then the exception's message.
         Assert.True(TypeUntilCorrected(session, PrivacySentinelTests.SentinelOnUs + " ", PrivacySentinelTests.Sentinel + " "), "The sentinel was not corrected.");
@@ -73,7 +79,9 @@ public sealed class AppProcessTests(ITestOutputHelper output)
 
         Assert.True(app.WaitForExit(_timeout), "The app did not end after the forced crash.");
         output.WriteLine(string.Create(CultureInfo.InvariantCulture, $"Exit code 0x{app.ExitCode:X8}."));
-        Assert.NotEqual(AppProcess.ExitCodes.Stopped, app.ExitCode);
+        DateTime exit = app.ExitTimeUtc;
+        output.WriteLine($"Error reporting processes at the exit: {ErrorReportingProbe.ReportingProcesses()}.");
+        Assert.Equal(AppProcess.ExitCodes.Crashed, app.ExitCode);
 
         string log = ReadLog(session);
         Assert.Contains("crash app=", log, StringComparison.Ordinal);
@@ -83,23 +91,27 @@ public sealed class AppProcessTests(ITestOutputHelper output)
         Assert.DoesNotContain(PrivacySentinelTests.Sentinel, log, StringComparison.Ordinal);
 
         // No dump: Windows Error Reporting's folders and the local dump folder hold nothing of the app's written since the start.
-        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        output.WriteLine($"CrashDumps after the exit (times from the exit): {ErrorReportingProbe.FilesAgainst(crashDumps, exit)}.");
+        output.WriteLine($"Application events since the start: {ErrorReportingProbe.EventSources(ApplicationEventsSince(start))}.");
         string programData = Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
         string[] dumps =
         [
             .. new[] { Path.Combine(localAppData, @"Microsoft\Windows\WER"), Path.Combine(programData, @"Microsoft\Windows\WER") }
                 .SelectMany(folder => FileScan.WrittenSince(folder, start))
                 .Where(file => file.Contains("LangSwitcher", StringComparison.OrdinalIgnoreCase)),
-            .. FileScan.WrittenSince(Path.Combine(localAppData, "CrashDumps"), start),
+            .. FileScan.WrittenSince(crashDumps, start),
         ];
         Assert.True(dumps.Length == 0, $"Files written since the start: {string.Join("; ", dumps.Select(file => $"{file} ({new FileInfo(file).Length} bytes)"))}.");
 
-        // Windows' event log records the fixed message the app ends itself with, never the exception's.
+        // Windows' event log never records the exception's message.
         string events = ApplicationEventsSince(start);
         Assert.DoesNotContain(marker, events, StringComparison.Ordinal);
         Assert.DoesNotContain(PrivacySentinelTests.Sentinel, events, StringComparison.Ordinal);
-        output.WriteLine($"Application events since the start mention the app: {events.Contains("LangSwitcher.App", StringComparison.Ordinal)}; "
-            + $"the fixed message: {events.Contains(AppProcess.FailFastMessage, StringComparison.Ordinal)}.");
+
+        // Ticket 019: the crash goes neither through the runtime's fatal error nor through Windows Error Reporting, which can
+        // write a dump whatever the exclusion says (a machine with WER's LocalDumps, as the windows-latest image).
+        List<string> reports = ErrorReportingProbe.CrashReportEvents(events, "LangSwitcher.App");
+        Assert.True(reports.Count == 0, $"The crash was reported: {string.Join("; ", reports)}.");
 
         // The hooks went with the process: typed on US, nothing is held or converted.
         await session.SwitchBackToUsAsync();

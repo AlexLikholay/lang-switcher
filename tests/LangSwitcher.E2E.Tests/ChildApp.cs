@@ -26,6 +26,9 @@ internal sealed class ChildApp : IDisposable
 
     internal int ExitCode => _process.ExitCode;
 
+    /// <summary>When the process ended (UTC); once it has.</summary>
+    internal DateTime ExitTimeUtc => _process.ExitTime.ToUniversalTime();
+
     /// <summary>What it printed, stdout and stderr: content-free by the app's rules, but stderr may hold the runtime's report.</summary>
     internal IReadOnlyList<string> Output
     {

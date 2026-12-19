@@ -88,7 +88,7 @@ graph LR
 
 ### Parallel lanes
 
-- **Cloud lane:** 002, 003 (→ 005 → 006 → 007 → 008 → 009), 054 → 018, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086, 088 (from 052).
+- **Cloud lane:** 002, 003 (→ 005 → 006 → 007 → 008 → 009), 054 → 018, 090 → 019, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086, 088 (from 052).
 - **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104; 087 (from 085, 091).
 
 The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
@@ -115,6 +115,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Done |
 | [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Done |
 | [018](tickets/018-stable-perf-gate.md) | Intermittent Perf gate failures on unchanged code | M0 | cloud | M | 054 | Done |
+| [019](tickets/019-forced-crash-dump.md) | A forced crash sometimes leaves a dump in `CrashDumps` | M0 | cloud | M | 090 | Done |
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Done |
 | [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Done |
 | [022](tickets/022-token-filter.md) | Per-candidate token filter | M2 | cloud | S | 021 | Done |
@@ -177,10 +178,10 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
-| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
+| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 019, 054, 084, 087, 092, 095, 096, 098, 101, 102 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-82 tickets: 52 cloud, 30 win (018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+83 tickets: 53 cloud, 30 win (019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -201,7 +202,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0013 User data, learning | 028, 060, 061, 062 |
 | 0014 Manual controls, undo | 027, 028, 074, 094, 097 |
 | 0028 Journal undo only when verified | 092 |
-| 0029 WER opt-out, content-free crash log | 090, 104 |
+| 0029 WER opt-out, content-free crash log | 090, 019, 104 |
 | 0015 Quality gate, performance | 050–054, 075, 091, 100 |
 | 0016 Threading, fail-open | 012, 026, 075, 090 |
 | 0017 Distribution | 100, 101, 102, 103 |
