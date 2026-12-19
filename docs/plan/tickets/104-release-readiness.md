@@ -24,7 +24,7 @@ A final, evidence-based go/no-go for the first public release.
 
 - **From 086 (2026-12-16):** the user database is at schema 2 (`typo_exceptions`). A build of an earlier schema sets a newer
 - **From 090:** the privacy sentinel is `PrivacySentinelTests` (E2E); the forced crash is `AppProcessTests.AForcedCrash_…` (`--test`, stdin `crash <text>`). WER's `LocalDumps`, which an administrator may set under HKLM, are configured apart from the rest of WER (Windows' documentation): the exclusion cannot stop them; say so in the release notes or the privacy statement.
-- **From 019:** the forced-crash test found a dump of the app in `%LOCALAPPDATA%\CrashDumps` on `windows-latest` at 090's merge; 019 names why and decides what the app promises where Windows writes a dump regardless. Use its outcome for the release notes or the privacy statement.
+- **From 019:** WER's `LocalDumps` key, present on some machines (an administrator's, or a product's such as Service Fabric's on `windows-latest`), turns local dumps on for every application, and the WER exclusion did not always stop them (3 of 200 forced crashes). The app's crash handler now ends the process without a crash (`TerminateProcess`, exit code 4), so an unhandled managed exception leaves no dump anywhere; a crash that never reaches the handler (a stack overflow, a fault inside the runtime) still goes to WER, where on such a machine a dump may be written. Say so in the release notes or the privacy statement, and check the sentinel on the installed build's forced crash.
   database aside (`user.db.newer-*`) and starts with empty user data, so a downgrade loses the user's data in the app (the
   file is kept): say so in the release notes, with "export your data first".
 

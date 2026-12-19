@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails (CI stability, as 005–009, 018) |
 | Environment | `cloud` (measured through CI runs on `windows-latest`) |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 090 |
 | Blocks | 104 (what the release notes or the privacy statement say about dumps); CI must be green on `master` |
 
@@ -65,26 +65,83 @@ ADR-0011, ADR-0027, ADR-0029; RISKS R18; `docs/TEST-STABILITY.md`; tickets 090 (
 `.github/workflows/ci.yml`, `.github/workflows/flake-rate.yml`.
 
 ## Acceptance criteria
-- [ ] The runner's dump settings are recorded here (from a CI step), and the dump of run 50183950358 is explained: who wrote
-      it, why, and why only in some runs.
-- [ ] Either the forced crash leaves no dump on `windows-latest` (at least 100 repeated runs of the test, 0 failures, the run
+- [x] The runner's dump settings are recorded here (from a CI step), and the dump of run 50183950358 is explained: who wrote
+      it, why, and why only in some runs. (Who and why: named. Why only 1.5 % of runs: not named inside WER, and moot once the
+      crash no longer reaches WER; see the notes.)
+- [x] Either the forced crash leaves no dump on `windows-latest` (at least 100 repeated runs of the test, 0 failures, the run
       recorded here, with the failure count before the change for comparison), or a new ADR accepted by the user says what
       the app promises where Windows writes a dump regardless, and the test asserts exactly that.
-- [ ] The test still fails when a dump of the app is written (a red demonstration, e.g. a throwaway branch that sets a
+- [x] The test still fails when a dump of the app is written (a red demonstration, e.g. a throwaway branch that sets a
       per-application `LocalDumps` key on the runner), and still asserts no message and no sentinel in the crash record
       and the Application event log.
-- [ ] RISKS R18 and 104's *From 090* note updated with the outcome.
+- [x] RISKS R18 and 104's *From 090* note updated with the outcome.
 
 ## Test plan
 `E2E.Tests` (`RequiresDesktop`) on `windows-latest` through CI and `flake-rate.yml`; `App.Tests` and
 `Platform.Windows.Tests` for any change to crash handling or the WER exclusion.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
-- [ ] New or changed tests pass their repeated runs (`docs/TEST-STABILITY.md` §2: 50 `windows-latest` `flake-rate` runs at least)
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (RISKS R18, ADR if any, 104's notes, ticket status, ROADMAP board); commit message references `#019`
-- [ ] Report: the mechanism, the settings found, repeated-run counts before and after, the red demonstration, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green (no skipped tests)
+- [x] New or changed tests pass their repeated runs (`docs/TEST-STABILITY.md` §2: 50 `windows-latest` `flake-rate` runs at least)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (RISKS R18, ADR if any, 104's notes, ticket status, ROADMAP board); commit message references `#019`
+- [x] Report: the mechanism, the settings found, repeated-run counts before and after, the red demonstration, deferred items, open questions
+
+## Implementation notes (2026-12-19)
+- **The runner's settings** (printed by the crash test on every run since `3cf4b1b`, `ErrorReportingProbe`, content-free):
+  `HKLM\SOFTWARE\Microsoft\Windows\Windows Error Reporting` has `DontShowUI=1`, `ForceQueue=1`, `Consent\DefaultConsent=1`
+  and a **`LocalDumps` key with no values of its own**; its subkeys are Service Fabric's (`Fabric.exe` and 19 more, each with
+  `DumpFolder` and `DumpType=2`), installed with the image's Service Fabric SDK. No WER policies, `AeDebug` without a
+  debugger, the runtime's dump variables unset, `HKCU\…\ExcludedApplications` holding `LangSwitcher.App.exe=1`.
+- **Who wrote the dump, and why.** WER's local dumps: the `LocalDumps` key's presence alone turns them on for every
+  application, with the defaults (`%LOCALAPPDATA%\CrashDumps`, `<exe>.<pid>.dmp`): the dump of run 19 was
+  `LangSwitcher.App.exe.6484.dmp` for app process 6484, created 407 ms before the process's exit and last written 53 ms
+  before it (the process is held while the dump is written), run 57 384/40 ms, the same pattern. Every run, failing or
+  not, went through the runtime's fatal error (`.NET Runtime 1025`, the app's `FailFast`), no WER process was alive at the
+  exit, and no Application Error or WER event was logged.
+- **Why only sometimes: not named.** Failing and passing runs had identical settings and the same exclusion; the
+  exclusion kept WER from the local dump in 197 of 200 crashes. What decides the other 3 lies inside WER and was not
+  found from outside it. It stopped mattering with the change: the crash no longer reaches WER.
+- **The change.** The crash handler writes its content-free record, then ends the process as an ordinary termination
+  (`WindowsErrorReporting.EndProcessUnreported`, `TerminateProcess`, exit code 4, `AppProcess.ExitCodes.Crashed`): the
+  runtime's fatal error and WER never see a crash, so no local dump whatever the machine's WER settings, and no runtime
+  report quoting the message (090's finding, kept). `FailFast` with the fixed message stays for a refused termination.
+  ADR-0029's decision holds unchanged (exclusion, no runtime dumps, content-free log); this is how the app keeps its
+  consequence "no memory dumps of the app exist locally". Crashes that never reach the managed handler (a stack overflow,
+  a fault inside the runtime) still go to WER, where only the exclusion stands; noted for 104.
+- **Tests.** `AppProcessTests.AForcedCrash_…` now also asserts the exit code `Crashed` and that no Application event of the
+  runtime, Application Error or WER names the app (`ErrorReportingProbe.CrashReportEvents`), and prints the settings,
+  the app's PID, the error-reporting processes at the exit, the events' sources and ids and `CrashDumps`' files against
+  the exit on every run. `ChildApp.ExitTimeUtc` added. Counts unchanged (E2E.Tests 25).
+- **Test first, red for the right reason:** [CI 50480853546](https://github.com/AlexLikholay/lang-switcher/actions/runs/50480853546)
+  on `32f5996` (the assertion without the change): `The crash was reported: .NET Runtime 1025.`
+- **Before and after** (`flake-rate.yml`, `project` E2E.Tests, `filter` `AForcedCrash`, 200 `windows-latest` runs each):
+  before, [50479440905](https://github.com/AlexLikholay/lang-switcher/actions/runs/50479440905) on `3cf4b1b`: **3 of 200**
+  failed, each a dump in `CrashDumps`; after, [50482098786](https://github.com/AlexLikholay/lang-switcher/actions/runs/50482098786)
+  on `083fb32`: **0 of 200** (exit code 4, no Application event, no `CrashDumps` folder).
+- **Red demonstration:** the dump assertion caught the 3 dumps of the before run; the events assertion failed on every
+  run of the old crash path (above). A dump of the app can no longer be produced on purpose from the forced crash, as it
+  no longer reaches WER.
+- **The sentinel in a dump:** not checked; no dump was written after the probe could look for one, and none can be now.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1) for the changed test: *failures name their cause* (the dump's file,
+  size and times, the settings, the events by source and id: content-free); *leave the session as found* (the app ends as
+  the killed-app test's does: the OS removes its hooks; the test then types on US and checks nothing is held); no timing
+  bound and no new thread in the test.
+- **Repeated runs of the solution** (`docs/TEST-STABILITY.md` §2): [50482108958](https://github.com/AlexLikholay/lang-switcher/actions/runs/50482108958)
+  on `083fb32` (50 `windows-latest`, 20 `ubuntu-latest`): the crash test 0 failures; `WindowsFocusContextProviderTests.AHangingUiaProvider_…`
+  2 of 50 (UIA's read of the hung window ended with the hang, 5030 ms, or at 1599 ms, past UIA's 50 ms timeout: ticket 009's
+  UIA lateness, RISKS R22; both after E2E.Tests in the session). To attribute it, the E2E process tests then the focus
+  provider's tests alone, 100 runs on each commit ([50484572087](https://github.com/AlexLikholay/lang-switcher/actions/runs/50484572087)
+  on `c0567c8`, [50484573593](https://github.com/AlexLikholay/lang-switcher/actions/runs/50484573593) on `083fb32`): the hang
+  test 0 of 100 on both (`AFocusChangeBetweenTwoWindows_…` could not take the foreground in 55 and 58 of 100 on both: an
+  artefact of that narrowed order, the same before and after the change, not seen in full runs); then the whole solution on
+  both commits at the same time, 50 `windows-latest` runs each: `083fb32` **0 of 50**
+  ([50486066177](https://github.com/AlexLikholay/lang-switcher/actions/runs/50486066177)), `c0567c8` 2 of 50
+  ([50486064190](https://github.com/AlexLikholay/lang-switcher/actions/runs/50486064190): the crash test's dump, and the
+  switch-hotkey test of 007/008). The hang test's failures are the known lateness, not this change.
+- **CI:** [run 50482100136](https://github.com/AlexLikholay/lang-switcher/actions/runs/50482100136) (push) on `083fb32`:
+  every job green; `windows-latest` 4052 tests in 11 projects (E2E.Tests 25, `Platform.Windows.Tests` 657), `ubuntu-latest`
+  3280 in 8, none failed or skipped.
