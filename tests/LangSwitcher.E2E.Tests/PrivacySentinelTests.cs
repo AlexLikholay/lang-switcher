@@ -27,10 +27,11 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
     public async Task TheSentinel_TypedCorrectedUndoneAndConverted_IsOnDiskOnlyAsTheUndosException()
     {
         DateTime start = DateTime.UtcNow.AddSeconds(-1);
-        await using AppSession session = AppSession.Start(extraRussian: [Sentinel]);
+        await using AppSession session = AppSession.Start(extraRussian: [Sentinel], undosBeforeException: 1);
         var scan = new FileScan(Sentinel, SentinelOnUs, session.KeysOnUs(SentinelOnUs));
 
-        // Corrected automatically, then undone by Backspace (an exception, source undo, ADR-0025).
+        // Corrected automatically, then undone by Backspace (an exception, source undo, where the rule of undos asks for one
+        // undo, ADR-0043).
         session.Type(SentinelOnUs + " ");
         Assert.Equal(Sentinel + " ", session.Window.WaitForEditText(Sentinel + " ", _timeout));
 

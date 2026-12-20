@@ -29,6 +29,8 @@ public sealed class AppHostTests(ITestOutputHelper output)
 
     private static readonly ScanCode _rightCtrl = new(0x1D, IsExtended: true);
     private static readonly ScanCode _backspace = new(0x0E, IsExtended: false);
+    private static readonly ScanCode _leftShift = new(0x2A, IsExtended: false);
+    private static readonly ScanCode _home = new(0x47, IsExtended: true);
 
     [Fact]
     public async Task GhbdtnAndSpace_BecomesPrivetAndASpace_AndTheLayoutSwitchesToRussian()
@@ -145,6 +147,25 @@ public sealed class AppHostTests(ITestOutputHelper output)
 
         _ = SpinWait.SpinUntil(() => session.Window.EditText.EndsWith("доброе ", StringComparison.Ordinal), _timeout);
         Assert.EndsWith("доброе ", session.Window.EditText, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ACorrectedWord_SelectedDeletedAndTypedAgain_IsCorrectedAgain()
+    {
+        // ADR-0043: the verifier reads that the word typed again stands alone.
+        await using AppSession session = AppSession.Start();
+        session.Type("ghbdtn ");
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+
+        TestInput.Send(session.Window, [TestKey.Down(_leftShift), .. TestKey.Tap(_home), TestKey.Up(_leftShift)]);
+        TestInput.Send(session.Window, TestKey.Tap(_backspace));
+        Assert.Equal(string.Empty, session.Window.WaitForEditText(string.Empty, _timeout));
+        await session.SwitchBackToUsAsync();
+        session.Type("ghbdtn ");
+
+        Assert.True(session.Window.WaitForEditText("привет ", _timeout) == "привет ", session.Describe());
+        Assert.Empty(session.App.UserStore.Exceptions());
     }
 
     [Fact]

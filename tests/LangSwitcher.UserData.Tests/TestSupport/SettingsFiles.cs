@@ -29,6 +29,7 @@ internal static class SettingsFiles
         UpdateCheck = true,
         TypoCorrection = TypoCorrectionMode.Auto,
         HideHintText = true,
+        ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 5 },
     };
 
     /// <summary>The file of <see cref="NonDefault"/>, as a JSON object to change.</summary>
@@ -51,7 +52,8 @@ internal static class SettingsFiles
           "autostart": true,
           "updateCheck": true,
           "typoCorrection": "auto",
-          "hideHintText": true
+          "hideHintText": true,
+          "exceptionRules": { "afterUndos": true, "undos": 5 }
         }
         """)!.AsObject();
 
@@ -102,6 +104,8 @@ internal static class SettingsFiles
         SettingsField.UpdateCheck => settings with { UpdateCheck = false },
         SettingsField.TypoCorrection => settings with { TypoCorrection = TypoCorrectionMode.Hint },
         SettingsField.HideHintText => settings with { HideHintText = false },
+        SettingsField.ExceptionsAfterUndos => settings with { ExceptionRules = settings.ExceptionRules with { AfterUndos = false } },
+        SettingsField.ExceptionUndos => settings with { ExceptionRules = settings.ExceptionRules with { Undos = 3 } },
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 }

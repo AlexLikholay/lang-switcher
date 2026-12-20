@@ -1,0 +1,7 @@
+# Words of the user's own dictionary (ADR-0043, ticket 033), from the user's report of 2026-12-19: a word of the user lexicon
+# converts whatever was typed before it and whether or not the text can be read. On the real packs its Evidence alone was
+# under T_act after English words, and where the text cannot be read.
+id	typed	layout	setup	action	expected	expected_layout	reason
+user-words/asdfjkl-after-english	hello␣world␣asdfjkl;	00000409	installed=00000409,00000419,00000422;userword=uk:фіваолдж	space	hello␣world␣фіваолдж␣	00000422	Applied
+user-words/asdfjkl-unreadable	asdfjkl;	00000409	installed=00000409,00000419,00000422;userword=uk:фіваолдж;focus=unreadable	space	фіваолдж␣	00000422	Applied
+user-words/asdfjkl-without-the-word	hello␣world␣asdfjkl;	00000409	installed=00000409,00000419,00000422	space	hello␣world␣asdfjkl;␣	00000409	NoAction(NotEligible)

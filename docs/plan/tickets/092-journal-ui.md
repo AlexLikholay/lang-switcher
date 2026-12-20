@@ -16,7 +16,7 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
 **In**
 - Window listing the in-memory journal (as-typed → result, language direction, time); nothing is persisted.
 - **Never like this** → exception (source `manual`) via the engine.
-- **Undo** from the journal per ADR-0028: enabled only when UIA verification confirms the corrected text is still immediately before the caret in the same focus context; it then restores the as-typed text and records an exception. Otherwise disabled; only **Never like this** is offered.
+- **Undo** from the journal per ADR-0028: enabled only when UIA verification confirms the corrected text is still immediately before the caret in the same focus context; it then restores the as-typed text (an exception only under the rule of undos, ADR-0043). Otherwise disabled; only **Never like this** is offered.
 - **From 026:** `Engine.Journal` (internal `CorrectionJournal`, capacity 20, oldest first, in memory only) gives `CorrectionJournalEntry` records: time, focus context, source layout, target language and layout, whether the switch was confirmed, the as-typed text, the text, the boundary. Entries hold typed content: never log them (their `ToString` shows lengths only). There is no read model or event for a UI yet, and no undo or "never like this" entries (027).
 - **From 027:** `CorrectionJournalEntry` now also holds `SourceLanguage`, `UndoExceptions` (what "Never like this" records: core keys, from, to, one for each language of the text's layouts) and `IsUndo`. An undo is journalled as an entry of its own (`IsUndo`; `AsTyped` is the correction's text it took back, `Text` the as-typed text it restored, `TargetLayout` the layout it switched back to, `UndoExceptions` empty). Journal Undo (ADR-0028) can build its plan as `Engine.UndoAsync` does.
 - **From 029:** a selection's conversion is not journalled (decision of 2026-12-04).
@@ -29,6 +29,8 @@ Show the last 20 corrections with **Undo** and **Never like this** (ARCHITECTURE
 - **From 085 (2026-12-15):** `CorrectionJournalEntry.Kind` tells the tabs; a typo entry has `TypoException` (the as-typed core and its language). Manual conversions that kept a typo text and accepted typo hints are typo entries with `IsManual`. "Never like this" is `Engine.NeverLikeThis(entry)` (internal, an engine input from any thread): a typo entry (a combined one included, decision of the user 2026-12-15) records its typo exception, a layout entry its `UndoExceptions`, each with source `manual`; an undo entry records nothing. There is still no read model or change event of the journal for a UI.
 
 - **From 091 (2026-12-19):** the menu's item is there, disabled (`TrayApplication.axaml`): bind a command. The app has no window yet; the lifetime shuts down only explicitly (`TrayUi`), so a window may close freely and must be released then (no field keeps it). `AppTrayHost.IsTray` takes every Avalonia window of the process for the tray's menu: the language shown stays the last app's while the journal is in front. Texts go into `TextKey` and the three `Strings*.resx`.
+
+- **From 033 (2026-12-20, ADR-0043):** an undo records no exception by default, so **Never like this** here is the only way to forbid an unwanted conversion at once. An undo from the journal must follow the same rule: it counts for the rule of undos (`Engine.CountUndo`) and removes the correction's label, nothing more.
 
 **Out:** tray (091).
 

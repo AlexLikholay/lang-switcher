@@ -12,12 +12,16 @@ internal sealed class TemporaryDirectory : IDisposable
     internal string Combine(params string[] parts) => System.IO.Path.Combine([Path, .. parts]);
 
     /// <summary>Writes the settings file of a data directory with only the enabled languages given (ticket 061).</summary>
-    internal void WriteSettings(string dataDirectory, params string[] enabledLanguages)
+    internal void WriteSettings(string dataDirectory, params string[] enabledLanguages) => WriteSettings(dataDirectory, enabledLanguages, undosBeforeException: null);
+
+    /// <summary>The same, with the rule of undos (ADR-0043) on where a number of undos is given.</summary>
+    internal void WriteSettings(string dataDirectory, string[] enabledLanguages, int? undosBeforeException)
     {
+        string rules = undosBeforeException is int undos ? $", \"exceptionRules\": {{ \"afterUndos\": true, \"undos\": {undos} }}" : string.Empty;
         _ = Directory.CreateDirectory(dataDirectory);
         File.WriteAllText(
             System.IO.Path.Combine(dataDirectory, "settings.json"),
-            $"{{ \"format\": 1, \"enabledLanguages\": [{string.Join(", ", enabledLanguages.Select(language => $"\"{language}\""))}] }}");
+            $"{{ \"format\": 1, \"enabledLanguages\": [{string.Join(", ", enabledLanguages.Select(language => $"\"{language}\""))}]{rules} }}");
     }
 
     public void Dispose()

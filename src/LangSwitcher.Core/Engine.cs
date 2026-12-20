@@ -122,6 +122,12 @@ public sealed class Engine
     private readonly IgnoredHints _ignoredHints = new();
 
     /// <summary>
+    /// The counters of undos, in memory only (ADR-0027, ADR-0043), where the user turned the rule of undos on; null where it is
+    /// off, and an undo records nothing.
+    /// </summary>
+    private readonly UndoCounters? _undos;
+
+    /// <summary>
     /// The policy a conversion cycle asks for its texts, typo texts included (ticket 085): it counts nothing and has no
     /// observer, as a manual conversion decides nothing.
     /// </summary>
@@ -235,7 +241,8 @@ public sealed class Engine
     /// A port, the user data, the set of enabled languages, the thresholds, the sink or the clock is null.
     /// </exception>
     /// <exception cref="ArgumentException">
-    /// The settings' manual conversion key is neither Right Ctrl nor Right Shift, or their double-tap interval is not positive.
+    /// The settings' manual conversion key is neither Right Ctrl nor Right Shift, their double-tap interval is not positive, or
+    /// their number of undos before an exception is below 1.
     /// </exception>
     public Engine(
         IKeyboardSource keyboard,
@@ -286,6 +293,12 @@ public sealed class Engine
             throw new ArgumentException("The double-tap interval is positive.", nameof(settings));
         }
 
+        if (settings.UndosBeforeException is < 1)
+        {
+            throw new ArgumentException("An exception takes one undo or more.", nameof(settings));
+        }
+
+        _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
         _retroactivePair = settings.RetroactivePairCorrection;
         _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
@@ -810,9 +823,19 @@ public sealed class Engine
             return;
         }
 
+        // A token typed after a deletion converts only once the text, where it can be read, proves that it stands alone
+        // (ADR-0043). One that is incomplete till then is decided as a complete one; anything else it might get (a hint, a
+        // label) is not proved, so it gets none.
+        Token ended = _buffer.Previous;
+        bool toProve = ended.FollowsDeletion && focus.CanReadText;
+        bool incomplete = ended.IsIncomplete;
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            _buffer.Previous, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
+            toProve ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
+        if (toProve && incomplete && decision is not Decision.Convert)
+        {
+            decision = new Decision.NoAction(NoActionReason.Incomplete);
+        }
 
         // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027), with the
         // short word's of a retroactive pair (ticket 030); a combined correction names its layout exceptions (ticket 083).
@@ -825,7 +848,7 @@ public sealed class Engine
         switch (decision)
         {
             case Decision.Convert convert:
-                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions);
+                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, toProve, incomplete);
                 return;
 
             case Decision.Hint hint:
@@ -866,13 +889,21 @@ public sealed class Engine
     /// unverified set may decide without it. A plan the platform did not apply opens the gate with the closing key, which
     /// stays the gate's to replay unless the plan took its place (ticket 013). Verification, the injection and the switch
     /// are timed, each over its own span. A correction whose boundary was Space opens the undo window before the gate
-    /// opens, so that the gate holds a Backspace typed at once (ADR-0025, ticket 027).
+    /// opens, so that the gate holds a Backspace typed at once (ADR-0025, ticket 027). For a token
+    /// <paramref name="toProve"/> verification asks that it stands alone too (ADR-0043); one that is
+    /// <paramref name="incomplete"/> converts on no other answer.
     /// </summary>
     private async Task ConvertAsync(
-        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions)
+        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool toProve, bool incomplete)
     {
         ReplacementPlan plan = conversion.Plan;
-        VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText) : VerifyResult.Unavailable;
+        VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText, standsAlone: toProve) : VerifyResult.Unavailable;
+        if (incomplete && verification != VerifyResult.Ok)
+        {
+            NoAction(NoActionReason.Incomplete, epoch);
+            return;
+        }
+
         if (verification == VerifyResult.Mismatch || (verification != VerifyResult.Ok && conversion.NeedsVerification))
         {
             NoAction(verification == VerifyResult.Mismatch ? NoActionReason.VerifyMismatch : NoActionReason.VerifyUnavailable, epoch);
@@ -892,6 +923,9 @@ public sealed class Engine
                     _buffer.MarkLabelled(previous: true);
                 }
 
+                _buffer.MarkPreviousComplete();
+
+                _buffer.ShowPrevious(conversion.TokenText);
                 _lastWord = ShownAfterCorrection(plan.TargetLayout, conversion.TokenText, conversion.TargetLanguage, focus);
 
                 bool switched = plan.TargetLayout is LayoutId target && await SwitchAsync(target);
@@ -948,9 +982,10 @@ public sealed class Engine
     /// <summary>
     /// Undoes a correction (ARCHITECTURE §5.6, ADR-0025, ticket 027): the Backspace the gate held as the next non-modifier
     /// key in its undo window takes back the correction's text and Space and types the as-typed text and Space, under the
-    /// Backspace's closing, in its place; the layout the correction switched from is switched back to; every exception the
-    /// correction's text calls for is recorded (source <c>undo</c>); the correction's label in the context history becomes
-    /// the source language; the undo is journalled. Where the focus can read its text, verification that mismatches (the
+    /// Backspace's closing, in its place; the layout the correction switched from is switched back to; the correction's label
+    /// is removed from the context history; the undo is journalled. It records no exception unless the user turned the rule of
+    /// undos on (ADR-0043): then the undo that rule asks for records every exception the correction's text calls for (source
+    /// <c>undo</c>). Where the focus can read its text, verification that mismatches (the
     /// application changed the text) releases the Backspace as typed; one that cannot tell does not stop the undo
     /// (decisions of 2026-12-04): nothing came between the correction and the Backspace. A plan the platform did not apply
     /// releases the Backspace too; the token buffer is left as it is after an undo, its previous token being the as-typed
@@ -985,33 +1020,20 @@ public sealed class Engine
                     _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
                 }
 
-                foreach (UndoException exception in correction.UndoExceptions)
-                {
-                    _userData.AddException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage, ExceptionSource.Undo);
-                }
-
-                // A typo correction's undo records its typo exception; a combined one's records its layout exceptions only
-                // (ADR-0035, tickets 083 and 085).
-                if (correction.TypoException is { } typo && correction.UndoExceptions.Count == 0)
-                {
-                    _userData.AddTypoException(typo.Language, typo.Word, TypoExceptionSource.Undo);
-                }
-
+                CountUndo(correction);
                 if (correction.TargetLanguage is not null)
                 {
-                    // The correction recorded its target language as the newest label (ticket 025).
-                    _contextHistories.ReplaceNewest(focus.Id, correction.SourceLanguage!);
-                }
-                else
-                {
-                    _contextHistories.Record(focus.Id, correction.SourceLanguage!);
+                    // The correction recorded its target language as the newest label (ticket 025): the same keys are decided
+                    // again as they were before it.
+                    _contextHistories.RemoveNewest(focus.Id);
+                    _buffer.MarkLabelled(previous: true, labelled: false);
                 }
 
                 // The as-typed text is on screen again (ticket 028).
-                _buffer.MarkLabelled(previous: true);
                 _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == correction.SourceLayout) is { } sourceLayout
                     ? new LastWord(_buffer.Previous.Keys.ToArray(), sourceLayout, correction.SourceLanguage, focus.PasswordStatus)
                     : null;
+                _buffer.ShowPrevious(_lastWord is { } shown ? Rendering.Render(shown.Keys, shown.Shown.Map) : null);
 
                 Journal.Record(new CorrectionJournalEntry(
                     _time.GetUtcNow(),
@@ -1048,6 +1070,32 @@ public sealed class Engine
                 _diagnostics.Count(CorrectionOutcome.NotInserted);
                 ReleaseBackspace(undo);
                 return;
+        }
+    }
+
+    /// <summary>
+    /// Counts an undo where the user turned the rule of undos on (ADR-0043, ticket 033): the one that reaches the rule's number
+    /// records the correction's exceptions (source <c>undo</c>), each counted by its keys and direction. A typo correction's
+    /// is its typo exception; a combined one's are its layout exceptions only (ADR-0035, tickets 083 and 085).
+    /// </summary>
+    private void CountUndo(CorrectionJournalEntry correction)
+    {
+        if (_undos is not { } undos)
+        {
+            return;
+        }
+
+        foreach (UndoException exception in correction.UndoExceptions)
+        {
+            if (undos.Count(exception))
+            {
+                _userData.AddException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage, ExceptionSource.Undo);
+            }
+        }
+
+        if (correction.TypoException is { } typo && correction.UndoExceptions.Count == 0 && undos.Count(typo))
+        {
+            _userData.AddTypoException(typo.Language, typo.Word, TypoExceptionSource.Undo);
         }
     }
 
@@ -1100,11 +1148,16 @@ public sealed class Engine
         OpenWithClosingKey(undo.Epoch);
     }
 
-    /// <summary>Verifies that the text before the caret ends with the text expected (a plan's), within 30 ms, and times it.</summary>
-    private async Task<VerifyResult> VerifyAsync(string expected)
+    /// <summary>
+    /// Verifies that the text before the caret ends with the text expected (a plan's), and, where asked, that it stands alone
+    /// there (ADR-0043), within 30 ms, and times it.
+    /// </summary>
+    private async Task<VerifyResult> VerifyAsync(string expected, bool standsAlone = false)
     {
         long start = _time.GetTimestamp();
-        VerifyResult result = await _verifier.TextBeforeCaretEndsWithAsync(expected, _verificationTimeout);
+        VerifyResult result = await (standsAlone
+            ? _verifier.WordBeforeCaretIsAsync(expected, _verificationTimeout)
+            : _verifier.TextBeforeCaretEndsWithAsync(expected, _verificationTimeout));
         _diagnostics.RecordDuration(EngineMetric.Verification, _time.GetElapsedTime(start));
         return result;
     }
@@ -1188,6 +1241,8 @@ public sealed class Engine
                 _buffer.MarkManual(cycle.OfPrevious);
                 if (cycle.OfPrevious)
                 {
+                    _buffer.ShowPrevious(next.Text);
+
                     // A typo text is no rendering of the token's keys: what is on screen is no last word then (ticket 085).
                     _lastWord = next.Typo is null ? new LastWord(cycle.Keys, next.Layout, next.Layout.Language, cycle.PasswordStatus) : null;
                 }
@@ -1481,11 +1536,12 @@ public sealed class Engine
             return;
         }
 
-        _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == current) is { } layout
-            && token.IsAutoConvertibleIn(layout.Map)
-            && Rendering.Render(token.Keys, layout.Map) is not null
-                ? new LastWord(token.Keys.ToArray(), layout, layout.Language, _focusSnapshot.PasswordStatus)
-                : null;
+        LayoutInfo? typedIn = _layouts.Installed.FirstOrDefault(layout => layout.Id == current);
+        string? text = typedIn is not null && token.IsAutoConvertibleIn(typedIn.Map) ? Rendering.Render(token.Keys, typedIn.Map) : null;
+        _lastWord = text is not null ? new LastWord(token.Keys.ToArray(), typedIn!, typedIn!.Language, _focusSnapshot.PasswordStatus) : null;
+
+        // A token converted manually while it was typed may show a typo text, no rendering of its keys (ticket 085).
+        _buffer.ShowPrevious(token.IsManual ? null : text);
     }
 
     /// <summary>
@@ -1638,6 +1694,7 @@ public sealed class Engine
                 _diagnostics.Count(CorrectionOutcome.ManuallyConverted);
                 _lastWord = null;
                 _buffer.MarkManual(previous: true);
+                _buffer.ShowPrevious(hint.Hint.Suggestion);
                 bool switched = hint.TargetLayout is LayoutId target && await SwitchAsync(target);
                 if (hint.TargetLayout is not null && !switched)
                 {

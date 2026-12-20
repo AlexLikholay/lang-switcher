@@ -334,7 +334,7 @@ public sealed class TypoHintTests
     {
         Engine? engine = null;
         FakePlatform platform = Run(
-            new EngineSettings { TypoMode = TypoMode.Auto },
+            new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 1 },
             Typed("пирвет ").Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian),
             beforeRun: created => engine = created);
 
@@ -346,9 +346,34 @@ public sealed class TypoHintTests
     }
 
     [Fact]
+    public void ByDefault_TheUndoOfATypoCorrection_RecordsNothing_AndTheWordIsCorrectedAgain()
+    {
+        FakePlatform platform = Run(
+            new EngineSettings { TypoMode = TypoMode.Auto }, Typed("пирвет ").Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian));
+
+        Assert.Equal("пирвет привет ", platform.Surface.Text);
+        Assert.Empty(_userData.TypoExceptions);
+        Assert.Empty(_userData.Exceptions);
+    }
+
+    [Fact]
+    public void TheSecondUndoOfATypoCorrection_RecordsItsTypoException_WhereTheRuleAsksForTwo()
+    {
+        FakePlatform platform = Run(
+            new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 2 },
+            Typed("пирвет ").Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian).Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian));
+
+        Assert.Equal("пирвет пирвет пирвет ", platform.Surface.Text);
+        Assert.Equal(("ru", "пирвет", TypoExceptionSource.Undo), Assert.Single(_userData.TypoExceptions));
+    }
+
+    [Fact]
     public void TheUndoOfACombinedCorrection_RecordsLayoutExceptions_AndNoTypoException()
     {
-        _ = Run(new EngineSettings { TypoMode = TypoMode.Auto }, new KeystrokeScript().Type("gbhdtn ", Layouts.Us).Press(KeyKind.Backspace), current: Layouts.Us);
+        _ = Run(
+            new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 1 },
+            new KeystrokeScript().Type("gbhdtn ", Layouts.Us).Press(KeyKind.Backspace),
+            current: Layouts.Us);
 
         Assert.Empty(_userData.TypoExceptions);
         Assert.Equal(("en", "ru", ExceptionSource.Undo), (_userData.Exceptions.Single().From, _userData.Exceptions.Single().To, _userData.Exceptions.Single().Source));

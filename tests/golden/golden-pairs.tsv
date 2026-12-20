@@ -8,6 +8,14 @@ en-ru/ghbdtn-tab	ghbdtn	00000409	-	tab	привет⇥	00000419	Applied
 en-ru/ghbdtn-slash	ghbdtn/	00000409	-	space	привет.␣	00000419	Applied
 en-ru/k.,k.	k.,k.	00000409	-	space	люблю␣	00000419	Applied
 en-ru/rjn-user-lexicon	rjn	00000409	userword=ru:кот	space	кот␣	00000419	Applied
+en-uk/asdfjkl-user-lexicon-after-english	hello␣asdfjkl;	00000409	installed=00000409,00000419,00000422;userword=uk:фіваолдж;focus=unreadable	space	hello␣фіваолдж␣	00000422	Applied
+forbidden/asdfjkl-no-user-word	asdfjkl;	00000409	installed=00000409,00000419,00000422	space	asdfjkl;␣	00000409	NoAction(NotEligible)
+forbidden/hello-user-word-on-its-keys	hello	00000409	userword=ru:руддщ	space	hello␣	00000409	NoAction(Veto)
+forbidden/ghbdtn-user-word-with-an-exception	ghbdtn	00000409	userword=ru:привет;exception=00000409:ghbdtn:en>ru	space	ghbdtn␣	00000409	NoAction(Exception)
+forbidden/ghbdtn-joined-after-a-deleted-space	config␣⌫ghbdtn	00000409	-	space	configghbdtn␣	00000409	NoAction(Incomplete)
+forbidden/ghbdtn-joined-after-one-backspace-too-many	config␣hello␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	-	space	configghbdtn␣	00000409	NoAction(Incomplete)
+forbidden/ghbdtn-joined-after-one-backspace-too-many-unreadable	config␣hello␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	configghbdtn␣	00000409	NoAction(Incomplete)
+en-ru/ghbdtn-in-place-of-a-deleted-word	config␣hello␣⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	config␣привет␣	00000419	Applied
 en-ru/ghbdtn-then-rfr	ghbdtn␣rfr	00000409	-	space	привет␣как␣	00000419	NoAction(Veto)
 en-ru/ghbdtn-unverified	ghbdtn	00000409	focus=unreadable	space	привет␣	00000419	Applied
 en-ru/ghbdtn-unknown-field-allowed	ghbdtn	00000409	focus=unknown;profile=passwordUnknown:allow	space	привет␣	00000419	Applied
@@ -39,8 +47,15 @@ pair/all-caps-yt	YT␣,ele	00000409	retro=on	space	YT␣буду␣	00000419	App
 pair/no-target-language	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on	space	yt␣так␣	00000409	Applied
 learning/vfif-after-two-manual-conversions	vfif{manual}{switch 00000409}␣vfif{manual}{switch 00000409}␣vfif	00000409	-	space	маша␣маша␣маша␣	00000419	Applied
 undo/ghbdtn	ghbdtn	00000409	-	undo	ghbdtn␣	00000409	Undone
-undo/records-an-exception	ghbdtn␣⌫ghbdtn	00000409	-	space	ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
-undo/nfr-records-both-exceptions	nfr␣⌫nfr	00000409	installed=00000409,00000419,00000422	space	nfr␣nfr␣	00000409	NoAction(Exception)
+undo/then-again	ghbdtn␣⌫ghbdtn	00000409	-	space	ghbdtn␣привет␣	00000419	Applied
+undo/records-an-exception	ghbdtn␣⌫ghbdtn	00000409	undos=1	space	ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
+undo/nfr-records-both-exceptions	nfr␣⌫nfr	00000409	installed=00000409,00000419,00000422;undos=1	space	nfr␣nfr␣	00000409	NoAction(Exception)
+undo/second-of-3-records-nothing	ghbdtn␣⌫ghbdtn␣⌫ghbdtn	00000409	undos=3	space	ghbdtn␣ghbdtn␣привет␣	00000419	Applied
+undo/third-of-3-records-an-exception	ghbdtn␣⌫ghbdtn␣⌫ghbdtn␣⌫ghbdtn	00000409	undos=3	space	ghbdtn␣ghbdtn␣ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
+undo/then-deleted-and-again	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	-	space	привет␣	00000419	Applied
+undo/then-deleted-and-again-unreadable	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	привет␣	00000419	Applied
+undo/then-deleted-but-one-letter	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	-	space	gghbdtn␣	00000409	NoAction(Incomplete)
+undo/then-deleted-but-one-letter-unreadable	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	gghbdtn␣	00000409	NoAction(Incomplete)
 undo/none-after-enter	ghbdtn⏎⌫	00000409	-	none	привет	00000419	Applied
 undo/none-after-3-seconds	ghbdtn␣{wait 3000}⌫	00000409	-	none	привет	00000419	Applied
 undo/pair	yt␣,ele	00000409	retro=on	undo	yt␣,ele␣	00000409	Undone
@@ -75,7 +90,7 @@ typo/gbhdtn-combined-auto	gbhdtn	00000409	typo=auto	space	привет␣	000004
 typo/gbhdtn-combined-default	gbhdtn	00000409	-	space	gbhdtn␣	00000409	NoAction(NotEligible)
 typo/GBHDTN-combined-auto	GBHDTN	00000409	typo=auto	space	ПРИВЕТ␣	00000419	Applied
 typo/gbhdtn-combined-undo	gbhdtn	00000409	typo=auto	undo	gbhdtn␣	00000409	Undone
-typo/gbhdtn-combined-undo-then-again	gbhdtn␣⌫gbhdtn	00000409	typo=auto	space	gbhdtn gbhdtn␣	00000409	NoAction(Exception)
+typo/gbhdtn-combined-undo-then-again	gbhdtn␣⌫gbhdtn	00000409	typo=auto;undos=1	space	gbhdtn gbhdtn␣	00000409	NoAction(Exception)
 typo/пирвет-off-manual	пирвет␣	00000419	typo=off	manual	gbhdtn␣	00000409	ManuallyConverted
 typo/пирвет-hotkey	пирвет	00000419	typo=hotkey	space	пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-hotkey-manual	пирвет␣	00000419	typo=hotkey	manual	привет␣	00000419	ManuallyConverted
@@ -87,7 +102,7 @@ typo/пирвет-hint-next-key-accept	пирвет␣м	00000419	typo=hint	acce
 typo/пирвет-hint-click-accept	пирвет␣{click}	00000419	typo=hint	accept	пирвет ␣	00000419	NoAction(NotEligible)
 typo/пирвет-ignored-thrice	пирвет мир пирвет мир пирвет мир пирвет	00000419	typo=hint	accept	пирвет мир пирвет мир пирвет мир пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-auto-accept	пирвет	00000419	typo=auto	accept	привет␣	00000419	Applied
-typo/пирвет-undo-then-again	пирвет␣⌫пирвет	00000419	typo=auto	space	пирвет пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-undo-then-again	пирвет␣⌫пирвет	00000419	typo=auto;undos=1	space	пирвет пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-profile-off	пирвет	00000419	typo=auto;profile=typo:off	accept	пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-profile-off-manual	пирвет␣	00000419	typo=auto;profile=typo:off	manual	gbhdtn␣	00000409	ManuallyConverted
 typo/пирвет-profile-hint	пирвет	00000419	typo=auto;profile=typo:hint	accept	привет␣	00000419	ManuallyConverted
@@ -141,7 +156,9 @@ forbidden/mstsc	ghbdtn	00000409	process=mstsc.exe	space	ghbdtn␣	00000409	-
 forbidden/vmconnect	ghbdtn	00000409	process=vmconnect.exe	space	ghbdtn␣	00000409	-
 forbidden/elevated-window	ghbdtn	00000409	focus=elevated	space	ghbdtn␣	00000409	-
 forbidden/unknown-layout	{keys 00000409}ghbdtn	test:not-installed	-	space	␣	test:not-installed	NoAction(UnknownLayout)
-forbidden/incomplete-token	⌫ghbdtn	00000409	surface=x	space	ghbdtn␣	00000409	NoAction(Incomplete)
+forbidden/incomplete-token	⌫ghbdtn	00000409	surface=xx	space	xghbdtn␣	00000409	NoAction(Incomplete)
+forbidden/incomplete-token-unreadable	⌫ghbdtn	00000409	surface=x;focus=unreadable	space	ghbdtn␣	00000409	NoAction(Incomplete)
+en-ru/ghbdtn-in-place-of-deleted-text	⌫ghbdtn	00000409	surface=x	space	привет␣	00000419	Applied
 forbidden/dead-key	{keys 00000409}don't	test:en-dead-apostrophe	installed=test:en-dead-apostrophe,00000419	space	dont␣	test:en-dead-apostrophe	NoAction(DeadKey)
 forbidden/no-pack	руддщ	00000422	installed=00000409,00000422;packs=en,ru;enabled=en,ru	space	руддщ␣	00000422	NoAction(NoPack)
 forbidden/not-rendered	ghbdtn{keys 00000419}₽	00000409	-	space	ghbdtn␣	00000409	NoAction(NotRendered)

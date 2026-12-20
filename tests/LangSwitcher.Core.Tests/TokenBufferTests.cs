@@ -392,6 +392,38 @@ public sealed class TokenBufferTests
         Assert.True(buffer.Previous.IsIncomplete);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ADeletedPreviousToken_LeavesACompleteToken_OnlyWhereItWasCompleteItself(bool previousIncomplete)
+    {
+        // ADR-0043: the Space and two letters, the length of the previous token on screen, are deleted.
+        TokenBuffer buffer = Focused();
+        if (previousIncomplete)
+        {
+            Apply(buffer, Typing.Tap(KeyKind.Backspace));
+        }
+
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space)]);
+        buffer.ShowPrevious("ab");
+        Apply(buffer, [.. Typing.Tap(KeyKind.Backspace), .. Typing.Tap(KeyKind.Backspace), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        Assert.Equal(previousIncomplete, buffer.Current.IsIncomplete);
+        Assert.True(buffer.Current.FollowsDeletion);
+    }
+
+    [Fact]
+    public void APreviousTextWithASurrogatePair_IsNotCounted()
+    {
+        // Applications delete such a character with one Backspace or two (ticket 029).
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "a"), .. Typing.Tap(KeyKind.Space)]);
+        buffer.ShowPrevious("\U0001F600");
+        Apply(buffer, [.. Typing.Tap(KeyKind.Backspace), .. Typing.Tap(KeyKind.Backspace), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "cd")]);
+
+        Assert.True(buffer.Current.IsIncomplete);
+    }
+
     [Fact]
     public void AFocusClassifiedBeforeAnyKeyOfTheToken_StartsACompleteToken()
     {

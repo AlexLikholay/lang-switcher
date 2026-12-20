@@ -7,8 +7,9 @@ namespace LangSwitcher.Core.Tests;
 /// <summary>
 /// The undo window of ticket 027 on the fake platform (ARCHITECTURE §5.6, ADR-0025): after an automatic correction whose
 /// boundary was Space, a Backspace as the next non-modifier key within 3 s restores the as-typed text and its Space and
-/// the previous layout, and records an exception (source <c>undo</c>) for every language of the text's layouts (decision
-/// of 2026-12-04). The engine publishes undo pending itself; no test arms the gate. The engine decides with the golden
+/// the previous layout. Where the user turned the rule of undos on (ADR-0043), it records an exception (source <c>undo</c>)
+/// for every language of the text's layouts (decision of 2026-12-04); these tests turn it on from the first undo, and
+/// those of the default say so. The engine publishes undo pending itself; no test arms the gate. The engine decides with the golden
 /// lexicon {ru: привет, как, en: hello} and the lowest thresholds unless a test says otherwise, on the fake platform's
 /// clock, with user data the test can read.
 /// </summary>
@@ -60,8 +61,7 @@ public sealed class UndoWindowTests
     public void AfterTheUndo_GhbdtnAndGhbdtnCapitalised_AreNotConverted_ButEnToUkIs()
     {
         // Without the exception ghbdtn would convert as it did the first time, and Ghbdtn to Привет. ghbdsn types привіт
-        // under Ukrainian; under Russian it types привыт, which is no word. привіт is of class 3, so
-        // that the en label the undo leaves in the context history (a prior of 1) does not outweigh it.
+        // under Ukrainian; under Russian it types привыт, which is no word.
         FakePlatform platform = OnTextField(
             new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("ghbdtn Ghbdtn ghbdsn ", Layouts.Us),
             Layouts.Us,
@@ -251,9 +251,69 @@ public sealed class UndoWindowTests
     }
 
     [Fact]
-    public void TheUndo_ReplacesTheCorrectionsLabelInTheContextHistory_WithTheSourceLanguage()
+    public void ByDefault_AnUndoRecordsNoException_AndTheSameWordConvertsAgain()
     {
-        // привыт (ru) and привіт (uk) tie for ghbdsn; with the correction's ru label left, the tie-break would pick привыт.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("ghbdtn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, undosBeforeException: null);
+
+        Assert.Equal("ghbdtn привет ", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+        Assert.Empty(_userData.Exceptions);
+        Assert.Null(EngineSettings.Default.UndosBeforeException);
+    }
+
+    [Theory]
+    [InlineData(2, "ghbdtn ghbdtn привет ", 0)]
+    [InlineData(3, "ghbdtn ghbdtn ghbdtn ghbdtn ", 1)]
+    public void TheThirdUndoOfACorrection_RecordsItsException_WhereTheRuleAsksForThree(int undos, string expected, int exceptions)
+    {
+        // Another word's undo between them counts for that word alone, and Shift does not tell words apart (ADR-0025).
+        var script = new KeystrokeScript();
+        for (int i = 0; i < undos; i++)
+        {
+            _ = script.Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace);
+        }
+
+        FakePlatform platform = OnTextField(script.Type("ghbdtn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, undosBeforeException: 3);
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(exceptions, _userData.Exceptions.Count);
+    }
+
+    [Fact]
+    public void UndosOfOtherWords_AreCountedApart()
+    {
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript()
+                .Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace)
+                .Type("rfr ", Layouts.Us).Press(KeyKind.Backspace)
+                .Type("Ghbdtn ", Layouts.Us).Press(KeyKind.Backspace),
+            Layouts.Us);
+
+        Run(platform, new TestLexicons(("ru", ["привет", "Привет", "как"]), ("en", ["hello"])), undosBeforeException: 2);
+
+        Assert.Equal(KeysOf("Ghbdtn"), WithoutTime(Assert.Single(_userData.Exceptions).Keys));
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public void ARuleOfNoUndos_IsRefused(int undos)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript(), Layouts.Us);
+
+        _ = Assert.Throws<ArgumentException>(() => Run(platform, undosBeforeException: undos));
+    }
+
+    [Fact]
+    public void TheUndo_RemovesTheCorrectionsLabelFromTheContextHistory()
+    {
+        // ADR-0043: the same keys are decided as they were the first time. привыт (ru) and привіт (uk) tie for ghbdsn; with
+        // the correction's ru label left, the tie-break would pick привыт.
         FakePlatform platform = OnTextField(
             new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("ghbdsn ", Layouts.Us),
             Layouts.Us,
@@ -267,6 +327,33 @@ public sealed class UndoWindowTests
             TestThresholds.Uniform(new ThresholdSet(double.Epsilon, 4)));
 
         Assert.Equal("ghbdtn ghbdsn ", platform.Surface.Text);
+        Assert.Empty(engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
+    }
+
+    [Fact]
+    public void AManualConversionAfterTheUndo_RecordsALabelOfItsOwn()
+    {
+        // The undone token has no label any more: the conversion's is added, and hello's stays.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("hello ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Press(KeyKind.RightCtrl).Press(KeyKind.RightCtrl).Click(), Layouts.Us);
+
+        Engine engine = Run(platform, new TestLexicons(("ru", ["привет"]), ("en", ["hello"])).WithClass("ru", "привет", 20));
+
+        Assert.Equal("hello привет ", platform.Surface.Text);
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
+        Assert.Equal(["en", "ru"], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
+    }
+
+    [Fact]
+    public void TheUndoOfATextOfTwoLanguages_LeavesTheContextHistoryAsItWas()
+    {
+        // так names no target language, so its correction recorded no label: the undo has none to remove.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("hello nfr ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Engine engine = Run(platform, new TestLexicons(("ru", ["так"]), ("uk", ["так"]), ("en", ["hello"])).WithClass("ru", "так", 20).WithClass("uk", "так", 20));
+
+        Assert.Equal("hello nfr ", platform.Surface.Text);
         Assert.Equal(["en"], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
     }
 
@@ -384,7 +471,12 @@ public sealed class UndoWindowTests
     /// injector given (the platform's by default); it reports to the test's sink.
     /// </summary>
     private Engine Run(
-        FakePlatform platform, TestLexicons? lexicons = null, Thresholds? thresholds = null, IKeyboardSource? keyboard = null, ITextInjector? injector = null)
+        FakePlatform platform,
+        TestLexicons? lexicons = null,
+        Thresholds? thresholds = null,
+        IKeyboardSource? keyboard = null,
+        ITextInjector? injector = null,
+        int? undosBeforeException = 1)
     {
         var engine = new Engine(
             keyboard ?? platform.Keyboard,
@@ -392,12 +484,15 @@ public sealed class UndoWindowTests
             platform.Focus,
             injector ?? platform.Injector,
             platform.Verifier,
+            platform.Selection,
+            platform.Clipboard,
             lexicons ?? Golden,
             _userData,
             TestLanguages.Enabled,
             thresholds ?? TestThresholds.Lowest,
             _diagnostics,
-            platform.Time);
+            platform.Time,
+            new EngineSettings { UndosBeforeException = undosBeforeException });
         EngineThread.RunUntilStopped(engine);
         return engine;
     }

@@ -42,14 +42,31 @@ public sealed class FakeTextVerifier(FakeTextSurface surface, FakeTimeProvider t
     public Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout)
     {
         ArgumentNullException.ThrowIfNull(expected);
+        return Answer(before => before.EndsWith(expected, StringComparison.Ordinal), timeout);
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentException"><paramref name="expected"/> is null or empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is negative.</exception>
+    public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(expected);
+        return Answer(
+            before => before.EndsWith(expected, StringComparison.Ordinal)
+                && (before.Length == expected.Length || char.IsWhiteSpace(before[^(expected.Length + 1)])),
+            timeout);
+    }
+
+    private Task<VerifyResult> Answer(Func<string, bool> matches, TimeSpan timeout)
+    {
         ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
         return _delay > timeout
             ? FakeOperations.After(_time, timeout, () => VerifyResult.Unavailable)
-            : FakeOperations.After(_time, _delay, () => Read(expected));
+            : FakeOperations.After(_time, _delay, () => Read(matches));
     }
 
-    private VerifyResult Read(string expected) =>
+    private VerifyResult Read(Func<string, bool> matches) =>
         !CanReadText ? VerifyResult.Unavailable
-        : _surface.TextBeforeCaret.EndsWith(expected, StringComparison.Ordinal) ? VerifyResult.Ok
+        : matches(_surface.TextBeforeCaret) ? VerifyResult.Ok
         : VerifyResult.Mismatch;
 }

@@ -18,6 +18,28 @@ public sealed class FakeTextVerifierTests
         Assert.Equal(VerifyResult.Ok, await verifier.TextBeforeCaretEndsWithAsync("ghbdtn", _timeout));
     }
 
+    [Theory]
+    [InlineData("ghbdtn", VerifyResult.Ok)]
+    [InlineData("hello ghbdtn", VerifyResult.Ok)]
+    [InlineData("hello\nghbdtn", VerifyResult.Ok)]
+    [InlineData("xghbdtn", VerifyResult.Mismatch)]
+    [InlineData("(ghbdtn", VerifyResult.Mismatch)]
+    [InlineData("hello ghbdtm", VerifyResult.Mismatch)]
+    public async Task AWordStandsAlone_AfterWhiteSpaceOrAtTheStart(string text, VerifyResult expected)
+    {
+        var verifier = new FakeTextVerifier(new FakeTextSurface(text), _time);
+
+        Assert.Equal(expected, await verifier.WordBeforeCaretIsAsync("ghbdtn", _timeout));
+    }
+
+    [Fact]
+    public async Task WhetherAWordStandsAlone_IsUnavailable_WithoutTextAccess()
+    {
+        var verifier = new FakeTextVerifier(new FakeTextSurface("ghbdtn"), _time) { CanReadText = false };
+
+        Assert.Equal(VerifyResult.Unavailable, await verifier.WordBeforeCaretIsAsync("ghbdtn", _timeout));
+    }
+
     [Fact]
     public async Task Mismatch_WhenTheApplicationCorrectedTheText()
     {

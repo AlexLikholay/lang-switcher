@@ -15,7 +15,7 @@ namespace LangSwitcher.Core.Tests;
 /// </summary>
 public sealed class RetroactivePairTests
 {
-    private static readonly EngineSettings _pairOn = new() { RetroactivePairCorrection = true };
+    private static readonly EngineSettings _pairOn = new() { RetroactivePairCorrection = true, UndosBeforeException = 1 };
 
     private static TestLexicons Fixture => new(("ru", ["не", "буду", "был", "делать"]), ("en", ["hello"]));
 

@@ -244,7 +244,7 @@ public sealed class DecisionPolicyCombinedTests
             Thresholds(),
             new RecordingDiagnostics(),
             platform.Time,
-            new EngineSettings { TypoMode = TypoMode.Auto });
+            new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 1 });
 
         engine.Run(TestContext.Current.CancellationToken);
 

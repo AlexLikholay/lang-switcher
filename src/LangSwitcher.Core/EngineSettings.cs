@@ -43,6 +43,12 @@ public sealed record EngineSettings
     public TypoMode TypoMode { get; init; } = TypoMode.Hint;
 
     /// <summary>
+    /// How many undos of one correction record its exceptions (ADR-0043, ticket 033), where the user turned that rule on, 1 or
+    /// more; <see langword="null"/>, the default, where it is off: an undo then records nothing.
+    /// </summary>
+    public int? UndosBeforeException { get; init; }
+
+    /// <summary>
     /// Sees every decision of the policy with the terms of its scores (ticket 052): EvalHarness's calibration, in process;
     /// none by default.
     /// </summary>

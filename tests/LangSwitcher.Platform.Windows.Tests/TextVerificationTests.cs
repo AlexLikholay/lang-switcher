@@ -43,6 +43,18 @@ public sealed class TextVerificationTests(ITestOutputHelper output)
         Assert.Equal(test.Reader.ReadThread, thread);
     }
 
+    [Theory]
+    [InlineData(" " + Token, VerifyResult.Ok)]
+    [InlineData("x" + Token, VerifyResult.Mismatch)]
+    public async Task ATokenAskedToStandAlone_IsOkOnlyAfterWhiteSpace(string read, VerifyResult expected)
+    {
+        using var test = FocusProviderHarness.Started(_a, _field);
+        test.Reader.Caret.Answer(read);
+
+        Assert.Equal(expected, await new WindowsTextVerifier(test.Provider).WordBeforeCaretIsAsync(Token, _deadline));
+        Assert.Equal(Token.Length + 1, Assert.Single(test.Reader.CaretReads).Length);
+    }
+
     [Fact]
     public async Task TextThatDoesNotEndWithTheToken_IsAMismatch_AtOnce()
     {

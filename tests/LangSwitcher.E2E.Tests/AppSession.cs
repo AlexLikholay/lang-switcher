@@ -84,6 +84,7 @@ internal sealed class AppSession : IAsyncDisposable
     /// <param name="thresholds">The thresholds file's text; the committed file by default.</param>
     /// <param name="startApp">Whether the app runs in the test process.</param>
     /// <param name="waitForArming">Whether to wait for the gate armed (not for a password field).</param>
+    /// <param name="undosBeforeException">The rule of undos (ADR-0043), on at this number of undos; off by default.</param>
     internal static AppSession Start(
         TestEdit edit = TestEdit.SingleLine,
         Func<ILexiconProvider, ILexiconProvider>? lexicons = null,
@@ -91,7 +92,8 @@ internal sealed class AppSession : IAsyncDisposable
         bool emptyPacks = false,
         string? thresholds = null,
         bool startApp = true,
-        bool waitForArming = true)
+        bool waitForArming = true,
+        int? undosBeforeException = null)
     {
         TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
         AppSession session;
@@ -115,7 +117,7 @@ internal sealed class AppSession : IAsyncDisposable
 
         try
         {
-            session.Directory.WriteSettings(session.DataDirectory, "en", "ru");
+            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException);
             if (emptyPacks)
             {
                 _ = System.IO.Directory.CreateDirectory(session.PacksDirectory);

@@ -95,6 +95,7 @@ internal static class GoldenRunner
             new EngineSettings
             {
                 RetroactivePairCorrection = setup.TryGetValue("retro", out string? retro) && (retro == "on" ? true : throw Unknown("retro", retro)),
+                UndosBeforeException = setup.TryGetValue("undos", out string? undos) ? int.Parse(undos, CultureInfo.InvariantCulture) : null,
                 Profiles = setup.TryGetValue("profile", out string? profile) ? Profiles(profile, process, diagnostics) : AppProfiles.BuiltIn,
                 TypoMode = setup.TryGetValue("typo", out string? typo) ? TypoModeOf(typo) : EngineSettings.Default.TypoMode,
             });

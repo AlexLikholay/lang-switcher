@@ -77,6 +77,12 @@ internal sealed record SettingsFieldCodec(
         new(SettingsField.HideHintText, null, "hideHintText",
             (node, s) => ReadBoolean(node) is { } on ? s with { HideHintText = on } : null,
             s => JsonValue.Create(s.HideHintText)),
+        new(SettingsField.ExceptionsAfterUndos, "exceptionRules", "afterUndos",
+            (node, s) => ReadBoolean(node) is { } on ? s with { ExceptionRules = s.ExceptionRules with { AfterUndos = on } } : null,
+            s => JsonValue.Create(s.ExceptionRules.AfterUndos)),
+        new(SettingsField.ExceptionUndos, "exceptionRules", "undos",
+            (node, s) => ReadUndos(node) is { } undos ? s with { ExceptionRules = s.ExceptionRules with { Undos = undos } } : null,
+            s => JsonValue.Create(s.ExceptionRules.Undos)),
     ];
 
     private static SettingsFieldCodec Chord(SettingsField field, string name, Func<HotkeySettings, string?> get, Func<HotkeySettings, string?, HotkeySettings> set) =>
@@ -127,6 +133,12 @@ internal sealed record SettingsFieldCodec(
 
         return JsonValue.Create(Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture));
     }
+
+    private static int? ReadUndos(JsonNode? node) =>
+        node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out int undos)
+        && undos is >= 1 and <= ExceptionRuleSettings.MaxUndos
+            ? undos
+            : null;
 
     private static TimeSpan? ReadInterval(JsonNode? node)
     {
