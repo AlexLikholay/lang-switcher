@@ -163,7 +163,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [084](tickets/084-typo-calibration-gates.md) | Typo calibration and CI gates | M9 | cloud | M | 054, 080, 082, 083 | Done (typo recall reported: 089) |
 | [085](tickets/085-typo-modes-hints-hotkey.md) | Typo modes, hints, hotkey, undo, learning | M9 | cloud | M | 028, 031, 083 | Done |
 | [086](tickets/086-typo-exceptions-store.md) | Typo exceptions in the user store | M9 | cloud | S | 060, 062, 081 | Done |
-| [087](tickets/087-tray-typo-hint.md) | Typo hint in the tray | M9 | win | S | 085, 091 | Todo |
+| [087](tickets/087-tray-typo-hint.md) | Typo hint in the tray | M9 | win | S | 085, 091 | Done |
 | [088](tickets/088-real-typo-corpora.md) | Real-typo corpora in EvalHarness | M9 | cloud | M | 080 | Done |
 | [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Done (typo recall 32–41 %, reported) |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Done |
@@ -235,6 +235,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093 |
 | 0044 The deletion rule ignores the case of the word's first letter | 034 |
 | 0045 A token is converted only where it is known to stand alone | 035, 098 |
+| 0046 Typed text in the tray tooltip only where Windows does not keep it | 087, 104 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

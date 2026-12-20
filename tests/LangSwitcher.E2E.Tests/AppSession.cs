@@ -86,6 +86,7 @@ internal sealed class AppSession : IAsyncDisposable
     /// <param name="waitForArming">Whether to wait for the gate armed (not for a password field).</param>
     /// <param name="undosBeforeException">The rule of undos (ADR-0043), on at this number of undos; off by default.</param>
     /// <param name="exceptionAfterDeletion">The deletion rule (ADR-0043, ticket 034); off by default.</param>
+    /// <param name="typoCorrection">The typo mode as the settings file has it (ADR-0035): <c>hint</c> by default.</param>
     internal static AppSession Start(
         TestEdit edit = TestEdit.SingleLine,
         Func<ILexiconProvider, ILexiconProvider>? lexicons = null,
@@ -95,7 +96,8 @@ internal sealed class AppSession : IAsyncDisposable
         bool startApp = true,
         bool waitForArming = true,
         int? undosBeforeException = null,
-        bool exceptionAfterDeletion = false)
+        bool exceptionAfterDeletion = false,
+        string? typoCorrection = null)
     {
         TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
         AppSession session;
@@ -119,7 +121,7 @@ internal sealed class AppSession : IAsyncDisposable
 
         try
         {
-            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException, exceptionAfterDeletion);
+            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException, exceptionAfterDeletion, typoCorrection);
             if (emptyPacks)
             {
                 _ = System.IO.Directory.CreateDirectory(session.PacksDirectory);
@@ -231,6 +233,9 @@ internal sealed class AppSession : IAsyncDisposable
 
     /// <summary>Switches the test process back to US with a request, as the user's own switch would.</summary>
     internal async Task SwitchBackToUsAsync() => Assert.True(await Layouts.SwitchToAsync(Us.Id, _timeout), "The switch back to US was not confirmed.");
+
+    /// <summary>Switches the test process to Russian with a request, as the user's own switch would.</summary>
+    internal async Task SwitchToRussianAsync() => Assert.True(await Layouts.SwitchToAsync(Russian.Id, _timeout), "The switch to Russian was not confirmed.");
 
     /// <summary>Stops the app in the test process and closes its log: its data directory is then as the app left it.</summary>
     internal void StopApp()

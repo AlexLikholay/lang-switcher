@@ -9,8 +9,8 @@ namespace LangSwitcher.App.Tray;
 
 /// <summary>
 /// The tray's view model (ARCHITECTURE §4.2, §10, ticket 091): the icon's look, the tooltip and the menu's texts and
-/// commands, from the engine's state, the current layout and the settings. The app's events come on their own threads and
-/// are only posted to the UI thread, where everything is read anew, so what the tray shows is always the latest.
+/// commands, from the engine's state, the current layout, the typo hint and the settings. The app's events come on their own
+/// threads and are only posted to the UI thread, where everything is read anew, so what the tray shows is always the latest.
 /// </summary>
 internal sealed class TrayViewModel : ObservableObject, IDisposable
 {
@@ -22,6 +22,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
     /// window of the same layout.
     /// </summary>
     internal static readonly TimeSpan TrayInForegroundPoll = TimeSpan.FromMilliseconds(250);
+
+    /// <summary>The most of each of a hint's two words the tooltip shows: Windows cuts a tooltip at 127 characters.</summary>
+    private const int MaxHintWordLength = 40;
 
     private readonly ITrayHost _host;
     private readonly Action<Action> _post;
@@ -53,7 +56,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
 
         _host.Changed += OnChanged;
         _host.Corrected += OnCorrected;
-        Refresh();
+
+        // The icon is added with what is shown first, and Windows keeps that tooltip in the registry: no hint in it (ADR-0046).
+        Show(hint: null);
     }
 
     /// <summary>What the icon shows.</summary>
@@ -114,7 +119,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Refresh()
+    private void Refresh() => Show(_host.TypoHint);
+
+    private void Show(TypoHint? hint)
     {
         EngineState state = _host.State;
 
@@ -139,15 +146,25 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
 
         UiTexts texts = UiTexts.For(_host.Settings.UiLanguage, _systemCulture);
 
-        Look = new TrayIconLook(state, _label, _isFlashing);
-        string toolTip = $"{texts[TextKey.AppName]}\n{StateText(texts, state)}";
-        ToolTip = _label.Length == 0 ? toolTip : $"{toolTip}\n{texts.Format(TextKey.TooltipLayout, _label)}";
+        Look = new TrayIconLook(state, _label, _isFlashing, HasHint: hint is not null);
+        string status = hint is null ? StatusText(texts, state) : HintText(texts, hint);
+        ToolTip = string.Join('\n', texts[TextKey.AppName], status);
         PauseText = texts[state == EngineState.Paused ? TextKey.MenuResume : TextKey.MenuPause];
         AddLastWordText = texts[TextKey.MenuAddLastWord];
         JournalText = texts[TextKey.MenuJournal];
         SettingsText = texts[TextKey.MenuSettings];
         ExitText = texts[TextKey.MenuExit];
     }
+
+    private static string Shorten(string word) => word.Length <= MaxHintWordLength ? word : $"{word[..(MaxHintWordLength - 1)]}…";
+
+    private string HintText(UiTexts texts, TypoHint hint) => _host.Settings.HideHintText || !_host.CanToolTipHoldTypedText
+        ? texts[TextKey.TooltipTypoHintWithoutWords]
+        : texts.Format(TextKey.TooltipTypoHint, Shorten(hint.AsTyped), Shorten(hint.Suggestion));
+
+    private string StatusText(UiTexts texts, EngineState state) => _label.Length == 0
+        ? StateText(texts, state)
+        : $"{StateText(texts, state)}\n{texts.Format(TextKey.TooltipLayout, _label)}";
 
     private string StateText(UiTexts texts, EngineState state) => state switch
     {

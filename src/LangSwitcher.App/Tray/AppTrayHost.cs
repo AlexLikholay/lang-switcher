@@ -8,14 +8,21 @@ namespace LangSwitcher.App.Tray;
 /// <summary>
 /// The running app as the tray sees it (ticket 091): the engine's events, raised on the engine thread, the layout service's,
 /// on the thread pool, and the settings store's, on the saving thread, as one <see cref="Changed"/>; the tray reads the rest
-/// when it needs it.
+/// when it needs it, the typo hint as the engine published it last (ticket 087).
 /// </summary>
 internal sealed class AppTrayHost : ITrayHost, IDisposable
 {
     /// <summary>The class names of Avalonia's windows start so; the tray's menu is the only one the app has (ticket 091).</summary>
     private const string AvaloniaWindowClass = "Avalonia-";
 
+    /// <summary>
+    /// Windows 11 22H2, where Windows keeps no tooltip but the one an icon was first added with: measured on build 26300;
+    /// an older Windows may keep the last one in the registry (ADR-0046).
+    /// </summary>
+    private const int FirstBuildKeepingOnlyTheFirstToolTip = 22621;
+
     private readonly AppHost _app;
+    private volatile TypoHint? _typoHint;
 
     /// <summary>Follows an app until it is disposed.</summary>
     internal AppTrayHost(AppHost app)
@@ -23,6 +30,7 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
         _app = app;
         _app.Engine.StateChanged += OnStateChanged;
         _app.Engine.Corrected += OnCorrected;
+        _app.Engine.TypoHintChanged += OnTypoHintChanged;
         _app.Layouts.Changed += OnLayoutChanged;
         _app.Layouts.InstalledChanged += OnInstalledChanged;
         _app.Settings.Changed += OnSettingsChanged;
@@ -57,6 +65,12 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     public UserSettings Settings => _app.Settings.Current;
 
     /// <inheritdoc/>
+    public TypoHint? TypoHint => _typoHint;
+
+    /// <inheritdoc/>
+    public bool CanToolTipHoldTypedText { get; } = OperatingSystem.IsWindowsVersionAtLeast(10, 0, FirstBuildKeepingOnlyTheFirstToolTip);
+
+    /// <inheritdoc/>
     public void AdoptCurrentLayout() => WindowsLayoutService.AdoptCurrent(WindowsLayoutService.InputMethodPerAppWindow);
 
     /// <inheritdoc/>
@@ -81,6 +95,7 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     {
         _app.Engine.StateChanged -= OnStateChanged;
         _app.Engine.Corrected -= OnCorrected;
+        _app.Engine.TypoHintChanged -= OnTypoHintChanged;
         _app.Layouts.Changed -= OnLayoutChanged;
         _app.Layouts.InstalledChanged -= OnInstalledChanged;
         _app.Settings.Changed -= OnSettingsChanged;
@@ -89,6 +104,12 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     private void OnStateChanged(object? sender, EngineState e) => Changed?.Invoke(this, EventArgs.Empty);
 
     private void OnCorrected(object? sender, CorrectionKind e) => Corrected?.Invoke(this, EventArgs.Empty);
+
+    private void OnTypoHintChanged(object? sender, TypoHint? e)
+    {
+        _typoHint = e;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     private void OnLayoutChanged(object? sender, LayoutChanged e) => Changed?.Invoke(this, EventArgs.Empty);
 

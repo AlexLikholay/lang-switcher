@@ -18,14 +18,35 @@ public sealed class TrayIconImagesTests(TrayUiFixture ui)
     private const double MinContrast = 4.5;
 
     private static IEnumerable<TrayIconLook> Looks =>
-        Enum.GetValues<EngineState>().Select(state => new TrayIconLook(state, "EN", IsFlashing: false)).Append(new TrayIconLook(EngineState.Active, "EN", IsFlashing: true));
+        Enum.GetValues<EngineState>().Select(state => new TrayIconLook(state, "EN", IsFlashing: false))
+            .Append(new TrayIconLook(EngineState.Active, "EN", IsFlashing: true))
+            .Append(new TrayIconLook(EngineState.Active, "EN", IsFlashing: false, HasHint: true));
 
     [Fact]
-    public async Task EveryStateAndTheFlash_HasItsOwnPicture_AtEverySize()
+    public async Task EveryStateTheFlashAndTheHint_HasItsOwnPicture_AtEverySize()
     {
         string[][] pictures = await ui.OnUiThread(() => TrayIconImages.Sizes.Select(size => Looks.Select(look => Pixels(look, size)).ToArray()).ToArray());
 
         Assert.All(pictures, ofSize => Assert.Equal(ofSize.Length, ofSize.Distinct(StringComparer.Ordinal).Count()));
+    }
+
+    [Fact]
+    public async Task AHint_IsToldByItsMark_NotByItsColourAlone()
+    {
+        // Under the flash every tile is green: what is left to tell the hint by is its mark.
+        string[][] pictures = await ui.OnUiThread(() => TrayIconImages.Sizes
+            .Select(size => new[] { false, true }.Select(hasHint => Pixels(new TrayIconLook(EngineState.Active, "EN", IsFlashing: true, hasHint), size)).ToArray()).ToArray());
+
+        Assert.All(pictures, ofSize => Assert.NotEqual(ofSize[0], ofSize[1]));
+    }
+
+    [Fact]
+    public async Task AHint_LooksAlike_InEachStateThatGivesOne()
+    {
+        string[] pictures = await ui.OnUiThread(() => new[] { EngineState.Active, EngineState.Degraded }
+            .Select(state => Pixels(new TrayIconLook(state, "EN", IsFlashing: false, HasHint: true), 16)).ToArray());
+
+        Assert.Equal(pictures[0], pictures[1]);
     }
 
     [Fact]

@@ -27,7 +27,13 @@ internal interface ITrayHost
     /// <summary>The user's settings.</summary>
     UserSettings Settings { get; }
 
-    /// <summary>The state, the current layout or the settings changed; raised on any thread, read them anew.</summary>
+    /// <summary>The pending typo hint, from any thread; <see langword="null"/> while there is none. Typed content: never log it.</summary>
+    TypoHint? TypoHint { get; }
+
+    /// <summary>Whether Windows keeps no tooltip on disk but the one an icon was first added with, so that a tooltip may hold a hint's words (ADR-0046).</summary>
+    bool CanToolTipHoldTypedText { get; }
+
+    /// <summary>The state, the current layout, the typo hint or the settings changed; raised on any thread, read them anew.</summary>
     event EventHandler? Changed;
 
     /// <summary>The platform applied an automatic correction; raised on any thread.</summary>

@@ -33,6 +33,12 @@ internal enum TextKey
     /// <summary>The tooltip's line of the current layout; {0}: its language.</summary>
     TooltipLayout,
 
+    /// <summary>The tooltip's line of a typo hint; {0}: the word as typed, {1}: the suggestion.</summary>
+    TooltipTypoHint,
+
+    /// <summary>The tooltip's line of a typo hint whose words are not shown.</summary>
+    TooltipTypoHintWithoutWords,
+
     /// <summary>Pauses the engine.</summary>
     MenuPause,
 

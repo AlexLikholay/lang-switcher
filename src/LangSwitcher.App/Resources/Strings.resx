@@ -39,6 +39,12 @@
   <data name="TooltipLayout" xml:space="preserve">
     <value>Layout: {0}</value>
   </data>
+  <data name="TooltipTypoHint" xml:space="preserve">
+    <value>Typo? {0} → {1}</value>
+  </data>
+  <data name="TooltipTypoHintWithoutWords" xml:space="preserve">
+    <value>The last word may have a typo</value>
+  </data>
   <data name="MenuPause" xml:space="preserve">
     <value>Pause</value>
   </data>

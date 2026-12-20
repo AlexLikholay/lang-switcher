@@ -1,6 +1,6 @@
 # Lang Switcher — Architecture
 
-Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29), ADR-0032 and ADR-0033 (2026-11-30), ADR-0034 (2026-12-01), ADR-0035 (2026-12-08), ADR-0036 (2026-12-08), ADR-0037 (2026-12-08), ADR-0038 (2026-12-09), ADR-0039 (2026-12-09), ADR-0040 (2026-12-11), ADR-0041 (2026-12-15), ADR-0042 (2026-12-16), ADR-0043, ADR-0044 and ADR-0045 (2026-12-20); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
+Status: **Accepted baseline** (2026-11-26). Changes to anything here go through a new ADR in [`docs/adr`](adr/). Terms in *italics* are defined in [`CONTEXT.md`](../CONTEXT.md). Amended by ADR-0020 – ADR-0027 (2026-11-27), ADR-0030 and ADR-0031 (2026-11-29), ADR-0032 and ADR-0033 (2026-11-30), ADR-0034 (2026-12-01), ADR-0035 (2026-12-08), ADR-0036 (2026-12-08), ADR-0037 (2026-12-08), ADR-0038 (2026-12-09), ADR-0039 (2026-12-09), ADR-0040 (2026-12-11), ADR-0041 (2026-12-15), ADR-0042 (2026-12-16), ADR-0043, ADR-0044, ADR-0045 and ADR-0046 (2026-12-20); the delivery plan is in [`docs/plan`](plan/ROADMAP.md).
 
 ---
 
@@ -518,7 +518,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 ## 9. Privacy and diagnostics (ADR-0011)
 
 - Core performs **no network I/O**. The only networked component is an isolated update checker (off by default for downloading; may only check for new versions when the user allows).
-- Typed text is never written to logs, and never to disk except as the user-data records allowed by ADR-0027 (user lexicon entries, exceptions; typo exceptions, ADR-0035). The correction journal (20 entries) lives in memory only. A typo hint's text is shown in the tray tooltip unless the user hides it, and is never logged.
+- Typed text is never written to logs, and never to disk except as the user-data records allowed by ADR-0027 (user lexicon entries, exceptions; typo exceptions, ADR-0035). The correction journal (20 entries) lives in memory only. A typo hint's text is shown in the tray tooltip unless the user hides it, only where Windows does not keep tooltips on disk (ADR-0046), and is never logged.
 - Diagnostics log: content-free events (state changes, decision reason counters, timings, hook reinstalls). Core and the platform adapters report them through `IDiagnosticsSink` (Platform.Abstractions), which accepts enums and durations only, never strings (ticket 004). The engine times its decisions and the injections and switches it awaits (`EngineMetric`), on the `TimeProvider` it is given (ticket 015).
 - Debug mode with token contents is **out of v1** (ADR-0027).
 - Crashes: the process is excluded from Windows Error Reporting (no memory dumps); unhandled exceptions are logged content-free — type and stack trace, never the message (ADR-0029).
@@ -528,7 +528,7 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
 
 ## 10. Feedback and UI
 
-- Tray icon shows current language and engine state; brief icon flash on correction; optional sound. While a typo hint is pending the icon shows it, and its tooltip shows `as-typed → suggestion` unless *hide hint text* is set (ADR-0035, ticket 087).
+- Tray icon shows current language and engine state; brief icon flash on correction; optional sound. While a typo hint is pending the icon shows it, and its tooltip shows `as-typed → suggestion` unless *hide hint text* is set or Windows may keep the tooltip on disk (ADR-0035, ADR-0046, ticket 087).
 - **Ticket 091** (decisions of the user, 2026-12-19):
   - *The icon* (`TrayIconDrawing`): a tile of the state's colour with the current layout's language code on it (`EN`, `RU`, `UK`: BCP-47 for every language alike; `?` for a language Windows cannot name) and, in every state but `Active`, a mark under it, so that no state is told by colour alone: blue `Active`, grey with two bars `Paused`, grey with a bar `Excluded`, purple with dots `PasswordField`, red with a cross `Unsupported`, amber with two dashes `Degraded`. Being its own background, it reads alike on a light and a dark taskbar. Drawn at run time for each taskbar scale (16–48 px).
   - *The language* is that of `ILayoutService.Current`. While the taskbar or the tray's menu is in the foreground the icon keeps the last one and reads it every 250 ms until they are left (`IsTrayInForeground`): they are windows with layouts of their own. Where Windows' setting "a different input method for each app window" is on, the UI thread takes over the user's layout, so that the menu opens with it; Windows' own indicator still shows Explorer's layout while the taskbar has the focus.
@@ -537,6 +537,11 @@ Location: `%LOCALAPPDATA%\LangSwitcher\`.
   - *The menu* (right click): Pause/Resume, Add last word to dictionary, Correction journal and Settings (disabled until 092 and 093 give their windows), Exit.
   - *The texts* (`UiTexts`, `TextKey`) are resources (`Resources/Strings.resx` in English, `.ru`, `.uk`), in the language of the setting `uiLanguage`, applied live; `system` is the system's UI language, English where the app lacks it. Tests check that every key has its text in every language and that no XAML or code has a text of its own.
   - *Avalonia* 12 with its Windows, Skia and HarfBuzz parts, drawn by the CPU (`Win32RenderingMode.Software`): no GPU driver in the process. Its package's build-time telemetry is off for the repository (`Directory.Build.targets`).
+- **Ticket 087** (the typo hint; ADR-0046, decision of the user, 2026-12-20):
+  - *The icon:* while a hint is pending an orange tile with the language's code and the wavy line of a spelling checker under it, in place of the state's colour and mark (a hint comes only in `Active` and `Degraded`); a flash shows green over it, its wavy line kept. No balloon, toast or sound.
+  - *The tooltip:* the app's name and `Typo? as-typed → suggestion` in place of the state and layout, each word cut to 40 characters (Windows cuts a tooltip at 127). With *hide hint text* set, or before Windows 11 22H2 (build 22621), whose registry may keep the last tooltip, it says only that the last word may have a typo.
+  - *The first tooltip* of the icon never has a hint: Windows 11 keeps the tooltip an icon was first added with (`HKCU\Control Panel\NotifyIconSettings`, measured); the next change shows a hint pending since before.
+  - *Accepting* stays on the hotkeys (§5.7 step 7): the click that would open the menu ends the hint.
 - Correction journal: last 20 corrections with **Undo** (only when verification confirms the corrected text is still right before the caret in the same focus context, ADR-0028) and **Never like this** (creates exception); two tabs, layout and typo corrections (ADR-0035).
 - Settings: languages, hotkeys (with conflict detection; the optional *accept typo fix* hotkey), app profiles/exclusions (with the per-app typo limit), typo correction mode (`off`, `hotkey`, `hint` default, `auto`) and *hide hint text*, three lists (layout exceptions, typo exceptions, user lexicon) with editing and import/export, feedback, retroactive pair rule, about/licenses.
 - UI localized EN/RU/UK via resource files. Code, comments and docs in English.
@@ -774,3 +779,4 @@ public interface ISuggestionProvider { string? PredictNextWord(string language, 
 | [0043](adr/0043-user-words-undo-and-exception-rules.md) | The user's word overrides Evidence; an undo records no exception unless the user asks for it |
 | [0044](adr/0044-first-letters-case-of-a-deleted-word.md) | The deletion rule ignores the case of the word's first letter |
 | [0045](adr/0045-converted-only-where-it-stands-alone.md) | A token is converted only where it is known to stand alone |
+| [0046](adr/0046-typed-text-in-the-tray-tooltip.md) | Typed text in the tray tooltip only where Windows does not keep it |

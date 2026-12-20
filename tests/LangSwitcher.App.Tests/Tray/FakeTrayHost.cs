@@ -17,6 +17,10 @@ internal sealed class FakeTrayHost : ITrayHost
 
     public UserSettings Settings { get; private set; } = UserSettings.Default with { UiLanguage = UiLanguage.English };
 
+    public TypoHint? TypoHint { get; private set; }
+
+    public bool CanToolTipHoldTypedText { get; init; } = true;
+
     public event EventHandler? Changed;
 
     public event EventHandler? Corrected;
@@ -50,6 +54,12 @@ internal sealed class FakeTrayHost : ITrayHost
 
     /// <summary>The foreground moves between windows of one layout, which raises nothing.</summary>
     internal void MoveSilently(string? language, bool isTrayInForeground) => (CurrentLanguage, IsTrayInForeground) = (language, isTrayInForeground);
+
+    internal void SetHint(TypoHint? hint)
+    {
+        TypoHint = hint;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
 
     internal void Correct() => Corrected?.Invoke(this, EventArgs.Empty);
 }
