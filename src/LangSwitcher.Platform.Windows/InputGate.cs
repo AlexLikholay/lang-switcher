@@ -36,6 +36,7 @@ internal sealed class InputGate : IHookThreadHandler
 
     private static readonly ForeignInput _foreignInput = new();
     private static readonly MouseDown _mouseDown = new();
+    private static readonly MouseUp _mouseUp = new();
 
     /// <summary>The events of the hotkeys, made once, so that the hook allocates nothing for them.</summary>
     private static readonly HotkeyPressed[] _hotkeyEvents = [.. Enum.GetValues<Hotkey>().Select(hotkey => new HotkeyPressed(hotkey))];
@@ -374,6 +375,9 @@ internal sealed class InputGate : IHookThreadHandler
         ResetForTrigger(KeyboardHookDiagnostic.InjectionRefusedMouseDown);
         _events.Enqueue(_mouseDown);
     }
+
+    /// <inheritdoc/>
+    public void OnMouseButtonsUp() => _events.Enqueue(_mouseUp);
 
     /// <inheritdoc/>
     public void WarmUp() => HookPathWarmUp.Run(_readKeyStates, _time);

@@ -54,6 +54,16 @@ public sealed class EngineConfigurationTests
         Assert.Equal(expected, EngineConfiguration.For(user, _diagnostics).UndosBeforeException);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheDeletionRule_IsTheSettings(bool on)
+    {
+        var user = UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterDeletion = on } };
+
+        Assert.Equal(on, EngineConfiguration.For(user, _diagnostics).ExceptionAfterDeletion);
+    }
+
     [Fact]
     public void ValidProfileOverrides_AreMergedOnTheBuiltInProfiles()
     {

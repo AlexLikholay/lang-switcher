@@ -84,9 +84,9 @@ public sealed class WindowsKeyboardSourceTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task AClickInTheTestWindow_IsAMouseDown_AndMovesAreNothing()
+    public async Task AClickInTheTestWindow_IsAMouseDownAndAMouseUp_AndMovesAreNothing()
     {
-        // Ticket 073: the mouse hook reports a button going down, never a move.
+        // Ticket 073: the mouse hook reports a button going down, and up (ticket 034), never a move.
         using TestWindow window = TestWindow.Open();
         using WindowsKeyboardSource source = TestSource();
         await using var reader = new InputEventReader(source);
@@ -97,7 +97,7 @@ public sealed class WindowsKeyboardSourceTests(ITestOutputHelper output)
         TestInput.Send(window, TestKey.Tap(_f24));
         List<InputEvent> events = await reader.ReadUntilAsync(IsF24Release, _timeout);
 
-        Assert.Equal(["MouseDown", "0x0076 Function Down None", "0x0076 Function Up None"], events.Select(Summary));
+        Assert.Equal(["MouseDown", "MouseUp", "0x0076 Function Down None", "0x0076 Function Up None"], events.Select(Summary));
     }
 
     [Fact]

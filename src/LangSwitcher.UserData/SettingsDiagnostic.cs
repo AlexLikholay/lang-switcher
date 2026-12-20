@@ -79,4 +79,7 @@ public enum SettingsField
 
     /// <summary><c>exceptionRules.undos</c>.</summary>
     ExceptionUndos,
+
+    /// <summary><c>exceptionRules.afterDeletion</c>.</summary>
+    ExceptionsAfterDeletion,
 }

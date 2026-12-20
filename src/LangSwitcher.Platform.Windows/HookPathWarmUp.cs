@@ -64,6 +64,7 @@ internal static class HookPathWarmUp
             }
 
             gate.OnMouseButtonDown();
+            gate.OnMouseButtonsUp();
             gate.OnTick();
             gate.OnTimer();
             gate.OnInputMissed();

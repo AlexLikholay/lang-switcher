@@ -85,6 +85,7 @@ internal sealed class AppSession : IAsyncDisposable
     /// <param name="startApp">Whether the app runs in the test process.</param>
     /// <param name="waitForArming">Whether to wait for the gate armed (not for a password field).</param>
     /// <param name="undosBeforeException">The rule of undos (ADR-0043), on at this number of undos; off by default.</param>
+    /// <param name="exceptionAfterDeletion">The deletion rule (ADR-0043, ticket 034); off by default.</param>
     internal static AppSession Start(
         TestEdit edit = TestEdit.SingleLine,
         Func<ILexiconProvider, ILexiconProvider>? lexicons = null,
@@ -93,7 +94,8 @@ internal sealed class AppSession : IAsyncDisposable
         string? thresholds = null,
         bool startApp = true,
         bool waitForArming = true,
-        int? undosBeforeException = null)
+        int? undosBeforeException = null,
+        bool exceptionAfterDeletion = false)
     {
         TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
         AppSession session;
@@ -117,7 +119,7 @@ internal sealed class AppSession : IAsyncDisposable
 
         try
         {
-            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException);
+            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException, exceptionAfterDeletion);
             if (emptyPacks)
             {
                 _ = System.IO.Directory.CreateDirectory(session.PacksDirectory);
@@ -201,6 +203,31 @@ internal sealed class AppSession : IAsyncDisposable
         _ = SpinWait.SpinUntil(() => Recording.DurationsOf(metric).Count >= count, _timeout);
         return Recording.DurationsOf(metric);
     }
+
+    /// <summary>
+    /// Has the test select something in the window until the engine has read the selection (ticket 034). A read that ended at
+    /// its 30 ms deadline, as happens on the CI runner, gives no selection, and the deletion rule then rightly records nothing:
+    /// the selection is made and read once more.
+    /// </summary>
+    internal void SelectUntilRead(Action select)
+    {
+        for (int attempt = 0; attempt < 5; attempt++)
+        {
+            int reads = Recording.DurationsOf(EngineMetric.SelectionRead).Count;
+            int failed = FailedSelectionReads();
+            select();
+            Assert.True(WaitForDurations(EngineMetric.SelectionRead, reads + 1).Count > reads, $"The selection was not read. {Describe()}");
+            if (FailedSelectionReads() == failed)
+            {
+                return;
+            }
+        }
+
+        Assert.Fail($"No read of the selection ended in time. {Describe()}");
+    }
+
+    private int FailedSelectionReads() =>
+        Recording.CountOf(SelectionDiagnostic.DeadlinePassed) + Recording.CountOf(SelectionDiagnostic.ReadFailed) + Recording.CountOf(SelectionDiagnostic.Busy);
 
     /// <summary>Switches the test process back to US with a request, as the user's own switch would.</summary>
     internal async Task SwitchBackToUsAsync() => Assert.True(await Layouts.SwitchToAsync(Us.Id, _timeout), "The switch back to US was not confirmed.");

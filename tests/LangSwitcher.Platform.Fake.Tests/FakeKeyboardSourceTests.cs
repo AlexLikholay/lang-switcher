@@ -230,6 +230,41 @@ public sealed class FakeKeyboardSourceTests
     }
 
     [Fact]
+    public async Task ASelectionWithTheMouse_EndsWithAMouseUp_OnceTheRangeIsSelected()
+    {
+        // Ticket 034: the engine reads the selection after the release.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("abcde", Snapshots.Us).Select(1, 3));
+        string? selected = null;
+
+        await foreach (InputEvent inputEvent in platform.Keyboard.Events)
+        {
+            selected ??= inputEvent is MouseUp ? platform.Surface.SelectedText : null;
+        }
+
+        Assert.Equal("bcd", selected);
+    }
+
+    [Fact]
+    public async Task AShortcut_IsReportedWithItsModifier_AndTypesNothing()
+    {
+        FakePlatform platform = Armed(new KeystrokeScript().Shortcut('v', Snapshots.Us).SurfaceSelects(0, 0));
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Keystroke key = Assert.Single(
+            events.OfType<KeystrokeEvent>().Select(e => e.Keystroke), key => key is { Kind: KeyKind.Printable, Direction: KeyDirection.Down });
+        Assert.Equal((new ScanCode(0x2F, IsExtended: false), ModifierState.Ctrl), (key.Code, key.Modifiers));
+        Assert.Equal(string.Empty, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AShortcut_NeedsAKeyThatTypesTheCharacterAlone_AndAModifierThatMakesOne()
+    {
+        Assert.Throws<ArgumentException>(() => new KeystrokeScript().Shortcut('V', Snapshots.Us));
+        Assert.Throws<ArgumentException>(() => new KeystrokeScript().Shortcut('v', Snapshots.Us, ModifierState.Shift));
+    }
+
+    [Fact]
     public void Select_RejectsANegativeRange()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new KeystrokeScript().Select(-1, 0));

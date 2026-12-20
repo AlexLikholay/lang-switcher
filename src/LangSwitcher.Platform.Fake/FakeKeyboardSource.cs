@@ -245,14 +245,14 @@ public sealed class FakeKeyboardSource : IKeyboardSource
             case KeyStep key:
                 OnKey(key.Keystroke with { TimestampMs = (long)_time.GetElapsedTime(_start).TotalMilliseconds });
                 break;
-            case ClickStep:
+            case MouseDownStep:
                 _counter.Reset();
                 _reported.Enqueue(new MouseDown());
                 break;
+            case MouseUpStep:
+                _reported.Enqueue(new MouseUp());
+                break;
             case SelectStep select:
-                // A mouse-down, as a click is, then the selection it makes.
-                _counter.Reset();
-                _reported.Enqueue(new MouseDown());
                 _surface.Select(select.Start, select.Length);
                 break;
             case LayoutSwitchStep layoutSwitch when _held.Count > 0:

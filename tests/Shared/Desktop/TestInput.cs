@@ -44,6 +44,46 @@ internal static unsafe class TestInput
         SendMouse(window, [TestInterop.MouseEventLeftDown, TestInterop.MouseEventLeftUp]);
     }
 
+    /// <summary>
+    /// Selects the text of the test window's Edit control with the mouse, as test input (ticket 034): pressed in the middle of
+    /// the control, right of a short text, and released at its left edge.
+    /// </summary>
+    /// <exception cref="InvalidOperationException">The test window is not in the foreground, so nothing is sent.</exception>
+    /// <exception cref="Win32Exception">Windows did not insert every event.</exception>
+    internal static void DragToTheStart(TestWindow window)
+    {
+        window.EnsureForeground();
+        TestInterop.Rectangle bounds;
+        if (!TestInterop.GetWindowRect(window.EditHandle, &bounds))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "The Edit control has no rectangle.");
+        }
+
+        // One batch, so that the control gets the move while the button is down: a cursor put there by SetCursorPos is seen
+        // only once the messages sent before it are handled, the release included.
+        ulong marker = InputMarkers.Test;
+        int middle = (bounds.Top + bounds.Bottom) / 2;
+        Insert(
+        [
+            At((bounds.Left + bounds.Right) / 2, middle, TestInterop.MouseEventMove),
+            At((bounds.Left + bounds.Right) / 2, middle, TestInterop.MouseEventLeftDown),
+            At(bounds.Left + 1, middle, TestInterop.MouseEventMove),
+            At(bounds.Left + 1, middle, TestInterop.MouseEventLeftUp),
+        ]);
+
+        TestInterop.Input At(int x, int y, uint flags) => new()
+        {
+            Type = TestInterop.InputMouse,
+            Mouse = new TestInterop.MouseInput
+            {
+                X = (int)Math.Ceiling(x * 65536.0 / TestInterop.GetSystemMetrics(TestInterop.ScreenWidth)),
+                Y = (int)Math.Ceiling(y * 65536.0 / TestInterop.GetSystemMetrics(TestInterop.ScreenHeight)),
+                Flags = flags | TestInterop.MouseEventMove | TestInterop.MouseEventAbsolute,
+                ExtraInfo = (nuint)marker,
+            },
+        };
+    }
+
     /// <summary>Moves the mouse by one pixel back and forth <paramref name="moves"/> times, as test input (ticket 073).</summary>
     /// <exception cref="InvalidOperationException">The test window is not in the foreground, so nothing is sent.</exception>
     /// <exception cref="Win32Exception">Windows did not insert every move.</exception>

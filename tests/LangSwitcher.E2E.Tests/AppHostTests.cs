@@ -31,6 +31,11 @@ public sealed class AppHostTests(ITestOutputHelper output)
     private static readonly ScanCode _backspace = new(0x0E, IsExtended: false);
     private static readonly ScanCode _leftShift = new(0x2A, IsExtended: false);
     private static readonly ScanCode _home = new(0x47, IsExtended: true);
+    private static readonly ScanCode _leftCtrl = new(0x1D, IsExtended: false);
+    private static readonly ScanCode _delete = new(0x53, IsExtended: true);
+    private static readonly ScanCode _insert = new(0x52, IsExtended: true);
+    private static readonly ScanCode _f = new(0x21, IsExtended: false);
+    private static readonly ScanCode _v = new(0x2F, IsExtended: false);
 
     [Fact]
     public async Task GhbdtnAndSpace_BecomesPrivetAndASpace_AndTheLayoutSwitchesToRussian()
@@ -165,6 +170,67 @@ public sealed class AppHostTests(ITestOutputHelper output)
         session.Type("ghbdtn ");
 
         Assert.True(session.Window.WaitForEditText("привет ", _timeout) == "привет ", session.Describe());
+        Assert.Empty(session.App.UserStore.Exceptions());
+    }
+
+    public static TheoryData<string> Deletions => ["Delete", "a letter", "Ctrl+V", "Shift+Insert"];
+
+    [Theory]
+    [MemberData(nameof(Deletions))]
+    public async Task ACorrectedWord_SelectedWithTheKeysAndDeleted_RecordsItsException_WhereTheRuleIsOn(string deletion)
+    {
+        // ADR-0043, ticket 034. What the paste types is the session's own clipboard: the test does not look at it.
+        await using AppSession session = AppSession.Start(exceptionAfterDeletion: true);
+        session.Type("ghbdtn ");
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+
+        session.SelectUntilRead(() => TestInput.Send(session.Window, [TestKey.Down(_leftShift), .. TestKey.Tap(_home), TestKey.Up(_leftShift)]));
+        TestInput.Send(session.Window, deletion switch
+        {
+            "Delete" => TestKey.Tap(_delete),
+            "a letter" => TestKey.Tap(_f),
+            "Ctrl+V" => [TestKey.Down(_leftCtrl), .. TestKey.Tap(_v), TestKey.Up(_leftCtrl)],
+            _ => [TestKey.Down(_leftShift), .. TestKey.Tap(_insert), TestKey.Up(_leftShift)],
+        });
+
+        Assert.True(SpinWait.SpinUntil(() => session.App.UserStore.Exceptions().Count > 0, _timeout), session.Describe());
+        UserException exception = Assert.Single(session.App.UserStore.Exceptions());
+        Assert.Equal(("en", "ru"), (exception.FromLanguage, exception.ToLanguage));
+    }
+
+    [Fact]
+    public async Task ACorrectedWord_SelectedWithTheMouseAndTypedOver_RecordsItsException_WhereTheRuleIsOn()
+    {
+        await using AppSession session = AppSession.Start(exceptionAfterDeletion: true);
+        session.Type("ghbdtn ");
+        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+
+        session.SelectUntilRead(() => TestInput.DragToTheStart(session.Window));
+        TestInput.Send(session.Window, TestKey.Tap(_f));
+
+        Assert.True(session.Window.WaitForEditText("а", _timeout) == "а", session.Describe());
+        Assert.True(SpinWait.SpinUntil(() => session.App.UserStore.Exceptions().Count > 0, _timeout), session.Describe());
+        Assert.Single(session.App.UserStore.Exceptions());
+    }
+
+    [Fact]
+    public async Task TwoWordsSelectedAndDeleted_RecordNothing_WhereTheRuleIsOn()
+    {
+        await using AppSession session = AppSession.Start(exceptionAfterDeletion: true);
+        session.Type("hello ghbdtn ");
+        Assert.Equal("hello привет ", session.Window.WaitForEditText("hello привет ", _timeout));
+        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+
+        session.SelectUntilRead(() => TestInput.Send(session.Window, [TestKey.Down(_leftShift), .. TestKey.Tap(_home), TestKey.Up(_leftShift)]));
+        TestInput.Send(session.Window, TestKey.Tap(_delete));
+        Assert.Equal(string.Empty, session.Window.WaitForEditText(string.Empty, _timeout));
+
+        // The word typed next is decided after the deletion was handled.
+        int decided = session.Recording.DurationsOf(EngineMetric.Decision).Count;
+        session.Type("hello ");
+        Assert.True(session.WaitForDurations(EngineMetric.Decision, decided + 1).Count > decided, session.Describe());
         Assert.Empty(session.App.UserStore.Exceptions());
     }
 
