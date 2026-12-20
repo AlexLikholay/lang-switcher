@@ -45,6 +45,13 @@ public sealed class Engine
     private static readonly TimeSpan _selectionTimeout = TimeSpan.FromMilliseconds(30);
 
     /// <summary>
+    /// How long a selection takes to settle (ADR-0043, ticket 034): the deletion rule reads it this long after the last input
+    /// that could change it. Measured: applications show a new selection through UI Automation within 24 ms, after a burst of
+    /// nine presses within 55 ms; the slowest shows a typed letter after 79 ms (spike 016).
+    /// </summary>
+    private static readonly TimeSpan _selectionSettles = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>
     /// How long the engine waits for the clipboard's copy of the selection on the "convert selection" command; nothing by then
     /// is no selection (ticket 029; ticket 072 measures the copy).
     /// </summary>
@@ -126,6 +133,12 @@ public sealed class Engine
     /// off, and an undo records nothing.
     /// </summary>
     private readonly UndoCounters? _undos;
+
+    /// <summary>Whether the user turned the deletion rule on (ADR-0043, ticket 034).</summary>
+    private readonly bool _followsDeletion;
+
+    /// <summary>The corrected word the deletion rule follows, while it does; always null where the rule is off.</summary>
+    private CorrectedWord? _correctedWord;
 
     /// <summary>
     /// The policy a conversion cycle asks for its texts, typo texts included (ticket 085): it counts nothing and has no
@@ -298,6 +311,7 @@ public sealed class Engine
             throw new ArgumentException("An exception takes one undo or more.", nameof(settings));
         }
 
+        _followsDeletion = settings.ExceptionAfterDeletion;
         _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
         _retroactivePair = settings.RetroactivePairCorrection;
@@ -446,6 +460,7 @@ public sealed class Engine
             EndHint(ignored: false);
             SynchronizationContext.SetSynchronizationContext(hostContext);
             DisposeUndoWindow();
+            ForgetCorrectedWord();
             _keyboard.SetArming(default);
         }
     }
@@ -549,6 +564,7 @@ public sealed class Engine
                 ForgetTheLastWordIfDeleted();
             }
 
+            FollowCorrectedWord(keyboardEvent);
             if (_hotkey.Observe(keyboardEvent))
             {
                 return ConvertManuallyAsync();
@@ -593,6 +609,9 @@ public sealed class Engine
                 }
 
                 return Task.CompletedTask;
+
+            case SelectionSettled { Settling: var settling }:
+                return ReadSettledSelectionAsync(settling);
 
             case KeyboardInput { Event: BoundaryHeld boundary }:
                 return DecideAsync(boundary);
@@ -669,8 +688,9 @@ public sealed class Engine
     {
         if (_states.Pause())
         {
-            // An undo and a typo hint belong to automatic correction, which a pause stops.
+            // An undo, the deletion rule and a typo hint belong to automatic correction, which a pause stops.
             DisposeUndoWindow();
+            ForgetCorrectedWord();
             EndHint(ignored: false);
             PublishArming();
         }
@@ -697,6 +717,7 @@ public sealed class Engine
         _buffer.ResetAfterFault();
         (_cycle, _selectionCycle, _lastWord) = (null, null, null);
         _hotkey.Reset();
+        ForgetCorrectedWord();
         EndHint(ignored: false);
         switch (input)
         {
@@ -724,6 +745,7 @@ public sealed class Engine
         if (snapshot.Id != _focusSnapshot.Id || snapshot.Id == default || snapshot.PasswordStatus == PasswordStatus.Password || !_states.FocusMayBuffer)
         {
             DisposeUndoWindow();
+            ForgetCorrectedWord();
             EndCycle();
             _hotkey.Reset();
             EndHint(ignored: false);
@@ -953,6 +975,12 @@ public sealed class Engine
                 if (plan.Boundary == BoundaryKind.Space)
                 {
                     OpenUndoWindow(correction);
+
+                    // A retroactive pair is several words: which of them a deletion means is not certain (ADR-0043).
+                    if (_followsDeletion && conversion.Pair is null)
+                    {
+                        _correctedWord = new CorrectedWord(correction);
+                    }
                 }
 
                 _keyboard.OpenGate(new GateRelease(epoch, ReplayClosingKey: false, switched ? plan.TargetLayout : null));
@@ -1085,19 +1113,97 @@ public sealed class Engine
             return;
         }
 
+        RecordExceptions(correction, undos.Count, undos.Count);
+    }
+
+    /// <summary>
+    /// Records what a correction the user took back would forbid (source <c>undo</c>): a typo correction's typo exception, any
+    /// other's layout exceptions, a combined one's too (ADR-0035); each only where the rule that asks says so.
+    /// </summary>
+    private void RecordExceptions(CorrectionJournalEntry correction, Func<UndoException, bool> layout, Func<TypoWord, bool> typo)
+    {
         foreach (UndoException exception in correction.UndoExceptions)
         {
-            if (undos.Count(exception))
+            if (layout(exception))
             {
                 _userData.AddException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage, ExceptionSource.Undo);
             }
         }
 
-        if (correction.TypoException is { } typo && correction.UndoExceptions.Count == 0 && undos.Count(typo))
+        if (correction.TypoException is { } word && correction.UndoExceptions.Count == 0 && typo(word))
         {
-            _userData.AddTypoException(typo.Language, typo.Word, TypoExceptionSource.Undo);
+            _userData.AddTypoException(word.Language, word.Word, TypoExceptionSource.Undo);
         }
     }
+
+    /// <summary>
+    /// The deletion rule (ADR-0043, ticket 034): follows an input while a corrected word is followed. The keys and the mouse
+    /// that select start the selection's settling, the mouse once no button is down; a key that deletes the selection records
+    /// the correction's exceptions where the selection read is exactly the word; modifiers, key-ups and layout changes are
+    /// nothing; any other input ends the following, since the text may no longer be the correction's.
+    /// </summary>
+    private void FollowCorrectedWord(InputEvent inputEvent)
+    {
+        if (_correctedWord is not { } word)
+        {
+            return;
+        }
+
+        switch (inputEvent)
+        {
+            case KeystrokeEvent { Keystroke: var key } when key.Direction == KeyDirection.Up || key.Kind.IsModifier():
+            case LayoutChanged or GateForceOpened or HotkeyPressed:
+                return;
+
+            case MouseDown:
+                word.Unsettle();
+                return;
+
+            case MouseUp:
+                SettleSelection(word);
+                return;
+
+            case KeystrokeEvent { Keystroke: var key } when SelectionKeys.MaySelect(key, MapOf(_layouts.Current)):
+                SettleSelection(word);
+                return;
+
+            case KeystrokeEvent { Keystroke: var key } when word.IsSelected && SelectionKeys.Deletes(key, MapOf(_layouts.Current)):
+                RecordExceptions(word.Correction, static _ => true, static _ => true);
+                break;
+
+            default:
+                break;
+        }
+
+        ForgetCorrectedWord();
+    }
+
+    /// <summary>Has the selection read once the application has had time to show it.</summary>
+    private void SettleSelection(CorrectedWord word) => word.Settle(number => _time.CreateTimer(
+        _ => _inputs.Writer.TryWrite(new SelectionSettled(number)), state: null, _selectionSettles, Timeout.InfiniteTimeSpan));
+
+    /// <summary>
+    /// Reads the settled selection (ADR-0043, ticket 034), within 30 ms. The inputs that come meanwhile wait, the deleting key
+    /// among them: a selection that is still the word when it is read was not deleted yet.
+    /// </summary>
+    private async Task ReadSettledSelectionAsync(long settling)
+    {
+        if (_correctedWord is { } word && word.Settling == settling && _focusSnapshot.CanReadSelection)
+        {
+            long start = _time.GetTimestamp();
+            word.Read(await _selection.GetSelectionAsync(_selectionTimeout));
+            _diagnostics.RecordDuration(EngineMetric.SelectionRead, _time.GetElapsedTime(start));
+        }
+    }
+
+    /// <summary>Follows no corrected word any more.</summary>
+    private void ForgetCorrectedWord()
+    {
+        _correctedWord?.Dispose();
+        _correctedWord = null;
+    }
+
+    private LayoutMap? MapOf(LayoutId layout) => _layouts.Installed.FirstOrDefault(installed => installed.Id == layout)?.Map;
 
     /// <summary>
     /// Whether an input event closes the undo window (ADR-0025): any non-modifier key-down but the Backspace the gate holds
@@ -1195,6 +1301,7 @@ public sealed class Engine
     private async Task ConvertManuallyAsync()
     {
         CloseUndoWindow();
+        ForgetCorrectedWord();
         if (_selectionCycle is { } selectionCycle)
         {
             await ConvertSelectionStepAsync(selectionCycle);
@@ -1406,6 +1513,7 @@ public sealed class Engine
     private async Task ConvertSelectionAsync()
     {
         CloseUndoWindow();
+        ForgetCorrectedWord();
         EndHint(ignored: false);
         if (_selectionCycle is { } open)
         {

@@ -49,6 +49,12 @@ public sealed record EngineSettings
     public int? UndosBeforeException { get; init; }
 
     /// <summary>
+    /// Whether the deletion rule is on (ADR-0043, ticket 034): deleting exactly the corrected word, selected, with Delete, by
+    /// typing or by pasting over it records the correction's exceptions. Off by default: no selection is then read for it.
+    /// </summary>
+    public bool ExceptionAfterDeletion { get; init; }
+
+    /// <summary>
     /// Sees every decision of the policy with the terms of its scores (ticket 052): EvalHarness's calibration, in process;
     /// none by default.
     /// </summary>

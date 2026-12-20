@@ -103,24 +103,77 @@ public sealed class KeystrokeScript
         return this;
     }
 
-    /// <summary>A mouse button goes down (a buffer reset trigger); the caret stays where it is.</summary>
+    /// <summary>
+    /// Presses a key of the alphanumeric block as a shortcut (ticket 034), Ctrl+V say: it types nothing, and what the
+    /// application does with it is not modelled (<see cref="SurfaceSelects"/> stands for a selection it makes).
+    /// </summary>
+    /// <param name="character">The character the key types alone in <paramref name="layout"/>.</param>
+    /// <param name="layout">The layout that names the key.</param>
+    /// <param name="modifiers">The modifiers held: Ctrl, Alt or Win, with or without Shift.</param>
     /// <returns>This script.</returns>
-    public KeystrokeScript Click()
+    /// <exception cref="ArgumentNullException"><paramref name="layout"/> is null.</exception>
+    /// <exception cref="ArgumentException">No key types the character alone, or the modifiers make no shortcut.</exception>
+    public KeystrokeScript Shortcut(char character, LayoutInfo layout, ModifierState modifiers = ModifierState.Ctrl)
     {
-        _steps.Add(new ClickStep());
+        ArgumentNullException.ThrowIfNull(layout);
+        if (!KeysOf(layout.Map).TryGetValue(character, out LayoutMapEntry entry) || entry.Modifiers != ModifierState.None)
+        {
+            throw new ArgumentException($"No key of layout {layout.Id} types U+{(int)character:X4} alone.", nameof(character));
+        }
+
+        if ((modifiers & ~HeldModifiers) != 0 || (modifiers & (ModifierState.Ctrl | ModifierState.Alt | ModifierState.Win)) == 0)
+        {
+            throw new ArgumentException($"{modifiers} makes no shortcut.", nameof(modifiers));
+        }
+
+        ModifierState held = Hold(_steps, ModifierState.None, modifiers);
+        _steps.Add(Key(entry.Code, KeyKind.Printable, held, KeyDirection.Down));
+        _steps.Add(Key(entry.Code, KeyKind.Printable, held, KeyDirection.Up));
+        Hold(_steps, held, ModifierState.None);
+        return this;
+    }
+
+    /// <summary>The mouse button goes down (a buffer reset trigger) and up; the caret stays where it is.</summary>
+    /// <returns>This script.</returns>
+    public KeystrokeScript Click() => MouseDown().MouseUp();
+
+    /// <summary>The mouse button goes down (a buffer reset trigger) and stays down, as while the user drags (ticket 034).</summary>
+    /// <returns>This script.</returns>
+    public KeystrokeScript MouseDown()
+    {
+        _steps.Add(new MouseDownStep());
+        return this;
+    }
+
+    /// <summary>The mouse button goes up (ticket 034).</summary>
+    /// <returns>This script.</returns>
+    public KeystrokeScript MouseUp()
+    {
+        _steps.Add(new MouseUpStep());
         return this;
     }
 
     /// <summary>
     /// The user selects a range of the surface's text with the mouse (ticket 029): a mouse button goes down (a buffer reset
-    /// trigger) and the surface selects the range, the caret at its end.
+    /// trigger), the surface selects the range, the caret at its end, and the button goes up.
     /// </summary>
     /// <param name="start">Where the selection starts, in UTF-16 units.</param>
     /// <param name="length">How many UTF-16 units; 0 just moves the caret.</param>
     /// <returns>This script.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="start"/> or <paramref name="length"/> is negative.</exception>
     /// <remarks>A range outside the surface's text when the step plays throws <see cref="ArgumentOutOfRangeException"/> then.</remarks>
-    public KeystrokeScript Select(int start, int length)
+    public KeystrokeScript Select(int start, int length) => MouseDown().SurfaceSelects(start, length).MouseUp();
+
+    /// <summary>
+    /// The surface selects a range of its text, the caret at its end, for the input before this step (ticket 034): the
+    /// navigation key or the shortcut pressed, or the mouse while its button is down. Nothing is reported.
+    /// </summary>
+    /// <param name="start">Where the selection starts, in UTF-16 units.</param>
+    /// <param name="length">How many UTF-16 units; 0 just moves the caret.</param>
+    /// <returns>This script.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="start"/> or <paramref name="length"/> is negative.</exception>
+    /// <remarks>A range outside the surface's text when the step plays throws <see cref="ArgumentOutOfRangeException"/> then.</remarks>
+    public KeystrokeScript SurfaceSelects(int start, int length)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(start);
         ArgumentOutOfRangeException.ThrowIfNegative(length);

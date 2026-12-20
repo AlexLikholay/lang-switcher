@@ -169,7 +169,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Done |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Done |
 | [033](tickets/033-user-words-and-undo-rules.md) | User words, undo without an exception, typing a word again | M7 | win | M | 027, 028, 061, 071, 085, 091 | Done |
-| [034](tickets/034-exceptions-after-deletion.md) | Exceptions after a corrected word is deleted | M7 | win | M | 033, 070, 072, 073 | Todo |
+| [034](tickets/034-exceptions-after-deletion.md) | Exceptions after a corrected word is deleted | M7 | win | M | 033, 070, 072, 073 | Done |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Todo |
 | [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 033, 034, 061, 085, 091 | Todo |
 | [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Todo |
@@ -232,6 +232,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
 | 0042 No typo candidate for a word whose apostrophe was left out | 089 |
 | 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093 |
+| 0044 The deletion rule ignores the case of the word's first letter | 034 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

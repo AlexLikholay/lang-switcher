@@ -52,6 +52,12 @@ public sealed record UndoRequested(Keystroke Keystroke, GateEpoch Epoch) : Input
 public sealed record MouseDown : InputEvent;
 
 /// <summary>
+/// The last mouse button that was down went up (ticket 034): a selection made with the mouse, a drag's included, is over.
+/// No buffer reset trigger: the press before it was one.
+/// </summary>
+public sealed record MouseUp : InputEvent;
+
+/// <summary>
 /// Injected input that is not ours, or a key the keyboard source failed to classify, which the target got and the
 /// engine did not (a buffer reset trigger); its content is not reported.
 /// </summary>

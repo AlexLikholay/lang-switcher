@@ -83,6 +83,9 @@ internal sealed record SettingsFieldCodec(
         new(SettingsField.ExceptionUndos, "exceptionRules", "undos",
             (node, s) => ReadUndos(node) is { } undos ? s with { ExceptionRules = s.ExceptionRules with { Undos = undos } } : null,
             s => JsonValue.Create(s.ExceptionRules.Undos)),
+        new(SettingsField.ExceptionsAfterDeletion, "exceptionRules", "afterDeletion",
+            (node, s) => ReadBoolean(node) is { } on ? s with { ExceptionRules = s.ExceptionRules with { AfterDeletion = on } } : null,
+            s => JsonValue.Create(s.ExceptionRules.AfterDeletion)),
     ];
 
     private static SettingsFieldCodec Chord(SettingsField field, string name, Func<HotkeySettings, string?> get, Func<HotkeySettings, string?, HotkeySettings> set) =>

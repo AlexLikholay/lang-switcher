@@ -25,6 +25,10 @@ internal sealed record FocusInput(FocusSnapshot Snapshot) : EngineInput;
 /// <param name="Window">Which undo window, by the order the engine opened them in.</param>
 internal sealed record UndoWindowTimeout(long Window) : EngineInput;
 
+/// <summary>The selection has had time to settle after the last input that could change it (ADR-0043, ticket 034).</summary>
+/// <param name="Settling">Which settling, by the corrected word's count.</param>
+internal sealed record SelectionSettled(long Settling) : EngineInput;
+
 /// <summary>The "add last word to dictionary" command (ARCHITECTURE §5.6, ticket 028), from the tray menu or a hotkey.</summary>
 internal sealed record AddLastWordCommand : EngineInput;
 

@@ -61,6 +61,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(defaults.HideHintText);
         Assert.False(defaults.ExceptionRules.AfterUndos);
         Assert.Equal(3, defaults.ExceptionRules.Undos);
+        Assert.False(defaults.ExceptionRules.AfterDeletion);
     }
 
     [Fact]
@@ -179,6 +180,7 @@ public sealed class SettingsStoreTests : IDisposable
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "2.5" },
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "\"3\"" },
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "null" },
+        { SettingsField.ExceptionsAfterDeletion, "exceptionRules.afterDeletion", "1" },
     };
 
     [Theory]

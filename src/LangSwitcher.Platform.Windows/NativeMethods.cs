@@ -35,14 +35,26 @@ internal static partial class NativeMethods
     /// <summary><c>WM_LBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
     internal const uint LeftButtonDownMessage = 0x0201;
 
+    /// <summary><c>WM_LBUTTONUP</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint LeftButtonUpMessage = 0x0202;
+
     /// <summary><c>WM_RBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
     internal const uint RightButtonDownMessage = 0x0204;
+
+    /// <summary><c>WM_RBUTTONUP</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint RightButtonUpMessage = 0x0205;
 
     /// <summary><c>WM_MBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
     internal const uint MiddleButtonDownMessage = 0x0207;
 
+    /// <summary><c>WM_MBUTTONUP</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint MiddleButtonUpMessage = 0x0208;
+
     /// <summary><c>WM_XBUTTONDOWN</c>, as a low-level mouse hook gets it.</summary>
     internal const uint ExtraButtonDownMessage = 0x020B;
+
+    /// <summary><c>WM_XBUTTONUP</c>, as a low-level mouse hook gets it.</summary>
+    internal const uint ExtraButtonUpMessage = 0x020C;
 
     /// <summary><c>WM_TIMER</c>: a timer of <see cref="SetTimer"/> is due.</summary>
     internal const uint TimerMessage = 0x0113;

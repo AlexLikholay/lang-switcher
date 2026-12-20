@@ -141,7 +141,7 @@ public sealed record FeedbackSettings
 }
 
 /// <summary>
-/// The rules that record exceptions by themselves (ADR-0043, ticket 033), for layout and typo corrections alike: off until
+/// The rules that record exceptions by themselves (ADR-0043, tickets 033 and 034), for layout and typo corrections alike: off until
 /// the user turns them on.
 /// </summary>
 public sealed record ExceptionRuleSettings
@@ -154,6 +154,12 @@ public sealed record ExceptionRuleSettings
 
     /// <summary>How many undos of one correction <see cref="AfterUndos"/> asks for: 3 by default, 1 to <see cref="MaxUndos"/>.</summary>
     public int Undos { get; init; } = 3;
+
+    /// <summary>
+    /// Whether deleting exactly the corrected word, selected, with Delete, by typing or by pasting over it records its
+    /// exceptions (ticket 034); off by default.
+    /// </summary>
+    public bool AfterDeletion { get; init; }
 
     /// <summary>The most undos the settings accept.</summary>
     public const int MaxUndos = 10;

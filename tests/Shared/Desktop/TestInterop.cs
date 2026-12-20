@@ -26,6 +26,13 @@ internal static unsafe partial class TestInterop
     /// <summary><c>MOUSEEVENTF_LEFTUP</c>.</summary>
     internal const uint MouseEventLeftUp = 0x0004;
 
+    /// <summary><c>MOUSEEVENTF_ABSOLUTE</c>: the position is on the primary screen, 0 to 65,535 in each direction.</summary>
+    internal const uint MouseEventAbsolute = 0x8000;
+
+    /// <summary><c>SM_CXSCREEN</c> and <c>SM_CYSCREEN</c>: the primary screen's size.</summary>
+    internal const int ScreenWidth = 0;
+    internal const int ScreenHeight = 1;
+
     /// <summary><c>KEYEVENTF_EXTENDEDKEY</c>: the scan code has the E0 prefix.</summary>
     internal const uint KeyEventExtendedKey = 0x0001;
 
@@ -212,6 +219,9 @@ internal static unsafe partial class TestInterop
     [LibraryImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetCursorPos(int x, int y);
+
+    [LibraryImport("user32.dll")]
+    internal static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll")]
     internal static partial short GetKeyState(int virtualKey);

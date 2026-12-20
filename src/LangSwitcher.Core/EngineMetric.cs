@@ -26,4 +26,10 @@ public enum EngineMetric
     /// confirmation or timeout on the engine thread.
     /// </summary>
     LayoutSwitch,
+
+    /// <summary>
+    /// Reading the settled selection for the deletion rule (ADR-0043, ticket 034): <c>ISelectionReader.GetSelectionAsync</c>,
+    /// from the call to its result on the engine thread (at most 30 ms). Never recorded while the rule is off.
+    /// </summary>
+    SelectionRead,
 }

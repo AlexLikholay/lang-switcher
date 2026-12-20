@@ -50,6 +50,10 @@ internal sealed class KeyEventObserver : IHookThreadHandler, IDisposable
     {
     }
 
+    public void OnMouseButtonsUp()
+    {
+    }
+
     public void OnTick()
     {
     }

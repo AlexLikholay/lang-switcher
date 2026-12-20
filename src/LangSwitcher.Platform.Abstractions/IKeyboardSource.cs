@@ -9,7 +9,7 @@ public interface IKeyboardSource
 {
     /// <summary>
     /// The input events in the order the platform observed them: keystrokes, held boundaries, undo requests,
-    /// mouse-downs, foreign input, layout changes and forced gate openings. Enumerated by one consumer, the engine.
+    /// mouse-downs and mouse-ups, foreign input, layout changes and forced gate openings. Enumerated by one consumer, the engine.
     /// </summary>
     IAsyncEnumerable<InputEvent> Events { get; }
 

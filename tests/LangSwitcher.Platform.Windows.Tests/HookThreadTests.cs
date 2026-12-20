@@ -98,6 +98,10 @@ public sealed class HookThreadTests
         {
         }
 
+        public void OnMouseButtonsUp()
+        {
+        }
+
         public void OnTick() => Interlocked.Increment(ref _ticks);
 
         public void OnInputMissed() => Calls.Enqueue("missed");

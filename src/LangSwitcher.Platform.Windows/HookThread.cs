@@ -28,6 +28,11 @@ internal interface IHookThreadHandler
     /// </summary>
     void OnMouseButtonDown();
 
+    /// <summary>
+    /// The last mouse button that was down went up (ticket 034). Called as <see cref="OnMouseButtonDown"/> is.
+    /// </summary>
+    void OnMouseButtonsUp();
+
     /// <summary>The thread's watchdog timer fired. Called outside any hook callback.</summary>
     void OnTimer();
 
@@ -96,6 +101,9 @@ internal sealed unsafe class HookThread : IDisposable
     private nint _module;
     private nint _keyboardHook;
     private nint _mouseHook;
+
+    /// <summary>The mouse buttons down, as the mouse hook saw them; the hook thread's.</summary>
+    private MouseButtons _mouseButtons;
     private HookWatchdog _watchdog = new(0);
     private int _ticksToTimingReport;
     private long _keyboardCallbacksReported;
@@ -459,10 +467,16 @@ internal sealed unsafe class HookThread : IDisposable
         try
         {
             _watchdog.HookEventSeen(TickCount());
-            if (message is NativeMethods.LeftButtonDownMessage or NativeMethods.RightButtonDownMessage
-                or NativeMethods.MiddleButtonDownMessage or NativeMethods.ExtraButtonDownMessage)
+            switch (_mouseButtons.Follow(message))
             {
-                _handler.OnMouseButtonDown();
+                case MouseButtonChange.Down:
+                    _handler.OnMouseButtonDown();
+                    break;
+                case MouseButtonChange.AllUp:
+                    _handler.OnMouseButtonsUp();
+                    break;
+                default:
+                    break;
             }
         }
         finally

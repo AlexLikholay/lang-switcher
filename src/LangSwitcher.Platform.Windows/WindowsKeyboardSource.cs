@@ -83,7 +83,7 @@ public sealed class WindowsKeyboardSource : IKeyboardSource, IDisposable
 
     /// <inheritdoc/>
     /// <remarks>
-    /// Keystrokes (queued ones too, at once), held boundaries and undo requests, foreign input, mouse buttons going down,
+    /// Keystrokes (queued ones too, at once), held boundaries and undo requests, foreign input, mouse buttons going down and up,
     /// layout changes, forced openings and fired hotkeys, in the order the hook saw them; own input (corrections, replays,
     /// mask keys) is left out.
     /// A layout change comes before the key-down at which the hook first saw it, or at the hook thread's next tick

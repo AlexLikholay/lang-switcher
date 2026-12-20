@@ -44,6 +44,7 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 **Out:** UI polish (091–097).
 
 - **From 090:** run the composed app with the real packs: copy CI's `language-packs` artifact to `packs\` next to `LangSwitcher.App.exe` (or `--packs-dir <folder>`), its diagnostics log is `%LOCALAPPDATA%\LangSwitcher\logs\langswitcher.log` (counts and durations every 10 minutes and at the stop: `FocusDiagnostic`, `VerificationDiagnostic`, `SelectionDiagnostic`, `ClipboardDiagnostic`, `KeyboardHookDiagnostic`, `KeyboardHookMetric`, `EngineMetric`, …), which answers 070's, 071's and 072's questions on real use.
+- **From 034 (2026-12-20):** at a sentence start in Word `cgfcb,j` (спасибо) stays as typed, while in the middle of a sentence it is corrected: most likely Word capitalises the word at its comma, so verification finds other text than was typed (`VerifyMismatch`, safe). Confirm it, and decide whether it is worth a profile quirk.
 
 ## References
 ARCHITECTURE §5.5, §6, §10; ADR-0008, ADR-0010, ADR-0024, ADR-0025.

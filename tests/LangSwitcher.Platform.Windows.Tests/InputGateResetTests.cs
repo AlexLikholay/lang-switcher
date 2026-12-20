@@ -53,6 +53,22 @@ public sealed class InputGateResetTests
     }
 
     [Fact]
+    public void TheMouseButtonsUp_IsReported_AndResetsNothing()
+    {
+        // Ticket 034: only the press is a buffer reset trigger.
+        var gate = new GateHarness();
+        gate.Arm();
+        _ = gate.Send([.. A.Tap, .. B.Tap, .. C.Tap]);
+
+        gate.Gate.OnMouseButtonsUp();
+        HookAction space = gate.Send(Space.Down);
+
+        Assert.Equal(HookAction.Swallow, space);
+        Assert.IsType<MouseUp>(gate.Events.Events[^2]);
+        Assert.IsType<BoundaryHeld>(gate.Events.Events[^1]);
+    }
+
+    [Fact]
     public void AMouseButtonDown_EndsUndoPending()
     {
         var gate = new GateHarness();
