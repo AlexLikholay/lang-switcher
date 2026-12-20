@@ -392,11 +392,11 @@ public sealed class UndoWindowTests
     public void WhereTheFocusCannotReadItsText_TheUndoGoesOn_WithoutAskingTheVerifier()
     {
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
+            new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
 
         Run(platform);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal(" ghbdtn ", platform.Surface.Text);
         Assert.Single(_userData.Exceptions);
         Assert.Empty(_diagnostics.DurationsOf(EngineMetric.Verification));
     }

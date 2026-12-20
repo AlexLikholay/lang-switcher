@@ -4,15 +4,15 @@ namespace LangSwitcher.Platform.Abstractions;
 public interface ITextVerifier
 {
     /// <summary>Whether the text immediately before the caret ends with the expected text. Never throws for platform failures.</summary>
-    /// <param name="expected">The as-typed text the correction is about to replace.</param>
+    /// <param name="expected">The text an undo or a manual conversion is about to replace.</param>
     /// <param name="timeout">How long to wait for the answer (ARCHITECTURE §11.2: 30 ms).</param>
     /// <returns><see cref="VerifyResult.Unavailable"/> on timeout or without text access.</returns>
     Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout);
 
     /// <summary>
-    /// Whether the expected text stands alone immediately before the caret (ADR-0043): the text ends with it, and white
-    /// space or the start of the text is right before it. The proof that a token typed after a deletion is a word of its
-    /// own, joined to no other text. Never throws for platform failures.
+    /// Whether the expected text stands alone immediately before the caret (ADR-0043, ADR-0045): the text ends with it, and
+    /// white space or the start of the text is right before it. Asked before every automatic conversion: the proof that the
+    /// token is a word of its own, joined to no other text. Never throws for platform failures.
     /// </summary>
     /// <param name="expected">The as-typed text of the token; not empty.</param>
     /// <param name="timeout">How long to wait for the answer (ARCHITECTURE §11.2: 30 ms).</param>

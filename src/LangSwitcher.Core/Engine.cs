@@ -845,16 +845,14 @@ public sealed class Engine
             return;
         }
 
-        // A token typed after a deletion converts only once the text, where it can be read, proves that it stands alone
-        // (ADR-0043). One that is incomplete till then is decided as a complete one; anything else it might get (a hint, a
-        // label) is not proved, so it gets none.
+        // A token typed after a deletion that is incomplete until the text, where it can be read, proves that it stands alone
+        // (ADR-0043) is decided as a complete one; anything else it might get (a hint, a label) is not proved, so it gets none.
         Token ended = _buffer.Previous;
-        bool toProve = ended.FollowsDeletion && focus.CanReadText;
-        bool incomplete = ended.IsIncomplete;
+        bool incomplete = ended.IsIncomplete && ended.FollowsDeletion && focus.CanReadText;
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            toProve ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
-        if (toProve && incomplete && decision is not Decision.Convert)
+            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
+        if (incomplete && decision is not Decision.Convert)
         {
             decision = new Decision.NoAction(NoActionReason.Incomplete);
         }
@@ -870,7 +868,8 @@ public sealed class Engine
         switch (decision)
         {
             case Decision.Convert convert:
-                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, toProve, incomplete);
+                bool unproved = ended.IsUnproved || (convert.Pair is not null && before.IsUnproved);
+                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete);
                 return;
 
             case Decision.Hint hint:
@@ -903,7 +902,8 @@ public sealed class Engine
     }
 
     /// <summary>
-    /// Applies a conversion (ARCHITECTURE §5.5): verifies the text before the caret where the focus lets it be read; injects
+    /// Applies a conversion (ARCHITECTURE §5.5): verifies that the text it replaces stands alone before the caret (ADR-0045),
+    /// where the focus lets it be read; injects
     /// the plan under the boundary's closing; when the platform applied it, records its target language in the context
     /// history (where the decision names one), switches the layout, records the correction in the journal and opens the
     /// gate without the closing key (the plan re-emitted it), for the new layout if the switch was confirmed. Verification
@@ -911,22 +911,22 @@ public sealed class Engine
     /// unverified set may decide without it. A plan the platform did not apply opens the gate with the closing key, which
     /// stays the gate's to replay unless the plan took its place (ticket 013). Verification, the injection and the switch
     /// are timed, each over its own span. A correction whose boundary was Space opens the undo window before the gate
-    /// opens, so that the gate holds a Backspace typed at once (ADR-0025, ticket 027). For a token
-    /// <paramref name="toProve"/> verification asks that it stands alone too (ADR-0043); one that is
-    /// <paramref name="incomplete"/> converts on no other answer.
+    /// opens, so that the gate holds a Backspace typed at once (ADR-0025, ticket 027). A token that is
+    /// <paramref name="unproved"/>, or <paramref name="incomplete"/> until it is read (ADR-0043), converts only once the text
+    /// was read.
     /// </summary>
     private async Task ConvertAsync(
-        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool toProve, bool incomplete)
+        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete)
     {
         ReplacementPlan plan = conversion.Plan;
-        VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText, standsAlone: toProve) : VerifyResult.Unavailable;
+        VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText, standsAlone: true) : VerifyResult.Unavailable;
         if (incomplete && verification != VerifyResult.Ok)
         {
             NoAction(NoActionReason.Incomplete, epoch);
             return;
         }
 
-        if (verification == VerifyResult.Mismatch || (verification != VerifyResult.Ok && conversion.NeedsVerification))
+        if (verification == VerifyResult.Mismatch || (verification != VerifyResult.Ok && (conversion.NeedsVerification || unproved)))
         {
             NoAction(verification == VerifyResult.Mismatch ? NoActionReason.VerifyMismatch : NoActionReason.VerifyUnavailable, epoch);
             return;
@@ -1674,7 +1674,7 @@ public sealed class Engine
     }
 
     /// <summary>A copy of a token, in memory of its own: valid after the buffer follows its next event.</summary>
-    private static Token Copy(Token token) => new(token.Keys.ToArray(), token.Boundary, token.IsIncomplete, token.IsManual, token.IsLabelled);
+    private static Token Copy(Token token) => new(token.Keys.ToArray(), token.Boundary, token.IsIncomplete, token.IsManual, token.IsLabelled, isUnproved: token.IsUnproved);
 
     /// <summary>A Backspace with no key of the current token to take back deletes into the last word: it is no longer on screen.</summary>
     private void ForgetTheLastWordIfDeleted()

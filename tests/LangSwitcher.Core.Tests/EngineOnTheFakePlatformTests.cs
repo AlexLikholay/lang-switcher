@@ -212,13 +212,13 @@ public sealed class EngineOnTheFakePlatformTests
     // Ticket 024: the threshold set of the focus.
 
     [Theory]
-    [InlineData(true, "привет ")]
-    [InlineData(false, "ghbdtn ")]
+    [InlineData(true, " привет ")]
+    [InlineData(false, " ghbdtn ")]
     public void TheEngine_DecidesWithTheUnverifiedSet_WhereTheTextCannotBeRead(bool canReadText, string text)
     {
         // привет scores 1 over ghbdtn: enough for the verified set here, too little for the unverified one.
         FocusSnapshot focus = canReadText ? FocusSnapshots.TextField : FocusSnapshots.UnreadableTextField;
-        FakePlatform platform = ArmedIn(focus, new KeystrokeScript().Type("ghbdtn ", Layouts.Us), Layouts.Us);
+        FakePlatform platform = ArmedIn(focus, new KeystrokeScript().Type(" ghbdtn ", Layouts.Us), Layouts.Us);
 
         Run(platform, thresholds: _verifiedOnly);
 
@@ -226,14 +226,14 @@ public sealed class EngineOnTheFakePlatformTests
     }
 
     [Theory]
-    [InlineData(false, true, "привет ")]
-    [InlineData(true, false, "ghbdtn ")]
+    [InlineData(false, true, " привет ")]
+    [InlineData(true, false, " ghbdtn ")]
     public void TheEngine_DecidesWithTheFocusTheTokenWasTypedIn(bool canReadTextBefore, bool canReadTextThen, string text)
     {
         // The script moves the focus to another field before typing: the engine follows it to the decision.
         FakePlatform platform = ArmedIn(
             canReadTextBefore ? FocusSnapshots.TextField : FocusSnapshots.UnreadableTextField,
-            new KeystrokeScript().Focus(canReadTextThen ? FocusSnapshots.OtherTextField : FocusSnapshots.UnreadableTextField).Type("ghbdtn ", Layouts.Us),
+            new KeystrokeScript().Focus(canReadTextThen ? FocusSnapshots.OtherTextField : FocusSnapshots.UnreadableTextField).Type(" ghbdtn ", Layouts.Us),
             Layouts.Us);
 
         Run(platform, thresholds: _verifiedOnly);

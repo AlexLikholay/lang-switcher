@@ -255,13 +255,13 @@ public sealed class ManualConversionTests
         // US; the Backspace then deletes the Space. A field that cannot read its text, so that no verification of an undo
         // stands in for the closed window.
         FakePlatform platform = OnTextField(
-            DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn ", Layouts.Us)).Press(KeyKind.Backspace), Layouts.Us, FocusSnapshots.UnreadableTextField);
+            DoubleRightCtrl(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us)).Press(KeyKind.Backspace), Layouts.Us, FocusSnapshots.UnreadableTextField);
         var keyboard = new RecordingKeyboard(platform.Keyboard);
         var injector = new SpyInjector(platform.Injector);
 
         Run(platform, keyboard: keyboard, injector: injector);
 
-        Assert.Equal("ghbdtn", platform.Surface.Text);
+        Assert.Equal(" ghbdtn", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
         Assert.Equal(new ReplacementPlan(7, "ghbdtn", BoundaryKind.Space, Layouts.Us.Id, "привет "), injector.Plans[1]);
         Assert.Empty(_userData.Exceptions);

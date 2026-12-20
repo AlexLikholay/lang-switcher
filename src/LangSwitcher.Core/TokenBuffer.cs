@@ -29,6 +29,7 @@ internal sealed class TokenBuffer
     private bool _previousManual;
     private bool _previousLabelled;
     private bool _previousFollowsDeletion;
+    private bool _previousUnproved;
 
     /// <summary>How many Backspaces delete the previous token's text as it stands on screen; <see cref="Unknown"/> where that is not known.</summary>
     private int _previousShown = Unknown;
@@ -39,6 +40,12 @@ internal sealed class TokenBuffer
     /// <see cref="Unknown"/> within text the buffer never saw; null where no such Backspace came before the token.
     /// </summary>
     private int? _leftBefore;
+
+    /// <summary>
+    /// Whether the current token is unproved (ADR-0045): nothing the buffer saw tells what stands right before it, neither a
+    /// word boundary nor the place of a deleted token that was proved itself. At first the caret may be anywhere.
+    /// </summary>
+    private bool _unproved = true;
 
     /// <summary>A count of characters the buffer cannot tell.</summary>
     private const int Unknown = -1;
@@ -53,14 +60,14 @@ internal sealed class TokenBuffer
     private bool MayJoinText => _leftBefore is not (null or 0);
 
     /// <summary>The token being typed; its boundary is <see cref="BoundaryKind.None"/>.</summary>
-    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null);
+    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null, _unproved);
 
     /// <summary>
     /// The previous token: the one the last word boundary ended, with that boundary's kind, while only keys of the current
     /// token came after it (CONTEXT). Without one, its boundary is <see cref="BoundaryKind.None"/> and it has no keys.
     /// </summary>
     internal Token Previous =>
-        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion);
+        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved);
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
@@ -92,9 +99,9 @@ internal sealed class TokenBuffer
             // hotkey: the rest of a token being typed is incomplete, as after a focus change (decision of 2026-12-11).
             // With no key of it typed, the caret is where the Backspaces before it left it (ADR-0043).
             case LayoutChanged { IsUserInitiated: true }:
-                int? leftBefore = _count == 0 ? _leftBefore : null;
+                (int? leftBefore, bool unproved) = _count == 0 ? (_leftBefore, _unproved) : (null, true);
                 Reset(incomplete: _count > 0 || _incomplete);
-                _leftBefore = leftBefore;
+                (_leftBefore, _unproved) = (leftBefore, unproved);
                 return false;
 
             // The engine's own layout switch and a forced gate opening (which replays what the engine saw) change nothing.
@@ -183,8 +190,8 @@ internal sealed class TokenBuffer
     internal void ShowPrevious(string? text) =>
         _previousShown = text is null || text.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF') ? Unknown : text.Length;
 
-    /// <summary>The text right before the previous token was read: it stands alone (ADR-0043).</summary>
-    internal void MarkPreviousComplete() => (_previousIncomplete, _previousFollowsDeletion) = (false, false);
+    /// <summary>The text right before the previous token was read: it stands alone (ADR-0043, ADR-0045).</summary>
+    internal void MarkPreviousComplete() => (_previousIncomplete, _previousFollowsDeletion, _previousUnproved) = (false, false, false);
 
     /// <summary>
     /// A manual conversion of the current token left its text unknown to the buffer (ticket 028; decision of 2026-12-04), or a
@@ -249,7 +256,7 @@ internal sealed class TokenBuffer
     /// A Backspace takes the token's last key back. With none to take back, it deletes text before it: the keys after it may
     /// join what is left, and the previous token is no longer one boundary away (decision of 2026-12-01). Once the Space
     /// after a complete previous token and the whole of its text are gone, the token stands where that one began
-    /// (ADR-0043); one Backspace more deletes text the buffer never saw.
+    /// (ADR-0043), as proved as that one was (ADR-0045); one Backspace more deletes text the buffer never saw.
     /// </summary>
     private void TakeBack()
     {
@@ -264,6 +271,11 @@ internal sealed class TokenBuffer
             return;
         }
 
+        if (_previousBoundary != BoundaryKind.None)
+        {
+            _unproved = _previousUnproved;
+        }
+
         _leftBefore = _leftBefore switch
         {
             null => _previousBoundary == BoundaryKind.Space && !_previousIncomplete ? _previousShown : Unknown,
@@ -273,26 +285,27 @@ internal sealed class TokenBuffer
         ClearPrevious();
     }
 
-    /// <summary>A word boundary ends the token, which becomes the previous token; the next one starts complete.</summary>
+    /// <summary>A word boundary ends the token, which becomes the previous token; the next one starts complete and proved.</summary>
     private void End(BoundaryKind boundary)
     {
         (_keys, _previousKeys) = (_previousKeys, _keys);
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (_incomplete || MayJoinText, !_incomplete && _leftBefore is not null, Unknown);
+        (_previousUnproved, _unproved) = (_unproved, false);
         (_count, _incomplete, _manual, _labelled, _leftBefore) = (0, false, false, false, null);
     }
 
-    /// <summary>Empties the token and drops the previous one.</summary>
+    /// <summary>Empties the token and drops the previous one; the token after the reset is unproved (ADR-0045).</summary>
     /// <param name="incomplete">Whether the token after the reset is incomplete.</param>
     private void Reset(bool incomplete)
     {
-        (_count, _incomplete, _manual, _labelled, _leftBefore) = (0, incomplete, false, false, null);
+        (_count, _incomplete, _manual, _labelled, _leftBefore, _unproved) = (0, incomplete, false, false, null, true);
         ClearPrevious();
     }
 
     private void ClearPrevious()
     {
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
-        (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (false, false, Unknown);
+        (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved) = (false, false, Unknown, false);
     }
 }

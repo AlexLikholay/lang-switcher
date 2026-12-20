@@ -114,13 +114,14 @@ public sealed class CorrectionFlowTests
     [Fact]
     public void WhereVerificationCannotTell_AConversionOnTheUnverifiedSet_GoesOn()
     {
-        // A word in ALL CAPS is decided with the unverified set though the focus lets its text be read (ADR-0023).
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("GHBDTN ", Layouts.Us), Layouts.Us);
+        // A word in ALL CAPS is decided with the unverified set though the focus lets its text be read (ADR-0023). The
+        // Space before it proves where it stands (ADR-0045).
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(" GHBDTN ", Layouts.Us), Layouts.Us);
         platform.Verifier.Delay = TimeSpan.FromMilliseconds(31);
 
         Engine engine = Run(platform, new TestLexicons(("ru", ["ПРИВЕТ"]), ("en", ["hello"])));
 
-        Assert.Equal("ПРИВЕТ ", platform.Surface.Text);
+        Assert.Equal(" ПРИВЕТ ", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal([TimeSpan.FromMilliseconds(30)], _diagnostics.DurationsOf(EngineMetric.Verification));
         Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyUnavailable));
@@ -144,13 +145,14 @@ public sealed class CorrectionFlowTests
     [Fact]
     public void WhereTheFocusCannotReadItsText_TheVerifierIsNotAsked_AndTheUnverifiedSetsConversionGoesOn()
     {
-        // Were it asked, the verifier would take 100 ms and answer after the 30 ms timeout.
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
+        // Were it asked, the verifier would take 100 ms and answer after the 30 ms timeout. The Space before the word
+        // proves where it stands (ADR-0045).
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
         platform.Verifier.Delay = TimeSpan.FromMilliseconds(100);
 
         Engine engine = Run(platform);
 
-        Assert.Equal("привет ", platform.Surface.Text);
+        Assert.Equal(" привет ", platform.Surface.Text);
         Assert.Empty(_diagnostics.DurationsOf(EngineMetric.Verification));
         Assert.Single(engine.Journal.Entries);
     }
@@ -206,11 +208,11 @@ public sealed class CorrectionFlowTests
     {
         // 150 ms pass while the engine decides: the watchdog replays the Space, and the plan's epoch is stale. The focus
         // cannot read its text, so no verification sees the Space first.
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
 
         Engine engine = Run(platform, SlowOnce(platform));
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal(" ghbdtn ", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.GateTimeout));
         Assert.Equal(0, _diagnostics.CountOf(CorrectionOutcome.Applied));
