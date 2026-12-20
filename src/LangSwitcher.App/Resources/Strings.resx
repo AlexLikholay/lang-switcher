@@ -63,4 +63,31 @@
   <data name="MenuExit" xml:space="preserve">
     <value>Exit</value>
   </data>
+  <data name="JournalTabLayout" xml:space="preserve">
+    <value>Layout</value>
+  </data>
+  <data name="JournalTabTypos" xml:space="preserve">
+    <value>Typos</value>
+  </data>
+  <data name="JournalEmpty" xml:space="preserve">
+    <value>No corrections yet</value>
+  </data>
+  <data name="JournalManual" xml:space="preserve">
+    <value>by hotkey</value>
+  </data>
+  <data name="JournalIsUndo" xml:space="preserve">
+    <value>undone</value>
+  </data>
+  <data name="JournalUndo" xml:space="preserve">
+    <value>Undo</value>
+  </data>
+  <data name="JournalNeverLikeThis" xml:space="preserve">
+    <value>Never like this</value>
+  </data>
+  <data name="JournalForbidden" xml:space="preserve">
+    <value>In exceptions</value>
+  </data>
+  <data name="JournalUndoNote" xml:space="preserve">
+    <value>Undo works while the cursor is still right after the word.</value>
+  </data>
 </root>

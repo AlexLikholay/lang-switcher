@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 085, 091 |
 | Blocks | 104 |
 
@@ -41,21 +41,41 @@ ARCHITECTURE §10; ADR-0008, ADR-0011, ADR-0014, ADR-0028.
 `App` (journal view), `App.Tests`.
 
 ## Acceptance criteria
-- [ ] Shows exactly the engine's last 20 corrections, newest first.
-- [ ] **Never like this** creates an exception; the same key sequence is not converted afterwards (E2E).
-- [ ] **Undo** per ADR-0028: enabled and restoring the text when verification confirms it is right before the caret; disabled when the caret moved, the focus changed, or verification is unavailable (a test for each case).
-- [ ] Closing the window releases it (memory check).
-- [ ] All strings localised (en/ru/uk).
+- [x] Shows exactly the engine's last 20 corrections, newest first. `JournalWindowCommandsTests.TheItems_…`, `JournalViewModelTests.TheRows_…`.
+- [x] **Never like this** creates an exception; the same key sequence is not converted afterwards (E2E). `JournalTests.AClickOnNeverLikeThis_…`, with a mouse click on the real window.
+- [x] **Undo** per ADR-0028: enabled and restoring the text when verification confirms it is right before the caret; disabled when the caret moved, the focus changed, or verification is unavailable (a test for each case). `JournalTests.AClickOnUndo_…`, `Undo_IsDisabled_…`; the cases: `JournalWindowCommandsTests.OnceTheTextBeforeTheCaretIsAnother_…`, `WhereTheReadingGivesNoAnswer_…`, `APressWhileTheReadingGivesNoAnswer_…`.
+- [x] Closing the window releases it (memory check). `JournalWindowTests.Closed_…` (window, view model and row collected); 34 MB private working set after it was opened and closed (`JournalTests.TheMenusItem_…`, budget 80 MB).
+- [x] All strings localised (en/ru/uk). `UiTextsTests`, `NoHardCodedTextTests`.
 
 ## Test plan
 `App.Tests` view-model tests; `RequiresDesktop` E2E for "Never like this" and Undo.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ADR if needed, ticket status, ROADMAP board); commit message references `#092`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ADR if needed, ticket status, ROADMAP board); commit message references `#092`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-20)
+- **Decisions of the user (2026-12-20):** (1) the window lies over the others and takes the focus neither when it opens nor when it is clicked, as an ordinary window would leave **Undo** disabled nearly always (ADR-0028 asks for the same focus context); (2) manual conversions and accepted typo hints can be undone under the same verification, which counts for no rule of undos; "Never like this" on an accepted hint records its typo exception (085), and a manual layout conversion has nothing to forbid.
+- **Core** (ARCHITECTURE §10): `Engine.JournalItems`, `JournalChanged`, `FollowJournal`, `UndoFromJournal`, `NeverLikeThis(JournalItem)`; `JournalItem`; `CorrectionJournalEntry.Label` (the context-history label an undo removes, whatever was labelled since; `ContextHistories.Remove`), `TokenBuffer.ForgetText`.
+- **Stricter than an undo at once:** the text must stand alone before the caret (`итак` ends as `так` does), only the newest entry of the focus can be undone, and none ended by Enter or Tab (ADR-0025).
+- **App** (`Journal/`): `IJournalHost`, `AppJournalHost`, `JournalViewModel`, `JournalRow`, `JournalWindow`; the tray's item opens it. Undo entries are shown without buttons, since they are the engine's entries too.
+- **Found on the way:** Windows takes the foreground from the user's window before the pressed window answers `WM_MOUSEACTIVATE`, so `MA_NOACTIVATE` is too late; `WS_EX_NOACTIVATE` works, with `WS_EX_APPWINDOW` for the taskbar and Alt+Tab.
+- **Tests:** Core.Tests 1746 → 1782 (`JournalWindowCommandsTests` 35, `ContextHistoriesTests` +1), written first against stubs: 36 failed for that. App.Tests 204 → 222 (written with the view model, checked by mutations). E2E.Tests 40 → 44 (`JournalTests`). Whole suite 4486 in 11 projects, none failed or skipped, on the dev machine. Changed tests: `CorrectionFlowTests` names the new member `Label`; `TrayMenuTests` expects the journal's item enabled.
+- **Checked by mutations** (each reverted): the stand-alone reading, the second reading at the press, the label removed, the rule of undos for a manual entry, the release, the rows' identity, the buttons' update: each fails a test (two tests were sharpened for it).
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1):
+  - *Start before subscribe:* the view model subscribes, then reads the entries; the engine publishes anew when the window opens.
+  - *Published is not idle:* the E2E tests wait for the button's state, the text or the record they need, never for a time; the menu is clicked once it has stopped moving.
+  - *Fakes keep their own time:* the Core tests run on fake time.
+  - *Cold first paths:* a reading that misses its 30 ms is made again after 500 ms, so a cold one costs the test no failure.
+  - *Timing bounds run alone:* E2E.Tests run `Alone`; the memory budget is no time bound.
+  - *Leave the session as found:* each test closes its window; the UI thread of the test process ends with it.
+  - *Failures name their cause:* the waits print the session's state, or the app's windows.
+  - *Allocation counts, build residue, spread repeats, record before publish:* not applicable.
+- **Not checked by hand:** the window beside real applications (Word, browsers, Telegram); left to the matrix (098).
+- **Open for later tickets** (also noted there): 093 (the settings window), 098 (the journal in real applications), 100 (the window has no icon of its own: the app has none yet).

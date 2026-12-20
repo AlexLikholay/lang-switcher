@@ -55,7 +55,7 @@ public sealed class TrayViewModelTests : IDisposable
     {
         var host = new FakeTrayHost { LanguagesWithoutPack = ["ru", "uk"] };
         host.Set(EngineState.Degraded);
-        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { });
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { });
 
         Assert.Contains("Limited: no dictionary for RU, UK", viewModel.ToolTip, StringComparison.Ordinal);
     }
@@ -289,7 +289,7 @@ public sealed class TrayViewModelTests : IDisposable
     {
         // ADR-0046: Windows 10 keeps tooltips in the registry.
         var host = new FakeTrayHost { CanToolTipHoldTypedText = false };
-        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { });
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { });
 
         host.SetHint(_hint);
         RunPosted();
@@ -402,7 +402,7 @@ public sealed class TrayViewModelTests : IDisposable
     {
         // NOTIFYICONDATA.szTip holds 127 characters; a longer tooltip is cut.
         var host = new FakeTrayHost { LanguagesWithoutPack = ["en", "ru", "uk"] };
-        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { });
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { });
         foreach (EngineState state in Enum.GetValues<EngineState>())
         {
             host.Set(state, host.Settings with { UiLanguage = language });
@@ -429,7 +429,7 @@ public sealed class TrayViewModelTests : IDisposable
     public void Dispose() => _viewModel?.Dispose();
 
     private TrayViewModel Create() =>
-        _viewModel = new TrayViewModel(_host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => _sounds++, () => _exits++);
+        _viewModel = new TrayViewModel(_host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => _sounds++, () => { }, () => _exits++);
 
     private void RunPosted()
     {

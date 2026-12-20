@@ -50,3 +50,17 @@ internal sealed record AcceptTypoFixCommand : EngineInput;
 /// </summary>
 /// <param name="Entry">The entry.</param>
 internal sealed record NeverLikeThisCommand(CorrectionJournalEntry Entry) : EngineInput;
+
+/// <summary>An undo of an entry from the correction journal's window (ADR-0028, ticket 092).</summary>
+/// <param name="Entry">The entry.</param>
+internal sealed record UndoFromJournalCommand(CorrectionJournalEntry Entry) : EngineInput;
+
+/// <summary>The correction journal's window was opened or closed (ticket 092).</summary>
+/// <param name="Follow">Whether it is open.</param>
+internal sealed record FollowJournalCommand(bool Follow) : EngineInput;
+
+/// <summary>
+/// The user's input has had time to settle while the journal's window is open (ticket 092): the text before the caret may be
+/// read for its "Undo".
+/// </summary>
+internal sealed record JournalUndoDue : EngineInput;

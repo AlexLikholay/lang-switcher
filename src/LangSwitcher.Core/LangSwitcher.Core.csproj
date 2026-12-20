@@ -29,4 +29,9 @@
     <InternalsVisibleTo Include="EvalHarness.Tests" />
   </ItemGroup>
 
+  <!-- Ticket 092: the tests of the journal's window make journal entries of their own. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="LangSwitcher.App.Tests" />
+  </ItemGroup>
+
 </Project>

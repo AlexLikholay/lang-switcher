@@ -54,7 +54,8 @@ public sealed class CorrectionFlowTests
                 "привет",
                 BoundaryKind.Space,
                 entry.UndoExceptions,
-                IsUndo: false),
+                IsUndo: false,
+                Label: entry.Label),
             entry);
     }
 

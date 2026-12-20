@@ -45,6 +45,38 @@ internal static unsafe class TestInput
     }
 
     /// <summary>
+    /// Clicks the left mouse button at a point of the screen, as test input (ticket 092): on a window that is not in the
+    /// foreground and is not to take it. Nothing is sent where another window is at that point.
+    /// </summary>
+    /// <param name="window">The top-level window that is to be there.</param>
+    /// <param name="x">The point, in pixels.</param>
+    /// <param name="y">The point, in pixels.</param>
+    /// <exception cref="InvalidOperationException">Another window is at the point.</exception>
+    /// <exception cref="Win32Exception">Windows did not move the cursor or insert both events.</exception>
+    internal static void ClickAt(nint window, int x, int y)
+    {
+        nint there = TestInterop.GetAncestor(TestInterop.WindowFromPoint(((long)y << 32) | (uint)x), TestInterop.RootAncestor);
+        if (there != window)
+        {
+            throw new InvalidOperationException($"Another window is at ({x}, {y}): 0x{there:X}, not 0x{window:X}.");
+        }
+
+        if (!TestInterop.SetCursorPos(x, y))
+        {
+            throw new Win32Exception(Marshal.GetLastPInvokeError(), "The cursor could not be put on the window.");
+        }
+
+        ulong marker = InputMarkers.Test;
+        Insert([Button(TestInterop.MouseEventLeftDown), Button(TestInterop.MouseEventLeftUp)]);
+
+        TestInterop.Input Button(uint flags) => new()
+        {
+            Type = TestInterop.InputMouse,
+            Mouse = new TestInterop.MouseInput { Flags = flags, ExtraInfo = (nuint)marker },
+        };
+    }
+
+    /// <summary>
     /// Selects the text of the test window's Edit control with the mouse, as test input (ticket 034): pressed in the middle of
     /// the control, right of a short text, and released at its left edge.
     /// </summary>

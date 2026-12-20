@@ -153,6 +153,29 @@ public sealed class ContextHistoriesTests
     }
 
     [Fact]
+    public void ALabelRemoved_LeavesTheNewerAndTheOlderOnes()
+    {
+        // Ticket 092: an undo from the journal's window may come after other labels.
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_a, "uk");
+        time.Advance(TimeSpan.FromSeconds(1));
+        LanguageLabel label = histories.Record(_a, "ru");
+        time.Advance(TimeSpan.FromSeconds(1));
+        histories.Record(_a, "en");
+        LanguageLabel only = histories.Record(_b, "ru");
+
+        histories.Remove(_a, label);
+        histories.Remove(_a, label);
+        histories.Remove(_b, only);
+        histories.Remove(new FocusContextId("third editor"), only);
+
+        Assert.Equal(["uk", "en"], histories.LanguagesOf(_a));
+        Assert.Empty(histories.LanguagesOf(_b));
+        Assert.Equal(1, histories.Count);
+    }
+
+    [Fact]
     public void ReplacingTheNewestLabelOfAContextWithoutAHistory_RecordsTheLabel()
     {
         var time = new ManualTime();
