@@ -75,6 +75,59 @@ public sealed class ScoredTokenTests
             ChoiceComparer.Instance);
     }
 
+    // A word of the user lexicon (ADR-0043).
+
+    [Fact]
+    public void AWordOfTheUserLexicon_ConvertsUnderAct_AsNoOtherWordDoes()
+    {
+        ScoreTerms word = Terms(0, -3);
+        ScoredToken users = Token("en", [Terms(0, -3)], [[Layout(_ru, "ru", "Cyrillic", word with { InUserLexicon = true })]]);
+        ScoredToken others = Token("en", [Terms(0, -3)], [[Layout(_ru, "ru", "Cyrillic", word)]]);
+        var set = new ThresholdSet(100, 1);
+
+        Assert.IsType<ScoreChoice.Convert>(users.Choose(_ones, set, ["en", "en"], _noManual));
+        Assert.Equal(new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence), others.Choose(_ones, set, ["en", "en"], _noManual));
+    }
+
+    [Fact]
+    public void AWordOfTheUserLexicon_StillNeedsTheMargin_AndAScore()
+    {
+        // The second text scores as much: the two are ambiguous, whoever chose the first.
+        ScoreTerms users = Terms(0, -2) with { InUserLexicon = true };
+        ScoredToken tied = Token("uk", [Terms(0, -4)], [[Layout(_us, "en", "Latin", users)], [Layout(_ru, "ru", "Cyrillic", Terms(1, -2))]]);
+        ScoredToken noScore = Token("en", [Terms(0, -4)], [[Layout(_ru, "ru", "Cyrillic", users with { LogProbPerSymbol = double.NaN })]]);
+
+        Assert.Equal(new ScoreChoice.NoAction(NoActionReason.Ambiguous), tied.Choose(_ones, new ThresholdSet(100, 2), [], _noManual));
+        Assert.Equal(new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence), noScore.Choose(_ones, new ThresholdSet(1, 1), [], _noManual));
+    }
+
+    [Fact]
+    public void AWordOfTheUserLexiconTheTieBreakPicks_ConvertsUnderAct_ButNotAnotherWordInItsPlace()
+    {
+        // The two tie under the margin, and the history picks the Ukrainian one.
+        ScoredLayout ru = Layout(_ru, "ru", "Cyrillic", Terms(1, -2) with { InUserLexicon = true });
+        ScoredLayout uk = Layout(_uk, "uk", "Cyrillic", Terms(1, -2));
+        var weights = new ScoringWeights(1, 1, 0.01, 1);
+        var set = new ThresholdSet(100, 3);
+
+        ScoredToken usersUk = Token("en", [Terms(0, -4)], [[ru], [uk with { Terms = uk.Terms with { InUserLexicon = true } }]]);
+        Assert.Equal("uk", Assert.IsType<ScoreChoice.Convert>(usersUk.Choose(weights, set, ["uk"], _noManual)).TargetLanguage);
+
+        ScoredToken othersUk = Token("en", [Terms(0, -4)], [[ru], [uk]]);
+        Assert.Equal(new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence), othersUk.Choose(weights, set, ["uk"], _noManual));
+    }
+
+    [Fact]
+    public void WithUnavailableThresholds_AWordOfTheUserLexiconDoesNotConvertEither()
+    {
+        // Ticket 090: an app without its thresholds corrects nothing automatically.
+        ScoredToken users = Token("en", [Terms(0, -3)], [[Layout(_ru, "ru", "Cyrillic", Terms(20, -2) with { InUserLexicon = true })]]);
+
+        Assert.Equal(
+            new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence),
+            users.Choose(Thresholds.Unavailable.Weights, Thresholds.Unavailable.NormalVerified, [], _noManual));
+    }
+
     [Fact]
     public void TheBestReadingOfTheAsTypedText_IsTheOneTheEvidenceIsOver()
     {

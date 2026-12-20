@@ -592,12 +592,15 @@ public sealed class ManualConversionTests
             platform.Focus,
             injector ?? platform.Injector,
             platform.Verifier,
+            platform.Selection,
+            platform.Clipboard,
             lexicons ?? Golden,
             _userData,
             enabled ?? TestLanguages.Enabled,
             TestThresholds.Lowest,
             _diagnostics,
-            platform.Time);
+            platform.Time,
+            new EngineSettings { UndosBeforeException = 1 });
         commanding.Engine = engine;
         EngineThread.RunUntilStopped(engine);
         return engine;

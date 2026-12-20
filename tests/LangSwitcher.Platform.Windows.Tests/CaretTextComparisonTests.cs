@@ -28,4 +28,18 @@ public sealed class CaretTextComparisonTests
     [InlineData("tn", "ghbdtn")]
     public void AnythingElse_Differs(string read, string expected) =>
         Assert.Equal(CaretTextMatch.Differs, CaretTextComparison.Compare(read, expected));
+
+    /// <summary>The read asks for one character more than the token (ADR-0043): what is right before it, or nothing at the text's start.</summary>
+    [Theory]
+    [InlineData("ghbdtn", "EndsWithToken")]
+    [InlineData(" ghbdtn", "EndsWithToken")]
+    [InlineData("\u00A0ghbdtn", "EndsWithToken")]
+    [InlineData("\rghbdtn", "EndsWithToken")]
+    [InlineData("xghbdtn", "Differs")]
+    [InlineData("-ghbdtn", "Differs")]
+    [InlineData("\uFFFCghbdtn", "Differs")]
+    [InlineData(" ghbdt", "LastKeysMissing")]
+    [InlineData(" ghbdtm", "Differs")]
+    public void ATokenThatMustStandAlone_HasWhiteSpaceOrTheStartBeforeIt(string read, string match) =>
+        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", standsAlone: true));
 }

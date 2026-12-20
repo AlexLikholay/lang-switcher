@@ -635,6 +635,12 @@ public sealed class SelectionConversionTests
             Calls++;
             return inner.TextBeforeCaretEndsWithAsync(expected, timeout);
         }
+
+        public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout)
+        {
+            Calls++;
+            return inner.WordBeforeCaretIsAsync(expected, timeout);
+        }
     }
 
     /// <summary>Swallows F12 and gives the engine the "convert selection" command in its place, as the platform will (ticket 074).</summary>

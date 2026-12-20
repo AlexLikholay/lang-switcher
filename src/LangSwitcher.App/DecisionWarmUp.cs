@@ -157,6 +157,8 @@ internal static class DecisionWarmUp
     private sealed class WarmUpVerifier : ITextVerifier
     {
         public Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout) => Task.FromResult(VerifyResult.Unavailable);
+
+        public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout) => Task.FromResult(VerifyResult.Unavailable);
     }
 
     private sealed class WarmUpSelection : ISelectionReader, IClipboardBridge

@@ -111,7 +111,7 @@ Not calibrated: chosen to be conservative until ticket 052 replaces them (calibr
 - `act` asks for that much over the as-typed text: 8 on `normal.verified`, rising to 12 on `strict.unverified`. A rare word, or a candidate against an as-typed text that is itself a word of the current language under the veto's frequency, stays as typed.
 - `margin` keeps two plausible texts of the same keys (`привет` and `привіт`) from converting on a near tie: 3 to 5. Where the two are of one script, the same-script tie-break may still pick one, by the context history or the last manual layout of their script (ticket 025).
 - `contextPrior` is 1: a history all of one language adds 1 to that language's score, the as-typed text's included where it is the current language; little against `act` and `margin`.
-- `userLexicon` is 10: a word the user taught converts, though it is rare.
+- `userLexicon` is 10: a word the user taught scores far above its rarity. It converts without reaching `act` (ADR-0043), so this weight only settles which text is best and by what margin.
 - `pair` is the strictest; nothing reads it before ticket 030.
 
 `ThresholdsTests.TheCommittedThresholds_AreValid` (Core.Tests) checks on every OS that this file is valid; the golden cases of `DecisionPolicyScoringTests` decide with it.

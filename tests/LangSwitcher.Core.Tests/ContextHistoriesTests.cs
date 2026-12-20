@@ -120,9 +120,9 @@ public sealed class ContextHistoriesTests
     }
 
     [Fact]
-    public void AnUndo_ReplacesTheNewestLabel_KeepingTheOthers()
+    public void ReplacingTheNewestLabel_KeepsTheOthers()
     {
-        // Ticket 027 (decision of 2026-12-04): the label of the correction undone becomes the language it was typed in.
+        // Ticket 028: a manual conversion's language takes the place of the token's own label.
         var histories = new ContextHistories(new ManualTime());
         histories.Record(_a, "uk");
         histories.Record(_a, "ru");
@@ -132,6 +132,24 @@ public sealed class ContextHistoriesTests
 
         Assert.Equal(["uk", "en"], histories.LanguagesOf(_a));
         Assert.Equal(["ru"], histories.LanguagesOf(_b));
+    }
+
+    [Fact]
+    public void AnUndo_RemovesTheNewestLabel_KeepingTheOthers()
+    {
+        // ADR-0043: as if the correction undone had not happened.
+        var histories = new ContextHistories(new ManualTime());
+        histories.Record(_a, "uk");
+        histories.Record(_a, "ru");
+        histories.Record(_b, "ru");
+
+        histories.RemoveNewest(_a);
+        histories.RemoveNewest(_b);
+        histories.RemoveNewest(new FocusContextId("third editor"));
+
+        Assert.Equal(["uk"], histories.LanguagesOf(_a));
+        Assert.Empty(histories.LanguagesOf(_b));
+        Assert.Equal(1, histories.Count);
     }
 
     [Fact]

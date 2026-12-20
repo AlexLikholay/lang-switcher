@@ -181,8 +181,9 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// Steps 6 to 8: scores the text candidates, and converts to the best when its Evidence over the as-typed text reaches
     /// the set's <c>T_act</c> and its Margin over every other text the set's <c>T_margin</c>. Otherwise the same-script
     /// tie-break may pick the best text or the second, when the two share a script; the text it picks must then reach
-    /// <c>T_act</c> itself and score at least <c>T_margin</c> over every text but the one it tied with. The comparisons
-    /// are written so that a score that is not a number fails them, and a Margin that is not a number is no tie to break.
+    /// <c>T_act</c> itself and score at least <c>T_margin</c> over every text but the one it tied with. A word of the user
+    /// lexicon needs no <c>T_act</c> (ADR-0043). The comparisons are written so that a score that is not a number fails
+    /// them, and a Margin that is not a number is no tie to break.
     /// </summary>
     /// <param name="weights">The weights of the terms.</param>
     /// <param name="set">The thresholds.</param>
@@ -192,7 +193,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
     {
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
-        if (!(analysis.BestEvidence >= set.Act))
+        if (!HasEvidence(analysis.Best, analysis.BestEvidence, set))
         {
             return new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence);
         }
@@ -207,7 +208,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
             return new ScoreChoice.NoAction(NoActionReason.Ambiguous);
         }
 
-        if (!(analysis.PickedEvidence >= set.Act))
+        if (!HasEvidence(analysis.Picked, analysis.PickedEvidence, set))
         {
             return new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence);
         }
@@ -216,6 +217,15 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
             ? ConvertTo(analysis.Picked, weights, history, lastManualLayouts)
             : new ScoreChoice.NoAction(NoActionReason.Ambiguous);
     }
+
+    /// <summary>
+    /// Whether a text has the Evidence to convert: the set's <c>T_act</c>, or a word of the user lexicon, which the user chose
+    /// themselves (ADR-0043), whatever its Evidence. It must have a score all the same, and the set must be one a score can
+    /// reach: with <see cref="Thresholds.Unavailable"/> nothing converts (ticket 090).
+    /// </summary>
+    private bool HasEvidence(int text, double evidence, ThresholdSet set) =>
+        evidence >= set.Act
+        || (set.Act < double.MaxValue && !double.IsNaN(evidence) && Array.Exists(Texts[text], layout => layout.Terms.InUserLexicon));
 
     /// <summary>
     /// What <see cref="Choose"/> compares with the thresholds, under the weights and the context given (ticket 052): the best

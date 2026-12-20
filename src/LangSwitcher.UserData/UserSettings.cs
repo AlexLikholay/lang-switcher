@@ -47,6 +47,9 @@ public sealed record UserSettings
     /// <summary>Whether the tray hides a typo hint's text (ADR-0035); off by default.</summary>
     public bool HideHintText { get; init; }
 
+    /// <summary>The rules that record exceptions by themselves (ADR-0043); off by default.</summary>
+    public ExceptionRuleSettings ExceptionRules { get; init; } = ExceptionRuleSettings.Default;
+
     /// <summary>Whether two settings hold the same values; the enabled languages compare in order.</summary>
     /// <param name="other">The other settings.</param>
     /// <returns><see langword="true"/> when every field is equal.</returns>
@@ -61,7 +64,8 @@ public sealed record UserSettings
         && Autostart == other.Autostart
         && UpdateCheck == other.UpdateCheck
         && TypoCorrection == other.TypoCorrection
-        && HideHintText == other.HideHintText;
+        && HideHintText == other.HideHintText
+        && ExceptionRules == other.ExceptionRules;
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -81,6 +85,7 @@ public sealed record UserSettings
         hash.Add(UpdateCheck);
         hash.Add(TypoCorrection);
         hash.Add(HideHintText);
+        hash.Add(ExceptionRules);
         return hash.ToHashCode();
     }
 }
@@ -133,6 +138,25 @@ public sealed record FeedbackSettings
 
     /// <summary>Whether a sound plays on a correction; off by default.</summary>
     public bool Sound { get; init; }
+}
+
+/// <summary>
+/// The rules that record exceptions by themselves (ADR-0043, ticket 033), for layout and typo corrections alike: off until
+/// the user turns them on.
+/// </summary>
+public sealed record ExceptionRuleSettings
+{
+    /// <summary>The defaults: no rule on; 3 undos once the rule of undos is.</summary>
+    public static ExceptionRuleSettings Default { get; } = new();
+
+    /// <summary>Whether the <see cref="Undos"/>-th undo of one correction records its exceptions; off by default.</summary>
+    public bool AfterUndos { get; init; }
+
+    /// <summary>How many undos of one correction <see cref="AfterUndos"/> asks for: 3 by default, 1 to <see cref="MaxUndos"/>.</summary>
+    public int Undos { get; init; } = 3;
+
+    /// <summary>The most undos the settings accept.</summary>
+    public const int MaxUndos = 10;
 }
 
 /// <summary>What triggers manual conversion (ADR-0014): double Right Ctrl, or an alternative for keyboards without it.</summary>

@@ -35,6 +35,7 @@ internal static class EngineConfiguration
                 TypoCorrectionMode.Auto => TypoMode.Auto,
                 _ => TypoMode.Hint,
             },
+            UndosBeforeException = settings.ExceptionRules.AfterUndos ? settings.ExceptionRules.Undos : null,
         };
     }
 }

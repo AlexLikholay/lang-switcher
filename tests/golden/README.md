@@ -59,6 +59,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `userword` | User-lexicon words, `<language>:<word>,…`. | none |
 | `exception` | Exceptions, `<layout>:<text>:<from>><to>,…`: the keys of the text in that layout. | none |
 | `retro` | `on`: the retroactive pair correction. | off |
+| `undos` | The rule of undos (ADR-0043): how many undos of one correction record its exceptions. | off: an undo records nothing |
 | `typo` | The typo mode (ticket 082): `off`, `hotkey`, `hint` or `auto`. A hint leaves the text as typed; the reason is then §5.4's no action. | `hint`, the engine's default |
 | `surface` | The surface's text at the start. | empty |
 | `autocorrect` | `<from>><to>`: where the text ends with `<from>`, the application replaces that end by `<to>`. | none |

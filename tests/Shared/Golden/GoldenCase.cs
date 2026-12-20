@@ -21,7 +21,7 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
 
     /// <summary>The setup keys the runner knows.</summary>
     internal static IReadOnlySet<string> SetupKeys { get; } = new HashSet<string>(
-        ["installed", "focus", "process", "profile", "paused", "armed", "thresholds", "enabled", "packs", "word", "userword", "exception", "retro", "typo", "surface", "autocorrect", "verifier", "slow", "fault"],
+        ["installed", "focus", "process", "profile", "paused", "armed", "thresholds", "enabled", "packs", "word", "userword", "exception", "retro", "undos", "typo", "surface", "autocorrect", "verifier", "slow", "fault"],
         StringComparer.Ordinal);
 
     private static readonly Lazy<IReadOnlyList<GoldenCase>> _all = new(() => Parse(System.IO.File.ReadAllLines(PathOf("golden-pairs.tsv"))));

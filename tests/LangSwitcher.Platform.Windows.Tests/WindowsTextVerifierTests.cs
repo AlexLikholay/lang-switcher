@@ -63,6 +63,25 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
     }
 
+    /// <summary>ADR-0043: the token alone in the control, after a Space, and joined to a letter.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AToken_StandsAlone_AtTheStartAndAfterASpace_ButNotAfterALetter(bool richEdit)
+    {
+        using TestWindow window = TestWindow.Open(richEdit ? TestEdit.RichEdit : TestEdit.SingleLine);
+        window.SetEditText(Token);
+        using var test = new VerifierUnderTest(window);
+
+        _ = await test.VerifyTimed(Token, standsAlone: true);
+        window.SetEditText("x " + Token);
+        _ = await test.VerifyTimed(Token, standsAlone: true);
+        window.SetEditText("x" + Token);
+        _ = await test.VerifyTimed(Token, standsAlone: true);
+
+        test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
+    }
+
     /// <summary>
     /// The window's thread hangs after its Edit control was classified: the read through UIA's Win32 proxy gets no
     /// answer, so the verification is <c>Unavailable</c> at the verifier's deadline (30 ms + 5 ms, ticket 071), and the
@@ -171,12 +190,14 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
 
         internal WindowsTextVerifier Verifier { get; }
 
-        internal async Task<(VerifyResult Result, TimeSpan Took)> VerifyTimed(string expected)
+        internal async Task<(VerifyResult Result, TimeSpan Took)> VerifyTimed(string expected, bool standsAlone = false)
         {
             double askedAtMs = SinceStartMs();
             bool atWork = Provider.IsUiaThreadAtWork;
             long start = Stopwatch.GetTimestamp();
-            VerifyResult result = await Verifier.TextBeforeCaretEndsWithAsync(expected, _deadline);
+            VerifyResult result = standsAlone
+                ? await Verifier.WordBeforeCaretIsAsync(expected, _deadline)
+                : await Verifier.TextBeforeCaretEndsWithAsync(expected, _deadline);
             TimeSpan took = Stopwatch.GetElapsedTime(start);
             _verifications.Enqueue((result, took, askedAtMs, atWork));
             return (result, took);

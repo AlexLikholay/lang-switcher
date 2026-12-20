@@ -44,6 +44,16 @@ public sealed class EngineConfigurationTests
         Assert.Null(settings.ManualConversionKey);
     }
 
+    [Theory]
+    [InlineData(false, 5, null)]
+    [InlineData(true, 5, 5)]
+    public void TheUndosBeforeAnException_AreTheSettings_OnlyWhereTheRuleIsOn(bool afterUndos, int undos, int? expected)
+    {
+        var user = UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = afterUndos, Undos = undos } };
+
+        Assert.Equal(expected, EngineConfiguration.For(user, _diagnostics).UndosBeforeException);
+    }
+
     [Fact]
     public void ValidProfileOverrides_AreMergedOnTheBuiltInProfiles()
     {

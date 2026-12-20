@@ -59,6 +59,8 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(defaults.Autostart);
         Assert.Equal(TypoCorrectionMode.Hint, defaults.TypoCorrection);
         Assert.False(defaults.HideHintText);
+        Assert.False(defaults.ExceptionRules.AfterUndos);
+        Assert.Equal(3, defaults.ExceptionRules.Undos);
     }
 
     [Fact]
@@ -93,7 +95,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Contains("\n  \"enabledLanguages\"", text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Equal(1, (int)document["format"]!);
         Assert.Equal(
-            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText"],
+            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules"],
             document.Select(member => member.Key));
         Assert.Equal(
             ["manualConversion", "doubleTapIntervalMs", "convertSelection", "pause", "addLastWord", "acceptTypoFix"],
@@ -171,7 +173,23 @@ public sealed class SettingsStoreTests : IDisposable
         { SettingsField.UpdateCheck, "updateCheck", "null" },
         { SettingsField.TypoCorrection, "typoCorrection", "\"always\"" },
         { SettingsField.HideHintText, "hideHintText", "0" },
+        { SettingsField.ExceptionsAfterUndos, "exceptionRules.afterUndos", "\"on\"" },
+        { SettingsField.ExceptionUndos, "exceptionRules.undos", "0" },
+        { SettingsField.ExceptionUndos, "exceptionRules.undos", "11" },
+        { SettingsField.ExceptionUndos, "exceptionRules.undos", "2.5" },
+        { SettingsField.ExceptionUndos, "exceptionRules.undos", "\"3\"" },
+        { SettingsField.ExceptionUndos, "exceptionRules.undos", "null" },
     };
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(10)]
+    public void TheNumberOfUndos_IsReadBack_AtItsLimits(int undos)
+    {
+        Open().Save(UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = undos } });
+
+        Assert.Equal(new ExceptionRuleSettings { AfterUndos = true, Undos = undos }, Open().Current.ExceptionRules);
+    }
 
     [Theory]
     [MemberData(nameof(InvalidFields))]

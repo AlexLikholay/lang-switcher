@@ -20,4 +20,6 @@ internal sealed class StubTextVerifier : ITextVerifier
         Requests.Enqueue((expected, timeout));
         return Task.FromResult(Result);
     }
+
+    public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout) => TextBeforeCaretEndsWithAsync(expected, timeout);
 }

@@ -28,6 +28,20 @@ internal sealed class TokenBuffer
     private bool _previousIncomplete;
     private bool _previousManual;
     private bool _previousLabelled;
+    private bool _previousFollowsDeletion;
+
+    /// <summary>How many Backspaces delete the previous token's text as it stands on screen; <see cref="Unknown"/> where that is not known.</summary>
+    private int _previousShown = Unknown;
+
+    /// <summary>
+    /// Where the caret is after Backspaces with no key of the current token to take back (ADR-0043): how many more delete what
+    /// is left of the previous token, 0 where it is gone, so that the token stands where that one began;
+    /// <see cref="Unknown"/> within text the buffer never saw; null where no such Backspace came before the token.
+    /// </summary>
+    private int? _leftBefore;
+
+    /// <summary>A count of characters the buffer cannot tell.</summary>
+    private const int Unknown = -1;
 
     /// <summary>The focus context of the latest snapshot; the default value while the focus is not classified.</summary>
     private FocusContextId _focus;
@@ -35,14 +49,18 @@ internal sealed class TokenBuffer
     /// <summary>Whether keys are buffered: the focus is classified and no password field.</summary>
     private bool _buffering;
 
+    /// <summary>Whether text the buffer cannot tell may be right before the current token's keys (ADR-0043).</summary>
+    private bool MayJoinText => _leftBefore is not (null or 0);
+
     /// <summary>The token being typed; its boundary is <see cref="BoundaryKind.None"/>.</summary>
-    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete, _manual, _labelled);
+    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null);
 
     /// <summary>
     /// The previous token: the one the last word boundary ended, with that boundary's kind, while only keys of the current
     /// token came after it (CONTEXT). Without one, its boundary is <see cref="BoundaryKind.None"/> and it has no keys.
     /// </summary>
-    internal Token Previous => new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled);
+    internal Token Previous =>
+        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion);
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
@@ -72,8 +90,11 @@ internal sealed class TokenBuffer
 
             // The platform sees the user's switch only once Windows has made it, which may be after keys typed after the
             // hotkey: the rest of a token being typed is incomplete, as after a focus change (decision of 2026-12-11).
+            // With no key of it typed, the caret is where the Backspaces before it left it (ADR-0043).
             case LayoutChanged { IsUserInitiated: true }:
+                int? leftBefore = _count == 0 ? _leftBefore : null;
                 Reset(incomplete: _count > 0 || _incomplete);
+                _leftBefore = leftBefore;
                 return false;
 
             // The engine's own layout switch and a forced gate opening (which replays what the engine saw) change nothing.
@@ -104,7 +125,7 @@ internal sealed class TokenBuffer
         _buffering = mayBuffer && snapshot.Id != default && snapshot.PasswordStatus != PasswordStatus.Password;
         if (focusChanged || !_buffering)
         {
-            Reset(incomplete: _count > 0 || _incomplete);
+            Reset(incomplete: _count > 0 || _incomplete || MayJoinText);
         }
     }
 
@@ -141,17 +162,29 @@ internal sealed class TokenBuffer
     /// history of its focus.
     /// </summary>
     /// <param name="previous">Whether the previous token is meant.</param>
-    internal void MarkLabelled(bool previous)
+    /// <param name="labelled">Whether it is: not once an undo removed its label (ADR-0043).</param>
+    internal void MarkLabelled(bool previous, bool labelled = true)
     {
         if (previous)
         {
-            _previousLabelled = true;
+            _previousLabelled = labelled;
         }
         else
         {
-            _labelled = true;
+            _labelled = labelled;
         }
     }
+
+    /// <summary>
+    /// The text that stands on screen for the previous token (ADR-0043): as typed, or what a correction, an undo or a manual
+    /// conversion put in its place. Only its length is kept, so that Backspaces tell when the whole of it is gone.
+    /// </summary>
+    /// <param name="text">The text, without its boundary; null where it is not known.</param>
+    internal void ShowPrevious(string? text) =>
+        _previousShown = text is null || text.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF') ? Unknown : text.Length;
+
+    /// <summary>The text right before the previous token was read: it stands alone (ADR-0043).</summary>
+    internal void MarkPreviousComplete() => (_previousIncomplete, _previousFollowsDeletion) = (false, false);
 
     /// <summary>
     /// A manual conversion of the current token left its text unknown to the buffer (ticket 028; decision of 2026-12-04), or a
@@ -213,9 +246,10 @@ internal sealed class TokenBuffer
     }
 
     /// <summary>
-    /// A Backspace takes the token's last key back. With none to take back, it deletes text the buffer never saw (the
-    /// boundary after the previous token, say): the keys after it join that text, and the previous token is no longer
-    /// one boundary away (decision of 2026-12-01).
+    /// A Backspace takes the token's last key back. With none to take back, it deletes text before it: the keys after it may
+    /// join what is left, and the previous token is no longer one boundary away (decision of 2026-12-01). Once the Space
+    /// after a complete previous token and the whole of its text are gone, the token stands where that one began
+    /// (ADR-0043); one Backspace more deletes text the buffer never saw.
     /// </summary>
     private void TakeBack()
     {
@@ -230,7 +264,12 @@ internal sealed class TokenBuffer
             return;
         }
 
-        _incomplete = true;
+        _leftBefore = _leftBefore switch
+        {
+            null => _previousBoundary == BoundaryKind.Space && !_previousIncomplete ? _previousShown : Unknown,
+            > 0 and int left => left - 1,
+            _ => Unknown,
+        };
         ClearPrevious();
     }
 
@@ -238,18 +277,22 @@ internal sealed class TokenBuffer
     private void End(BoundaryKind boundary)
     {
         (_keys, _previousKeys) = (_previousKeys, _keys);
-        (_previousCount, _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (_count, boundary, _incomplete, _manual, _labelled);
-        (_count, _incomplete, _manual, _labelled) = (0, false, false, false);
+        (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
+        (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (_incomplete || MayJoinText, !_incomplete && _leftBefore is not null, Unknown);
+        (_count, _incomplete, _manual, _labelled, _leftBefore) = (0, false, false, false, null);
     }
 
     /// <summary>Empties the token and drops the previous one.</summary>
     /// <param name="incomplete">Whether the token after the reset is incomplete.</param>
     private void Reset(bool incomplete)
     {
-        (_count, _incomplete, _manual, _labelled) = (0, incomplete, false, false);
+        (_count, _incomplete, _manual, _labelled, _leftBefore) = (0, incomplete, false, false, null);
         ClearPrevious();
     }
 
-    private void ClearPrevious() =>
-        (_previousCount, _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false, false);
+    private void ClearPrevious()
+    {
+        (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
+        (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (false, false, Unknown);
+    }
 }

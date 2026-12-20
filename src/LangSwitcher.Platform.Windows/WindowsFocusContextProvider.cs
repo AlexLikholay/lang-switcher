@@ -135,13 +135,14 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
 
     /// <summary>
     /// Verifies on the UIA thread that the text before the caret of the current snapshot's element ends with
-    /// <paramref name="expected"/>, within <paramref name="timeout"/>, the verifier's own deadline (ticket 071, ADR-0032).
+    /// <paramref name="expected"/>, within <paramref name="timeout"/>, the verifier's own deadline (ticket 071, ADR-0032);
+    /// with <paramref name="standsAlone"/>, also that white space or the text's start is right before it (ADR-0043).
     /// </summary>
     /// <remarks>
     /// <see cref="VerifyResult.Unavailable"/> at once while the UIA thread is at work (ADR-0032) or the current snapshot
     /// cannot be read. Nothing to check is <see cref="VerifyResult.Ok"/>.
     /// </remarks>
-    internal Task<VerifyResult> VerifyTextBeforeCaretAsync(string expected, TimeSpan timeout)
+    internal Task<VerifyResult> VerifyTextBeforeCaretAsync(string expected, TimeSpan timeout, bool standsAlone = false)
     {
         if (expected.Length == 0)
         {
@@ -153,7 +154,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             return Task.FromResult(VerifyResult.Unavailable);
         }
 
-        var verification = new Verification(expected, DeadlineAt(timeout));
+        var verification = new Verification(expected, standsAlone, DeadlineAt(timeout));
         switch (TryAccept(verification))
         {
             case Acceptance.Busy:
@@ -597,7 +598,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
                     Conclude(verification, VerifyResult.Mismatch, VerificationDiagnostic.SelectionNotEmpty);
                     break;
                 case CaretTextStatus.Read:
-                    switch (CaretTextComparison.Compare(text.Text, verification.Expected))
+                    switch (CaretTextComparison.Compare(text.Text, verification.Expected, verification.StandsAlone))
                     {
                         case CaretTextMatch.EndsWithToken:
                             Conclude(verification, VerifyResult.Ok, reason: null);
@@ -943,13 +944,16 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     }
 
     /// <summary>One verification (ticket 071): its token and whether the token's last keys are awaited.</summary>
-    private sealed class Verification(string expected, long deadlineAt) : UiaRequest(deadlineAt)
+    private sealed class Verification(string expected, bool standsAlone, long deadlineAt) : UiaRequest(deadlineAt)
     {
         private readonly TaskCompletionSource<VerifyResult> _result = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _awaitingLastKeys;
 
         /// <summary>The token the text before the caret must end with.</summary>
         internal string Expected { get; } = expected;
+
+        /// <summary>Whether it must stand alone there (ADR-0043).</summary>
+        internal bool StandsAlone { get; } = standsAlone;
 
         /// <summary>Whether a read found the token without its last keys, so the deadline answers <c>Mismatch</c>.</summary>
         internal bool AwaitingLastKeys
