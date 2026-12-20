@@ -30,14 +30,14 @@ public sealed class JournalTests(ITestOutputHelper output)
         JournalWindow window = JournalUi.Open(session);
         try
         {
-            WaitFor(() => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled", session);
+            WaitFor(window, () => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled", session);
 
             JournalUi.Click(window, "Undo");
 
             Assert.True(session.Window.WaitForEditText("ghbdtn ", _timeout) == "ghbdtn ", session.Describe());
             Assert.Equal(session.Us.Id, session.WaitForCurrentLayout(session.Us.Id));
             Assert.Equal(session.Window.Handle, TestInterop.GetForegroundWindow());
-            WaitFor(() => session.App.Engine.JournalItems is [{ IsUndo: true }, ..], "the undo was not journalled", session);
+            WaitFor(window, () => session.App.Engine.JournalItems is [{ IsUndo: true }, ..], "the undo was not journalled", session);
             Assert.Empty(session.App.UserStore.Exceptions());
         }
         finally
@@ -54,13 +54,13 @@ public sealed class JournalTests(ITestOutputHelper output)
         JournalWindow window = JournalUi.Open(session);
         try
         {
-            WaitFor(() => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled", session);
+            WaitFor(window, () => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled", session);
 
             TestInput.Send(session.Window, TestKey.Tap(_home));
-            WaitFor(() => !JournalUi.IsEnabled(window, "Undo"), "Undo was not disabled", session);
+            WaitFor(window, () => !JournalUi.IsEnabled(window, "Undo"), "Undo was not disabled", session);
 
             TestInput.Send(session.Window, TestKey.Tap(_end));
-            WaitFor(() => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled again", session);
+            WaitFor(window, () => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled again", session);
         }
         finally
         {
@@ -76,14 +76,14 @@ public sealed class JournalTests(ITestOutputHelper output)
         JournalWindow window = JournalUi.Open(session);
         try
         {
-            WaitFor(() => JournalUi.IsEnabled(window, "NeverLikeThis"), "Never like this was not enabled", session);
+            WaitFor(window, () => JournalUi.IsEnabled(window, "NeverLikeThis"), "Never like this was not enabled", session);
 
             JournalUi.Click(window, "NeverLikeThis");
 
-            WaitFor(() => session.App.UserStore.Exceptions().Count > 0, "no exception was recorded", session);
+            WaitFor(window, () => session.App.UserStore.Exceptions().Count > 0, "no exception was recorded", session);
             UserException exception = Assert.Single(session.App.UserStore.Exceptions());
             Assert.Equal(("en", "ru", ExceptionSource.Manual), (exception.FromLanguage, exception.ToLanguage, exception.Source));
-            WaitFor(() => !JournalUi.IsEnabled(window, "NeverLikeThis"), "the window did not learn of the exception", session);
+            WaitFor(window, () => !JournalUi.IsEnabled(window, "NeverLikeThis"), "the window did not learn of the exception", session);
 
             await session.SwitchBackToUsAsync();
             session.Type("ghbdtn ");
@@ -144,6 +144,8 @@ public sealed class JournalTests(ITestOutputHelper output)
     /// </summary>
     private static void Correct(AppSession session)
     {
+        // The focus must be read through UI Automation, or nothing can be undone: a cold reading on the runner once took 899 ms.
+        WaitFor(() => session.App.Focus.Current.CanReadText, "the test window's text cannot be read", session);
         for (int attempt = 0; attempt < 5 && session.Window.EditText != "привет "; attempt++)
         {
             int decided = session.Recording.DurationsOf(EngineMetric.Decision).Count;
@@ -163,6 +165,9 @@ public sealed class JournalTests(ITestOutputHelper output)
             SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Length == 1, _timeout), $"{otherwise}. Windows: {AppWindows.Describe(app.Id)}.");
         return AppWindows.VisibleUiWindows(app.Id)[0];
     }
+
+    private static void WaitFor(JournalWindow window, Func<bool> condition, string otherwise, AppSession session) =>
+        Assert.True(SpinWait.SpinUntil(condition, _timeout), $"{otherwise}. {JournalUi.Describe(window)} {session.Describe()}");
 
     private static void WaitFor(Func<bool> condition, string otherwise, AppSession session) =>
         Assert.True(SpinWait.SpinUntil(condition, _timeout), $"{otherwise}. {session.Describe()}");

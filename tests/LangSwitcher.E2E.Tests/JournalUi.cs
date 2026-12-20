@@ -1,6 +1,8 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Themes.Fluent;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -15,6 +17,34 @@ namespace LangSwitcher.E2E.Tests;
 internal static class JournalUi
 {
     private static readonly Lazy<Dispatcher> _dispatcher = new(Start);
+    private static int _presses;
+
+    /// <summary>
+    /// What a failure needs, content-free: the presses the windows got, the foreground window's class and process, and the
+    /// journal's place.
+    /// </summary>
+    internal static unsafe string Describe(JournalWindow window)
+    {
+        nint foreground = TestInterop.GetForegroundWindow();
+        char* name = stackalloc char[256];
+        int length = TestInterop.GetClassName(foreground, name, 256);
+        uint process = 0;
+        _ = TestInterop.GetWindowThreadProcessId(foreground, (nint)(&process));
+        string processName;
+        try
+        {
+            using var owner = System.Diagnostics.Process.GetProcessById((int)process);
+            processName = owner.ProcessName;
+        }
+        catch (ArgumentException)
+        {
+            processName = "?";
+        }
+
+        (int x, int y) = AppWindows.MiddleOf(HandleOf(window));
+        return $"Journal: presses {Volatile.Read(ref _presses)}, window 0x{HandleOf(window):X} around ({x}, {y}); foreground 0x{foreground:X} "
+            + $"{new string(name, 0, Math.Max(length, 0))} of {processName}.";
+    }
 
     /// <summary>Opens the journal's window of the session's app.</summary>
     internal static JournalWindow Open(AppSession session) => _dispatcher.Value.Invoke(() =>
@@ -22,6 +52,7 @@ internal static class JournalUi
         var host = new AppJournalHost(session.App);
         var window = new JournalWindow(
             new JournalViewModel(host, action => Dispatcher.UIThread.Post(action), TimeProvider.System, CultureInfo.InvariantCulture), host);
+        window.AddHandler(InputElement.PointerPressedEvent, (_, _) => Interlocked.Increment(ref _presses), RoutingStrategies.Tunnel, handledEventsToo: true);
         window.Show();
         return window;
     });

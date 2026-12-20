@@ -230,6 +230,9 @@ internal static unsafe partial class TestInterop
     [LibraryImport("user32.dll")]
     internal static partial nint GetAncestor(nint window, uint flags);
 
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    internal static partial int GetClassName(nint window, char* name, int length);
+
     [LibraryImport("user32.dll")]
     internal static partial int GetSystemMetrics(int index);
 
