@@ -48,6 +48,10 @@ changes text by itself. A token after a Backspace keeps ADR-0043's stricter rule
   - a word before which the application put something that is no white space by itself (a zero-width character, an emoji or a
     mention shown as an object);
   - in a field that cannot be read, the first word after each click, caret key, shortcut or focus change.
+- Measured on the gate split (2026-12-20): with the verified sets and `pair` nothing changes. With `normal.unverified`, where
+  every paragraph starts in a field of its own, correctable recall falls by 2.5 to 5.6 points (en→ru 99.8 → 95.5 %, ru→uk
+  96.5 → 92.1 %), and wrong-language conversions en→ru rise from 0.15 to 0.46 per 10,000, below the 1 asked of the verified
+  set: the first word no longer gives its label.
 - No new read and no new latency. No threshold changes; the gates must stay green as they are.
 - Tests that converted the first word of a field that cannot be read now type a word before it, or expect no action.
 - Ticket 098 checks in real applications how often the new `Mismatch` stops a word that does stand alone.
