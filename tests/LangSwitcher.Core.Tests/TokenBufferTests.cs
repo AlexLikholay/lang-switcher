@@ -77,6 +77,7 @@ public sealed class TokenBufferTests
 
         Assert.True(buffer.Current.Keys.IsEmpty);
         Assert.False(buffer.Current.IsIncomplete);
+        Assert.True(buffer.Current.IsUnproved);
         AssertNoPreviousToken(buffer);
     }
 
@@ -118,6 +119,12 @@ public sealed class TokenBufferTests
         // The keys after it start the next token.
         Apply(buffer, Typing.Stream(Layouts.Us, "ef"));
         AssertKeys("ef", buffer.Current.Keys);
+        Assert.True(buffer.Current.IsUnproved);
+
+        // The boundary after it proves the one after.
+        Apply(buffer, [.. Typing.Tap(KeyKind.Space), .. Typing.Stream(Layouts.Us, "gh")]);
+        Assert.True(buffer.Previous.IsUnproved);
+        Assert.False(buffer.Current.IsUnproved);
     }
 
     [Theory]
@@ -413,6 +420,21 @@ public sealed class TokenBufferTests
     }
 
     [Fact]
+    public void APreviousTokenMarkedComplete_IsProvedToo()
+    {
+        // The text right before it was read (ADR-0045): the token typed once it is deleted stands where it did.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, [.. Typing.Stream(Layouts.Us, "a"), .. Typing.Tap(KeyKind.Space)]);
+        buffer.ShowPrevious("a");
+
+        buffer.MarkPreviousComplete();
+        Apply(buffer, [.. Typing.Tap(KeyKind.Backspace), .. Typing.Tap(KeyKind.Backspace), .. Typing.Stream(Layouts.Us, "b")]);
+
+        Assert.False(buffer.Current.IsIncomplete);
+        Assert.False(buffer.Current.IsUnproved);
+    }
+
+    [Fact]
     public void APreviousTextWithASurrogatePair_IsNotCounted()
     {
         // Applications delete such a character with one Backspace or two (ticket 029).
@@ -530,6 +552,7 @@ public sealed class TokenBufferTests
 
         AssertKeys("cd", buffer.Current.Keys);
         Assert.False(buffer.Current.IsIncomplete);
+        Assert.False(buffer.Current.IsUnproved); // The switch moves no caret (ADR-0045).
         AssertNoPreviousToken(buffer);
     }
 

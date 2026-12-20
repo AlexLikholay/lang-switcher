@@ -13,7 +13,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
-  its own from session start. A document is in the calibration split when the first byte of the SHA-256 of its UTF-8
+  its own from session start (with the `unverified` sets its first word is therefore never converted: ADR-0045). A document is in the calibration split when the first byte of the SHA-256 of its UTF-8
   text is below 128, else in the gate split.
 - `--packs`: the `<language>.lspack` files (`LangPackBuilder build`, or CI's `language-packs` artifact), loaded through
   `PackLexiconProvider` as the app loads them. The installed layouts are US, Russian and Ukrainian, of the languages with

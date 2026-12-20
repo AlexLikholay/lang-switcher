@@ -505,13 +505,13 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
-        return _retroactivePair ? WithPair(conversion, texts[choice.Text], previous, source, installed, contextHistory) : conversion;
+        return _retroactivePair ? WithPair(conversion, texts[choice.Text], previous, source, installed, focus, contextHistory) : conversion;
     }
 
     /// <summary>
     /// Step 9, the retroactive pair correction (ADR-0006, ticket 030), where the setting is on: extends a conversion to the
-    /// token before, the previous token before the boundary ended this one, when it is a short word that (a) is complete
-    /// and was not converted manually, (b) ended at a Space, the buffer having kept it while only keys of this token
+    /// token before, the previous token before the boundary ended this one, when it is a short word that (a) is complete,
+    /// was not converted manually and, where the text cannot be read, is not unproved (ADR-0045), (b) ended at a Space, the buffer having kept it while only keys of this token
     /// followed (no edit or reset between them), (c) renders, in each layout the conversion left, as one text that is a
     /// word of the target language's lexicon or user lexicon and that no exception forbids, which the token filter passes,
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
@@ -522,12 +522,13 @@ internal sealed class DecisionPolicy(
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
-        Decision.Convert conversion, TextCandidate converted, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, IReadOnlyList<string> contextHistory)
+        Decision.Convert conversion, TextCandidate converted, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
     {
         ReadOnlySpan<Keystroke> keys = previous.Keys;
         if (conversion.TargetLanguage is not { } target
             || previous.Boundary != BoundaryKind.Space
             || previous.IsManual
+            || (previous.IsUnproved && !focus.CanReadText) // It may join other text, and no reading will tell (ADR-0045).
             || keys.IsEmpty
             || !previous.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.
             || Segmentation.Interpret(keys, source.Layout.Map) is not { } own)

@@ -31,6 +31,7 @@ public sealed class AppHostTests(ITestOutputHelper output)
     private static readonly ScanCode _backspace = new(0x0E, IsExtended: false);
     private static readonly ScanCode _leftShift = new(0x2A, IsExtended: false);
     private static readonly ScanCode _home = new(0x47, IsExtended: true);
+    private static readonly ScanCode _end = new(0x4F, IsExtended: true);
     private static readonly ScanCode _leftCtrl = new(0x1D, IsExtended: false);
     private static readonly ScanCode _delete = new(0x53, IsExtended: true);
     private static readonly ScanCode _insert = new(0x52, IsExtended: true);
@@ -88,6 +89,25 @@ public sealed class AppHostTests(ITestOutputHelper output)
 
         Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
         Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task AWordTypedAfterAClick_IsCorrected_OnlyWhereItStandsAlone()
+    {
+        // ADR-0045: the first ghbdtn joins hello, which the buffer dropped at the click; the second follows a Space. End puts
+        // the caret at the end of the text wherever the click did.
+        await using AppSession session = AppSession.Start();
+
+        session.Type("hello");
+        TestInput.Click(session.Window);
+        TestInput.Send(session.Window, TestKey.Tap(_end));
+        session.Type("ghbdtn ");
+        Assert.True(session.Window.WaitForEditText("helloghbdtn ", _timeout) == "helloghbdtn ", session.Describe());
+
+        TestInput.Click(session.Window);
+        TestInput.Send(session.Window, TestKey.Tap(_end));
+        session.Type("ghbdtn ");
+        Assert.True(session.Window.WaitForEditText("helloghbdtn привет ", _timeout) == "helloghbdtn привет ", session.Describe());
     }
 
     [Fact]

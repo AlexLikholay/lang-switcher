@@ -16,8 +16,10 @@ internal readonly ref struct Token
     /// <param name="isManual">Whether it was converted manually (ticket 028).</param>
     /// <param name="isLabelled">Whether its language is the newest label of its focus's context history already (ticket 028).</param>
     /// <param name="followsDeletion">Whether the buffer has all its keys, the first typed after a Backspace deleted text before it (ADR-0043).</param>
+    /// <param name="isUnproved">Whether nothing the buffer saw tells what stands right before it (ADR-0045).</param>
     internal Token(
-        ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete, bool isManual = false, bool isLabelled = false, bool followsDeletion = false)
+        ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete, bool isManual = false, bool isLabelled = false, bool followsDeletion = false,
+        bool isUnproved = false)
     {
         Keys = keys;
         Boundary = boundary;
@@ -25,6 +27,7 @@ internal readonly ref struct Token
         IsManual = isManual;
         IsLabelled = isLabelled;
         FollowsDeletion = followsDeletion;
+        IsUnproved = isUnproved;
     }
 
     /// <summary>The key sequence: the token's printable key-downs that the buffer kept, oldest first.</summary>
@@ -42,6 +45,12 @@ internal readonly ref struct Token
     /// cannot be read, the token is incomplete unless the count of the Backspaces tells.
     /// </summary>
     internal bool FollowsDeletion { get; }
+
+    /// <summary>
+    /// Whether the token is unproved (CONTEXT, ADR-0045): its first key came where the buffer cannot tell the text around the
+    /// caret, so the token may join other text. It is converted automatically only once the text was read.
+    /// </summary>
+    internal bool IsUnproved { get; }
 
     /// <summary>The token as a complete one, to decide on it before the text proves that it stands alone (ADR-0043).</summary>
     internal Token AsComplete() => new(Keys, Boundary, isIncomplete: false, IsManual, IsLabelled);
