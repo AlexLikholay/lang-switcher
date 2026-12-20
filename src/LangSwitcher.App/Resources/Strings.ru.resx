@@ -39,6 +39,12 @@
   <data name="TooltipLayout" xml:space="preserve">
     <value>Раскладка: {0}</value>
   </data>
+  <data name="TooltipTypoHint" xml:space="preserve">
+    <value>Опечатка? {0} → {1}</value>
+  </data>
+  <data name="TooltipTypoHintWithoutWords" xml:space="preserve">
+    <value>Возможно, в последнем слове опечатка</value>
+  </data>
   <data name="MenuPause" xml:space="preserve">
     <value>Приостановить</value>
   </data>

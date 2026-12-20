@@ -10,7 +10,8 @@ namespace LangSwitcher.App.Tray;
 /// <summary>
 /// Draws a tray icon (ticket 091): a tile of the state's colour, the language's label on it and, in every state but
 /// <c>Active</c>, the state's mark under the label, so that no state is told by its colour alone: two bars paused, a bar
-/// excluded, dots a password field, a cross an elevated window, two dashes degraded. Drawn at each size anew, on a grid of
+/// excluded, dots a password field, a cross an elevated window, two dashes degraded. A pending typo hint has the wavy line of
+/// a spelling checker in their place (ticket 087). Drawn at each size anew, on a grid of
 /// 16 units, its edges on whole pixels.
 /// </summary>
 internal static class TrayIconDrawing
@@ -33,7 +34,7 @@ internal static class TrayIconDrawing
         double unit = size / Grid;
         context.DrawRectangle(new ImmutableSolidColorBrush(palette.Tile), null, new RoundedRect(new Rect(0, 0, size, size), 3 * unit));
         DrawLabel(context, look, ink, size, unit);
-        DrawMark(context, look.State, ink, size / 2.0, unit);
+        DrawMark(context, look, ink, size / 2.0, unit);
         return bitmap;
     }
 
@@ -50,7 +51,7 @@ internal static class TrayIconDrawing
             return;
         }
 
-        bool isMarked = look.State != EngineState.Active;
+        bool isMarked = look.HasHint || look.State != EngineState.Active;
         double height = (isMarked ? 7 : 8) * unit;
         double scaleY = height / bounds.Height;
         double scaleX = Math.Min(LabelWidth * unit / bounds.Width, scaleY);
@@ -61,13 +62,19 @@ internal static class TrayIconDrawing
         context.DrawGeometry(ink, null, letters);
     }
 
-    private static void DrawMark(DrawingContext context, EngineState state, IImmutableSolidColorBrush ink, double centre, double unit)
+    private static void DrawMark(DrawingContext context, TrayIconLook look, IImmutableSolidColorBrush ink, double centre, double unit)
     {
         double top = Math.Round(11 * unit);
         double height = Math.Round(3.5 * unit);
         double stroke = Math.Max(1, Math.Round(1.6 * unit));
         double middle = top + Math.Round((height - stroke) / 2);
-        switch (state)
+        if (look.HasHint)
+        {
+            DrawWave(context, new ImmutablePen(ink, stroke), centre, top + (height / 2), unit);
+            return;
+        }
+
+        switch (look.State)
         {
             case EngineState.Paused:
                 context.FillRectangle(ink, new Rect(Math.Round(centre - unit) - stroke, top, stroke, height));
@@ -95,6 +102,19 @@ internal static class TrayIconDrawing
                 break;
             default:
                 break;
+        }
+    }
+
+    private static void DrawWave(DrawingContext context, ImmutablePen pen, double centre, double middle, double unit)
+    {
+        const int Strokes = 4;
+        double step = 3 * unit;
+        double rise = 1.2 * unit;
+        double left = centre - (Strokes * step / 2);
+        for (int i = 0; i < Strokes; i++)
+        {
+            double from = i % 2 == 0 ? rise : -rise;
+            context.DrawLine(pen, new Point(left + (i * step), middle + from), new Point(left + ((i + 1) * step), middle - from));
         }
     }
 }

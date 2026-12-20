@@ -11,6 +11,8 @@ namespace LangSwitcher.E2E.Tests;
 /// </summary>
 internal sealed class FileScan
 {
+    private const string AsTypedUtf8 = "as typed UTF-8";
+
     private readonly (string Form, byte[] Bytes)[] _textForms;
     private readonly byte[] _keySequenceForm;
 
@@ -24,7 +26,7 @@ internal sealed class FileScan
         [
             ("text UTF-8", Encoding.UTF8.GetBytes(text)),
             ("text UTF-16", Encoding.Unicode.GetBytes(text)),
-            ("as typed UTF-8", Encoding.UTF8.GetBytes(asTyped)),
+            (AsTypedUtf8, Encoding.UTF8.GetBytes(asTyped)),
             ("as typed UTF-16", Encoding.Unicode.GetBytes(asTyped)),
         ];
         Keystroke[] keystrokes = [.. keys.Select(key => new Keystroke(key, KeyKind.Printable, ModifierState.None, KeyDirection.Down, 0))];
@@ -37,7 +39,8 @@ internal sealed class FileScan
     /// <summary>The forms of the sentinel each file has: its text forms, and its key-sequence form unless <paramref name="allowKeySequenceIn"/> says the file may.</summary>
     /// <param name="files">The files.</param>
     /// <param name="allowKeySequenceIn">Whether a file may hold the key-sequence form: a user-data record the test created.</param>
-    internal List<string> Findings(IEnumerable<string> files, Func<string, bool> allowKeySequenceIn)
+    /// <param name="allowAsTypedIn">Whether a file may hold the as-typed text: a typo exception the test created; none by default.</param>
+    internal List<string> Findings(IEnumerable<string> files, Func<string, bool> allowKeySequenceIn, Func<string, bool>? allowAsTypedIn = null)
     {
         List<string> findings = [];
         foreach (string file in files)
@@ -63,7 +66,7 @@ internal sealed class FileScan
 
             foreach ((string form, byte[] bytes) in _textForms)
             {
-                if (content.AsSpan().IndexOf(bytes) >= 0)
+                if (content.AsSpan().IndexOf(bytes) >= 0 && !(form == AsTypedUtf8 && allowAsTypedIn?.Invoke(file) == true))
                 {
                     findings.Add($"{file}: {form}");
                 }

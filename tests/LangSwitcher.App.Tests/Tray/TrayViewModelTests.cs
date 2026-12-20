@@ -13,6 +13,8 @@ namespace LangSwitcher.App.Tests.Tray;
 /// </summary>
 public sealed class TrayViewModelTests : IDisposable
 {
+    private static readonly TypoHint _hint = new("пирвет", "привет", "ru");
+
     private readonly FakeTrayHost _host = new();
     private readonly FakeTimeProvider _time = new();
     private readonly Queue<Action> _posted = [];
@@ -221,6 +223,135 @@ public sealed class TrayViewModelTests : IDisposable
 
         Assert.Equal(flash, viewModel.Look.IsFlashing);
         Assert.Equal(sound ? 1 : 0, _sounds);
+    }
+
+    [Fact]
+    public void ATypoHint_IsShownOnTheIconAndInTheTooltip_UntilItEnds()
+    {
+        TrayViewModel viewModel = Create();
+
+        _host.SetHint(_hint);
+        Assert.False(viewModel.Look.HasHint);
+        RunPosted();
+        Assert.Equal(new TrayIconLook(EngineState.Active, "EN", IsFlashing: false, HasHint: true), viewModel.Look);
+        Assert.Equal("Lang Switcher\nTypo? пирвет → привет", viewModel.ToolTip);
+
+        _host.SetHint(null);
+        RunPosted();
+        Assert.Equal(new TrayIconLook(EngineState.Active, "EN", IsFlashing: false), viewModel.Look);
+        Assert.Equal("Lang Switcher\nOn\nLayout: EN", viewModel.ToolTip);
+    }
+
+    [Fact]
+    public void ATypoHint_IsShownOverTheDegradedState_WhichComesBackAfterIt()
+    {
+        TrayViewModel viewModel = Create();
+        _host.Set(EngineState.Degraded);
+        _host.SetHint(_hint);
+        RunPosted();
+        Assert.True(viewModel.Look.HasHint);
+
+        _host.SetHint(null);
+        RunPosted();
+        Assert.Equal(new TrayIconLook(EngineState.Degraded, "EN", IsFlashing: false), viewModel.Look);
+    }
+
+    [Fact]
+    public void AHintThatEndedBeforeTheUiThreadCame_IsNeverShown()
+    {
+        TrayViewModel viewModel = Create();
+        var toolTips = new List<string>();
+        viewModel.PropertyChanged += (_, _) => toolTips.Add(viewModel.ToolTip);
+
+        _host.SetHint(_hint);
+        _host.SetHint(null);
+        RunPosted();
+
+        Assert.Empty(toolTips);
+    }
+
+    [Fact]
+    public void HideHintText_KeepsTheWordsOutOfTheTooltip_AndAppliesAtOnce()
+    {
+        TrayViewModel viewModel = Create();
+        _host.SetHint(_hint);
+        RunPosted();
+
+        _host.Set(settings: _host.Settings with { HideHintText = true });
+        RunPosted();
+
+        Assert.True(viewModel.Look.HasHint);
+        Assert.Equal("Lang Switcher\nThe last word may have a typo", viewModel.ToolTip);
+    }
+
+    [Fact]
+    public void WhereWindowsMayKeepTheTooltip_ItHasNoWords()
+    {
+        // ADR-0046: Windows 10 keeps tooltips in the registry.
+        var host = new FakeTrayHost { CanToolTipHoldTypedText = false };
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { });
+
+        host.SetHint(_hint);
+        RunPosted();
+
+        Assert.True(viewModel.Look.HasHint);
+        Assert.Equal("Lang Switcher\nThe last word may have a typo", viewModel.ToolTip);
+    }
+
+    [Fact]
+    public void TheFirstTooltip_NeverHasAHint_TheNextChangeShowsIt()
+    {
+        // ADR-0046: Windows 11 keeps the tooltip an icon was first added with.
+        _host.SetHint(_hint);
+
+        TrayViewModel viewModel = Create();
+        Assert.Equal("Lang Switcher\nOn\nLayout: EN", viewModel.ToolTip);
+
+        _host.SetLanguage("ru");
+        RunPosted();
+        Assert.Contains("пирвет → привет", viewModel.ToolTip, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ATypoHint_GivesNoFeedback()
+    {
+        TrayViewModel viewModel = Create();
+        _host.Set(settings: _host.Settings with { Feedback = new FeedbackSettings { Flash = true, Sound = true } });
+        _host.SetHint(_hint);
+        RunPosted();
+
+        Assert.True(viewModel.Look.HasHint);
+        Assert.False(viewModel.Look.IsFlashing);
+        Assert.Equal(0, _sounds);
+    }
+
+    [Fact]
+    public void AFlash_LeavesThePendingHint()
+    {
+        TrayViewModel viewModel = Create();
+        _host.Correct();
+        _host.SetHint(_hint);
+        RunPosted();
+        Assert.Equal(new TrayIconLook(EngineState.Active, "EN", IsFlashing: true, HasHint: true), viewModel.Look);
+
+        _time.Advance(TrayViewModel.FlashDuration);
+        RunPosted();
+        Assert.Equal(new TrayIconLook(EngineState.Active, "EN", IsFlashing: false, HasHint: true), viewModel.Look);
+    }
+
+    [Theory]
+    [MemberData(nameof(Languages))]
+    public void TheTooltipOfALongWord_FitsWindowsLimit_AndShowsBothWordsBeginnings(UiLanguage language)
+    {
+        TrayViewModel viewModel = Create();
+        _host.Set(settings: _host.Settings with { UiLanguage = language });
+        _host.SetHint(new TypoHint("а" + new string('б', 99), "в" + new string('г', 99), "ru"));
+        RunPosted();
+
+        Assert.InRange(viewModel.ToolTip.Length, 1, 127);
+        Assert.Contains("аббб", viewModel.ToolTip, StringComparison.Ordinal);
+        Assert.Contains("вггг", viewModel.ToolTip, StringComparison.Ordinal);
+        Assert.Equal(2, viewModel.ToolTip.Count(character => character == '…'));
     }
 
     [Fact]
