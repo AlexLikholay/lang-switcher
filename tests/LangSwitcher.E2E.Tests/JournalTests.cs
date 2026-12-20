@@ -138,10 +138,22 @@ public sealed class JournalTests(ITestOutputHelper output)
         Assert.Equal(AppProcess.ExitCodes.Stopped, app.Stop());
     }
 
+    /// <summary>
+    /// Has ghbdtn corrected to привет. A reading of the text that ended at its 30 ms deadline, as happens on the CI runner, leaves
+    /// the word as typed (safe, ADR-0008): the field is emptied and the word typed once more.
+    /// </summary>
     private static void Correct(AppSession session)
     {
-        session.Type("ghbdtn ");
-        Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
+        for (int attempt = 0; attempt < 5 && session.Window.EditText != "привет "; attempt++)
+        {
+            int decided = session.Recording.DurationsOf(EngineMetric.Decision).Count;
+            session.Window.SetEditText(string.Empty);
+            session.Type("ghbdtn ");
+            _ = session.WaitForDurations(EngineMetric.Decision, decided + 1);
+            _ = SpinWait.SpinUntil(() => session.Window.EditText == "привет ", TimeSpan.FromSeconds(2));
+        }
+
+        Assert.True(session.Window.EditText == "привет ", session.Describe());
         WaitFor(() => session.App.Engine.JournalItems.Count == 1, "the correction was not journalled", session);
     }
 
