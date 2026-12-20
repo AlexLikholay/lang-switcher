@@ -16,7 +16,7 @@ Open-source (Apache-2.0) Windows background app that detects words typed in the 
 - [Domain glossary](CONTEXT.md)
 - [Delivery roadmap](docs/plan/ROADMAP.md)
 
-Status: implementation in progress (milestones M0 and M1 done: guardrails; runtime layout maps and their snapshots, the low-level keyboard hook, its input gate, the injector and the layout switch, and the engine's tracer slice in place; the composed app runs with `dotnet run --project src/LangSwitcher.App` (ticket 090; packs in `packs\` next to it, else it runs Degraded); the UI Automation and layout-switching spikes measured; M2 under way: the engine runs end to end on a deterministic fake platform on Linux; its token buffer follows the focus, keeps the previous token and reads each token's edges per layout).
+Status: implementation in progress (milestones M0 and M1 done: guardrails; runtime layout maps and their snapshots, the low-level keyboard hook, its input gate, the injector and the layout switch, and the engine's tracer slice in place; the composed app runs with `dotnet run --project src/LangSwitcher.App` and shows its tray icon (tickets 090, 091; packs in `packs\` next to it, else it runs Degraded); the UI Automation and layout-switching spikes measured; M2 under way: the engine runs end to end on a deterministic fake platform on Linux; its token buffer follows the focus, keeps the previous token and reads each token's edges per layout).
 
 ## Building
 

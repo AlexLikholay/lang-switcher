@@ -1,0 +1,98 @@
+using LangSwitcher.Core;
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
+using LangSwitcher.UserData;
+
+namespace LangSwitcher.App.Tray;
+
+/// <summary>
+/// The running app as the tray sees it (ticket 091): the engine's events, raised on the engine thread, the layout service's,
+/// on the thread pool, and the settings store's, on the saving thread, as one <see cref="Changed"/>; the tray reads the rest
+/// when it needs it.
+/// </summary>
+internal sealed class AppTrayHost : ITrayHost, IDisposable
+{
+    /// <summary>The class names of Avalonia's windows start so; the tray's menu is the only one the app has (ticket 091).</summary>
+    private const string AvaloniaWindowClass = "Avalonia-";
+
+    private readonly AppHost _app;
+
+    /// <summary>Follows an app until it is disposed.</summary>
+    internal AppTrayHost(AppHost app)
+    {
+        _app = app;
+        _app.Engine.StateChanged += OnStateChanged;
+        _app.Engine.Corrected += OnCorrected;
+        _app.Layouts.Changed += OnLayoutChanged;
+        _app.Layouts.InstalledChanged += OnInstalledChanged;
+        _app.Settings.Changed += OnSettingsChanged;
+    }
+
+    /// <inheritdoc/>
+    public event EventHandler? Changed;
+
+    /// <inheritdoc/>
+    public event EventHandler? Corrected;
+
+    /// <inheritdoc/>
+    public EngineState State => _app.State;
+
+    /// <inheritdoc/>
+    public string? CurrentLanguage
+    {
+        get
+        {
+            LayoutId current = _app.Layouts.Current;
+            return _app.Layouts.Installed.FirstOrDefault(layout => layout.Id == current)?.Language;
+        }
+    }
+
+    /// <inheritdoc/>
+    public bool IsTrayInForeground => IsTray(ForegroundWindow.Read());
+
+    /// <inheritdoc/>
+    public IReadOnlyList<string> LanguagesWithoutPack => [.. _app.PackFailures.Keys.Order(StringComparer.Ordinal)];
+
+    /// <inheritdoc/>
+    public UserSettings Settings => _app.Settings.Current;
+
+    /// <inheritdoc/>
+    public void AdoptCurrentLayout() => WindowsLayoutService.AdoptCurrent(WindowsLayoutService.InputMethodPerAppWindow);
+
+    /// <inheritdoc/>
+    public void Pause() => _app.Engine.Pause();
+
+    /// <inheritdoc/>
+    public void Resume() => _app.Engine.Resume();
+
+    /// <inheritdoc/>
+    public void AddLastWordToDictionary() => _app.Engine.AddLastWordToDictionary();
+
+    /// <summary>
+    /// Whether a window is the tray's: the taskbar of the main or another monitor, the overflow of hidden icons on Windows 10
+    /// or 11, or the tray's menu.
+    /// </summary>
+    internal static bool IsTray(ForegroundWindow window) => window.IsOwn
+        ? window.ClassName.StartsWith(AvaloniaWindowClass, StringComparison.Ordinal)
+        : window.ClassName is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland";
+
+    /// <summary>Follows the app no more.</summary>
+    public void Dispose()
+    {
+        _app.Engine.StateChanged -= OnStateChanged;
+        _app.Engine.Corrected -= OnCorrected;
+        _app.Layouts.Changed -= OnLayoutChanged;
+        _app.Layouts.InstalledChanged -= OnInstalledChanged;
+        _app.Settings.Changed -= OnSettingsChanged;
+    }
+
+    private void OnStateChanged(object? sender, EngineState e) => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void OnCorrected(object? sender, CorrectionKind e) => Corrected?.Invoke(this, EventArgs.Empty);
+
+    private void OnLayoutChanged(object? sender, LayoutChanged e) => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void OnInstalledChanged(object? sender, EventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+
+    private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e) => Changed?.Invoke(this, EventArgs.Empty);
+}

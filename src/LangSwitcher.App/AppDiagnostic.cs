@@ -34,7 +34,7 @@ internal enum AppMetric
     /// <summary>From the process's start to the hooks installed (ARCHITECTURE §11.2: under 1.5 s).</summary>
     ColdStart,
 
-    /// <summary>From the process's start to the engine running.</summary>
+    /// <summary>From the process's start to the tray shown, the engine running.</summary>
     Startup,
 
     /// <summary>The warm-up of the decision path, before the engine arms the gate (ticket 075's note).</summary>

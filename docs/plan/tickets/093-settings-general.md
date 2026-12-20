@@ -28,6 +28,8 @@ The settings window shell and its general pages.
 - **From 085 (2026-12-15):** map `UserSettings.TypoCorrection` (`TypoCorrectionMode`) to `EngineSettings.TypoMode` (`Off`, `Hotkey`, `Hint`, `Auto`); the engine reads it when it is created. App profiles cap it per application (`typo: hint|off`, `strict` caps at hint), so the setting is the user's ceiling, not what every app does.
 - **From 090:** `AppHost` applies the hotkey chords and autostart live on `SettingsStore.Changed`; the engine's settings (enabled languages, trigger, interval, typo mode, retroactive pair, profiles; `EngineConfiguration.For`) are read when the engine is created, so applying them live needs a new engine (or the engine's own live update): decide which here.
 
+- **From 091 (2026-12-19):** the menu's Settings item is there, disabled (`TrayApplication.axaml`): bind a command. The tray applies `UiLanguage` and `Feedback` live already; a view model gets its texts from `UiTexts.For`. The sound must be easy to turn off (the user, 2026-12-19; it is off by default); its volume could be a setting too, as it is the app's own wave (`CorrectionSound`): decide here. `AppTrayHost.IsTray` takes every Avalonia window of the process for the tray's menu: a window the user types in needs to be told from it.
+
 **Out:** hotkeys (094), profiles (095), lexicon/data/about (096).
 
 ## References

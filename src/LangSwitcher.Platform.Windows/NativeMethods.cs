@@ -313,6 +313,10 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     internal static partial uint GetWindowThreadProcessId(nint hWnd, nint lpdwProcessId);
 
+    /// <summary><c>ActivateKeyboardLayout</c>: the calling thread's input locale; the one before, 0 on failure.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint ActivateKeyboardLayout(nint hkl, uint flags);
+
     /// <summary><c>GetKeyboardLayout</c>: the active input locale of a thread; 0 for a thread that does not exist.</summary>
     [LibraryImport("user32.dll")]
     internal static partial nint GetKeyboardLayout(uint idThread);

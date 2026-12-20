@@ -11,6 +11,11 @@
     <ProjectReference Include="..\LangSwitcher.Platform.Abstractions\LangSwitcher.Platform.Abstractions.csproj" />
   </ItemGroup>
 
+  <!-- Ticket 091: the correction sound, made for the app. -->
+  <ItemGroup>
+    <EmbeddedResource Include="Sounds\correction.wav" LogicalName="LangSwitcher.Platform.Windows.Sounds.correction.wav" />
+  </ItemGroup>
+
   <!--
     Ticket 010: LayoutMapDump captures snapshots with the internal layout-map builder; the tests drive it directly.
     The product's public surface stays the port implementations. Ticket 015: the E2E tests create the keyboard source
@@ -20,6 +25,7 @@
     <InternalsVisibleTo Include="LayoutMapDump" />
     <!-- Ticket 090: the composition root makes the keyboard source that takes test input in its test mode. -->
     <InternalsVisibleTo Include="LangSwitcher.App" />
+    <InternalsVisibleTo Include="LangSwitcher.App.Tests" />
     <InternalsVisibleTo Include="LangSwitcher.Platform.Windows.Tests" />
     <InternalsVisibleTo Include="LangSwitcher.E2E.Tests" />
   </ItemGroup>
