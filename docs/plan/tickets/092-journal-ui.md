@@ -77,5 +77,6 @@ ARCHITECTURE §10; ADR-0008, ADR-0011, ADR-0014, ADR-0028.
   - *Leave the session as found:* each test closes its window; the UI thread of the test process ends with it.
   - *Failures name their cause:* the waits print the session's state, or the app's windows.
   - *Allocation counts, build residue, spread repeats, record before publish:* not applicable.
+- **Repeated runs found** (flake-rate on `windows-latest`), each cause named and the setup fixed: a first reading of the text over the verifier's 30 ms left the setup's word as typed (safe: the word is typed again); a reading through UI Automation that never came left the field unreadable (the setup waits for it); a window of Windows Terminal on the runner took the foreground and the click meant for the journal (the click is repeated, the user's window in front, until the journal has the press). The window opened in the middle of the screen: the screens are known only once it is open, so it is placed then.
 - **Not checked by hand:** the window beside real applications (Word, browsers, Telegram); left to the matrix (098).
 - **Open for later tickets** (also noted there): 093 (the settings window), 098 (the journal in real applications), 100 (the window has no icon of its own: the app has none yet).

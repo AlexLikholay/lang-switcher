@@ -63,15 +63,30 @@ internal static class JournalUi
     /// <summary>Whether a button of the newest row can be pressed.</summary>
     internal static bool IsEnabled(JournalWindow window, string button) => _dispatcher.Value.Invoke(() => Find(window, button) is { IsEffectivelyEnabled: true });
 
-    /// <summary>Clicks a button of the newest row with the mouse.</summary>
-    internal static void Click(JournalWindow window, string button)
+    /// <summary>
+    /// Clicks a button of the newest row with the mouse, the user's window in the foreground, until the journal's window has the
+    /// press. On the CI runner a window of Windows Terminal came to the foreground now and then, and took a click meant for the
+    /// journal (seen in 2 of 50 runs).
+    /// </summary>
+    internal static void Click(TestWindow user, JournalWindow window, string button)
     {
-        PixelPoint middle = _dispatcher.Value.Invoke(() =>
+        for (int attempt = 0; attempt < 3; attempt++)
         {
-            Button found = Find(window, button) ?? throw new InvalidOperationException($"The window shows no button {button}.");
-            return found.PointToScreen(new Point(found.Bounds.Width / 2, found.Bounds.Height / 2));
-        });
-        TestInput.ClickAt(HandleOf(window), middle.X, middle.Y);
+            int presses = Volatile.Read(ref _presses);
+            user.EnsureForeground();
+            PixelPoint middle = _dispatcher.Value.Invoke(() =>
+            {
+                Button found = Find(window, button) ?? throw new InvalidOperationException($"The window shows no button {button}.");
+                return found.PointToScreen(new Point(found.Bounds.Width / 2, found.Bounds.Height / 2));
+            });
+            TestInput.ClickAt(HandleOf(window), middle.X, middle.Y);
+            if (SpinWait.SpinUntil(() => Volatile.Read(ref _presses) > presses, TimeSpan.FromSeconds(2)))
+            {
+                return;
+            }
+        }
+
+        throw new InvalidOperationException($"The click did not reach the journal. {Describe(window)}");
     }
 
     /// <summary>Closes the window.</summary>

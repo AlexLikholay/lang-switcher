@@ -18,9 +18,8 @@ internal sealed partial class JournalWindow : Window
     /// </summary>
     private const uint NoMouseActivation = 0x08000000 | 0x00040000;
 
-    /// <summary>What the frame and the distance to the screen's edge take, in device-independent pixels.</summary>
-    private const double Margins = 32;
-    private const double TitleBar = 32;
+    /// <summary>The distance to the screen's edge, in device-independent pixels.</summary>
+    private const double ScreenEdge = 16;
 
     private readonly IDisposable _owned;
 
@@ -33,12 +32,6 @@ internal sealed partial class JournalWindow : Window
         AvaloniaXamlLoader.Load(this);
         DataContext = viewModel;
         Win32Properties.AddWindowStylesCallback(this, WithoutMouseActivation);
-        if (Screens.Primary is { } screen)
-        {
-            // By the tray, where the menu was, so that it covers little of the text it is about.
-            var size = PixelSize.FromSize(new Size(Width + Margins, Height + TitleBar + Margins), screen.Scaling);
-            Position = screen.WorkingArea.BottomRight - new PixelPoint(size.Width, size.Height);
-        }
     }
 
     /// <summary>Opens the window of a running app, or brings the one open to the top: there is one at a time.</summary>
@@ -53,6 +46,19 @@ internal sealed partial class JournalWindow : Window
         }
 
         create().Show();
+    }
+
+    /// <inheritdoc/>
+    protected override void OnOpened(EventArgs e)
+    {
+        base.OnOpened(e);
+
+        // By the tray, where the menu was, so that it covers little of the text it is about. The screens are known once it is open.
+        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen && FrameSize is { } frame)
+        {
+            var size = PixelSize.FromSize(new Size(frame.Width + ScreenEdge, frame.Height + ScreenEdge), screen.Scaling);
+            Position = screen.WorkingArea.BottomRight - new PixelPoint(size.Width, size.Height);
+        }
     }
 
     /// <inheritdoc/>

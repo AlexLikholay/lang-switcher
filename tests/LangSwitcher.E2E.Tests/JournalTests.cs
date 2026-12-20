@@ -32,7 +32,7 @@ public sealed class JournalTests(ITestOutputHelper output)
         {
             WaitFor(window, () => JournalUi.IsEnabled(window, "Undo"), "Undo was not enabled", session);
 
-            JournalUi.Click(window, "Undo");
+            JournalUi.Click(session.Window, window, "Undo");
 
             Assert.True(session.Window.WaitForEditText("ghbdtn ", _timeout) == "ghbdtn ", session.Describe());
             Assert.Equal(session.Us.Id, session.WaitForCurrentLayout(session.Us.Id));
@@ -78,7 +78,7 @@ public sealed class JournalTests(ITestOutputHelper output)
         {
             WaitFor(window, () => JournalUi.IsEnabled(window, "NeverLikeThis"), "Never like this was not enabled", session);
 
-            JournalUi.Click(window, "NeverLikeThis");
+            JournalUi.Click(session.Window, window, "NeverLikeThis");
 
             WaitFor(window, () => session.App.UserStore.Exceptions().Count > 0, "no exception was recorded", session);
             UserException exception = Assert.Single(session.App.UserStore.Exceptions());
