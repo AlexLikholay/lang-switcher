@@ -36,11 +36,15 @@ internal sealed class CorrectedWord(CorrectionJournalEntry correction) : IDispos
         _settling = timer(Settling);
     }
 
-    /// <summary>The selection was read, settled.</summary>
+    /// <summary>
+    /// The selection was read, settled. The case of the word's first letter does not count: an application may have
+    /// capitalised it at the start of a sentence (ADR-0044).
+    /// </summary>
     /// <param name="selection">The text selected; null where nothing is, or where it could not be read.</param>
     internal void Read(string? selection) =>
-        IsSelected = selection is not null
-            && selection.AsSpan().StartsWith(correction.Text, StringComparison.Ordinal)
+        IsSelected = selection is { Length: > 0 }
+            && LexiconForms.Lowered(selection[0]) == LexiconForms.Lowered(correction.Text[0])
+            && selection.AsSpan(1).StartsWith(correction.Text.AsSpan(1), StringComparison.Ordinal)
             && selection.AsSpan(correction.Text.Length) is "" or " ";
 
     /// <inheritdoc/>

@@ -65,6 +65,23 @@ public sealed class DeletionRuleTests
         Assert.Equal(1, selection.Reads);
     }
 
+    [Theory]
+    [InlineData("привет ", "Привет ", 1)]
+    [InlineData("привет ", "ПРИВЕТ ", 0)]
+    [InlineData("привет ", "приВет ", 0)]
+    [InlineData("привет ", "Привез ", 0)]
+    public void AWordWhoseFirstLetterTheApplicationCapitalised_IsTheCorrectedWord(string corrected, string shown, int exceptions)
+    {
+        // ADR-0044: as Word does at the start of a sentence.
+        FakePlatform platform = On(Corrected().Select(0, 7).Wait(Settled).Press(KeyKind.Delete));
+        platform.Surface.AutoCorrect = text => text == corrected ? shown : text;
+
+        Run(platform);
+
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Applied));
+        Assert.Equal(exceptions, _userData.Exceptions.Count);
+    }
+
     [Fact]
     public void AfterIt_TheSameKeysStayAsTyped()
     {
