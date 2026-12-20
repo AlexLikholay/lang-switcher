@@ -182,7 +182,8 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// the set's <c>T_act</c> and its Margin over every other text the set's <c>T_margin</c>. Otherwise the same-script
     /// tie-break may pick the best text or the second, when the two share a script; the text it picks must then reach
     /// <c>T_act</c> itself and score at least <c>T_margin</c> over every text but the one it tied with. A word of the user
-    /// lexicon needs no <c>T_act</c> (ADR-0043). The comparisons are written so that a score that is not a number fails them, and a Margin that is not a number is no tie to break.
+    /// lexicon needs no <c>T_act</c> (ADR-0043). The comparisons are written so that a score that is not a number fails
+    /// them, and a Margin that is not a number is no tie to break.
     /// </summary>
     /// <param name="weights">The weights of the terms.</param>
     /// <param name="set">The thresholds.</param>
