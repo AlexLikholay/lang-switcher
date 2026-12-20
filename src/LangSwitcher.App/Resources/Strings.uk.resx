@@ -63,4 +63,31 @@
   <data name="MenuExit" xml:space="preserve">
     <value>Вийти</value>
   </data>
+  <data name="JournalTabLayout" xml:space="preserve">
+    <value>Розкладка</value>
+  </data>
+  <data name="JournalTabTypos" xml:space="preserve">
+    <value>Одруки</value>
+  </data>
+  <data name="JournalEmpty" xml:space="preserve">
+    <value>Виправлень поки немає</value>
+  </data>
+  <data name="JournalManual" xml:space="preserve">
+    <value>за клавішею</value>
+  </data>
+  <data name="JournalIsUndo" xml:space="preserve">
+    <value>скасування</value>
+  </data>
+  <data name="JournalUndo" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="JournalNeverLikeThis" xml:space="preserve">
+    <value>Більше так не робити</value>
+  </data>
+  <data name="JournalForbidden" xml:space="preserve">
+    <value>У винятках</value>
+  </data>
+  <data name="JournalUndoNote" xml:space="preserve">
+    <value>Скасування працює, поки курсор стоїть одразу після слова.</value>
+  </data>
 </root>

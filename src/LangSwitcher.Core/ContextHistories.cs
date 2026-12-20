@@ -33,7 +33,8 @@ internal sealed class ContextHistories
     /// </summary>
     /// <param name="context">The focus context the token was typed in.</param>
     /// <param name="language">The language: the target language of a correction, or the current language of a token vetoed as a word of it (ADR-0026).</param>
-    internal void Record(FocusContextId context, string language)
+    /// <returns>The label recorded.</returns>
+    internal LanguageLabel Record(FocusContextId context, string language)
     {
         long now = _time.GetTimestamp();
         foreach ((FocusContextId other, Queue<LanguageLabel> labels) in _histories)
@@ -55,7 +56,9 @@ internal sealed class ContextHistories
             _ = history.Dequeue();
         }
 
-        history.Enqueue(new LanguageLabel(language, now));
+        var recorded = new LanguageLabel(language, now);
+        history.Enqueue(recorded);
+        return recorded;
     }
 
     /// <summary>
@@ -64,7 +67,8 @@ internal sealed class ContextHistories
     /// </summary>
     /// <param name="context">The focus context.</param>
     /// <param name="language">The language converted to.</param>
-    internal void ReplaceNewest(FocusContextId context, string language)
+    /// <returns>The label recorded.</returns>
+    internal LanguageLabel ReplaceNewest(FocusContextId context, string language)
     {
         if (_histories.TryGetValue(context, out Queue<LanguageLabel>? history) && !IsExpired(history, _time.GetTimestamp()))
         {
@@ -75,11 +79,12 @@ internal sealed class ContextHistories
                 history.Enqueue(label);
             }
 
-            history.Enqueue(new LanguageLabel(language, _time.GetTimestamp()));
-            return;
+            var recorded = new LanguageLabel(language, _time.GetTimestamp());
+            history.Enqueue(recorded);
+            return recorded;
         }
 
-        Record(context, language);
+        return Record(context, language);
     }
 
     /// <summary>
@@ -101,6 +106,30 @@ internal sealed class ContextHistories
         }
 
         _histories[context] = new Queue<LanguageLabel>(history.Take(history.Count - 1));
+    }
+
+    /// <summary>
+    /// Removes a label of a focus context's history, whatever was recorded since (ticket 092): that of a correction undone
+    /// from the journal's window. A history left without labels is dropped; a label it no longer has changes nothing.
+    /// </summary>
+    /// <param name="context">The focus context.</param>
+    /// <param name="label">The label, as <see cref="Record"/> returned it.</param>
+    internal void Remove(FocusContextId context, LanguageLabel label)
+    {
+        if (!_histories.TryGetValue(context, out Queue<LanguageLabel>? history) || !history.Contains(label))
+        {
+            return;
+        }
+
+        if (history.Count == 1)
+        {
+            _ = _histories.Remove(context);
+            return;
+        }
+
+        List<LanguageLabel> labels = [.. history];
+        labels.RemoveAt(labels.LastIndexOf(label));
+        _histories[context] = new Queue<LanguageLabel>(labels);
     }
 
     /// <summary>The languages of a focus context's history.</summary>

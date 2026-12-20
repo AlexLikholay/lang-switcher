@@ -56,4 +56,31 @@ internal enum TextKey
 
     /// <summary>Stops the app.</summary>
     MenuExit,
+
+    /// <summary>The journal's tab of layout conversions.</summary>
+    JournalTabLayout,
+
+    /// <summary>The journal's tab of typo corrections.</summary>
+    JournalTabTypos,
+
+    /// <summary>A tab of the journal without entries.</summary>
+    JournalEmpty,
+
+    /// <summary>The mark of an entry the user asked for: a manual conversion or an accepted typo hint.</summary>
+    JournalManual,
+
+    /// <summary>The mark of an entry that is an undo.</summary>
+    JournalIsUndo,
+
+    /// <summary>Undoes an entry of the journal.</summary>
+    JournalUndo,
+
+    /// <summary>Forbids a correction for good.</summary>
+    JournalNeverLikeThis,
+
+    /// <summary>In place of "Never like this", once the exceptions forbid the correction.</summary>
+    JournalForbidden,
+
+    /// <summary>When "Undo" works.</summary>
+    JournalUndoNote,
 }

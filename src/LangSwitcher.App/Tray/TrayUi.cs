@@ -3,6 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using LangSwitcher.App.Journal;
 using LangSwitcher.Platform.Windows;
 
 namespace LangSwitcher.App.Tray;
@@ -29,6 +30,7 @@ internal static class TrayUi
                 TimeProvider.System,
                 CultureInfo.CurrentUICulture,
                 CorrectionSound.Play,
+                () => JournalWindow.ShowOnly(lifetime.Windows, () => Journal(app)),
                 () => lifetime.Shutdown())))
             .UseWin32()
             .UseSkia()
@@ -50,5 +52,11 @@ internal static class TrayUi
             _ => Dispatcher.UIThread.Post(() => lifetime.Shutdown()), CancellationToken.None, TaskContinuationOptions.None, TaskScheduler.Default);
         Dispatcher.UIThread.Post(shown);
         _ = lifetime.Start();
+    }
+
+    private static JournalWindow Journal(AppHost app)
+    {
+        var host = new AppJournalHost(app);
+        return new JournalWindow(new JournalViewModel(host, action => Dispatcher.UIThread.Post(action), TimeProvider.System, CultureInfo.CurrentUICulture), host);
     }
 }

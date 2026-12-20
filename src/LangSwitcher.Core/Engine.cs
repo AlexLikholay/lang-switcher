@@ -57,6 +57,12 @@ public sealed class Engine
     /// </summary>
     private static readonly TimeSpan _clipboardTimeout = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>
+    /// How long until the text before the caret is read again for the journal's window where the last reading gave no answer
+    /// (ticket 092): a field that does not answer costs the engine 30 ms of each such time at most.
+    /// </summary>
+    private static readonly TimeSpan _journalReadsAgain = TimeSpan.FromMilliseconds(500);
+
     /// <summary>How long an undo window stays open after its correction (ADR-0025).</summary>
     private static readonly TimeSpan _undoWindowLength = TimeSpan.FromSeconds(3);
 
@@ -157,6 +163,18 @@ public sealed class Engine
 
     /// <summary>The last word (CONTEXT): the last finished token as it stands on screen; null where that is unknown.</summary>
     private LastWord? _lastWord;
+
+    /// <summary>The journal as its window reads it from any thread (ticket 092).</summary>
+    private volatile IReadOnlyList<JournalItem> _journalItems = [];
+
+    /// <summary>Whether the journal's window is open (ticket 092).</summary>
+    private bool _followsJournal;
+
+    /// <summary>The entry last verified to stand right before the caret, while the journal's window is open (ADR-0028).</summary>
+    private CorrectionJournalEntry? _undoable;
+
+    /// <summary>Has the text before the caret read once the user's input has settled; made when the window first opens.</summary>
+    private ITimer? _journalUndoDue;
 
     /// <summary>The correction journal: the last 20 corrections, in memory only; the engine thread alone touches it.</summary>
     internal CorrectionJournal Journal { get; } = new();
@@ -360,7 +378,7 @@ public sealed class Engine
     /// "Never like this" on an entry of the correction journal (ADR-0035, ticket 085): a typo entry (a combined one included)
     /// records its typo exception, a layout entry its undo's exceptions, as the user's own rules (source <c>manual</c>); an
     /// undo records nothing. Safe to call from any thread: the command is an engine input, handled in order on the engine
-    /// thread. The journal's window (ticket 092) gives it its read model.
+    /// thread.
     /// </summary>
     /// <param name="entry">The entry.</param>
     /// <exception cref="ArgumentNullException"><paramref name="entry"/> is null.</exception>
@@ -369,6 +387,53 @@ public sealed class Engine
         ArgumentNullException.ThrowIfNull(entry);
         _ = _inputs.Writer.TryWrite(new NeverLikeThisCommand(entry));
     }
+
+    /// <summary>
+    /// "Never like this" on an entry of the correction journal's window (ticket 092): its exceptions become the user's own
+    /// rules (source <c>manual</c>), and <see cref="JournalItems"/> then shows it as forbidden. Safe to call from any thread:
+    /// the command is an engine input, handled in order on the engine thread.
+    /// </summary>
+    /// <param name="item">The entry.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="item"/> is null.</exception>
+    public void NeverLikeThis(JournalItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        NeverLikeThis(item.Entry);
+    }
+
+    /// <summary>
+    /// Undoes an entry from the correction journal's window (ADR-0028, ticket 092): the as-typed text takes the correction's
+    /// place and the layout is switched back, only where the text before the caret is read once more and is the correction's,
+    /// alone, in the focus it was made in; otherwise nothing happens. Safe to call from any thread: the command is an engine
+    /// input, handled in order on the engine thread.
+    /// </summary>
+    /// <param name="item">The entry.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="item"/> is null.</exception>
+    public void UndoFromJournal(JournalItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        _ = _inputs.Writer.TryWrite(new UndoFromJournalCommand(item.Entry));
+    }
+
+    /// <summary>
+    /// Whether the journal's window is open (ticket 092): only then the engine reads the text before the caret after the
+    /// user's input has settled, to tell whether the last correction there can be undone (<see cref="JournalItem.CanUndo"/>).
+    /// Safe to call from any thread: the command is an engine input, handled in order on the engine thread.
+    /// </summary>
+    /// <param name="follow">Whether to follow.</param>
+    public void FollowJournal(bool follow) => _ = _inputs.Writer.TryWrite(new FollowJournalCommand(follow));
+
+    /// <summary>
+    /// The correction journal's entries (ARCHITECTURE §10, ticket 092), newest first, as published last; safe to read from any
+    /// thread. They hold typed content: never log them.
+    /// </summary>
+    public IReadOnlyList<JournalItem> JournalItems => _journalItems;
+
+    /// <summary>
+    /// Raised on the engine thread each time <see cref="JournalItems"/> changes (ticket 092). A handler must return at once, as
+    /// the engine waits for it; one that throws is counted (<see cref="NoActionReason.InternalError"/>) and the engine goes on.
+    /// </summary>
+    public event EventHandler? JournalChanged;
 
     /// <summary>
     /// Raised on the engine thread each time the typo hint changes (ADR-0035, ARCHITECTURE §5.7 step 6, ticket 085): a hint
@@ -461,6 +526,7 @@ public sealed class Engine
             SynchronizationContext.SetSynchronizationContext(hostContext);
             DisposeUndoWindow();
             ForgetCorrectedWord();
+            _journalUndoDue?.Dispose();
             _keyboard.SetArming(default);
         }
     }
@@ -510,6 +576,8 @@ public sealed class Engine
                         // Fail-open per input (ADR-0016): whatever went wrong, the typing goes on.
                         FailOpen(input);
                     }
+
+                    FollowInputForTheJournal(input);
                 }
             }
 
@@ -594,6 +662,16 @@ public sealed class Engine
             case NeverLikeThisCommand { Entry: var entry }:
                 NeverLikeThisEntry(entry);
                 return Task.CompletedTask;
+
+            case UndoFromJournalCommand { Entry: var entry }:
+                return UndoFromJournalAsync(entry);
+
+            case FollowJournalCommand { Follow: var follow }:
+                FollowTheJournal(follow);
+                return Task.CompletedTask;
+
+            case JournalUndoDue:
+                return FindUndoableAsync();
 
             case KeyboardInput { Event: HotkeyPressed { Hotkey: var hotkey } }:
                 return OnHotkeyAsync(hotkey);
@@ -939,9 +1017,10 @@ public sealed class Engine
         {
             case InjectionStatus.Applied:
                 _diagnostics.Count(CorrectionOutcome.Applied);
+                LanguageLabel? label = null;
                 if (conversion.TargetLanguage is { } targetLanguage)
                 {
-                    _contextHistories.Record(focus.Id, targetLanguage);
+                    label = _contextHistories.Record(focus.Id, targetLanguage);
                     _buffer.MarkLabelled(previous: true);
                 }
 
@@ -970,8 +1049,9 @@ public sealed class Engine
                     undoExceptions,
                     IsUndo: false,
                     Kind: conversion.Kind,
-                    TypoException: conversion.TypoException);
-                Journal.Record(correction);
+                    TypoException: conversion.TypoException,
+                    Label: label);
+                RecordInJournal(correction);
                 if (plan.Boundary == BoundaryKind.Space)
                 {
                     OpenUndoWindow(correction);
@@ -1063,20 +1143,7 @@ public sealed class Engine
                     : null;
                 _buffer.ShowPrevious(_lastWord is { } shown ? Rendering.Render(shown.Keys, shown.Shown.Map) : null);
 
-                Journal.Record(new CorrectionJournalEntry(
-                    _time.GetUtcNow(),
-                    focus.Id,
-                    before,
-                    correction.TargetLanguage,
-                    correction.SourceLanguage,
-                    restored,
-                    switched,
-                    correction.Text,
-                    correction.AsTyped,
-                    BoundaryKind.Space,
-                    [],
-                    IsUndo: true,
-                    Kind: correction.Kind));
+                RecordInJournal(UndoOf(correction, before, restored, switched));
                 _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: false, switched ? restored : null));
                 return;
 
@@ -1100,6 +1167,22 @@ public sealed class Engine
                 return;
         }
     }
+
+    /// <summary>The journal's entry of an undo of a correction, in the same focus (tickets 027, 092).</summary>
+    private CorrectionJournalEntry UndoOf(CorrectionJournalEntry correction, LayoutId before, LayoutId? restored, bool switched) => new(
+        _time.GetUtcNow(),
+        correction.Focus,
+        before,
+        correction.TargetLanguage,
+        correction.SourceLanguage,
+        restored,
+        switched,
+        correction.Text,
+        correction.AsTyped,
+        correction.Boundary,
+        [],
+        IsUndo: true,
+        Kind: correction.Kind);
 
     /// <summary>
     /// Counts an undo where the user turned the rule of undos on (ADR-0043, ticket 033): the one that reaches the rule's number
@@ -1477,7 +1560,11 @@ public sealed class Engine
             _userData.AddWord(language, kept.Word, UserLexiconSource.Learned);
         }
 
-        Journal.Record(new CorrectionJournalEntry(
+        LanguageLabel label = (cycle.OfPrevious ? _buffer.Previous.IsLabelled : _buffer.Current.IsLabelled)
+            ? _contextHistories.ReplaceNewest(cycle.Focus, language)
+            : _contextHistories.Record(cycle.Focus, language);
+        _buffer.MarkLabelled(cycle.OfPrevious);
+        RecordInJournal(new CorrectionJournalEntry(
             _time.GetUtcNow(),
             cycle.Focus,
             original.Layout.Id,
@@ -1492,17 +1579,8 @@ public sealed class Engine
             IsUndo: false,
             IsManual: true,
             Kind: kept.Kind,
-            TypoException: kept.Typo));
-        if (cycle.OfPrevious ? _buffer.Previous.IsLabelled : _buffer.Current.IsLabelled)
-        {
-            _contextHistories.ReplaceNewest(cycle.Focus, language);
-        }
-        else
-        {
-            _contextHistories.Record(cycle.Focus, language);
-        }
-
-        _buffer.MarkLabelled(cycle.OfPrevious);
+            TypoException: kept.Typo,
+            Label: label));
     }
 
     /// <summary>
@@ -1809,21 +1887,14 @@ public sealed class Engine
                     _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
                 }
 
+                LanguageLabel? label = null;
                 if (hint.Hint.Language is { } language)
                 {
-                    if (_buffer.Previous.IsLabelled)
-                    {
-                        _contextHistories.ReplaceNewest(focus.Id, language);
-                    }
-                    else
-                    {
-                        _contextHistories.Record(focus.Id, language);
-                    }
-
+                    label = _buffer.Previous.IsLabelled ? _contextHistories.ReplaceNewest(focus.Id, language) : _contextHistories.Record(focus.Id, language);
                     _buffer.MarkLabelled(previous: true);
                 }
 
-                Journal.Record(new CorrectionJournalEntry(
+                RecordInJournal(new CorrectionJournalEntry(
                     _time.GetUtcNow(),
                     focus.Id,
                     current.Id,
@@ -1838,7 +1909,8 @@ public sealed class Engine
                     IsUndo: false,
                     IsManual: true,
                     Kind: CorrectionKind.Typo,
-                    TypoException: hint.Word));
+                    TypoException: hint.Word,
+                    Label: label));
                 return;
 
             case InjectionStatus.Partial:
@@ -1870,13 +1942,196 @@ public sealed class Engine
             {
                 _userData.AddTypoException(typo.Language, typo.Word, TypoExceptionSource.Manual);
             }
+        }
+        else
+        {
+            foreach (UndoException exception in entry.UndoExceptions)
+            {
+                _userData.AddException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage, ExceptionSource.Manual);
+            }
+        }
 
+        PublishJournal();
+    }
+
+    /// <summary>Records an entry in the correction journal and publishes it for the journal's window (ticket 092).</summary>
+    private void RecordInJournal(CorrectionJournalEntry entry)
+    {
+        Journal.Record(entry);
+        _undoable = null;
+        PublishJournal();
+    }
+
+    /// <summary>
+    /// Publishes the journal (ticket 092): its entries newest first, each with whether it can be undone and whether the user's
+    /// exceptions forbid it; a fault of the user store or a handler is counted and goes no further (ADR-0016).
+    /// </summary>
+    private void PublishJournal()
+    {
+        try
+        {
+            _journalItems = [.. Journal.Entries.Reverse().Select(entry => new JournalItem(entry, ReferenceEquals(entry, _undoable), IsForbidden(entry)))];
+            JournalChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception)
+        {
+            _diagnostics.Count(NoActionReason.InternalError);
+        }
+    }
+
+    /// <summary>Whether the user's exceptions have all that "never like this" would record of an entry.</summary>
+    private bool IsForbidden(CorrectionJournalEntry entry) => entry.Forbids
+        && (entry.Kind == CorrectionKind.Typo
+            ? _userData.HasTypoException(entry.TypoException!.Language, entry.TypoException.Word)
+            : entry.UndoExceptions.All(exception => _userData.HasException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage)));
+
+    /// <summary>The journal's window opened or closed (ticket 092): it is told what holds now.</summary>
+    private void FollowTheJournal(bool follow)
+    {
+        _followsJournal = follow;
+        _undoable = null;
+        PublishJournal();
+        ReadForTheJournalIn(follow ? _selectionSettles : Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>
+    /// Follows an input while the journal's window is open (ticket 092): after any of the keyboard, the mouse or the focus,
+    /// the text before the caret is read once it has settled. A key, or a focus the entry was not made in, disables its undo
+    /// at once; a mouse button does not, as it may be the press on "Undo" itself, which reads the text once more.
+    /// </summary>
+    private void FollowInputForTheJournal(EngineInput input)
+    {
+        if (!_followsJournal || input is not (KeyboardInput or FocusInput))
+        {
             return;
         }
 
-        foreach (UndoException exception in entry.UndoExceptions)
+        if (_undoable is not null && (!ReferenceEquals(_undoable, UndoableHere()) || (input is KeyboardInput { Event: not MouseDown and var pressed } && ClosesTheUndoWindow(pressed))))
         {
-            _userData.AddException(exception.CoreKeys, exception.FromLanguage, exception.ToLanguage, ExceptionSource.Manual);
+            _undoable = null;
+            PublishJournal();
+        }
+
+        ReadForTheJournalIn(_selectionSettles);
+    }
+
+    private void ReadForTheJournalIn(TimeSpan due)
+    {
+        _journalUndoDue ??= _time.CreateTimer(
+            _ => _inputs.Writer.TryWrite(new JournalUndoDue()), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        _ = _journalUndoDue.Change(due, Timeout.InfiniteTimeSpan);
+    }
+
+    /// <summary>
+    /// The entry that may stand right before the caret (ADR-0028, ticket 092): the newest of the focus followed, where its
+    /// text can be read and a manual conversion may run; no undo, and none ended by Enter or Tab (ADR-0025). An older entry's
+    /// text has the newest one's after it.
+    /// </summary>
+    private CorrectionJournalEntry? UndoableHere() =>
+        MayConvert() && _focusSnapshot.CanReadText
+        && Journal.Entries.LastOrDefault(entry => entry.Focus == _focusSnapshot.Id) is { IsUndo: false, Boundary: BoundaryKind.Space or BoundaryKind.None } newest
+            ? newest
+            : null;
+
+    /// <summary>
+    /// The text an entry left before the caret. It is asked for as a word that stands alone, unlike an undo's at once: the user
+    /// may have typed anything since, and <c>итак</c> ends as <c>так</c> does.
+    /// </summary>
+    private static string TextLeftBy(CorrectionJournalEntry entry) => entry.Boundary == BoundaryKind.Space ? entry.Text + " " : entry.Text;
+
+    /// <summary>Reads whether the newest entry of the focus stands right before the caret, and publishes a change of it (ticket 092).</summary>
+    private async Task FindUndoableAsync()
+    {
+        if (!_followsJournal)
+        {
+            return;
+        }
+
+        CorrectionJournalEntry? found = null;
+        if (UndoableHere() is { } entry)
+        {
+            VerifyResult result = await VerifyAsync(TextLeftBy(entry), standsAlone: true);
+            if (result == VerifyResult.Unavailable)
+            {
+                ReadForTheJournalIn(_journalReadsAgain);
+            }
+
+            found = result == VerifyResult.Ok ? entry : null;
+        }
+
+        if (!ReferenceEquals(found, _undoable))
+        {
+            _undoable = found;
+            PublishJournal();
+        }
+    }
+
+    /// <summary>
+    /// Undoes an entry from the journal's window (ADR-0028, ticket 092), under no closing: only the newest entry of the focus
+    /// followed, once its text was read right before the caret, alone. As an undo does, it restores the as-typed text, its
+    /// Space and the layout, removes the correction's label, counts for the rule of undos (ADR-0043; a manual conversion does
+    /// not, decision of the user) and is journalled. What the buffer held no longer tells the text: the next token is unproved.
+    /// </summary>
+    private async Task UndoFromJournalAsync(CorrectionJournalEntry entry)
+    {
+        EndCycle();
+        CloseUndoWindow();
+        ForgetCorrectedWord();
+        EndHint(ignored: false);
+        if (!ReferenceEquals(UndoableHere(), entry))
+        {
+            return;
+        }
+
+        LayoutId before = _layouts.Current;
+        LayoutId? restored = entry.TargetLayout is null ? null : entry.SourceLayout;
+        string shown = TextLeftBy(entry);
+        var plan = new ReplacementPlan(shown.Length, entry.AsTyped, entry.Boundary, restored, expectedText: shown);
+        VerifyResult verification = await VerifyAsync(shown, standsAlone: true);
+        if (verification != VerifyResult.Ok)
+        {
+            _diagnostics.Count(verification == VerifyResult.Mismatch ? NoActionReason.VerifyMismatch : NoActionReason.VerifyUnavailable);
+            ReadForTheJournalIn(_selectionSettles);
+            return;
+        }
+
+        long injectionStart = _time.GetTimestamp();
+        InjectionResult injection = await _injector.ApplyAsync(plan, heldGate: null);
+        _diagnostics.RecordDuration(EngineMetric.Injection, _time.GetElapsedTime(injectionStart));
+        switch (injection.Status)
+        {
+            case InjectionStatus.Applied:
+                _diagnostics.Count(CorrectionOutcome.Undone);
+                _buffer.ForgetText();
+                _lastWord = null;
+                bool switched = restored is LayoutId source && await SwitchAsync(source);
+                if (restored is not null && !switched)
+                {
+                    _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
+                }
+
+                if (!entry.IsManual)
+                {
+                    CountUndo(entry);
+                }
+
+                if (entry.Label is { } label)
+                {
+                    _contextHistories.Remove(entry.Focus, label);
+                }
+
+                RecordInJournal(UndoOf(entry, before, restored, switched));
+                return;
+
+            case InjectionStatus.Partial:
+                _diagnostics.Count(CorrectionOutcome.Partial);
+                _buffer.ForgetCurrent();
+                _lastWord = null;
+                return;
+
+            default:
+                _diagnostics.Count(CorrectionOutcome.NotInserted);
+                return;
         }
     }
 

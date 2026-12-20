@@ -43,6 +43,10 @@ namespace LangSwitcher.Core;
 /// language; <see langword="null"/> for a layout entry and an undo. A combined correction's undo records its
 /// <paramref name="UndoExceptions"/> instead (ticket 083).
 /// </param>
+/// <param name="Label">
+/// The label the correction recorded in the context history of its focus (ticket 092), which an undo from the journal's
+/// window removes, whatever was labelled since; <see langword="null"/> where it recorded none.
+/// </param>
 internal sealed record CorrectionJournalEntry(
     DateTimeOffset At,
     FocusContextId Focus,
@@ -58,8 +62,15 @@ internal sealed record CorrectionJournalEntry(
     bool IsUndo,
     bool IsManual = false,
     CorrectionKind Kind = CorrectionKind.Layout,
-    TypoWord? TypoException = null)
+    TypoWord? TypoException = null,
+    LanguageLabel? Label = null)
 {
+    /// <summary>
+    /// Whether "never like this" has anything to record (ADR-0035): a typo entry's typo exception, a layout entry's undo
+    /// exceptions; an undo and a manual layout conversion have none.
+    /// </summary>
+    internal bool Forbids => !IsUndo && (Kind == CorrectionKind.Typo ? TypoException is not null : UndoExceptions.Count > 0);
+
     /// <summary>A content-free description: lengths, boundary and whether the layout was switched, never the texts.</summary>
     /// <returns>The description.</returns>
     public override string ToString() => string.Create(

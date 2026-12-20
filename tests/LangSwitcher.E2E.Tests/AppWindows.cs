@@ -15,6 +15,7 @@ internal static unsafe partial class AppWindows
     private const uint TrayMouseMessage = 0x0800;
 
     private const nint RightButtonUp = 0x0205;
+    private const uint CloseMessage = 0x0010;
     private const uint QueryEndSessionMessage = 0x0011;
     private const nint LogOff = unchecked((int)0x80000000);
     private const uint AbortIfHung = 0x0002;
@@ -28,6 +29,21 @@ internal static unsafe partial class AppWindows
 
     /// <summary>The classes of the process's visible top-level windows.</summary>
     internal static IEnumerable<string> VisibleClasses(int processId) => WindowsOf(processId).Where(IsWindowVisible).Select(ClassOf);
+
+    /// <summary>The process's visible windows of Avalonia's: the tray's menu, or the journal's window (ticket 092).</summary>
+    internal static nint[] VisibleUiWindows(int processId) =>
+        [.. WindowsOf(processId).Where(window => IsWindowVisible(window) && ClassOf(window).StartsWith("Avalonia-", StringComparison.Ordinal))];
+
+    /// <summary>The middle of a window, in pixels.</summary>
+    internal static (int X, int Y) MiddleOf(nint window)
+    {
+        TestInterop.Rectangle bounds;
+        Assert.True(TestInterop.GetWindowRect(window, &bounds), $"The window has no rectangle ({Marshal.GetLastPInvokeError()}).");
+        return ((bounds.Left + bounds.Right) / 2, (bounds.Top + bounds.Bottom) / 2);
+    }
+
+    /// <summary>Closes a window as its close button does.</summary>
+    internal static void Close(nint window) => Assert.True(PostMessage(window, CloseMessage, 0, 0));
 
     /// <summary>Tells the tray icon's window of a right click on it, as the taskbar does.</summary>
     internal static void RightClickTheTrayIcon(nint window) => Assert.True(PostMessage(window, TrayMouseMessage, (nint)FirstTrayIcon, RightButtonUp));

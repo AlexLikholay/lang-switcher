@@ -41,8 +41,10 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
     /// <param name="time">The clock of the flash.</param>
     /// <param name="systemCulture">The system's UI language.</param>
     /// <param name="playSound">Plays the correction sound and returns at once.</param>
+    /// <param name="openJournal">Opens the correction journal's window.</param>
     /// <param name="exit">Stops the app.</param>
-    internal TrayViewModel(ITrayHost host, Action<Action> post, TimeProvider time, CultureInfo systemCulture, Action playSound, Action exit)
+    internal TrayViewModel(
+        ITrayHost host, Action<Action> post, TimeProvider time, CultureInfo systemCulture, Action playSound, Action openJournal, Action exit)
     {
         _host = host;
         _post = post;
@@ -52,6 +54,7 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         _trayLeft = time.CreateTimer(_ => _post(Refresh), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         TogglePauseCommand = new RelayCommand(TogglePause);
         AddLastWordCommand = new RelayCommand(_host.AddLastWordToDictionary);
+        OpenJournalCommand = new RelayCommand(openJournal);
         ExitCommand = new RelayCommand(exit);
 
         _host.Changed += OnChanged;
@@ -87,6 +90,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
 
     /// <summary>Adds the last word to the user lexicon.</summary>
     public IRelayCommand AddLastWordCommand { get; }
+
+    /// <summary>Opens the correction journal's window.</summary>
+    public IRelayCommand OpenJournalCommand { get; }
 
     /// <summary>Stops the app.</summary>
     public IRelayCommand ExitCommand { get; }

@@ -220,6 +220,19 @@ internal static unsafe partial class TestInterop
     [return: MarshalAs(UnmanagedType.Bool)]
     internal static partial bool SetCursorPos(int x, int y);
 
+    /// <summary><c>GA_ROOT</c>.</summary>
+    internal const uint RootAncestor = 2;
+
+    /// <summary>The window at a point, a <c>POINT</c> passed by value: x in the low half, y in the high one.</summary>
+    [LibraryImport("user32.dll")]
+    internal static partial nint WindowFromPoint(long point);
+
+    [LibraryImport("user32.dll")]
+    internal static partial nint GetAncestor(nint window, uint flags);
+
+    [LibraryImport("user32.dll", EntryPoint = "GetClassNameW")]
+    internal static partial int GetClassName(nint window, char* name, int length);
+
     [LibraryImport("user32.dll")]
     internal static partial int GetSystemMetrics(int index);
 

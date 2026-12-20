@@ -200,6 +200,12 @@ internal sealed class TokenBuffer
     /// </summary>
     internal void ForgetCurrent() => Reset(incomplete: true);
 
+    /// <summary>
+    /// An undo from the journal's window changed the text before the caret (ticket 092): the buffer drops what it holds, as at
+    /// a buffer reset trigger, and the token after is unproved (ADR-0045).
+    /// </summary>
+    internal void ForgetText() => Reset(incomplete: false);
+
     private bool Apply(Keystroke keystroke)
     {
         if (keystroke.Direction == KeyDirection.Up || keystroke.Kind.IsModifier())
