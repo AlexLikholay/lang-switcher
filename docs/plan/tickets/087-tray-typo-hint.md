@@ -84,4 +84,8 @@ ARCHITECTURE §9, §10; ADR-0011, ADR-0027, ADR-0035, ADR-0046; tickets 085, 090
   - *Leave the session as found:* the session switches the layout back; the app's process is stopped.
   - *Failures name their cause:* the waits print the session's state; a registry finding names the value, not its content.
   - *Allocation counts, build residue, spread repeats, record before publish:* not applicable.
+- **Repeated runs** (`docs/TEST-STABILITY.md` §2), at `b7a83fa`, 50 on `windows-latest` each, 0 failures: `App.Tests` whole
+  ([50640426831](https://github.com/AlexLikholay/lang-switcher/actions/runs/50640426831)); `PrivacySentinelTests` ([50640437269](https://github.com/AlexLikholay/lang-switcher/actions/runs/50640437269)).
+- **CI:** [run 50640416824](https://github.com/AlexLikholay/lang-switcher/actions/runs/50640416824) (push) on `b7a83fa`: every job green (both test jobs, packs, five quality gates,
+  perf gate); on `windows-latest` 4428 tests in 11 projects, on `ubuntu-latest` 3506 in 8, none failed or skipped.
 - **Open for later tickets:** 104 (the tooltip on Windows 10, noted there).
