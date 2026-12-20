@@ -170,7 +170,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Done |
 | [033](tickets/033-user-words-and-undo-rules.md) | User words, undo without an exception, typing a word again | M7 | win | M | 027, 028, 061, 071, 085, 091 | Done |
 | [034](tickets/034-exceptions-after-deletion.md) | Exceptions after a corrected word is deleted | M7 | win | M | 033, 070, 072, 073 | Done |
-| [035](tickets/035-token-after-a-reset.md) | A token is converted only where it stands alone | M7 | win | S | 021, 033, 071 | In progress |
+| [035](tickets/035-token-after-a-reset.md) | A token is converted only where it stands alone | M7 | win | S | 021, 033, 071 | Done |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Todo |
 | [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 033, 034, 061, 085, 091 | Todo |
 | [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Todo |
