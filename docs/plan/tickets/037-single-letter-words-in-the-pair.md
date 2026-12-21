@@ -57,3 +57,15 @@ EvalHarness gate split.
 - [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [ ] Docs updated; commit message references `#037`
 - [ ] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-21)
+- **Reproduced** on the real packs (SHA-256s of `docs/packs/README.md`), EvalHarness regression run with the pair on,
+  en and ru installed: `z ljvf␣` → `z дома␣`, `d gfhrt␣` → `d парке␣`. Also: `ш руддщ␣` → `i hello␣` and `ф руддщ␣` →
+  `a hello␣` on the Russian layout, two of the forbidden cases, convert today. With Ukrainian installed too, both golden
+  cases end with US kept and no target language (`дома` is a word of ru and uk): a cause of its own.
+- **Cause:** the en lexicon holds every Latin letter (Hunspell en_US lists them; `z` class 13, `d` 17), so condition (d)
+  of ADR-0006 keeps the short word. uk holds `г`, `е`, `л`, `м`, `с`, `т`, `ц` beside its real one-letter words; ru holds
+  only real ones.
+- **Decisions of the user (2026-12-21):** fix it in the packs with a list of one-letter words per manifest (not en only,
+  not a Core rule); forbid one-letter pairs into Latin text through an ADR. ADR-0047 proposed; waiting for acceptance
+  before any code. The case with Ukrainian installed was the user's setup in 093's round: a ticket of its own is proposed.
