@@ -115,6 +115,9 @@ EvalHarness gate split.
   classes of Core.Tests (`RetroactivePairTests`, `GoldenSuiteTests`) and LangPackBuilder.Tests (`SourceManifestTests`,
   `LexiconNormalizationTests`, `PackPipelineTests`, `RepositorySourcesTests`) 10 of 10 each, with Platform.Fake.Tests
   running beside them; after ADR-0048 again, with `ShortWordChangesTests` of EvalHarness.Tests (below).
+- **CI (final, ADR-0048):** [run 50858049846](https://github.com/AlexLikholay/lang-switcher/actions/runs/50858049846) (push) on
+  `1d18af3`: all 9 jobs green; on `windows-latest` 4616 tests in 11 projects, on `ubuntu-latest` 3603 in 8, none failed or
+  skipped.
 - **CI (with ADR-0047's decision 2):** [run 50848538305](https://github.com/AlexLikholay/lang-switcher/actions/runs/50848538305) (push) on `eb71c99`: all 9 jobs
   green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 4613 tests in 11 projects, on
   `ubuntu-latest` 3600 in 8, none failed or skipped.
