@@ -175,6 +175,26 @@ internal sealed class AppSession : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// A test's setup: has ghbdtn corrected to привет in an empty field, the focus read through UI Automation first (ticket 093,
+    /// as 092's journal tests do). A first reading of the text that ends at its 30 ms deadline, as happens on the CI runner,
+    /// leaves the word as typed (safe, ADR-0008): the field is emptied and the word typed once more.
+    /// </summary>
+    internal void TypeUntilCorrected()
+    {
+        Assert.True(SpinWait.SpinUntil(() => App.Focus.Current.CanReadText, _timeout), $"The test window's text cannot be read. {Describe()}");
+        for (int attempt = 0; attempt < 5 && Window.EditText != "привет "; attempt++)
+        {
+            int decided = Recording.DurationsOf(EngineMetric.Decision).Count;
+            Window.SetEditText(string.Empty);
+            Type("ghbdtn ");
+            _ = WaitForDurations(EngineMetric.Decision, decided + 1);
+            _ = SpinWait.SpinUntil(() => Window.EditText == "привет ", TimeSpan.FromSeconds(2));
+        }
+
+        Assert.True(Window.EditText == "привет ", $"The setup's word was not corrected. {Describe()}");
+    }
+
     /// <summary>Types text on US keys into the test window in one batch, as fast as input can come: keys typed during a hold.</summary>
     internal void TypeBurst(string text) => TestInput.Send(Window, [.. text.SelectMany(character => TestKey.Tap(KeyOnUs(character)))]);
 
