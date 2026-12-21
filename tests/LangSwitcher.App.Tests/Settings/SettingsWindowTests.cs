@@ -1,0 +1,166 @@
+using System.Globalization;
+using System.Runtime.CompilerServices;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using Avalonia.VisualTree;
+using LangSwitcher.App.Settings;
+using LangSwitcher.App.Tests.Tray;
+
+namespace LangSwitcher.App.Tests.Settings;
+
+/// <summary>The settings window's XAML (ticket 093) on Avalonia's headless platform: its navigation, its controls and its release.</summary>
+public sealed class SettingsWindowTests(TrayUiFixture ui)
+{
+    [Fact]
+    public async Task TheNavigation_ShowsEachPage_AndItsControlsSave()
+    {
+        var host = new FakeSettingsHost();
+
+        (string?[] titles, bool activated, bool afterDeletion, bool sound) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                ListBox navigation = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation");
+                string?[] titles = [.. navigation.GetVisualDescendants().OfType<TextBlock>().Select(block => block.Text)];
+                navigation.SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
+                Check(window, "AfterDeletion");
+                navigation.SelectedIndex = 3;
+                Dispatcher.UIThread.RunJobs();
+                Check(window, "Sound");
+                return (titles, window.ShowActivated, host.Settings.ExceptionRules.AfterDeletion, host.Settings.Feedback.Sound);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal(["General", "Languages", "Correction", "Feedback"], titles);
+        Assert.True(activated);
+        Assert.True(afterDeletion);
+        Assert.True(sound);
+    }
+
+    [Fact]
+    public async Task TheLanguagesPage_LetsOnlyAvailableLanguagesBeTurnedOn()
+    {
+        var host = new FakeSettingsHost { PackLanguages = ["en", "ru"] };
+        host.Set(host.Settings with { EnabledLanguages = ["en"] });
+
+        (string?, bool)[] boxes = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation").SelectedIndex = 1;
+                Dispatcher.UIThread.RunJobs();
+                return window.GetVisualDescendants().OfType<CheckBox>().Where(box => box.Name == "Language")
+                    .Select(box => ((box.DataContext as LanguageRow)?.Code, box.IsEffectivelyEnabled)).ToArray();
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal([("en", true), ("ru", true), ("uk", false)], boxes);
+    }
+
+    [Fact]
+    public async Task OpenedAgain_TheWindowIsTheSame()
+    {
+        var host = new FakeSettingsHost();
+
+        (int created, WindowState state) = await ui.OnUiThread(() =>
+        {
+            int created = 0;
+            List<Window> open = [];
+            SettingsWindow Create()
+            {
+                created++;
+                SettingsWindow window = New(host);
+                open.Add(window);
+                return window;
+            }
+
+            SettingsWindow.ShowOnly(open, Create);
+            open[0].WindowState = WindowState.Minimized;
+            SettingsWindow.ShowOnly(open, Create);
+            WindowState state = open[0].WindowState;
+            open[0].Close();
+            return (created, state);
+        });
+
+        Assert.Equal(1, created);
+        Assert.Equal(WindowState.Normal, state);
+    }
+
+    [Fact]
+    public async Task Closed_TheWindowAndItsViewModelAreReleased()
+    {
+        var host = new FakeSettingsHost();
+        var owned = new Owned();
+
+        WeakReference[] released = await ui.OnUiThread(() => OpenAndClose(host, owned));
+
+        Assert.False(host.HasSubscribers);
+        Assert.True(owned.IsDisposed);
+        for (int attempt = 0; attempt < 20 && released.Any(reference => reference.IsAlive); attempt++)
+        {
+            // What Avalonia has queued for the window, its last frame among it, is done on its UI thread.
+            _ = await ui.OnUiThread(() =>
+            {
+                Dispatcher.UIThread.RunJobs();
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                return 0;
+            });
+            GC.Collect();
+            GC.WaitForPendingFinalizers();
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal([false, false, false], released.Select(reference => reference.IsAlive));
+    }
+
+    /// <summary>The window, its view model and a page; in a method of its own, whose locals are gone when it returns.</summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static WeakReference[] OpenAndClose(FakeSettingsHost host, Owned owned)
+    {
+        var window = new SettingsWindow(new SettingsViewModel(host, action => Dispatcher.UIThread.Post(action), CultureInfo.InvariantCulture), owned);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var viewModel = (SettingsViewModel)window.DataContext!;
+        WeakReference[] references = [new(window), new(viewModel), new(viewModel.Pages[1])];
+        window.Close();
+        Dispatcher.UIThread.RunJobs();
+        return references;
+    }
+
+    private static void Check(SettingsWindow window, string name)
+    {
+        CheckBox box = window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Name == name);
+        box.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static SettingsWindow Open(FakeSettingsHost host)
+    {
+        SettingsWindow window = New(host);
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        return window;
+    }
+
+    private static SettingsWindow New(FakeSettingsHost host) =>
+        new(new SettingsViewModel(host, action => Dispatcher.UIThread.Post(action), CultureInfo.InvariantCulture), new Owned());
+
+    private sealed class Owned : IDisposable
+    {
+        internal bool IsDisposed { get; private set; }
+
+        public void Dispose() => IsDisposed = true;
+    }
+}

@@ -26,6 +26,12 @@ Users can see the built-in app profiles and override them per application (ADR-0
 
 - **From 085 (2026-12-15):** `typo` is in the profiles format (`hint` or `off`, `data/profiles/README.md`; format stays 1), parsed and merged field by field by `AppProfiles` (`AppProfile.Typo`, `TypoLimit`); overrides that use it are valid now. Its effect is a cap on the user's mode (`AppProfile.TypoModeFor`).
 
+- **From 093 (2026-12-21):** profiles change live already: a saved `ProfileOverrides` reaches the engine through
+  `Engine.ApplySettings`, which resolves the profile of the focus followed anew, so its state (`Excluded`) and arming change
+  at once. A page is a `SettingsPage` added to `SettingsViewModel.Pages` with its `DataTemplate` in `SettingsWindow.axaml`.
+  The settings window has no text input yet: typing a process name there is the first, and the engine corrects it as in
+  any other application unless a profile excludes the app's own process.
+
 **Out:** editing the built-in file itself.
 
 ## References

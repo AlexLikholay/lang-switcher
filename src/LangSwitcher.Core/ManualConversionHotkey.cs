@@ -44,6 +44,9 @@ internal sealed class ManualConversionHotkey(KeyKind? key, TimeSpan interval)
         }
     }
 
+    /// <summary>Whether the detector watches this key with this interval (ticket 093: the settings may have changed).</summary>
+    internal bool Has(KeyKind? otherKey, TimeSpan otherInterval) => key == otherKey && interval == otherInterval;
+
     /// <summary>Forgets a tap in progress: a buffer reset trigger the keyboard source does not report (a focus change) came.</summary>
     internal void Reset() => (_pressedAt, _firstReleasedAt) = (null, null);
 

@@ -75,10 +75,10 @@ public sealed class Engine
     private readonly IClipboardBridge _clipboard;
     private readonly ILexiconProvider _lexicons;
     private readonly IUserStore _userData;
-    private readonly DecisionPolicy _policy;
+    private readonly Thresholds _thresholds;
 
-    /// <summary>Whether the retroactive pair correction is on (ticket 030): only then the decision reads the token before.</summary>
-    private readonly bool _retroactivePair;
+    /// <summary>The decision policy, made anew with the settings (ticket 093); the engine thread alone touches it.</summary>
+    private DecisionPolicy _policy;
     private readonly IDiagnosticsSink _diagnostics;
     private readonly TimeProvider _time;
     private readonly TokenBuffer _buffer = new();
@@ -94,7 +94,7 @@ public sealed class Engine
     private FocusSnapshot _focusSnapshot;
 
     /// <summary>The app profiles (ticket 031): the built-in ones with the user's overrides.</summary>
-    private readonly AppProfiles _profiles;
+    private AppProfiles _profiles;
 
     /// <summary>The app profile of the focus followed (ticket 031).</summary>
     private AppProfile _profile = AppProfile.Default;
@@ -103,7 +103,7 @@ public sealed class Engine
     private readonly EngineStateMachine _states;
 
     /// <summary>The languages enabled in the settings, which the engine looks up when it starts: one without a pack degrades it.</summary>
-    private readonly string[] _enabledLanguages;
+    private string[] _enabledLanguages;
 
     /// <summary>Whether the engine decides with <see cref="Thresholds.Unavailable"/> (ticket 090): it is then Degraded.</summary>
     private readonly bool _thresholdsUnavailable;
@@ -126,7 +126,7 @@ public sealed class Engine
     /// The detector of the manual conversion hotkey's double tap (ADR-0014, ticket 028): double Right Ctrl by default, the key
     /// and the interval of the engine settings (ADR-0040).
     /// </summary>
-    private readonly ManualConversionHotkey _hotkey;
+    private ManualConversionHotkey _hotkey;
 
     /// <summary>The counters of implicit learning from manual conversions, in memory only (ADR-0027).</summary>
     private readonly LearningCounters _learning = new();
@@ -138,10 +138,10 @@ public sealed class Engine
     /// The counters of undos, in memory only (ADR-0027, ADR-0043), where the user turned the rule of undos on; null where it is
     /// off, and an undo records nothing.
     /// </summary>
-    private readonly UndoCounters? _undos;
+    private UndoCounters? _undos;
 
     /// <summary>Whether the user turned the deletion rule on (ADR-0043, ticket 034).</summary>
-    private readonly bool _followsDeletion;
+    private bool _followsDeletion;
 
     /// <summary>The corrected word the deletion rule follows, while it does; always null where the rule is off.</summary>
     private CorrectedWord? _correctedWord;
@@ -150,7 +150,7 @@ public sealed class Engine
     /// The policy a conversion cycle asks for its texts, typo texts included (ticket 085): it counts nothing and has no
     /// observer, as a manual conversion decides nothing.
     /// </summary>
-    private readonly DecisionPolicy _cyclePolicy;
+    private DecisionPolicy _cyclePolicy;
 
     /// <summary>The typo hint pending, if one is (ticket 085).</summary>
     private PendingHint? _hint;
@@ -314,37 +314,21 @@ public sealed class Engine
         _lexicons = lexicons;
         _userData = userData;
         settings ??= EngineSettings.Default;
-        if (settings.ManualConversionKey is { } doubleTapKey && !ManualConversionHotkey.IsDoubleTapKey(doubleTapKey))
-        {
-            throw new ArgumentException("The manual conversion key is Right Ctrl or Right Shift, or none.", nameof(settings));
-        }
-
-        if (settings.DoubleTapInterval <= TimeSpan.Zero)
-        {
-            throw new ArgumentException("The double-tap interval is positive.", nameof(settings));
-        }
-
-        if (settings.UndosBeforeException is < 1)
-        {
-            throw new ArgumentException("An exception takes one undo or more.", nameof(settings));
-        }
-
+        Validate(settings);
+        _thresholds = thresholds;
+        _diagnostics = diagnostics;
         _followsDeletion = settings.ExceptionAfterDeletion;
         _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
-        _retroactivePair = settings.RetroactivePairCorrection;
         _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
-        _policy = new DecisionPolicy(
-            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, diagnostics, _retroactivePair, settings.Observer, settings.TypoMode);
-        _cyclePolicy = new DecisionPolicy(
-            lexicons, userData, enabledLanguages.ToFrozenSet(StringComparer.Ordinal), thresholds, NoDiagnostics.Instance, typoMode: settings.TypoMode);
-        _enabledLanguages = [.. enabledLanguages];
+        FrozenSet<string> enabled = enabledLanguages.ToFrozenSet(StringComparer.Ordinal);
+        (_policy, _cyclePolicy) = PoliciesFor(enabled, settings);
+        _enabledLanguages = [.. enabled];
         _thresholdsUnavailable = thresholds.IsUnavailable;
 
         // Whether a language has a pack is read on the engine thread, when the engine starts (ports are the engine thread's).
         _states = new EngineStateMachine(degraded: false);
         _state = (int)_states.State;
-        _diagnostics = diagnostics;
         _time = time;
         _contextHistories = new ContextHistories(time);
     }
@@ -458,6 +442,27 @@ public sealed class Engine
     public void Resume() => _ = _inputs.Writer.TryWrite(new ResumeCommand());
 
     /// <summary>
+    /// Applies changed settings to the running engine (ticket 093): the enabled languages and the engine settings, as the
+    /// settings window saves them. They hold from the next engine input on, as the decision policy, the app profiles, the
+    /// manual conversion hotkey and the exception rules are made anew; whether an enabled language lacks a pack is looked up
+    /// again. The journal, the context histories, the last word and the counters in memory stay; the counters of undos start
+    /// again when their number changes. A typo hint ends where the enabled languages or the typo mode change, and the deletion
+    /// rule stops following its word once it is turned off. Safe to call from any thread: the change is an engine input,
+    /// handled in order on the engine thread.
+    /// </summary>
+    /// <param name="enabledLanguages">The languages enabled in the settings; the engine keeps a copy of the set.</param>
+    /// <param name="settings">The engine settings.</param>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException">The settings are invalid, as the constructor tells.</exception>
+    public void ApplySettings(IReadOnlySet<string> enabledLanguages, EngineSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(enabledLanguages);
+        ArgumentNullException.ThrowIfNull(settings);
+        Validate(settings);
+        _ = _inputs.Writer.TryWrite(new ApplySettingsCommand(enabledLanguages.ToFrozenSet(StringComparer.Ordinal), settings));
+    }
+
+    /// <summary>
     /// The engine's state (ARCHITECTURE §4.2, ticket 031), for the tray: as of the last engine input it handled. Before the
     /// engine runs, <see cref="EngineState.Active"/>, or <see cref="EngineState.Degraded"/> where a language enabled in the
     /// settings has no pack. Safe to read from any thread.
@@ -531,9 +536,76 @@ public sealed class Engine
         }
     }
 
+    /// <summary>The engine settings the constructor and <see cref="ApplySettings"/> refuse.</summary>
+    private static void Validate(EngineSettings settings)
+    {
+        if (settings.ManualConversionKey is { } doubleTapKey && !ManualConversionHotkey.IsDoubleTapKey(doubleTapKey))
+        {
+            throw new ArgumentException("The manual conversion key is Right Ctrl or Right Shift, or none.", nameof(settings));
+        }
+
+        if (settings.DoubleTapInterval <= TimeSpan.Zero)
+        {
+            throw new ArgumentException("The double-tap interval is positive.", nameof(settings));
+        }
+
+        if (settings.UndosBeforeException is < 1)
+        {
+            throw new ArgumentException("An exception takes one undo or more.", nameof(settings));
+        }
+    }
+
+    /// <summary>
+    /// The decision policy, which counts and has the observer, and the conversion cycle's, which counts nothing (ticket 085),
+    /// for the enabled languages and the settings.
+    /// </summary>
+    private (DecisionPolicy Policy, DecisionPolicy CyclePolicy) PoliciesFor(FrozenSet<string> enabled, EngineSettings settings) =>
+        (new DecisionPolicy(_lexicons, _userData, enabled, _thresholds, _diagnostics, settings.RetroactivePairCorrection, settings.Observer, settings.TypoMode),
+         new DecisionPolicy(_lexicons, _userData, enabled, _thresholds, NoDiagnostics.Instance, typoMode: settings.TypoMode));
+
+    /// <summary>
+    /// The settings changed (ticket 093): what the engine made of them is made anew, on the engine thread, and the state, the
+    /// arming and the profile of the focus followed are published again.
+    /// </summary>
+    private void Apply(FrozenSet<string> enabled, EngineSettings settings)
+    {
+        bool languagesChanged = !enabled.SetEquals(_enabledLanguages);
+        if (languagesChanged || settings.TypoMode != _policy.TypoMode)
+        {
+            EndHint(ignored: false);
+        }
+
+        (_policy, _cyclePolicy) = PoliciesFor(enabled, settings);
+        _enabledLanguages = [.. enabled];
+        _profiles = settings.Profiles ?? AppProfiles.BuiltIn;
+        if (!_hotkey.Has(settings.ManualConversionKey, settings.DoubleTapInterval))
+        {
+            _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
+        }
+
+        if (settings.UndosBeforeException != _undos?.Needed)
+        {
+            _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
+        }
+
+        _followsDeletion = settings.ExceptionAfterDeletion;
+        if (!_followsDeletion)
+        {
+            ForgetCorrectedWord();
+        }
+
+        if (languagesChanged)
+        {
+            FindMissingPacks();
+        }
+
+        // The profile of the focus followed may have changed, and with it the state and the arming.
+        Follow(_focusSnapshot);
+    }
+
     /// <summary>
     /// An enabled language without a pack makes the engine Degraded (ticket 031), as do unavailable thresholds (ticket 090);
-    /// published with the first focus. A pack
+    /// published with the first focus, and looked up again when the enabled languages change (ticket 093). A pack
     /// that failed to load gives neither its facts nor its character model; its lexicon is looked up only to decide. A fault
     /// while looking is counted and leaves the engine Degraded, as the packs cannot be told (fail-open, ADR-0016).
     /// </summary>
@@ -553,6 +625,10 @@ public sealed class Engine
         if (missing || _thresholdsUnavailable)
         {
             _ = _states.Degrade();
+        }
+        else
+        {
+            _ = _states.Restore();
         }
     }
 
@@ -654,6 +730,10 @@ public sealed class Engine
 
             case ResumeCommand:
                 ResumeEngine();
+                return Task.CompletedTask;
+
+            case ApplySettingsCommand { EnabledLanguages: var enabled, Settings: var settings }:
+                Apply(enabled, settings);
                 return Task.CompletedTask;
 
             case AcceptTypoFixCommand:

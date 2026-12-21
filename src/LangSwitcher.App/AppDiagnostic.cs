@@ -26,6 +26,9 @@ internal enum AppDiagnostic
 
     /// <summary>A hotkey chord of the settings could not be assigned; the others are.</summary>
     HotkeysInvalid,
+
+    /// <summary>Changed settings the engine refused (ticket 093); it goes on with the ones it had.</summary>
+    EngineSettingsInvalid,
 }
 
 /// <summary>Content-free durations of the composition root (ticket 090), recorded through <c>IDiagnosticsSink</c>.</summary>

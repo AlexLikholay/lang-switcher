@@ -26,7 +26,7 @@ public sealed class AppTrayTests(ITestOutputHelper output)
     public async Task TheTray_FollowsTheLanguage_TheStateAndTheCorrections()
     {
         await using AppSession session = AppSession.Start();
-        using var tray = new AppTrayHost(session.App);
+        using var tray = new AppTrayHost(session.App, () => []);
         var seen = new ConcurrentQueue<(EngineState State, string? Language)>();
         int corrected = 0;
         tray.Changed += (_, _) => seen.Enqueue((tray.State, tray.CurrentLanguage));
@@ -83,7 +83,7 @@ public sealed class AppTrayTests(ITestOutputHelper output)
         AppWindows.RightClickTheTrayIcon(window);
 
         Assert.True(
-            SpinWait.SpinUntil(() => AppWindows.VisibleClasses(app.Id).Any(name => AppTrayHost.IsTray(new ForegroundWindow(name, IsOwn: true))), _timeout),
+            SpinWait.SpinUntil(() => AppWindows.VisibleClasses(app.Id).Any(name => AppTrayHost.IsTray(new ForegroundWindow(name, IsOwn: true), [])), _timeout),
             $"No menu opened. Windows: {AppWindows.Describe(app.Id)}.");
         Assert.Equal(AppProcess.ExitCodes.Stopped, app.Stop());
     }

@@ -34,6 +34,14 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
 
 - **From 085 (2026-12-15):** the accept typo fix chord is bound with `HotkeyBinding(Hotkey.AcceptTypoFix, chord)` through `IKeyboardSource.SetHotkeys`; the engine accepts the pending hint on `HotkeyPressed(AcceptTypoFix)` and does nothing without one. The manual-conversion hotkey also accepts a hint: its text comes first in the cycle.
 
+- **From 093 (2026-12-21):** a page is a `SettingsPage` (App `Settings/`) added to `SettingsViewModel.Pages`, with its
+  `DataTemplate` in `SettingsWindow.axaml`; its controls read `SettingsContext.Settings` each time and save with
+  `Save(settings => settings with { … }, nameof(Property))`. The trigger and the interval already reach the running engine:
+  `AppHost` hands every change of `Hotkeys.ManualConversion` or `DoubleTapInterval` to `Engine.ApplySettings`, which makes
+  the double-tap detector anew; the chords follow `SetHotkeys` as before. The settings window is an ordinary window with
+  the focus, so a key capture opened from it takes the keys from it too; the engine sees the window as any other focus
+  (no built-in profile for the app itself yet).
+
 **Out:** onboarding (097).
 
 ## References

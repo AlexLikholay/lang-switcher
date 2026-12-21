@@ -79,6 +79,50 @@ public sealed class AppHostTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task RussianDisabledInTheSettings_StopsEnToRuCorrections_WithoutARestart()
+    {
+        // Ticket 093: a change the settings window saves reaches the running engine as an engine input (decision of the user,
+        // 2026-12-21), in order with the keys typed after it.
+        await using AppSession session = AppSession.Start();
+        session.TypeUntilCorrected();
+        await session.SwitchBackToUsAsync();
+        SettingsStore settings = session.App.Settings;
+        int closings = session.Recording.DurationsOf(KeyboardHookMetric.GateClosed).Count;
+
+        settings.Save(settings.Current with { EnabledLanguages = ["en"] });
+        session.Type("ghbdtn ");
+
+        Assert.Equal("привет ghbdtn ", session.Window.WaitForEditText("привет ghbdtn ", _timeout));
+        Assert.Equal(closings + 1, session.WaitForDurations(KeyboardHookMetric.GateClosed, closings + 1).Count);
+        Assert.Single(session.Recording.DurationsOf(EngineMetric.Injection));
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+        Assert.Equal(EngineState.Active, session.App.State);
+    }
+
+    [Fact]
+    public async Task NoLanguageEnabled_KeepsTheEnginePaused_UntilOneIsEnabledAgain()
+    {
+        // Ticket 093 (decision of the user, 2026-12-21): the app pauses the engine while the settings enable no language.
+        await using AppSession session = AppSession.Start();
+        SettingsStore settings = session.App.Settings;
+
+        // The verifier's first, cold reading is had here, so that the conversion asserted at the end meets a warm one.
+        session.TypeUntilCorrected();
+        await session.SwitchBackToUsAsync();
+        session.Window.SetEditText(string.Empty);
+        settings.Save(settings.Current with { EnabledLanguages = [] });
+        Assert.True(SpinWait.SpinUntil(() => session.App.State == EngineState.Paused, _timeout), session.Describe());
+        Assert.True(session.App.IsPausedForNoLanguage);
+        session.Type("ghbdtn ");
+        Assert.Equal("ghbdtn ", session.Window.WaitForEditText("ghbdtn ", _timeout));
+
+        settings.Save(settings.Current with { EnabledLanguages = ["en", "ru"] });
+        Assert.True(SpinWait.SpinUntil(() => session.App.State == EngineState.Active, _timeout), session.Describe());
+        session.Type("ghbdtn ");
+        Assert.Equal("ghbdtn привет ", session.Window.WaitForEditText("ghbdtn привет ", _timeout));
+    }
+
+    [Fact]
     public async Task AClickInTheMiddleOfAWord_LeavesItAsTyped()
     {
         await using AppSession session = AppSession.Start();

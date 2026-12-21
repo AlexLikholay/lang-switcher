@@ -390,31 +390,4 @@ public sealed class EngineStatesTests
             return new InvalidOperationException("A fault while reading a pack (test).");
         }
     }
-
-    /// <summary>A keyboard source that runs the next of its actions after each click it reports: the tray's commands.</summary>
-    private sealed class OnClicks(IKeyboardSource inner) : IKeyboardSource
-    {
-        internal List<Action> Actions { get; } = [];
-
-        public IAsyncEnumerable<InputEvent> Events => Play();
-
-        public void SetArming(GateArming arming) => inner.SetArming(arming);
-
-        public void OpenGate(GateRelease release) => inner.OpenGate(release);
-
-        public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
-
-        private async IAsyncEnumerable<InputEvent> Play()
-        {
-            int next = 0;
-            await foreach (InputEvent inputEvent in inner.Events)
-            {
-                yield return inputEvent;
-                if (inputEvent is MouseDown && next < Actions.Count)
-                {
-                    Actions[next++]();
-                }
-            }
-        }
-    }
 }

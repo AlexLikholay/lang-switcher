@@ -20,6 +20,7 @@ public sealed class TrayViewModelTests : IDisposable
     private readonly Queue<Action> _posted = [];
     private int _sounds;
     private int _exits;
+    private int _settingsOpened;
     private TrayViewModel? _viewModel;
 
     public static TheoryData<UiLanguage> Languages => [UiLanguage.English, UiLanguage.Russian, UiLanguage.Ukrainian];
@@ -55,7 +56,7 @@ public sealed class TrayViewModelTests : IDisposable
     {
         var host = new FakeTrayHost { LanguagesWithoutPack = ["ru", "uk"] };
         host.Set(EngineState.Degraded);
-        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { });
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { }, () => { });
 
         Assert.Contains("Limited: no dictionary for RU, UK", viewModel.ToolTip, StringComparison.Ordinal);
     }
@@ -289,7 +290,7 @@ public sealed class TrayViewModelTests : IDisposable
     {
         // ADR-0046: Windows 10 keeps tooltips in the registry.
         var host = new FakeTrayHost { CanToolTipHoldTypedText = false };
-        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { });
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { }, () => { });
 
         host.SetHint(_hint);
         RunPosted();
@@ -402,7 +403,7 @@ public sealed class TrayViewModelTests : IDisposable
     {
         // NOTIFYICONDATA.szTip holds 127 characters; a longer tooltip is cut.
         var host = new FakeTrayHost { LanguagesWithoutPack = ["en", "ru", "uk"] };
-        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { });
+        using var viewModel = new TrayViewModel(host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => { }, () => { }, () => { }, () => { });
         foreach (EngineState state in Enum.GetValues<EngineState>())
         {
             host.Set(state, host.Settings with { UiLanguage = language });
@@ -428,8 +429,34 @@ public sealed class TrayViewModelTests : IDisposable
 
     public void Dispose() => _viewModel?.Dispose();
 
+    [Fact]
+    public void TheSettingsItem_OpensTheSettings()
+    {
+        TrayViewModel viewModel = Create();
+
+        viewModel.OpenSettingsCommand.Execute(null);
+
+        Assert.Equal(1, _settingsOpened);
+    }
+
+    [Fact]
+    public void WithNoLanguageEnabled_TheEngineCannotBeResumed()
+    {
+        // Ticket 093: the app holds the engine paused while no language is enabled.
+        TrayViewModel viewModel = Create();
+        Assert.True(viewModel.TogglePauseCommand.CanExecute(null));
+
+        _host.Set(EngineState.Paused, _host.Settings with { EnabledLanguages = [] });
+        RunPosted();
+
+        Assert.False(viewModel.TogglePauseCommand.CanExecute(null));
+        _host.Set(settings: _host.Settings with { EnabledLanguages = ["en"] });
+        RunPosted();
+        Assert.True(viewModel.TogglePauseCommand.CanExecute(null));
+    }
+
     private TrayViewModel Create() =>
-        _viewModel = new TrayViewModel(_host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => _sounds++, () => { }, () => _exits++);
+        _viewModel = new TrayViewModel(_host, _posted.Enqueue, _time, CultureInfo.InvariantCulture, () => _sounds++, () => { }, () => _settingsOpened++, () => _exits++);
 
     private void RunPosted()
     {
