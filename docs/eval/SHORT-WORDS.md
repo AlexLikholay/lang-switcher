@@ -12,8 +12,9 @@ dotnet run --project tools/EvalHarness -c Release -- short-words \
   --split calibration --out artifacts/short-words
 ```
 
-Its `short-words.tsv` has every rendering, those that win nothing back too. Nothing here changes the engine: ADR-0006
-holds until 039's ADR is accepted.
+Its `short-words.tsv` has every rendering, those that win nothing back too. Nothing here changes the engine: ticket 039
+chose its list from these candidates (ADR-0049: 2 letters, at least 50 won back, no punctuation key, the reviewer's
+exclusions, `ok` and `hi`), per direction.
 
 ## The pairs named in the ticket
 
