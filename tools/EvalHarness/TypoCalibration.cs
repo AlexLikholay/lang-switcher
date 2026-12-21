@@ -131,7 +131,7 @@ internal static class TypoRecording
     {
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
         var sets = new TypoThresholdSets(lowest, lowest, lowest);
-        return new Thresholds(layout.Weights, layout.NormalVerified, layout.NormalUnverified, layout.StrictVerified, layout.StrictUnverified, layout.Pair, sets, sets, layout.Provenance);
+        return new Thresholds(layout.Weights, layout.NormalVerified, layout.NormalUnverified, layout.StrictVerified, layout.StrictUnverified, layout.Pair, sets, sets, layout.Provenance, layout.ShortVerified);
     }
 
     /// <summary>Records documents.</summary>
@@ -377,7 +377,8 @@ internal sealed record TypoCalibrationResult(IReadOnlyList<TypoPoint> Points, Ty
             layout.Pair,
             Chosen.Typo,
             Chosen.Combined,
-            layout.Provenance is { } provenance ? provenance with { Typo = Provenance } : null);
+            layout.Provenance is { } provenance ? provenance with { Typo = Provenance } : null,
+            layout.ShortVerified);
 }
 
 /// <summary>

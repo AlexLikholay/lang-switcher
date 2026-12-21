@@ -21,6 +21,9 @@ internal static class CalibrationTargets
     /// <summary><c>pair</c>: 80 % of 1 per 100,000.</summary>
     internal const double Pair = Headroom / 100_000;
 
+    /// <summary><c>short.verified</c> (ADR-0049): 80 % of 1 listed short word changed in clean text per 100,000 words.</summary>
+    internal const double Short = Headroom / 100_000;
+
     /// <summary>Every set: 80 % of 1 wrong-language conversion per 10,000 words of each direction.</summary>
     internal const double WrongLanguage = Headroom / 10_000;
 
@@ -54,7 +57,8 @@ internal sealed record SearchResult(ThresholdSet Set, SearchScore Score, ReplayM
 /// <param name="Points">Every point of the weight grid, in its order.</param>
 /// <param name="Chosen">The chosen point.</param>
 /// <param name="Pair">The <c>pair</c> set, with the exact replay of the chosen sets with it.</param>
-internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, WeightResult Chosen, SearchResult Pair)
+/// <param name="Short">The <c>short.verified</c> set (ADR-0049), with the exact replay of the chosen sets with it (the pair off).</param>
+internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, WeightResult Chosen, SearchResult Pair, SearchResult Short)
 {
     /// <summary>
     /// The layout thresholds: <c>normal.verified</c>, the stricter set as <c>normal.unverified</c> and <c>strict.*</c>, and
@@ -72,7 +76,8 @@ internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, Wei
             Pair.Set,
             Lowest,
             Lowest,
-            provenance);
+            provenance,
+            Short.Set);
 
     private static TypoThresholdSets Lowest { get; } = new(new ThresholdSet(double.Epsilon, double.Epsilon), new ThresholdSet(double.Epsilon, double.Epsilon), new ThresholdSet(double.Epsilon, double.Epsilon));
 }
@@ -92,7 +97,8 @@ internal sealed record CalibrationResult(IReadOnlyList<WeightResult> Points, Wei
 /// grid would decide of each token in the context history that replay builds, taking the best cell, and replaying under
 /// it, until the cell repeats (at most <see cref="Rounds"/> rounds); the best set exactly replayed wins. The weights whose
 /// sets both meet their targets with the highest lowest recall of <c>normal.verified</c> win (then the most tokens
-/// corrected, then the first point). Then <c>pair</c>, at least the stricter set, under its target. Deterministic.
+/// corrected, then the first point). Then <c>pair</c>, at least the stricter set, under its target; then <c>short.verified</c>
+/// (ADR-0049), at least <c>normal.verified</c>, under its target, the listed short words converting nothing before it. Deterministic.
 /// </summary>
 internal static class Calibrator
 {
@@ -129,7 +135,52 @@ internal static class Calibrator
         }
 
         SearchResult pair = SearchPair(corpus, grid, chosen);
-        return new CalibrationResult(points, chosen, pair);
+        SearchResult shortSet = SearchShort(corpus, grid, chosen.Weights, chosen.NormalVerified.Set, chosen.Stricter.Set);
+        return new CalibrationResult(points, chosen, pair, shortSet);
+    }
+
+    /// <summary>How thresholds decide a replay, the pair off: the verified set, ALL CAPS with the unverified one, and <c>short.verified</c>.</summary>
+    internal static ReplayParams ReplayParamsOf(Thresholds thresholds) =>
+        new(thresholds.Weights, thresholds.NormalVerified, thresholds.NormalUnverified, Pair: null, Short: thresholds.ShortVerified);
+
+    /// <summary>The <c>short.verified</c> set (ADR-0049) for thresholds whose other sets are given: see the other overload.</summary>
+    internal static SearchResult SearchShort(RecordedCorpus corpus, ThresholdGrid grid, Thresholds thresholds) =>
+        SearchShort(corpus, grid, thresholds.Weights, thresholds.NormalVerified, thresholds.NormalUnverified);
+
+    /// <summary>
+    /// The <c>short.verified</c> set (ADR-0049): at least <c>normal.verified</c>, its listed short words changed in clean text
+    /// under its target per language and every direction's wrong-language conversions under theirs, with the most listed
+    /// short words corrected; read on a replay in which they convert nothing, then replayed exactly with it.
+    /// </summary>
+    internal static SearchResult SearchShort(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights, ThresholdSet normalVerified, ThresholdSet caps)
+    {
+        var replay = new ReplayParams(weights, normalVerified, caps);
+        var probe = new ShortProbe(corpus, grid, weights);
+        ReplayMetrics main = Replay.Run(corpus, replay, probe);
+        var targets = new SearchTargets(CalibrationTargets.Short, CalibrationTargets.WrongLanguage, Floor: normalVerified);
+        ThresholdSet shortSet = ThresholdSearch.BestPair(probe.Counts, corpus, grid, targets, main.Wrong).Set;
+        ReplayMetrics metrics = Replay.Run(corpus, replay with { Short = shortSet });
+        return new SearchResult(shortSet, ShortScoreOf(metrics, targets), metrics);
+    }
+
+    /// <summary>How a replay with the listed short words scores against their targets.</summary>
+    private static SearchScore ShortScoreOf(ReplayMetrics metrics, SearchTargets targets)
+    {
+        RecordedCorpus corpus = metrics.Corpus;
+        double excess = 0;
+        for (int l = 0; l < corpus.Languages.Length; l++)
+        {
+            long count = metrics.ShortFalsePositives[l];
+            excess = Math.Max(excess, count == 0 ? 0 : count / (targets.FalsePositiveRate * corpus.CleanWords[l]));
+        }
+
+        for (int d = 0; d < corpus.Directions.Length; d++)
+        {
+            long count = metrics.Wrong[d];
+            excess = Math.Max(excess, count == 0 ? 0 : count / (targets.WrongLanguageRate * corpus.BrokenWords[d]));
+        }
+
+        return new SearchScore(excess, 1, metrics.ShortCorrected.Sum());
     }
 
     /// <summary>The sets at one point of the weight grid.</summary>
@@ -222,6 +273,12 @@ internal static class Calibrator
         public void Scored(RecordedRun run, in RecordedDecision decision, bool caps, IReadOnlyList<string> history)
         {
             ScoredToken scored = decision.Scored!;
+            if (scored.Set == ThresholdSetId.ShortVerified)
+            {
+                // A listed short word (ADR-0049) is decided by short.verified, which is searched after the main sets.
+                return;
+            }
+
             if (caps && fixedCaps is { } set)
             {
                 if (scored.Choose(weights, set, history, decision.LastManualLayouts) is ScoreChoice.Convert convert && MetricOf(run, decision, scored, convert.Text) is int fixedMetric)
@@ -256,6 +313,43 @@ internal static class Calibrator
             : ((decision.OwnTexts >> text) & 1) == 0 ? _languages + _directions + run.Group
             : decision.Correctable ? _languages + run.Group
             : null;
+    }
+
+    /// <summary>Reads what every cell of the grid would decide of each listed short word (ADR-0049), as <see cref="MainProbe"/> reads a token.</summary>
+    private sealed class ShortProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights) : IReplayProbe
+    {
+        private readonly int _languages = corpus.Languages.Length;
+        private readonly int _directions = corpus.Directions.Length;
+
+        internal GridCounts Counts { get; } = new(grid, corpus.Languages.Length + (2 * corpus.Directions.Length));
+
+        public void Scored(RecordedRun run, in RecordedDecision decision, bool caps, IReadOnlyList<string> history)
+        {
+            ScoredToken scored = decision.Scored!;
+            if (scored.Set != ThresholdSetId.ShortVerified)
+            {
+                return;
+            }
+
+            ScoreAnalysis analysis = scored.Analyse(weights, history, decision.LastManualLayouts);
+            int bestAct = grid.ActIndex(analysis.BestEvidence);
+            int bestMargin = grid.MarginIndex(analysis.BestMargin);
+            Counts.Add(MetricOf(run, decision, analysis.Best), bestAct, bestMargin);
+            if (analysis.Picked >= 0)
+            {
+                Counts.AddBand(MetricOf(run, decision, analysis.Picked), Math.Min(bestAct, grid.ActIndex(analysis.PickedEvidence)), bestMargin, grid.MarginIndex(analysis.PickedMargin));
+            }
+        }
+
+        public void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history)
+        {
+        }
+
+        /// <summary>A false positive, a listed word turned into its own text, or a wrong-language conversion.</summary>
+        private int MetricOf(RecordedRun run, in RecordedDecision decision, int text) =>
+            run.Clean ? run.Group
+            : ((decision.OwnTexts >> text) & 1) != 0 ? _languages + run.Group
+            : _languages + _directions + run.Group;
     }
 
     /// <summary>Reads what every cell of the grid would decide of each retroactive pair judged.</summary>

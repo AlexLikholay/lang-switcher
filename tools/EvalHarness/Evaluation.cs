@@ -37,6 +37,9 @@ internal enum TokenChange
 
     /// <summary>A typo hint.</summary>
     Hint,
+
+    /// <summary>A listed short word converted on its own (ADR-0049: <c>short.verified</c>).</summary>
+    ShortWord,
 }
 
 /// <summary>What the engine decided of a played token (ticket 084): the change, and a hint's suggestion.</summary>
@@ -534,6 +537,7 @@ internal static class Evaluation
             {
                 Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),
                 Decision.Convert { Kind: CorrectionKind.Typo } => new TokenDecision(TokenChange.Typo),
+                Decision.Convert { ThresholdSet: ThresholdSetId.ShortVerified } => new TokenDecision(TokenChange.ShortWord),
                 Decision.Convert => new TokenDecision(TokenChange.Layout),
                 Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion),
                 _ => new TokenDecision(TokenChange.None),
@@ -581,6 +585,7 @@ internal static class Evaluation
             }
 
             metrics.FalsePositives++;
+            metrics.ShortWordConversions += decision.Change == TokenChange.ShortWord ? 1 : 0;
             metrics.CapitalisedFalsePositives += capitalised ? 1 : 0;
             metrics.TypoCorrections += decision.Change == TokenChange.Typo ? 1 : 0;
             metrics.CombinedCorrections += decision.Change == TokenChange.Combined ? 1 : 0;
@@ -610,6 +615,12 @@ internal static class Evaluation
             }
 
             bool corrected = surface[i] == truth;
+            if (IsListedShortWord(truth, current, own, setup))
+            {
+                metrics.ListedShortWords++;
+                metrics.ListedShortWordsCorrected += corrected ? 1 : 0;
+            }
+
             metrics.Broken++;
             metrics.Corrected += corrected ? 1 : 0;
             TokenClass token = CorrectableClassifier.Classify(keys, current, own, setup.Installed, setup.Lexicons);
@@ -630,6 +641,13 @@ internal static class Evaluation
             metrics.ClassZeroCorrected += classZero && corrected ? 1 : 0;
         }
     }
+
+    /// <summary>Whether a token's own text is a short word its pack lists for the language of the layout typed in (ADR-0049).</summary>
+    private static bool IsListedShortWord(string truth, LayoutInfo current, LayoutInfo own, EvalSetup setup) =>
+        truth.Length == 2
+        && setup.Lexicons.LanguageInfoFor(own.Language) is { } facts
+        && facts.ShortWords.TryGetValue(truth.ToLowerInvariant(), out IReadOnlySet<string>? from)
+        && from.Contains(current.Language);
 
     /// <summary>
     /// Tokens of fewer keys are short words: only the retroactive pair (ADR-0048) and the listed short words (ADR-0049)

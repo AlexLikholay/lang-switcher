@@ -115,6 +115,8 @@ internal static class ReportWriter
                 Rate(json, "typoHintsPer1k", PerThousand(clean.TypoHints, clean.Words));
                 json.WriteNumber("corpusTypoHints", clean.CorpusTypoHints);
                 ShortWordChanges(json, clean.ShortWordChanges);
+                json.WriteNumber("shortWordConversions", clean.ShortWordConversions);
+                Rate(json, "shortWordConversionsPer100k", PerHundredThousand(clean.ShortWordConversions, clean.Words));
                 Counts(json, clean.Counters);
                 json.WriteEndObject();
             }
@@ -151,6 +153,9 @@ internal static class ReportWriter
 
                 json.WriteEndObject();
                 ShortWordChanges(json, broken.ShortWordChanges);
+                json.WriteNumber("listedShortWords", broken.ListedShortWords);
+                json.WriteNumber("listedShortWordsCorrected", broken.ListedShortWordsCorrected);
+                Rate(json, "listedShortWordRecallPercent", Percent(broken.ListedShortWordsCorrected, broken.ListedShortWords));
                 Counts(json, broken.Counters);
                 json.WriteEndObject();
             }
@@ -581,6 +586,8 @@ internal static class ReportWriter
     }
 
     private static double? PerTenThousand(int count, int words) => words == 0 ? null : Math.Round(count * 10_000.0 / words, 4);
+
+    private static double? PerHundredThousand(int count, int words) => words == 0 ? null : Math.Round(count * 100_000.0 / words, 4);
 
     private static double? PerThousand(int count, int of) => of == 0 ? null : Math.Round(count * 1_000.0 / of, 4);
 

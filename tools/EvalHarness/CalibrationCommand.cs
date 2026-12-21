@@ -29,7 +29,7 @@ internal static class CalibrationCommand
     /// <summary>Whether two thresholds have the same weights and sets.</summary>
     internal static bool SameValues(Thresholds a, Thresholds b) =>
         a.Weights == b.Weights && a.NormalVerified == b.NormalVerified && a.NormalUnverified == b.NormalUnverified
-        && a.StrictVerified == b.StrictVerified && a.StrictUnverified == b.StrictUnverified && a.Pair == b.Pair && a.Typo == b.Typo;
+        && a.StrictVerified == b.StrictVerified && a.StrictUnverified == b.StrictUnverified && a.Pair == b.Pair && a.ShortVerified == b.ShortVerified && a.Typo == b.Typo;
 
     /// <summary>Runs the command.</summary>
     internal static int Run(string corpusDirectory, string authoredDirectory, string packDirectory, string outDirectory, string? corpusTyposDirectory, TextWriter output, TextWriter error)

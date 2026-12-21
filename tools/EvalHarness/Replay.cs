@@ -12,7 +12,11 @@ namespace EvalHarness;
 /// <param name="Main">The set of every token but those in ALL CAPS.</param>
 /// <param name="Caps">The set of the tokens in ALL CAPS.</param>
 /// <param name="Pair">The <c>pair</c> set; none where the retroactive pair correction is off.</param>
-internal sealed record ReplayParams(ScoringWeights Weights, ThresholdSet Main, ThresholdSet Caps, ThresholdSet? Pair = null);
+/// <param name="Short">
+/// The <c>short.verified</c> set of the listed short words (ADR-0049); none: they convert nothing, as before ADR-0049, so that
+/// the main sets' search is not changed by them.
+/// </param>
+internal sealed record ReplayParams(ScoringWeights Weights, ThresholdSet Main, ThresholdSet Caps, ThresholdSet? Pair = null, ThresholdSet? Short = null);
 
 /// <summary>What a replay counted, by the recorded corpus's languages and directions (ticket 052).</summary>
 internal sealed class ReplayMetrics(RecordedCorpus corpus)
@@ -37,6 +41,15 @@ internal sealed class ReplayMetrics(RecordedCorpus corpus)
 
     /// <summary>The short words of each direction the retroactive pair converted to another text.</summary>
     internal long[] PairWrong { get; } = new long[corpus.Directions.Length];
+
+    /// <summary>The listed short words converted in the clean text of each language (ADR-0049): false positives of <c>short.verified</c>, among <see cref="FalsePositives"/>.</summary>
+    internal long[] ShortFalsePositives { get; } = new long[corpus.Languages.Length];
+
+    /// <summary>The listed short words of each direction converted to their own text (ADR-0049).</summary>
+    internal long[] ShortCorrected { get; } = new long[corpus.Directions.Length];
+
+    /// <summary>The listed short words of each direction converted to another text, among <see cref="Wrong"/> (ADR-0049).</summary>
+    internal long[] ShortWrong { get; } = new long[corpus.Directions.Length];
 
     /// <summary>Recall over the correctable tokens of a direction, from 0 to 1; 1 where it has none.</summary>
     internal double Recall(int direction) => Corpus.Correctable[direction] == 0 ? 1 : (double)Corrected[direction] / Corpus.Correctable[direction];
@@ -100,7 +113,7 @@ internal static class Replay
     /// <returns>The number of decisions that differ.</returns>
     internal static long Mismatches(RecordedCorpus corpus, Thresholds recordedWith)
     {
-        var parameters = new ReplayParams(recordedWith.Weights, recordedWith.NormalVerified, recordedWith.NormalUnverified, recordedWith.Pair);
+        var parameters = new ReplayParams(recordedWith.Weights, recordedWith.NormalVerified, recordedWith.NormalUnverified, recordedWith.Pair, recordedWith.ShortVerified);
         var metrics = new ReplayMetrics(corpus);
         long[] mismatches = [0];
         foreach (RecordedRun run in corpus.Runs)
@@ -128,12 +141,21 @@ internal static class Replay
             }
 
             bool caps = scored.Set == ThresholdSetId.NormalUnverified;
+            bool listed = scored.Set == ThresholdSetId.ShortVerified;
             probe?.Scored(run, decision, caps, history);
-            ScoreChoice choice = scored.Choose(parameters.Weights, caps ? parameters.Caps : parameters.Main, history, decision.LastManualLayouts);
+            ScoreChoice choice = listed && parameters.Short is null
+                ? new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence)
+                : scored.Choose(parameters.Weights, listed ? parameters.Short!.Value : caps ? parameters.Caps : parameters.Main, history, decision.LastManualLayouts);
             bool pairConverted = false;
             if (choice is ScoreChoice.Convert convert)
             {
-                Count(metrics, run, decision, ((decision.OwnTexts >> convert.Text) & 1) != 0);
+                bool own = ((decision.OwnTexts >> convert.Text) & 1) != 0;
+                Count(metrics, run, decision, own);
+                if (listed)
+                {
+                    CountShort(metrics, run, own);
+                }
+
                 if (parameters.Pair is { } pairSet && decision.Pair is { } pair && pair.TargetLanguage == convert.TargetLanguage)
                 {
                     probe?.Pair(run, decision, pair, history);
@@ -170,6 +192,22 @@ internal static class Replay
         else if (decision.Correctable)
         {
             metrics.Corrected[run.Group]++;
+        }
+    }
+
+    private static void CountShort(ReplayMetrics metrics, RecordedRun run, bool ownText)
+    {
+        if (run.Clean)
+        {
+            metrics.ShortFalsePositives[run.Group]++;
+        }
+        else if (ownText)
+        {
+            metrics.ShortCorrected[run.Group]++;
+        }
+        else
+        {
+            metrics.ShortWrong[run.Group]++;
         }
     }
 

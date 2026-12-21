@@ -32,7 +32,8 @@ internal sealed record GateResult(IReadOnlyList<GateRow> Rows)
 /// (ADR-0035, ADR-0041): on both reports, typo corrections of clean text at most 1 per 30,000 words (<c>typo.auto</c>) and
 /// combined corrections at most 1 per 100,000 (<c>combined.auto</c>) per language; on the corpora, wrong fixes at most 1 per
 /// 1,000 typo tokens per language (typo mode) and direction (combined mode); typo recall, combined recall and the typo hints
-/// of clean text are reported, not gated.
+/// of clean text are reported, not gated. ADR-0049: listed short words changed in clean text at most 1 per 100,000 words per
+/// language, on both reports; their recall per direction reported.
 /// </summary>
 internal static class QualityGate
 {
@@ -50,6 +51,9 @@ internal static class QualityGate
 
     /// <summary>The fewest clean words per combined correction of clean text (<c>combined.auto</c>, ADR-0035).</summary>
     internal const int WordsPerCombinedCorrection = 100_000;
+
+    /// <summary>The fewest clean words per listed short word changed in clean text (ADR-0049).</summary>
+    internal const int WordsPerShortWordConversion = 100_000;
 
     /// <summary>The most wrong fixes per 1,000 typo tokens (ADR-0035).</summary>
     internal const int MaxWrongFixesPer1k = 1;
@@ -83,6 +87,7 @@ internal static class QualityGate
             long corrected = broken.GetProperty("correctableCorrected").GetInt64();
             long correctable = broken.GetProperty("correctable").GetInt64();
             rows.Add(new GateRow(Corpora, "Recall %", $"{from}→{to}", Value(broken, "recallPercent"), $"≥ {MinRecallPercent}", correctable > 0 && corrected * 100 >= MinRecallPercent * correctable));
+            rows.Add(new GateRow(Corpora, "Short-word recall %", $"{from}→{to}", Value(broken, "listedShortWordRecallPercent"), Reported, Passed: true, Gated: false));
         }
 
         if (corpus.RootElement.GetProperty("regression") is not { ValueKind: JsonValueKind.Object } regression)
@@ -111,6 +116,8 @@ internal static class QualityGate
             yield return new GateRow(name, "Typo FP per 10k", language, Value(clean, "typoCorrectionsPer10k"), "≤ 1 / 30,000", words > 0 && typo * WordsPerTypoCorrection <= words);
             yield return new GateRow(name, "Combined FP per 10k", language, Value(clean, "combinedCorrectionsPer10k"), "≤ 1 / 100,000", words > 0 && combined * WordsPerCombinedCorrection <= words);
             yield return new GateRow(name, "Typo hints per 1k", language, Value(clean, "typoHintsPer1k"), Reported, Passed: true, Gated: false);
+            long shortWords = clean.GetProperty("shortWordConversions").GetInt64();
+            yield return new GateRow(name, "Short-word FP per 100k", language, Value(clean, "shortWordConversionsPer100k"), "≤ 1 / 100,000", words > 0 && shortWords * WordsPerShortWordConversion <= words);
         }
     }
 
@@ -151,7 +158,7 @@ internal static class QualityGate
         var md = new StringBuilder();
         md.Append("# Quality gate\n\n");
         md.Append(result.Passed ? "**Passed.**" : "**Failed.**");
-        md.Append(" `normal.verified` on the gate split (ADR-0023, ADR-0039): FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall, combined recall and typo hints reported.\n\n");
+        md.Append(" `normal.verified` on the gate split (ADR-0023, ADR-0039): FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall, combined recall and typo hints reported. Listed short words (ADR-0049): changed in clean text ≤ 1 per 100,000 words per language, on both; their recall per direction reported.\n\n");
         md.Append("| Corpus | Check | Scope | Value | Limit | Verdict |\n|---|---|---|---|---|---|\n");
         foreach (GateRow row in result.Rows)
         {

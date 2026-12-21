@@ -72,6 +72,9 @@ internal sealed class CleanMetrics(string language)
     /// <summary>The short words changed, each a false positive, with their counts (ADR-0048).</summary>
     internal SortedDictionary<ShortWordChange, int> ShortWordChanges { get; } = new(ShortWordChangeOrder.Instance);
 
+    /// <summary>The false positives that are listed short words converted on their own (ADR-0049): decided with <c>short.verified</c>.</summary>
+    internal int ShortWordConversions { get; set; }
+
     /// <summary>The tokens whose first letter is upper case (ticket 041: looked up in their lower-cased form).</summary>
     internal int CapitalisedWords { get; set; }
 
@@ -218,6 +221,15 @@ internal sealed class BrokenMetrics(string from, string to)
 
     /// <summary>The short words changed, with their counts (ADR-0048).</summary>
     internal SortedDictionary<ShortWordChange, int> ShortWordChanges { get; } = new(ShortWordChangeOrder.Instance);
+
+    /// <summary>
+    /// The broken tokens whose own text is a short word the target pack lists for the source language (ADR-0049): what the
+    /// listed short words can win back.
+    /// </summary>
+    internal int ListedShortWords { get; set; }
+
+    /// <summary>The listed short words turned back into their own text.</summary>
+    internal int ListedShortWordsCorrected { get; set; }
 
     /// <summary>The broken tokens that are not correctable, by the first rule that rules them out.</summary>
     internal SortedDictionary<Correctability, int> NotCorrectable { get; } = [];
