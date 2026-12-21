@@ -90,4 +90,115 @@
   <data name="JournalUndoNote" xml:space="preserve">
     <value>Отмена работает, пока курсор стоит сразу после слова.</value>
   </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Настройки Lang Switcher</value>
+  </data>
+  <data name="SettingsPageGeneral" xml:space="preserve">
+    <value>Общие</value>
+  </data>
+  <data name="SettingsPageLanguages" xml:space="preserve">
+    <value>Языки</value>
+  </data>
+  <data name="SettingsPageCorrection" xml:space="preserve">
+    <value>Исправление</value>
+  </data>
+  <data name="SettingsPageFeedback" xml:space="preserve">
+    <value>Оповещения</value>
+  </data>
+  <data name="SettingsUiLanguage" xml:space="preserve">
+    <value>Язык интерфейса</value>
+  </data>
+  <data name="UiLanguageSystem" xml:space="preserve">
+    <value>Язык системы</value>
+  </data>
+  <data name="SettingsAutostart" xml:space="preserve">
+    <value>Запускать вместе с Windows</value>
+  </data>
+  <data name="SettingsUpdateCheck" xml:space="preserve">
+    <value>Проверять наличие новых версий</value>
+  </data>
+  <data name="SettingsUpdateCheckNote" xml:space="preserve">
+    <value>Только узнаёт, вышла ли новая версия; набранный текст никуда не отправляется.</value>
+  </data>
+  <data name="SettingsLanguagesNote" xml:space="preserve">
+    <value>Слова переводятся между включёнными здесь языками. Для языка нужны раскладка клавиатуры в Windows и словарь.</value>
+  </data>
+  <data name="SettingsLanguagesNoneEnabled" xml:space="preserve">
+    <value>Ни один язык не включён: Lang Switcher на паузе и ничего не исправляет, пока вы не включите язык.</value>
+  </data>
+  <data name="LanguageNoLayout" xml:space="preserve">
+    <value>В Windows нет раскладки этого языка</value>
+  </data>
+  <data name="LanguageNoDictionary" xml:space="preserve">
+    <value>Нет словаря для этого языка</value>
+  </data>
+  <data name="LanguageNoLayoutNoDictionary" xml:space="preserve">
+    <value>Нет ни раскладки в Windows, ни словаря</value>
+  </data>
+  <data name="SettingsTypoMode" xml:space="preserve">
+    <value>Исправление опечаток</value>
+  </data>
+  <data name="TypoModeOff" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="TypoModeOffNote" xml:space="preserve">
+    <value>Опечатки не исправляются.</value>
+  </data>
+  <data name="TypoModeHotkey" xml:space="preserve">
+    <value>Только по клавише</value>
+  </data>
+  <data name="TypoModeHotkeyNote" xml:space="preserve">
+    <value>Без подсказок; клавиша ручной конвертации предлагает и исправления опечатки.</value>
+  </data>
+  <data name="TypoModeHint" xml:space="preserve">
+    <value>Подсказка (рекомендуется)</value>
+  </data>
+  <data name="TypoModeHintNote" xml:space="preserve">
+    <value>Значок в трее показывает, что в последнем слове может быть опечатка; клавиша принятия исправляет её.</value>
+  </data>
+  <data name="TypoModeAuto" xml:space="preserve">
+    <value>Автоматически</value>
+  </data>
+  <data name="TypoModeAutoNote" xml:space="preserve">
+    <value>Надёжные исправления вносятся сразу, остальные показываются подсказкой.</value>
+  </data>
+  <data name="SettingsHideHintText" xml:space="preserve">
+    <value>Скрывать слова в подсказке об опечатке</value>
+  </data>
+  <data name="SettingsHideHintTextNote" xml:space="preserve">
+    <value>Подсказка значка в трее скажет только, что в последнем слове может быть опечатка.</value>
+  </data>
+  <data name="SettingsRetroactivePair" xml:space="preserve">
+    <value>Переводить короткое слово вместе со следующим</value>
+  </data>
+  <data name="SettingsRetroactivePairNote" xml:space="preserve">
+    <value>Когда слово переводится, стоящее прямо перед ним слово из одной-двух букв тоже переводится, если это слово того же языка.</value>
+  </data>
+  <data name="SettingsExceptionRules" xml:space="preserve">
+    <value>Запоминать, что я отменяю</value>
+  </data>
+  <data name="SettingsAfterUndos" xml:space="preserve">
+    <value>Не исправлять снова то, что я отменил клавишей Backspace</value>
+  </data>
+  <data name="SettingsUndos" xml:space="preserve">
+    <value>Отмен:</value>
+  </data>
+  <data name="SettingsAfterUndosNote" xml:space="preserve">
+    <value>После стольких отмен одного и того же исправления оно больше не делается. Для раскладки и опечаток одинаково.</value>
+  </data>
+  <data name="SettingsAfterDeletion" xml:space="preserve">
+    <value>Не исправлять снова слово, которое я удалил</value>
+  </data>
+  <data name="SettingsAfterDeletionNote" xml:space="preserve">
+    <value>Если выделить исправленное слово целиком и удалить его, напечатать или вставить что-то поверх, это исправление больше не делается. Для раскладки и опечаток одинаково.</value>
+  </data>
+  <data name="SettingsFlash" xml:space="preserve">
+    <value>Мигать значком в трее при исправлении</value>
+  </data>
+  <data name="SettingsSound" xml:space="preserve">
+    <value>Звук при исправлении</value>
+  </data>
+  <data name="SettingsSoundNote" xml:space="preserve">
+    <value>Короткий стук клавиши пишущей машинки, с громкостью системных звуков Windows.</value>
+  </data>
 </root>

@@ -77,7 +77,7 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
         DateTime start = DateTime.UtcNow.AddSeconds(-1);
         await using AppSession session = AppSession.Start(extraRussian: [Sentinel]);
         var scan = new FileScan(Sentinel, Misspelt, session.KeysOnUs(MisspeltOnUs));
-        using var tray = new AppTrayHost(session.App);
+        using var tray = new AppTrayHost(session.App, () => []);
         await session.SwitchToRussianAsync();
 
         // A hint the next word ends, then one accepted; the tray learns of each and of its end.
@@ -108,7 +108,7 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
         DateTime start = DateTime.UtcNow.AddSeconds(-1);
         await using AppSession session = AppSession.Start(extraRussian: [Sentinel], undosBeforeException: 1, typoCorrection: "auto");
         var scan = new FileScan(Sentinel, Misspelt, session.KeysOnUs(MisspeltOnUs));
-        using var tray = new AppTrayHost(session.App);
+        using var tray = new AppTrayHost(session.App, () => []);
         int corrected = 0;
         tray.Corrected += (_, _) => Interlocked.Increment(ref corrected);
         await session.SwitchToRussianAsync();
