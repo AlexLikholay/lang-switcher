@@ -10,24 +10,34 @@ namespace LangPackBuilder;
 /// (<c>+cs=…</c> and <c>соц.-дем.</c> in uk_UA, <c>café</c> and <c>21st</c> in en). Case is kept: common words in lower
 /// case, proper names capitalised (ticket 041). A form with a variant letter also gives its folded spelling, every
 /// variant letter replaced by its base letter of the same case (ticket 058: ru <c>ещё</c> gives <c>еще</c>, uk
-/// <c>ґудзик</c> gives <c>гудзик</c>), since the language is written both ways.
+/// <c>ґудзик</c> gives <c>гудзик</c>), since the language is written both ways. A form of one letter is kept only where
+/// the manifest lists it as a one-letter word, in either case (ADR-0047: Hunspell lists the letters' names as words).
 /// </summary>
 public sealed class LexiconNormalization
 {
     private readonly HashSet<char> _letters;
     private readonly HashSet<char> _inWord;
     private readonly Dictionary<char, char> _variants = [];
+    private readonly HashSet<char> _oneLetterWords = [];
 
     /// <param name="alphabet">The manifest's alphabet.</param>
     /// <param name="inWordChars">The manifest's in-word characters.</param>
     /// <param name="spellingVariants">The manifest's spelling variants, in lower case; capital letters follow them.</param>
-    public LexiconNormalization(string alphabet, string inWordChars, IReadOnlyDictionary<char, char> spellingVariants)
+    /// <param name="oneLetterWords">The manifest's one-letter words, in lower case; capital letters follow them.</param>
+    public LexiconNormalization(string alphabet, string inWordChars, IReadOnlyDictionary<char, char> spellingVariants, string oneLetterWords)
     {
+        ArgumentNullException.ThrowIfNull(oneLetterWords);
         ArgumentNullException.ThrowIfNull(alphabet);
         ArgumentNullException.ThrowIfNull(inWordChars);
         ArgumentNullException.ThrowIfNull(spellingVariants);
         _letters = [.. alphabet];
         _inWord = [.. LexiconForms.Canonicalize(inWordChars)];
+        foreach (char word in oneLetterWords)
+        {
+            _oneLetterWords.Add(word);
+            _oneLetterWords.Add(char.ToUpperInvariant(word));
+        }
+
         foreach ((char variant, char letter) in spellingVariants)
         {
             _variants[variant] = letter;
@@ -40,7 +50,8 @@ public sealed class LexiconNormalization
     {
         ArgumentNullException.ThrowIfNull(form);
         string canonical = LexiconForms.Canonicalize(form);
-        if (canonical.Length == 0 || !_letters.Contains(canonical[0]) || !_letters.Contains(canonical[^1]))
+        if (canonical.Length == 0 || !_letters.Contains(canonical[0]) || !_letters.Contains(canonical[^1])
+            || (canonical.Length == 1 && !_oneLetterWords.Contains(canonical[0])))
         {
             return null;
         }

@@ -7,9 +7,9 @@ namespace LangPackBuilder.Tests;
 /// </summary>
 public sealed class LexiconNormalizationTests
 {
-    private static readonly LexiconNormalization _uk = new("абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ", "'ʼ-", new Dictionary<char, char> { ['ґ'] = 'г' });
-    private static readonly LexiconNormalization _ru = new("абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ", "-", new Dictionary<char, char> { ['ё'] = 'е' });
-    private static readonly LexiconNormalization _en = new("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", "'-", new Dictionary<char, char>());
+    private static readonly LexiconNormalization _uk = new("абвгґдеєжзиіїйклмнопрстуфхцчшщьюяАБВГҐДЕЄЖЗИІЇЙКЛМНОПРСТУФХЦЧШЩЬЮЯ", "'ʼ-", new Dictionary<char, char> { ['ґ'] = 'г' }, "абвєжзійоуя");
+    private static readonly LexiconNormalization _ru = new("абвгдеёжзийклмнопрстуфхцчшщъыьэюяАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ", "-", new Dictionary<char, char> { ['ё'] = 'е' }, "авикосуя");
+    private static readonly LexiconNormalization _en = new("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", "'-", new Dictionary<char, char>(), "ai");
 
     [Theory]
     [InlineData("п'ять", "п'ять")]
@@ -46,6 +46,35 @@ public sealed class LexiconNormalizationTests
     [InlineData("'s")]
     [InlineData("привет")]
     public void AnEnglishFormOutsideItsLetters_IsDropped(string form) => Assert.Null(_en.Keep(form));
+
+    [Theory]
+    [InlineData("a", "a")]
+    [InlineData("A", "A")]
+    [InlineData("I", "I")]
+    [InlineData("i", "i")]
+    public void AOneLetterFormTheManifestLists_IsKept_InEitherCase(string form, string kept) => Assert.Equal(kept, _en.Keep(form));
+
+    [Theory]
+    [InlineData("z")]
+    [InlineData("Z")]
+    [InlineData("d")]
+    [InlineData("D")]
+    public void AnEnglishOneLetterFormTheManifestListsNot_IsDropped(string form) => Assert.Null(_en.Keep(form));
+
+    [Theory]
+    [InlineData("м")]
+    [InlineData("Т")]
+    [InlineData("ц")]
+    public void AUkrainianOneLetterFormTheManifestListsNot_IsDropped(string form) => Assert.Null(_uk.Keep(form));
+
+    [Theory]
+    [InlineData("я")]
+    [InlineData("Я")]
+    [InlineData("в")]
+    public void AUkrainianOneLetterWord_IsKept(string form) => Assert.Equal(form, _uk.Keep(form));
+
+    [Fact]
+    public void AFormOfTwoLetters_IsKeptWhateverTheList() => Assert.Equal("zz", _en.Keep("zz"));
 
     [Fact]
     public void AnApostropheIsDroppedWhereTheLanguageHasNone() => Assert.Null(_ru.Keep("д'артаньян"));

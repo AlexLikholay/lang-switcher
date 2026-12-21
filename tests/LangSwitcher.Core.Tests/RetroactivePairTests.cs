@@ -347,6 +347,45 @@ public sealed class RetroactivePairTests
 
     // Undo.
 
+    // ADR-0047: one-letter short words.
+
+    [Theory]
+    [InlineData("z ljvf ", "я дома ")]
+    [InlineData("d gfhrt ", "в парке ")]
+    public void AOneLetterShortWord_IsCorrectedIntoCyrillicText(string typed, string expected)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(typed, Layouts.Us));
+
+        Run(platform, new TestLexicons(("ru", ["я", "в", "дома", "парке"]), ("en", ["hello"])));
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Theory]
+    [InlineData("ш руддщ ", "ш hello ")]
+    [InlineData("ф руддщ ", "ф hello ")]
+    public void AOneLetterShortWord_IsNeverCorrectedIntoLatinText(string typed, string expected)
+    {
+        // i and a are English words, ш and ф no Russian ones: every other condition of the pair holds.
+        FakePlatform platform = OnRussianTextField(new KeystrokeScript().Type(typed, Layouts.Russian));
+
+        Run(platform, new TestLexicons(("ru", ["дома"]), ("en", ["hello", "i", "a"])));
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void ATwoLetterShortWord_IsStillCorrectedIntoLatinText()
+    {
+        // шы on the Russian layout is is: only one-letter short words are kept from Latin text.
+        FakePlatform platform = OnRussianTextField(new KeystrokeScript().Type("шы руддщ ", Layouts.Russian));
+
+        Run(platform, new TestLexicons(("ru", ["дома"]), ("en", ["hello", "is"])));
+
+        Assert.Equal("is hello ", platform.Surface.Text);
+    }
+
     [Fact]
     public void AnUndoOfAPair_RestoresBothWords_AndForbidsBothAgain()
     {
@@ -404,6 +443,14 @@ public sealed class RetroactivePairTests
     private static FakePlatform OnTextField(KeystrokeScript script, params LayoutInfo[] installed)
     {
         var platform = new FakePlatform(installed.Length == 0 ? [Layouts.Us, Layouts.Russian] : installed, Layouts.Us.Id, script);
+        platform.Focus.Publish(FocusSnapshots.TextField);
+        return platform;
+    }
+
+    /// <summary>Russian current, US and Russian installed, and a text field published.</summary>
+    private static FakePlatform OnRussianTextField(KeystrokeScript script)
+    {
+        var platform = new FakePlatform([Layouts.Us, Layouts.Russian], Layouts.Russian.Id, script);
         platform.Focus.Publish(FocusSnapshots.TextField);
         return platform;
     }

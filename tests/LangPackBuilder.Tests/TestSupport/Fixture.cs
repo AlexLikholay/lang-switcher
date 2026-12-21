@@ -35,6 +35,7 @@ internal static class Fixture
         ["inWordChars"] = "'ʼ-",
         ["minVetoFreq"] = 1,
         ["spellingVariants"] = new JsonObject { ["ґ"] = "г" },
+        ["oneLetterWords"] = new JsonArray("а", "б", "в", "є", "ж", "з", "і", "й", "о", "у", "я"),
         ["sources"] = new JsonArray(
             Source("Fixture words", "word-list", "1.0", WordsUrl, Sha256(Words), "MPL-1.1", "Fixture words © Example authors"),
             Source("Fixture more words", "word-list", "2.3", MoreWordsUrl, Sha256(MoreWords), "CC-BY-SA-4.0", "More words, Example"),

@@ -6,6 +6,7 @@
   "inWordChars": "'-",
   "minVetoFreq": 0,
   "spellingVariants": {},
+  "oneLetterWords": ["a", "i"],
   "sources": [
     {
       "name": "Hunspell en_US (SCOWL)",

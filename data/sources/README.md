@@ -14,6 +14,7 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   "inWordChars": "'ʼ-",
   "minVetoFreq": 1,
   "spellingVariants": { "ґ": "г" },
+  "oneLetterWords": ["а", "б", "в", "є", "ж", "з", "і", "й", "о", "у", "я"],
   "sources": [
     {
       "name": "Hunspell uk_UA",
@@ -38,6 +39,10 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   no base letter also a variant; capital letters follow their lower case. Anything else fails `check`. The merge
   normalisation adds the folded spelling of every form with a variant letter, and the frequency join's key folds them.
   Committed: ru `ё→е`, uk `ґ→г`, en none.
+- `oneLetterWords` (ticket 037, ADR-0047; may be `[]`): the language's one-letter words, each one lower-case letter of
+  `alphabet`, none listed twice; anything else fails `check`. The merge normalisation keeps a one-letter form only where
+  this list has it, in either case, and drops the others (letters' names, abbreviations). It does not go into the pack's
+  manifest. Committed: en `a`, `i`; ru `а в и к о с у я`; uk `а б в є ж з і й о у я`.
 - `sources[]`, in this order, become the pack manifest's licence ledger: `sources[]` (name, version, licence,
   attribution) and `licenses[]` (the distinct SPDX ids). Source names are unique within a file.
 - A source is one file (`url`, `sha256`) or several (`files`: a list of objects with `url` and `sha256`, ticket 045), not

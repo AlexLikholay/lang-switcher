@@ -1,6 +1,6 @@
 # ADR-0047: One-letter words: a list per pack, and none converted into Latin text by the pair
 
-Status: Proposed · 2026-12-21 (ticket 037; decisions of the user) · Amends ADR-0006, ADR-0012; ARCHITECTURE §5.4 step 9, §7.3
+Status: Accepted · 2026-12-21 (ticket 037; decisions of the user) · Amends ADR-0006, ADR-0012; ARCHITECTURE §5.4 step 9, §7.3
 
 ## Context
 Found in 093's manual round, reproduced on the real packs of `docs/packs/README.md` (ticket 037): with the retroactive
@@ -23,11 +23,11 @@ both as forbidden cases.
 ## Decision
 1. **A pack keeps a one-letter form only if its source manifest lists it.** `data/sources/<lang>.json` gains
    `oneLetterWords` (required; case-folded, as the lexicon looks up): en `a`, `i`; ru `а`, `в`, `и`, `к`, `о`, `с`, `у`,
-   `я`; uk `а`, `б`, `в`, `є`, `ж`, `з`, `і`, `й`, `о`, `у`, `я`. LangPackBuilder drops every other one-letter form after
-   merge normalisation and reports how many it dropped. ADR-0006 (d) and ADR-0023's "valid word" keep their wording: they
-   judge the lexicon as built.
+   `я`; uk `а`, `б`, `в`, `є`, `ж`, `з`, `і`, `й`, `о`, `у`, `я`. The merge normalisation drops every other one-letter
+   form, in either case, among the forms it drops (the stats report's "Dropped by the merge normalisation"). ADR-0006
+   (d) and ADR-0023's "valid word" keep their wording: they judge the lexicon as built.
 2. **The pair converts no one-letter short word into text of a Latin-script language.** A short word whose as-typed core
-   is one character takes part in a pair only where the target language's pack is not of Latin script (`ScriptFacts`).
+   is one character takes part in a pair only where its text's packs are not of Latin script (the manifest's `script`).
    With the v1 packs: en→ru and en→uk one-letter words pair, ru→en and uk→en do not. Two-letter short words are unchanged.
 
 ## Consequences

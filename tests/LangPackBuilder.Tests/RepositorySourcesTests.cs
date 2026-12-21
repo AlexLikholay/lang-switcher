@@ -71,6 +71,20 @@ public sealed class RepositorySourcesTests
         Assert.Empty(VariantsOf("en"));
     }
 
+    [Fact]
+    public void TheCommittedOneLetterWords_AreThoseOfAdr0047()
+    {
+        Assert.Equal("ai", ManifestOf("en").OneLetterWords);
+        Assert.Equal("авикосуя", ManifestOf("ru").OneLetterWords);
+        Assert.Equal("абвєжзійоуя", ManifestOf("uk").OneLetterWords);
+    }
+
+    private static SourceManifest ManifestOf(string language)
+    {
+        string path = Path.Combine(_directory, $"{language}.json");
+        return SourceManifest.Parse(File.ReadAllText(path), path);
+    }
+
     private static IReadOnlyDictionary<char, char> VariantsOf(string language)
     {
         string path = Path.Combine(_directory, $"{language}.json");

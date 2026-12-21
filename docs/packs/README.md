@@ -16,17 +16,17 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,829,138 | 129,427 | 1,302,588 | 1,524,914 | 4.0 ms | 2.83 MB | 12.2 KB |
-| ru | 0.1.0 | 7,682,234 | 1,437,349 | 5,007,040 | 2,673,762 | 11.9 ms | 7.68 MB | 6.4 KB |
-| uk | 0.1.0 | 12,054,290 | 3,530,521 | 7,453,966 | 4,598,978 | 19.0 ms | 12.05 MB | 6.3 KB |
+| en | 0.1.0 | 2,828,754 | 129,379 | 1,302,300 | 1,524,818 | 3.7 ms | 2.83 MB | 12.2 KB |
+| ru | 0.1.0 | 7,682,234 | 1,437,349 | 5,007,040 | 2,673,762 | 9.5 ms | 7.68 MB | 6.4 KB |
+| uk | 0.1.0 | 12,054,222 | 3,530,514 | 7,453,924 | 4,598,950 | 16.9 ms | 12.05 MB | 6.3 KB |
 
 ## SHA-256 of the pack files
 
 | Language | SHA-256 |
 |---|---|
-| en | `e6647bc015b2cf2ee8499eb5c206780acaad58e7dbe6b73c6cc968dd2bab2e29` |
+| en | `9642b3e6b65b1e4122cf8ecbd9ebb7f15dd984ac3e8774087b63bac3a7f2784b` |
 | ru | `433bcc5ecff09f131c1b542e9d8a567f203480249b928e1be5f4c2cb603a3d76` |
-| uk | `7b09a5fd80135850a3fa22e9f97694eecdbf27212f24d4b9d5c62a28d6517a42` |
+| uk | `b9844deceb648cab801fd385fc78c47752a7f1103450611c09a9fb621fdbd09d` |
 
 ## Section budget
 

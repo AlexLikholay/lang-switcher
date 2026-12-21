@@ -20,6 +20,7 @@ public sealed class SourceManifestTests
         Assert.Equal("'ʼ-", manifest.InWordChars);
         Assert.Equal(1, manifest.MinVetoFreq);
         Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г' }, manifest.SpellingVariants);
+        Assert.Equal("абвєжзійоуя", manifest.OneLetterWords);
         Assert.Equal(["Fixture words", "Fixture more words", "Fixture frequency"], manifest.Sources.Select(s => s.Name));
         SourceEntry words = manifest.Sources[0];
         Assert.Equal("word-list", words.Adapter);
@@ -238,6 +239,7 @@ public sealed class SourceManifestTests
     [InlineData("inWordChars")]
     [InlineData("minVetoFreq")]
     [InlineData("spellingVariants")]
+    [InlineData("oneLetterWords")]
     public void AMissingPackField_Fails(string field)
     {
         JsonObject json = Fixture.Manifest();
@@ -269,6 +271,38 @@ public sealed class SourceManifestTests
         json["spellingVariants"] = new JsonObject { [variant] = letter };
 
         Assert.Equal($"uk.json: 'spellingVariants': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void AnEmptyListOfOneLetterWords_IsRead()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["oneLetterWords"] = new JsonArray();
+
+        Assert.Equal("", SourceManifest.Parse(json.Text(), "uk.json").OneLetterWords);
+    }
+
+    [Theory]
+    [InlineData("Я", "'Я' is not a lower-case letter of the alphabet")]
+    [InlineData("z", "'z' is not a lower-case letter of the alphabet")]
+    [InlineData("-", "'-' is not a lower-case letter of the alphabet")]
+    [InlineData("як", "'як' is not one letter")]
+    [InlineData("", "'' is not one letter")]
+    public void AOneLetterWordThatIsNoLetterOfTheAlphabet_Fails(string word, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["oneLetterWords"] = new JsonArray("я", word);
+
+        Assert.Equal($"uk.json: 'oneLetterWords': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void AOneLetterWordListedTwice_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["oneLetterWords"] = new JsonArray("я", "в", "я");
+
+        Assert.Equal("uk.json: 'oneLetterWords': 'я' is listed twice.", Assert.Single(ProblemsOf(json)));
     }
 
     [Fact]

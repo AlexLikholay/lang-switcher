@@ -14,3 +14,5 @@ lists each case that ends otherwise than it expects in its report.
   ARCHITECTURE §5.4 and the word's presence in its language's dictionary, not from a run.
 - `spelling-variants.tsv` (ticket 058): words written without their variant letter, which the packs have since the
   spelling variants (`uelpbr` on US → `гудзик`, whose dictionary form is `ґудзик`).
+- `one-letter-words.tsv` (ticket 037, ADR-0047): one-letter words in the retroactive pair, from 093's manual round
+  (`z ljvf␣` → `я дома␣` with the pair on), and the one-letter words that must stay as typed beside them.

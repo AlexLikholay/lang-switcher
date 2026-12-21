@@ -6,6 +6,7 @@
   "inWordChars": "-",
   "minVetoFreq": 0,
   "spellingVariants": { "ё": "е" },
+  "oneLetterWords": ["а", "в", "и", "к", "о", "с", "у", "я"],
   "sources": [
     {
       "name": "Hunspell ru_RU (Lebedev)",
