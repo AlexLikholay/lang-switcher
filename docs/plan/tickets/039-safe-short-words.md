@@ -31,6 +31,13 @@ A short word on a reviewed list converts on its own (`щл␣` → `ok␣`, `р�
   uk `а б в є ж з і й о у я`). ADR-0048: EvalHarness's report lists each short word the pair changed, right or wrong,
   per direction: data for the list.
 
+- **From 038:** `eval short-words` measures each short-word rendering (CONTEXT); `docs/eval/SHORT-WORDS.md` has the
+  calibration split's candidates (no word of any pack, no clean occurrence) by what they win back, and the pairs the
+  ticket named. `щл` → `OK` (the en pack holds only `OK`) and `рш` → `hi` are candidates but win back little in these
+  corpora (36, 20); `lf` → `да` is a candidate too, against the expectation of 038 (no occurrence anywhere). 19 of the 261
+  candidates that win something back stand in the gate split's clean text: the gate must hold per word, on the gate
+  split. Renderings with a punctuation key (`;t`, `,s`, `b[`) have another as-typed core after segmentation (§5.4 step 1).
+
 ## References
 ADR-0006, 0012, 0023, 0036, 0045; ARCHITECTURE §5.4 step 2, §7; `docs/eval/SHORT-WORDS.md` (038).
 

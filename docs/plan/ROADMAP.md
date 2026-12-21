@@ -180,7 +180,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [098](tickets/098-app-matrix.md) | Injection hardening + real-app matrix | M7 | win | M | 035, 052, 084, 087, 090 | Todo |
 | [036](tickets/036-journal-window-is-the-users.md) | The journal window freezes the tray icon's layout | M7 | win | S | 092, 093 | Todo |
 | [037](tickets/037-single-letter-words-in-the-pair.md) | One-letter words in the retroactive pair | M7 | cloud | M | 030, 035, 052 | Done |
-| [038](tickets/038-short-word-candidates.md) | Short words measured for conversion on their own | M7 | cloud | S | 052 | Todo |
+| [038](tickets/038-short-word-candidates.md) | Short words measured for conversion on their own | M7 | cloud | S | 052 | Done |
 | [039](tickets/039-safe-short-words.md) | Safe short words converted on their own | M7 | cloud | M | 037, 038 | Todo |
 | [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Todo |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
