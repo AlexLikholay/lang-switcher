@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 093, 105 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 The user chooses how long the undo window stays open, for example 5 s instead of 3 (the user's wish, 2026-12-21), in the

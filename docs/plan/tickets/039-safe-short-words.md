@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 037, 038 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 A short word on a reviewed list converts on its own (`щл␣` → `ok␣`, `рш␣` → `hi␣`), as the user decided on 2026-12-21:

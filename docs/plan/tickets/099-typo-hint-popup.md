@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 036, 087, 093 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 An optional setting, off by default (the user's wish, 2026-12-21): when a typo hint is pending, a small window of the

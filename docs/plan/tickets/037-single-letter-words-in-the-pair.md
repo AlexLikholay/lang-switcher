@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 030, 035, 052 |
-| Blocks | 039 |
+| Blocks | 039, 104 |
 
 ## Goal
 With the retroactive pair on, a one-letter word before a corrected word is corrected with it: `z ljvf␣` gives

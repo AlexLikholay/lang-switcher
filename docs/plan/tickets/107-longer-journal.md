@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 092, 093 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 The journal keeps up to 500 corrections since the app started instead of the last 20, the user can clear it, and can

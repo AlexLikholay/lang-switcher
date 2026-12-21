@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 052 |
-| Blocks | 039 |
+| Blocks | 039, 104 |
 
 ## Goal
 Data for the user's decision of 2026-12-21: try converting a few short words on their own (`щл` → `ok`, `рш` → `hi`,

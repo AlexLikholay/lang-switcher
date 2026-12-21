@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 092, 093 |
-| Blocks | 099 |
+| Blocks | 099, 104 |
 
 ## Goal
 While the correction journal is in front, the tray icon shows that window's layout, as it already does for the settings
