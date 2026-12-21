@@ -84,4 +84,7 @@ ADR-0006, 0023; ARCHITECTURE §5.4 step 2, §11; `docs/eval/CORPORA.md`.
   into a temporary directory of their own; no thread, timer, wall clock or session state: no check applies.
   **Repeated runs** (§2): `ShortWordsTests` 10 of 10 with the xUnit v3 in-process runner, `Platform.Fake.Tests` running
   beside it in a loop as load.
+- **CI:** [run 50868983897](https://github.com/AlexLikholay/lang-switcher/actions/runs/50868983897) (push) on `9dd36a1`: all 9
+  jobs green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 4627 tests in 11 projects, on
+  `ubuntu-latest` 3614 in 8, none failed or skipped.
 - **Open for later tickets:** 039 (`From 038`).
