@@ -101,4 +101,7 @@ EvalHarness gate split.
   classes of Core.Tests (`RetroactivePairTests`, `GoldenSuiteTests`) and LangPackBuilder.Tests (`SourceManifestTests`,
   `LexiconNormalizationTests`, `PackPipelineTests`, `RepositorySourcesTests`) 10 of 10 each, with Platform.Fake.Tests
   running beside them.
+- **CI:** [run 50848538305](https://github.com/AlexLikholay/lang-switcher/actions/runs/50848538305) (push) on `eb71c99`: all 9 jobs
+  green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 4613 tests in 11 projects, on
+  `ubuntu-latest` 3600 in 8, none failed or skipped.
 - **Open for later tickets:** 108 (above); 039 (the lists, `From 037`).
