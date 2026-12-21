@@ -1,0 +1,21 @@
+# One-letter words in the retroactive pair (ticket 037, ADR-0047, ADR-0048), from 093's manual round (2026-12-21): with
+# the pair on, a one-letter word before a corrected word converts with it on the real packs, where the en lexicon once
+# listed every Latin letter as a word; into English too, where it is one of en's one-letter words (`ш` → `i`, `Ш` → `I`,
+# `ф` → `a`). English one-letter words, a lone letter, Russian one-letter words and a letter that is no word of the target
+# language (`ы` → `s`) stay as typed. Installed: US and Russian, as the ticket's golden cases ask.
+id	typed	layout	setup	action	expected	expected_layout	reason
+one-letter-words/z-ljvf	z␣ljvf	00000409	retro=on	space	я␣дома␣	00000419	Applied
+one-letter-words/d-gfhrt	d␣gfhrt	00000409	retro=on	space	в␣парке␣	00000419	Applied
+one-letter-words/z-ljvf-pair-off	z␣ljvf	00000409	-	space	z␣дома␣	00000419	Applied
+one-letter-words/d-gfhrt-pair-off	d␣gfhrt	00000409	-	space	d␣парке␣	00000419	Applied
+one-letter-words/i-am	I␣am	00000409	retro=on	space	I␣am␣	00000409	-
+one-letter-words/a-dog	a␣dog	00000409	retro=on	space	a␣dog␣	00000409	NoAction(Veto)
+one-letter-words/a-before-a-corrected-word	a␣,ele	00000409	retro=on	space	a␣буду␣	00000419	Applied
+one-letter-words/lone-z	z	00000409	retro=on	space	z␣	00000409	-
+one-letter-words/v-russian-word	в␣руддщ	00000419	retro=on	space	в␣hello␣	00000409	Applied
+one-letter-words/i-russian-word	и␣руддщ	00000419	retro=on	space	и␣hello␣	00000409	Applied
+one-letter-words/ya-russian-word	я␣руддщ	00000419	retro=on	space	я␣hello␣	00000409	Applied
+one-letter-words/sh-into-latin	ш␣руддщ	00000419	retro=on	space	i␣hello␣	00000409	Applied
+one-letter-words/f-into-latin	ф␣руддщ	00000419	retro=on	space	a␣hello␣	00000409	Applied
+one-letter-words/capital-sh-into-latin	Ш␣руддщ	00000419	retro=on	space	I␣hello␣	00000409	Applied
+one-letter-words/s-into-latin	ы␣руддщ	00000419	retro=on	space	ы␣hello␣	00000409	Applied

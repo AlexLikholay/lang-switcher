@@ -6,6 +6,7 @@
   "inWordChars": "'ʼ-",
   "minVetoFreq": 0,
   "spellingVariants": { "ґ": "г" },
+  "oneLetterWords": ["а", "б", "в", "є", "ж", "з", "і", "й", "о", "у", "я"],
   "sources": [
     {
       "name": "Hunspell uk_UA",

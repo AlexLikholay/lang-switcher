@@ -26,6 +26,9 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
   profile's unverified set wherever it is typed); `pair` is `normal.verified` with the retroactive pair correction on, and
   the counter `Pair.Converted` counts the conversions it extended (in clean text, each a false positive of `pair`).
+  ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which only the pair
+  changes: per clean language and direction their count, how many became their own text (right) and how many another,
+  then each run's ten most frequent changes (`word → became`); `report.json` has all of them (`shortWordChanges`).
 - `--corpus-typos` (ticket 084, optional; also for `misses` and `calibrate`): the corpus typo list
   (`data/eval/corpus-typos/README.md`, ADR-0041): a typo correction of a listed misspelling of clean text into its word is
   a corpus typo fix, not a false positive. CI passes it.

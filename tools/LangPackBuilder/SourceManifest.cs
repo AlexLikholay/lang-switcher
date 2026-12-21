@@ -25,6 +25,7 @@ public sealed partial class SourceManifest
         string inWordChars,
         byte minVetoFreq,
         IReadOnlyDictionary<char, char> spellingVariants,
+        string oneLetterWords,
         IReadOnlyList<SourceEntry> sources)
     {
         Language = language;
@@ -34,6 +35,7 @@ public sealed partial class SourceManifest
         InWordChars = inWordChars;
         MinVetoFreq = minVetoFreq;
         SpellingVariants = spellingVariants;
+        OneLetterWords = oneLetterWords;
         Sources = sources;
     }
 
@@ -60,6 +62,12 @@ public sealed partial class SourceManifest
     /// letter it folds into, both lower-case letters of the alphabet; capital letters follow their lower case. May be empty.
     /// </summary>
     public IReadOnlyDictionary<char, char> SpellingVariants { get; }
+
+    /// <summary>
+    /// The manifest's <c>oneLetterWords</c> (ADR-0047, ticket 037), in the file's order: the only one-letter forms the
+    /// lexicon keeps, each a lower-case letter of the alphabet; its capital letter follows it. May be empty.
+    /// </summary>
+    public string OneLetterWords { get; }
 
     /// <summary>The sources, in the order the file lists them: the order of the licence ledger.</summary>
     public IReadOnlyList<SourceEntry> Sources { get; }
@@ -118,6 +126,21 @@ public sealed partial class SourceManifest
             problems.AddRange(ProblemsOf(file.SpellingVariants, file.Alphabet, variants).Select(problem => $"{origin}: 'spellingVariants': {problem}."));
         }
 
+        string oneLetterWords = "";
+        if (file.OneLetterWords is null)
+        {
+            problems.Add($"{origin}: 'oneLetterWords' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            List<string> wordProblems = [.. OneLetterProblemsOf(file.OneLetterWords, file.Alphabet)];
+            problems.AddRange(wordProblems.Select(problem => $"{origin}: 'oneLetterWords': {problem}."));
+            if (wordProblems.Count == 0)
+            {
+                oneLetterWords = string.Concat(file.OneLetterWords);
+            }
+        }
+
         List<SourceEntry> sources = [];
         if (file.Sources is null or { Count: 0 })
         {
@@ -157,7 +180,7 @@ public sealed partial class SourceManifest
         }
 
         return new SourceManifest(
-            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, sources);
+            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, sources);
     }
 
     /// <summary>The problems of the spelling variants; the pairs that have none go into <paramref name="variants"/>.</summary>
@@ -165,7 +188,7 @@ public sealed partial class SourceManifest
     {
         foreach ((string variant, string? letter) in pairs)
         {
-            string? problem = ProblemOf(variant, alphabet) ?? ProblemOf(letter, alphabet) ?? (variant == letter ? $"'{variant}' is its own variant" : null);
+            string? problem = LetterProblemOf(variant, alphabet) ?? LetterProblemOf(letter, alphabet) ?? (variant == letter ? $"'{variant}' is its own variant" : null);
             if (problem is null)
             {
                 variants.Add(variant[0], letter![0]);
@@ -180,13 +203,30 @@ public sealed partial class SourceManifest
         {
             yield return $"'{letter}' is both a variant and a base letter";
         }
-
-        static string? ProblemOf(string? letter, string alphabet) =>
-            letter?.Length != 1 ? $"'{letter}' is not one letter"
-            : !char.IsLetter(letter[0]) || char.ToLowerInvariant(letter[0]) != letter[0] || !alphabet.Contains(letter[0], StringComparison.Ordinal)
-                ? $"'{letter}' is not a lower-case letter of the alphabet"
-                : null;
     }
+
+    /// <summary>The problems of the one-letter words: each one lower-case letter of the alphabet, none listed twice.</summary>
+    private static IEnumerable<string> OneLetterProblemsOf(List<string?> words, string alphabet)
+    {
+        HashSet<string> seen = new(StringComparer.Ordinal);
+        foreach (string? word in words)
+        {
+            if (LetterProblemOf(word, alphabet) is { } problem)
+            {
+                yield return problem;
+            }
+            else if (!seen.Add(word!))
+            {
+                yield return $"'{word}' is listed twice";
+            }
+        }
+    }
+
+    private static string? LetterProblemOf(string? letter, string alphabet) =>
+        letter?.Length != 1 ? $"'{letter}' is not one letter"
+        : !char.IsLetter(letter[0]) || char.ToLowerInvariant(letter[0]) != letter[0] || !alphabet.Contains(letter[0], StringComparison.Ordinal)
+            ? $"'{letter}' is not a lower-case letter of the alphabet"
+            : null;
 
     private static IEnumerable<string> ProblemsOf(SourceJson source)
     {
@@ -267,6 +307,8 @@ public sealed partial class SourceManifest
         public int? MinVetoFreq { get; set; }
 
         public Dictionary<string, string?>? SpellingVariants { get; set; }
+
+        public List<string?>? OneLetterWords { get; set; }
 
         public List<SourceJson?>? Sources { get; set; }
     }

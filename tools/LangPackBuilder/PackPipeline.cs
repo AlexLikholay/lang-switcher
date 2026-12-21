@@ -55,7 +55,7 @@ public sealed class PackPipeline
             paths.Add(await cache.FetchAsync(source, cancellationToken).ConfigureAwait(false));
         }
 
-        LexiconNormalization normalization = new(manifest.Alphabet, manifest.InWordChars, manifest.SpellingVariants);
+        LexiconNormalization normalization = new(manifest.Alphabet, manifest.InWordChars, manifest.SpellingVariants, manifest.OneLetterWords);
         HashSet<string> forms = new(StringComparer.Ordinal);
         HashSet<string> dropped = new(StringComparer.Ordinal);
         Dictionary<string, long> counts = new(StringComparer.Ordinal);

@@ -122,11 +122,12 @@ public sealed class PackPipelineTests : IDisposable
     [Fact]
     public async Task AFormTheLexiconRejects_StopsTheBuildWithTheSourcesMessage()
     {
-        // The merge normalisation drops every form outside the alphabet, so only an alphabet that allows U+0000 lets one through.
-        FakeHttpHandler handler = Fixture.Handler().Serve(Fixture.MoreWordsUrl, "дякую\n\u0000\n"u8.ToArray());
+        // The merge normalisation drops every form outside the alphabet, so only an alphabet that allows U+0000 lets one through;
+        // a form of one letter would be dropped too, unless listed (ADR-0047), so U+0000 stands between two letters.
+        FakeHttpHandler handler = Fixture.Handler().Serve(Fixture.MoreWordsUrl, "дякую\nя\u0000я\n"u8.ToArray());
         JsonObject json = Fixture.Manifest();
         json["alphabet"] = json["alphabet"]!.GetValue<string>() + "\u0000";
-        ((JsonObject)json["sources"]![1]!)["sha256"] = Fixture.Sha256("дякую\n\u0000\n"u8.ToArray());
+        ((JsonObject)json["sources"]![1]!)["sha256"] = Fixture.Sha256("дякую\nя\u0000я\n"u8.ToArray());
 
         BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, handler, "a"));
 
@@ -161,6 +162,7 @@ public sealed class PackPipelineTests : IDisposable
             ["inWordChars"] = "-",
             ["minVetoFreq"] = 0,
             ["spellingVariants"] = new JsonObject { ["ё"] = "е" },
+            ["oneLetterWords"] = new JsonArray("а", "в", "и", "к", "о", "с", "у", "я"),
             ["sources"] = new JsonArray(
                 Fixture.Source("Words", "word-list", "1", "https://example.org/ru/words.txt", Fixture.Sha256(words), "BSD-3-Clause", "Words"),
                 Fixture.Source("Frequency", "frequency-list", "1", "https://example.org/ru/frequency.txt", Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency")),
@@ -211,6 +213,35 @@ public sealed class PackPipelineTests : IDisposable
         Assert.False(lexicon.TryGetFrequency("ганок", out _));
         Assert.Equal(30, ClassOf(lexicon, "ґрати"));
         Assert.Equal(30, ClassOf(lexicon, "грати"));
+    }
+
+    [Fact]
+    public async Task ABuild_DropsTheOneLetterFormsTheManifestListsNot_AndCountsThemAsDropped()
+    {
+        // ADR-0047: Hunspell lists the letters' names as words; only the one-letter words of the manifest stay.
+        byte[] words = "я\nЯ\nм\nТ\nдякую\n"u8.ToArray();
+        byte[] frequency = "я 10\nм 5\nдякую 50\n"u8.ToArray();
+        JsonObject json = Fixture.Manifest();
+        json["sources"] = new JsonArray(
+            Fixture.Source("Words", "word-list", "1", Fixture.WordsUrl, Fixture.Sha256(words), "MPL-1.1", "Words"),
+            Fixture.Source("Frequency", "frequency-list", "1", Fixture.FrequencyUrl, Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency"));
+        FakeHttpHandler handler = new FakeHttpHandler().Serve(Fixture.WordsUrl, words).Serve(Fixture.FrequencyUrl, frequency);
+        string output = _directory.Combine("one-letter", "out", "uk.lspack");
+        SourceCache cache = SourceCache.Online(_directory.Combine("one-letter", "cache"), new HttpClient(handler));
+
+        PackStats stats = await PackPipeline.Default.BuildAsync(SourceManifest.Parse(json.Text(), "uk.json"), "uk.json", cache, output, TestContext.Current.CancellationToken);
+
+        Assert.Equal(3, stats.Forms);
+        Assert.Equal(2, stats.DroppedForms);
+        using PackReader reader = PackReader.Open(output);
+        Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
+        ILexicon lexicon = LexiconSection.Read(section);
+        Assert.True(lexicon.TryGetFrequency("я", out _));
+        Assert.True(lexicon.TryGetFrequency("Я", out _));
+        Assert.True(lexicon.TryGetFrequency("дякую", out _));
+        Assert.False(lexicon.TryGetFrequency("м", out _));
+        Assert.False(lexicon.TryGetFrequency("т", out _));
+        Assert.False(lexicon.TryGetFrequency("Т", out _));
     }
 
     private static byte ClassOf(ILexicon lexicon, string word)
