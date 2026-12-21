@@ -137,6 +137,36 @@ public sealed class PackRejectionTests : IDisposable
     }
 
     [Fact]
+    public void AManifestWithoutShortWords_IsAccepted_WithNone()
+    {
+        using PackReader reader = PackReader.Open(_packs.Save(SamplePacks.WriteRaw(SamplePacks.ManifestJson())));
+
+        Assert.Empty(reader.Manifest.ShortWords);
+    }
+
+    [Theory]
+    [InlineData("[\"бв\"]")]
+    [InlineData("{\"бв\": \"en\"}")]
+    [InlineData("{\"бв\": []}")]
+    [InlineData("{\"бв\": [1]}")]
+    [InlineData("{\"бв\": [\"\"]}")]
+    [InlineData("{\"бв\": [\"uk\"]}")]
+    [InlineData("{\"бв\": [\"en\", \"en\"]}")]
+    [InlineData("{\"б\": [\"en\"]}")]
+    [InlineData("{\"бва\": [\"en\"]}")]
+    [InlineData("{\"Бв\": [\"en\"]}")]
+    [InlineData("{\"бґ\": [\"en\"]}")]
+    [InlineData("{\"б-\": [\"en\"]}")]
+    [InlineData("{\"бв\": [\"en\"], \"бв\": [\"ru\"]}")]
+    public void AManifestWithInvalidShortWords_IsRejected(string shortWords)
+    {
+        JsonObject manifest = SamplePacks.ManifestJson();
+        string json = manifest.ToJsonString().TrimEnd('}') + ",\"shortWords\":" + shortWords + "}";
+
+        Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
+    }
+
+    [Fact]
     public void AManifestThatIsNoJson_IsRejected()
     {
         Dictionary<PackSectionType, ReadOnlyMemory<byte>> sections = SamplePacks.Sections();

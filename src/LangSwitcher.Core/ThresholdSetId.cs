@@ -31,4 +31,7 @@ internal enum ThresholdSetId
 
     /// <summary><c>combined.auto.unverified</c>: a combined correction where it cannot, or for an as-typed core in ALL CAPS (ticket 083).</summary>
     CombinedAutoUnverified,
+
+    /// <summary><c>short.verified</c>: a listed short word converted on its own, where the text can be read (ADR-0049).</summary>
+    ShortVerified,
 }

@@ -32,8 +32,8 @@ namespace LangSwitcher.Platform.Fake;
 /// </remarks>
 public sealed class FakeKeyboardSource : IKeyboardSource
 {
-    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021).</summary>
-    private const int HeldTokenLength = 3;
+    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021, ADR-0049: 2, for the listed short words).</summary>
+    private const int HeldTokenLength = 2;
 
     /// <summary>How long the engine has to open a closing before the watchdog does (ARCHITECTURE §4.1).</summary>
     private static readonly TimeSpan _watchdogTimeout = TimeSpan.FromMilliseconds(150);

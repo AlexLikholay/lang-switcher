@@ -52,17 +52,18 @@ public sealed class InputGateTests
     }
 
     [Fact]
-    public void AnArmedBoundary_IsHeldOnlyAfterThreePrintableKeys()
+    public void AnArmedBoundary_IsHeldOnlyAfterTwoPrintableKeys()
     {
+        // ADR-0049 (amending ADR-0021): from 2 keys, so that a listed short word is decided.
         var gate = new GateHarness();
         gate.Arm();
 
-        _ = gate.Send([.. A.Tap, .. B.Tap]);
+        _ = gate.Send([.. A.Tap]);
+        HookAction afterOne = gate.Send(Space.Down);
+        _ = gate.Send([Space.Up, .. A.Tap, .. B.Tap]);
         HookAction afterTwo = gate.Send(Space.Down);
-        _ = gate.Send([Space.Up, .. A.Tap, .. B.Tap, .. C.Tap]);
-        HookAction afterThree = gate.Send(Space.Down);
 
-        Assert.Equal((HookAction.Pass, HookAction.Swallow), (afterTwo, afterThree));
+        Assert.Equal((HookAction.Pass, HookAction.Swallow), (afterOne, afterTwo));
         Assert.Equal("BoundaryHeld 1 0x0039", gate.EventSummaries()[^1]);
         Assert.Single(gate.Events.Events, e => e is BoundaryHeld);
     }

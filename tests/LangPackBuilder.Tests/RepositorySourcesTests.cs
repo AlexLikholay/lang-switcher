@@ -79,6 +79,37 @@ public sealed class RepositorySourcesTests
         Assert.Equal("абвєжзійоуя", ManifestOf("uk").OneLetterWords);
     }
 
+    [Fact]
+    public void TheCommittedShortWords_AreThoseOfAdr0049()
+    {
+        Assert.Equal(
+            new Dictionary<string, string[]>
+            {
+                ["am"] = ["ru", "uk"], ["an"] = ["ru", "uk"], ["as"] = ["ru"], ["be"] = ["ru", "uk"], ["do"] = ["ru", "uk"],
+                ["go"] = ["ru", "uk"], ["hi"] = ["ru", "uk"], ["is"] = ["ru"], ["me"] = ["ru", "uk"], ["my"] = ["ru", "uk"],
+                ["no"] = ["ru", "uk"], ["of"] = ["ru", "uk"], ["ok"] = ["ru", "uk"], ["on"] = ["ru", "uk"], ["or"] = ["ru", "uk"],
+                ["so"] = ["ru", "uk"], ["to"] = ["ru", "uk"], ["up"] = ["ru", "uk"], ["us"] = ["ru"],
+            },
+            ShortWordsOf("en"));
+        Assert.Equal(
+            new Dictionary<string, string[]>
+            {
+                ["бы"] = ["uk"], ["вы"] = ["uk"], ["да"] = ["en"], ["ей"] = ["en"], ["на"] = ["en"], ["но"] = ["en"], ["он"] = ["en"],
+                ["от"] = ["en"],
+            },
+            ShortWordsOf("ru"));
+        Assert.Equal(
+            new Dictionary<string, string[]>
+            {
+                ["зі"] = ["ru"], ["із"] = ["ru"], ["їй"] = ["ru"], ["її"] = ["ru"], ["їм"] = ["ru"], ["їх"] = ["ru"], ["на"] = ["en"],
+                ["ні"] = ["en", "ru"], ["ці"] = ["ru"], ["ця"] = ["en"], ["чи"] = ["en"],
+            },
+            ShortWordsOf("uk"));
+    }
+
+    private static Dictionary<string, string[]> ShortWordsOf(string language) =>
+        ManifestOf(language).ShortWords.ToDictionary(word => word.Key, word => word.Value.ToArray(), StringComparer.Ordinal);
+
     private static SourceManifest ManifestOf(string language)
     {
         string path = Path.Combine(_directory, $"{language}.json");

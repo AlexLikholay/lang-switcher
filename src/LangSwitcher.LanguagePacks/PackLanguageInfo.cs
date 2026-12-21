@@ -18,6 +18,9 @@ internal sealed class PackLanguageInfo(PackManifest manifest) : ILanguageInfo
 
     public IReadOnlyDictionary<char, char> SpellingVariants { get; } = BothCases(manifest.SpellingVariants);
 
+    public IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; } = manifest.ShortWords.ToFrozenDictionary(
+        word => word.Key, IReadOnlySet<string> (word) => word.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);
+
     /// <summary>The manifest's lower-case pairs with their capital letters: <c>ґ → г</c> gives <c>Ґ → Г</c> too.</summary>
     private static FrozenDictionary<char, char> BothCases(IReadOnlyDictionary<char, char> variants)
     {

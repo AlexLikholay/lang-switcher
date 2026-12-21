@@ -1,6 +1,6 @@
 # ADR-0049: Listed short words convert on their own
 
-Status: Accepted · 2026-12-21 (ticket 039; decisions of the user) · Amends ADR-0006, ADR-0012, ADR-0023; ARCHITECTURE §5.4 step 2, §7, §11.1
+Status: Accepted · 2026-12-21 (ticket 039; decisions of the user) · Amends ADR-0006, ADR-0012, ADR-0021, ADR-0023; ARCHITECTURE §5.4 step 2, §7, §11.1
 
 ## Context
 ADR-0006 never converts a token of 1–2 characters on its own. The user decided on 2026-12-21 to "at least try the safe
@@ -55,13 +55,22 @@ Findings that shape the decision:
    corrected). `normal.verified`'s own gates (FP ≤ 1 per 10,000, wrong-language, recall) count these corrections too and
    stay as they are.
 
+5. **The gate holds from 2 printable keys (amends ADR-0021; decision of the user, found while implementing).** ADR-0021
+   held a boundary only after 3 printable keys, so the Space after `yf` passed at once and the engine never decided the
+   token. An armed gate now holds a boundary after 2 or more printable keys (`HeldTokenLength` 3 → 2, in the Windows hook
+   and the fake gate). Every 2-key token's boundary waits for its decision; an unlisted one ends at the length rule.
+   A 1-key token still passes untouched.
+
 ## Consequences
 - `щл␣` → `ok␣`, `рш␣` → `hi␣`, `yf␣` → `на␣`, `lf␣` → `да␣`, `ещ␣` → `to␣` in a readable field; `vs␣`, `ds␣`, `цу␣` stay as typed.
 - The packs change (new SHA-256s); `ok` becomes an en word, so `ok` typed on US is vetoed (it was a short word anyway).
 - A new language pack or layout gets no listed words from the others until it is measured and named in their lists.
 - More automatic corrections of 2-letter tokens: each one costs the user an undo if wrong. The gate bounds the measured
   rate; the corpora hold little chat and technical text, so the list starts small and grows only from data.
-- `NoActionReason.ShortWord` keeps its meaning for every unlisted word; no new reason.
+- `NoActionReason.ShortWord` keeps its meaning for every unlisted word; no new reason. It is now counted for 2-key tokens
+  too, whose boundary the gate used to let through undecided.
+- The Space after every 2-letter word is held for the decision's time (§11.2's budgets apply); ADR-0021's "short tokens
+  never delay a boundary key" now means tokens of one key.
 
 ## Alternatives rejected
 - **One list per target language, any source layout.** `вы` would convert `ds` on US, which stands in clean text.

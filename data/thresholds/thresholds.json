@@ -1,5 +1,5 @@
 {
-  "format": 3,
+  "format": 4,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 2,
@@ -16,6 +16,9 @@
     "unverified": { "act": 13, "margin": 5.5 }
   },
   "pair": { "act": 14.25, "margin": 6.25 },
+  "short": {
+    "verified": { "act": 10.75, "margin": 5.5 }
+  },
   "typo": {
     "hint": { "act": 8, "margin": 1 },
     "auto": {

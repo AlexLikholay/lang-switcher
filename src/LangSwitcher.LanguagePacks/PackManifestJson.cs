@@ -31,6 +31,19 @@ internal static class PackManifestJson
             }
 
             writer.WriteEndObject();
+            writer.WriteStartObject("shortWords");
+            foreach ((string word, IReadOnlyList<string> languages) in manifest.ShortWords.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+            {
+                writer.WriteStartArray(word);
+                foreach (string language in languages)
+                {
+                    writer.WriteStringValue(language);
+                }
+
+                writer.WriteEndArray();
+            }
+
+            writer.WriteEndObject();
             writer.WriteStartArray("sources");
             foreach (PackSource source in manifest.Sources)
             {
@@ -87,7 +100,8 @@ internal static class PackManifestJson
                 MinVetoFreq: Byte(root, "minVetoFreq"),
                 SpellingVariants: SpellingVariants(root, alphabet),
                 Sources: [.. Array(root, "sources").Select(Source)],
-                Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))]);
+                Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))],
+                ShortWords: ShortWords(root, alphabet, language));
             return manifest.Language == language ? manifest : throw new PackFormatException(PackRejection.LanguageMismatch);
         }
     }
@@ -145,6 +159,42 @@ internal static class PackManifestJson
         }
 
         return variants.Values.Any(variants.ContainsKey) ? throw new PackFormatException(PackRejection.ManifestInvalid) : variants;
+    }
+
+    /// <summary>
+    /// The <c>shortWords</c> object (ADR-0049), none where a pack lacks it: each name two lower-case letters of the alphabet,
+    /// once; each value an array of at least one language, not empty, none twice, never the pack's own.
+    /// </summary>
+    private static Dictionary<string, IReadOnlyList<string>> ShortWords(JsonElement root, string alphabet, string language)
+    {
+        Dictionary<string, IReadOnlyList<string>> words = new(StringComparer.Ordinal);
+        if (!root.TryGetProperty("shortWords", out JsonElement value))
+        {
+            return words;
+        }
+
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            throw new PackFormatException(PackRejection.ManifestInvalid);
+        }
+
+        foreach (JsonProperty word in value.EnumerateObject())
+        {
+            bool shortWord = word.Name.Length == 2 && word.Name.All(letter => LowerCaseLetter(letter.ToString(), alphabet) == letter);
+            if (!shortWord || word.Value.ValueKind != JsonValueKind.Array)
+            {
+                throw new PackFormatException(PackRejection.ManifestInvalid);
+            }
+
+            List<string> languages = [.. word.Value.EnumerateArray().Select(source => StringValue(source, allowEmpty: false))];
+            if (languages.Count == 0 || languages.Contains(language, StringComparer.Ordinal) || languages.Distinct(StringComparer.Ordinal).Count() != languages.Count
+                || !words.TryAdd(word.Name, languages))
+            {
+                throw new PackFormatException(PackRejection.ManifestInvalid);
+            }
+        }
+
+        return words;
     }
 
     private static char LowerCaseLetter(string text, string alphabet) =>

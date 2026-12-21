@@ -27,8 +27,8 @@ internal sealed class InputGate : IHookThreadHandler
     private const long UndoPendingBit = 2;
     private const int ArmingBits = 2;
 
-    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021).</summary>
-    private const int HeldTokenLength = 3;
+    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021, ADR-0049: 2, for the listed short words).</summary>
+    private const int HeldTokenLength = 2;
 
     /// <summary>The modifier keys that make a chord with another key (Caps Lock does not).</summary>
     private const KeyStates ChordModifierKeys = KeyStates.LeftShift | KeyStates.RightShift | KeyStates.LeftCtrl | KeyStates.RightCtrl
