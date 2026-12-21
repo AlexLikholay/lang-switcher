@@ -1,6 +1,6 @@
 # ADR-0047: One-letter words: a list per pack, and none converted into Latin text by the pair
 
-Status: Accepted · 2026-12-21 (ticket 037; decisions of the user) · Amends ADR-0006, ADR-0012; ARCHITECTURE §5.4 step 9, §7.3
+Status: Accepted · 2026-12-21 (ticket 037; decisions of the user); decision 2 superseded by ADR-0048 the same day · Amends ADR-0006, ADR-0012; ARCHITECTURE §5.4 step 9, §7.3
 
 ## Context
 Found in 093's manual round, reproduced on the real packs of `docs/packs/README.md` (ticket 037): with the retroactive

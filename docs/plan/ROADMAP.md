@@ -246,6 +246,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0045 A token is converted only where it is known to stand alone | 035, 098 |
 | 0046 Typed text in the tray tooltip only where Windows does not keep it | 087, 104, 099 |
 | 0047 One-letter words: a list per pack, and none converted into Latin text by the pair | 037, 039, 108 |
+| 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

@@ -114,6 +114,7 @@ internal static class ReportWriter
                 json.WriteNumber("typoHints", clean.TypoHints);
                 Rate(json, "typoHintsPer1k", PerThousand(clean.TypoHints, clean.Words));
                 json.WriteNumber("corpusTypoHints", clean.CorpusTypoHints);
+                ShortWordChanges(json, clean.ShortWordChanges);
                 Counts(json, clean.Counters);
                 json.WriteEndObject();
             }
@@ -149,6 +150,7 @@ internal static class ReportWriter
                 }
 
                 json.WriteEndObject();
+                ShortWordChanges(json, broken.ShortWordChanges);
                 Counts(json, broken.Counters);
                 json.WriteEndObject();
             }
@@ -163,6 +165,71 @@ internal static class ReportWriter
         }
 
         return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    /// <summary>The short words changed, in ordinal order (ADR-0048).</summary>
+    private static void ShortWordChanges(Utf8JsonWriter json, SortedDictionary<ShortWordChange, int> changes)
+    {
+        json.WriteStartArray("shortWordChanges");
+        foreach ((ShortWordChange change, int count) in changes)
+        {
+            json.WriteStartObject();
+            json.WriteString("text", change.Text);
+            json.WriteString("became", change.Became);
+            json.WriteNumber("count", count);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The most frequent changes of each run the short words section lists.</summary>
+    private const int ShortWordRows = 10;
+
+    /// <summary>
+    /// The short words section (ADR-0048, ticket 037): the tokens of 1–2 keys the run changed, which only the retroactive
+    /// pair changes; per direction how many, how many became their own text and how many another; then the most frequent
+    /// changes of each run, in clean text every one a false positive. Empty where nothing changed one.
+    /// </summary>
+    internal static string ShortWords(IReadOnlyList<CleanMetrics> clean, IReadOnlyList<BrokenMetrics> broken)
+    {
+        (string Name, SortedDictionary<ShortWordChange, int> Changes, bool Broken)[] runs =
+        [
+            .. clean.Select(metrics => ($"{metrics.Language} clean", metrics.ShortWordChanges, false)),
+            .. broken.Select(metrics => ($"{metrics.From}→{metrics.To}", metrics.ShortWordChanges, true)),
+        ];
+        if (runs.All(run => run.Changes.Count == 0))
+        {
+            return string.Empty;
+        }
+
+        var md = new StringBuilder();
+        Line(md);
+        Line(md, "### Short words changed");
+        Line(md);
+        Line(md, "Tokens of 1–2 keys the engine changed; only the retroactive pair changes them (ADR-0048). Right: the token's own text.");
+        Line(md);
+        Line(md, "| Run | Changed | Right | Wrong |");
+        Line(md, "|---|---|---|---|");
+        foreach ((string name, SortedDictionary<ShortWordChange, int> changes, bool isBroken) in runs)
+        {
+            int all = changes.Values.Sum();
+            int right = isBroken ? changes.Where(change => change.Key.Text == change.Key.Became).Sum(change => change.Value) : 0;
+            Line(md, $"| {name} | {N(all)} | {N(right)} | {N(all - right)} |");
+        }
+
+        Line(md);
+        Line(md, $"| Run | Word | Became | Count | Right |");
+        Line(md, "|---|---|---|---|---|");
+        foreach ((string name, SortedDictionary<ShortWordChange, int> changes, bool isBroken) in runs)
+        {
+            foreach ((ShortWordChange change, int count) in changes.OrderByDescending(change => change.Value).Take(ShortWordRows))
+            {
+                Line(md, $"| {name} | {change.Text} | {change.Became} | {N(count)} | {(isBroken && change.Text == change.Became ? "yes" : "no")} |");
+            }
+        }
+
+        return md.ToString();
     }
 
     /// <summary>The report as Markdown.</summary>
@@ -212,6 +279,7 @@ internal static class ReportWriter
             Line(md, $"| {broken.From}→{broken.To} | {string.Join(" | ", reasons.Select(reason => N(broken.NotCorrectable.GetValueOrDefault(reason))))} |");
         }
 
+        md.Append(ShortWords(report.Corpus.Clean, report.Corpus.Broken));
         Typos(md, report.Corpus);
         RealTypos(md, report.Corpus);
         Line(md);

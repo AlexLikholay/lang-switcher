@@ -141,9 +141,6 @@ internal sealed class DecisionPolicy(
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
 
-    /// <summary>The script, as pack manifests name it, that no one-letter short word is paired into (ADR-0047).</summary>
-    private const string LatinScript = "Latin";
-
     private readonly IUserStore _userData = userData;
     private readonly Thresholds _thresholds = thresholds;
     private readonly Scorer _scorer = new(thresholds.Weights, userData);
@@ -523,9 +520,8 @@ internal sealed class DecisionPolicy(
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
     /// language nor of another enabled language (ADR-0036); and (e) that text meets the <c>pair</c> threshold set: its score
     /// in the target language less the as-typed text's (scored as for a token), and less every other eligible text's of the
-    /// short word. The conversion must name its target language, so that the direction is known, and a one-letter short
-    /// word is never paired into text of a Latin-script language (ADR-0047). One plan then replaces the short word, its
-    /// Space and the token.
+    /// short word. The conversion must name its target language, so that the direction is known. One plan then replaces
+    /// the short word, its Space and the token.
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
@@ -567,13 +563,6 @@ internal sealed class DecisionPolicy(
             ? candidate.Layout.Id == layout
             : candidate.Layout.Language == target);
         if (texts.Find(text => layouts.TrueForAll(layout => text.Candidates.Exists(candidate => candidate.Layout.Id == layout.Layout.Id))) is not { } pair)
-        {
-            return conversion;
-        }
-
-        // A one-letter short word is never paired into Latin text (ADR-0047): `ш` → `i`, `ф` → `a`.
-        if (asTypedCore.EnumerateRunes().Count() == 1
-            && pair.Candidates.Exists(candidate => candidate.Pack.Facts.Script == LatinScript))
         {
             return conversion;
         }

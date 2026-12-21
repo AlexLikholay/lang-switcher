@@ -35,6 +35,14 @@ internal sealed class Counters
 }
 
 /// <summary>
+/// A short word a run changed (ADR-0048, ticket 037): a token of 1–2 keys, which only the retroactive pair changes, by its
+/// own text and the text it became. In broken text it is right where the two are equal.
+/// </summary>
+/// <param name="Text">The token's own text.</param>
+/// <param name="Became">What the surface shows of it after the run.</param>
+internal readonly record struct ShortWordChange(string Text, string Became);
+
+/// <summary>
 /// The metrics of clean text of one language, typed in its own layout (ADR-0023): every change is a false positive.
 /// </summary>
 /// <param name="language">The language.</param>
@@ -60,6 +68,9 @@ internal sealed class CleanMetrics(string language)
 
     /// <summary>The tokens the engine changed.</summary>
     internal int FalsePositives { get; set; }
+
+    /// <summary>The short words changed, each a false positive, with their counts (ADR-0048).</summary>
+    internal SortedDictionary<ShortWordChange, int> ShortWordChanges { get; } = new(ShortWordChangeOrder.Instance);
 
     /// <summary>The tokens whose first letter is upper case (ticket 041: looked up in their lower-cased form).</summary>
     internal int CapitalisedWords { get; set; }
@@ -205,6 +216,9 @@ internal sealed class BrokenMetrics(string from, string to)
     /// <summary>The broken tokens only the length rule keeps from being correctable (ticket 023).</summary>
     internal int LengthRuleCost { get; set; }
 
+    /// <summary>The short words changed, with their counts (ADR-0048).</summary>
+    internal SortedDictionary<ShortWordChange, int> ShortWordChanges { get; } = new(ShortWordChangeOrder.Instance);
+
     /// <summary>The broken tokens that are not correctable, by the first rule that rules them out.</summary>
     internal SortedDictionary<Correctability, int> NotCorrectable { get; } = [];
 
@@ -234,4 +248,16 @@ internal sealed record CorpusResult(
 {
     /// <summary>The real-typo mode, per language (ordinal); empty where no real-typo corpus was given (ticket 088).</summary>
     internal IReadOnlyList<TypoMetrics> RealTypo { get; init; } = [];
+}
+
+/// <summary>Short word changes in ordinal order of their text, then of what they became: a deterministic report.</summary>
+internal sealed class ShortWordChangeOrder : IComparer<ShortWordChange>
+{
+    internal static ShortWordChangeOrder Instance { get; } = new();
+
+    public int Compare(ShortWordChange x, ShortWordChange y)
+    {
+        int text = string.CompareOrdinal(x.Text, y.Text);
+        return text != 0 ? text : string.CompareOrdinal(x.Became, y.Became);
+    }
 }

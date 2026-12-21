@@ -28,7 +28,8 @@ A short word on a reviewed list converts on its own (`щл␣` → `ok␣`, `р�
 **Out:** two-letter words not on the list; one-letter words on their own.
 
 - **From 037 (ADR-0047):** a pack's lexicon keeps only its manifest's `oneLetterWords` (en `a`, `i`; ru `а в и к о с у я`;
-  uk `а б в є ж з і й о у я`); the pair never converts a one-letter short word into Latin text.
+  uk `а б в є ж з і й о у я`). ADR-0048: EvalHarness's report lists each short word the pair changed, right or wrong,
+  per direction: data for the list.
 
 ## References
 ADR-0006, 0012, 0023, 0036, 0045; ARCHITECTURE §5.4 step 2, §7; `docs/eval/SHORT-WORDS.md` (038).

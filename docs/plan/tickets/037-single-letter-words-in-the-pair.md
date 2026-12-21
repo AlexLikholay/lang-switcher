@@ -41,8 +41,10 @@ ticket 030.
 - [x] `z ljvf␣` → `я дома␣` and `d gfhrt␣` → `в парке␣` with the pair on and the real packs (golden cases); nothing
       changes with the pair off. Golden `pair/z-ljvf`, `pair/d-gfhrt`, `pair/z-ljvf-off`; real packs
       `data/eval/regression/one-letter-words.tsv`; `RetroactivePairTests.AOneLetterShortWord_IsCorrectedIntoCyrillicText`.
-- [x] The forbidden cases above stay as typed. Golden `forbidden/pair-*` (9) and the same on the real packs;
-      `AOneLetterShortWord_IsNeverCorrectedIntoLatinText`, `ATwoLetterShortWord_IsStillCorrectedIntoLatinText`.
+- [x] The forbidden cases above stay as typed. Golden `forbidden/pair-*` (7) and the same on the real packs. The reverse
+      direction is changed by ADR-0048 (decision of the user, after the measurement below): `ш`→`i` and `ф`→`a` convert,
+      golden `pair/sh-ruddshch`, `pair/f-ruddshch`, `AOneLetterShortWord_IsCorrectedIntoLatinText_AsIntoAnyOther`; a letter
+      that is no English word stays (`one-letter-words/s-into-latin` on the real packs).
 - [x] EvalHarness: `pair` false positives and short words wrong within ADR-0023's targets; short words corrected per
       direction reported before and after.
 
@@ -57,7 +59,7 @@ EvalHarness gate split.
       converted `ш`→`i`, `ф`→`a`; the `z`/`d` cases passed on the fixture lexicon, which never listed the letters, and
       failed on the real packs only, 2 of 13 regression cases with the old packs and the new code)
 - [x] Smallest change that makes them pass
-- [x] `dotnet build -warnaserror` and `dotnet test` fully green: 3600 tests on Linux in 8 projects (3558 before)
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green: 3603 tests on Linux in 8 projects (3558 before)
 - [x] EvalHarness gates (below; CI's quality gates)
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [x] Docs updated; commit message references `#037`
@@ -71,10 +73,16 @@ EvalHarness gate split.
 - **Cause:** the en lexicon held every Latin letter (Hunspell en_US lists them: `z/DNXTGJ`; `z` class 13, `d` 17), so
   condition (d) of ADR-0006 kept the short word; the `pair` thresholds and ADR-0045 were never reached. uk held `г`, `е`,
   `л`, `м`, `с`, `т`, `ц` beside its real one-letter words; ru only real ones.
+- **ADR-0048 (decision of the user, 2026-12-21, after the measurement below):** ADR-0047's decision 2 cost about 8,400
+  right short words per direction ru→en and uk→en (`Ш рфму␣` → `I have␣`) and saved no false positive; it is replaced: a
+  one-letter short word pairs into every language. EvalHarness's report now lists the short words each run changed.
 - **Decisions of the user (2026-12-21), ADR-0047:** a list of one-letter words per source manifest, for every pack (not
   en only, not a Core rule); no one-letter short word paired into Latin text. Ukrainian installed was the user's setup in
   093's round: ticket 108.
-- **Design:** `oneLetterWords` in `data/sources/<lang>.json` (required, `SourceManifest.OneLetterWords`, checked as the
+- **Design (final):** `DecisionPolicy` is as on `master`; the fix is the packs' data. EvalHarness: `ShortWordChange`,
+  `CleanMetrics`/`BrokenMetrics.ShortWordChanges` (tokens of fewer than 3 keys whose surface changed), the report's
+  *Short words changed* section and `shortWordChanges` in `report.json` (`ShortWordChangesTests`, 3).
+- **Design (with ADR-0047's decision 2, replaced):** `oneLetterWords` in `data/sources/<lang>.json` (required, `SourceManifest.OneLetterWords`, checked as the
   spelling variants are); `LexiconNormalization.Keep` drops an unlisted one-letter form in either case, counted among the
   dropped forms; the pack manifest does not carry it. `DecisionPolicy.WithPair`: a short word whose as-typed core is one
   character returns the conversion unchanged where its text's packs are of Latin script. A guard on the target language
@@ -96,12 +104,18 @@ EvalHarness gate split.
   - `pair` false positives in clean text: en 0 → 1 (0.35 per 100,000 words, target ≤ 1), ru and uk 0. The one is
     `b (cyt` → `и (сне` in an English document: the pair joins `cyt` → `сне`, a false positive of `normal.verified`
     already, now that `b` is no English word.
+- **Measured with ADR-0048** (gate split, `pair`, the new packs; the report's new section): short words changed and right
+  / wrong: ru→en 31,056 / 0, uk→en 29,946 / 0, en→ru 36,358 / 1, en→uk 32,035 / 0, uk→ru 65 / 0, ru→uk 1,769 / 0; clean
+  text en 1 (`b` → `и`, above), ru 0, uk 0. The wrong one en→ru is `э.` → `є.`, beside a long word converted to the wrong
+  language already (wrong-language en→ru 15, as before). Most frequent: ru→en `to` 5,434, `a` 5,121, `of`, `I` 2,881;
+  en→ru `в` 7,131, `и` 5,758, `на`, `не`, `с`. `Pair.Converted` ru→en 31,109 (31,143 on `master`, 22,691 with decision 2).
+  Regression set on the real packs 91 cases, 0 failures (`Ш руддщ␣` → `I hello␣`, `ы руддщ␣` stays).
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): the new tests replay keystrokes on fake time or build from
   in-memory sources; no thread, timer, wall clock or session state: no check applies. **Repeated runs** (§2): the new
   classes of Core.Tests (`RetroactivePairTests`, `GoldenSuiteTests`) and LangPackBuilder.Tests (`SourceManifestTests`,
   `LexiconNormalizationTests`, `PackPipelineTests`, `RepositorySourcesTests`) 10 of 10 each, with Platform.Fake.Tests
-  running beside them.
-- **CI:** [run 50848538305](https://github.com/AlexLikholay/lang-switcher/actions/runs/50848538305) (push) on `eb71c99`: all 9 jobs
+  running beside them; after ADR-0048 again, with `ShortWordChangesTests` of EvalHarness.Tests (below).
+- **CI (with ADR-0047's decision 2):** [run 50848538305](https://github.com/AlexLikholay/lang-switcher/actions/runs/50848538305) (push) on `eb71c99`: all 9 jobs
   green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 4613 tests in 11 projects, on
   `ubuntu-latest` 3600 in 8, none failed or skipped.
 - **Open for later tickets:** 108 (above); 039 (the lists, `From 037`).

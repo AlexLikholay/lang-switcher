@@ -347,7 +347,7 @@ public sealed class RetroactivePairTests
 
     // Undo.
 
-    // ADR-0047: one-letter short words.
+    // ADR-0047 and ADR-0048: one-letter short words.
 
     [Theory]
     [InlineData("z ljvf ", "я дома ")]
@@ -362,11 +362,11 @@ public sealed class RetroactivePairTests
     }
 
     [Theory]
-    [InlineData("ш руддщ ", "ш hello ")]
-    [InlineData("ф руддщ ", "ф hello ")]
-    public void AOneLetterShortWord_IsNeverCorrectedIntoLatinText(string typed, string expected)
+    [InlineData("ш руддщ ", "i hello ")]
+    [InlineData("ф руддщ ", "a hello ")]
+    public void AOneLetterShortWord_IsCorrectedIntoLatinText_AsIntoAnyOther(string typed, string expected)
     {
-        // i and a are English words, ш and ф no Russian ones: every other condition of the pair holds.
+        // ADR-0048 replaces ADR-0047's decision 2: i and a are English words, ш and ф no Russian ones.
         FakePlatform platform = OnRussianTextField(new KeystrokeScript().Type(typed, Layouts.Russian));
 
         Run(platform, new TestLexicons(("ru", ["дома"]), ("en", ["hello", "i", "a"])));
@@ -376,9 +376,9 @@ public sealed class RetroactivePairTests
     }
 
     [Fact]
-    public void ATwoLetterShortWord_IsStillCorrectedIntoLatinText()
+    public void ATwoLetterShortWord_IsCorrectedIntoLatinText()
     {
-        // шы on the Russian layout is is: only one-letter short words are kept from Latin text.
+        // шы on the Russian layout is is.
         FakePlatform platform = OnRussianTextField(new KeystrokeScript().Type("шы руддщ ", Layouts.Russian));
 
         Run(platform, new TestLexicons(("ru", ["дома"]), ("en", ["hello", "is"])));

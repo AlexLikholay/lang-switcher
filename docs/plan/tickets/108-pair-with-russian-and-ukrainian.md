@@ -22,12 +22,12 @@ in 093's manual round (the user's setup), though ticket 037 makes it `я дом�
 - Name the rule that stops it. Hypothesis, not checked: `дома` types alike on the Russian and the Ukrainian layout and
   is a word of both lexicons, so the conversion names no target language (ARCHITECTURE §5.4 step 8, *identical text*),
   and step 9 asks for one ("same direction", ADR-0006, ticket 030).
-- Where a fix changes ADR-0006, ADR-0026 or ADR-0047, propose a new ADR first and stop for the user's decision.
+- Where a fix changes ADR-0006, ADR-0026, ADR-0047 or ADR-0048, propose a new ADR first and stop for the user's decision.
 
 **Out:** short words converted on their own (039); the ru/uk tie-break itself (ADR-0026) beyond what the pair needs.
 
 ## References
-ADR-0006, 0026, 0036, 0047; ARCHITECTURE §5.4 steps 8, 9; tickets 030, 037.
+ADR-0006, 0026, 0036, 0047, 0048; ARCHITECTURE §5.4 steps 8, 9; tickets 030, 037.
 
 ## Projects and interfaces
 `Core` (`DecisionPolicy`'s pair); golden suite; `data/eval/regression`; EvalHarness.

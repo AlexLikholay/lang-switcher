@@ -483,7 +483,7 @@ internal static class Evaluation
             throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
         }
 
-        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= 3)];
+        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= ShortKeys)];
         if (decided.Length != log.Decisions.Count)
         {
             throw new InvalidOperationException($"The engine made {log.Decisions.Count} decisions on {decided.Length} tokens of 3 keys or more.");
@@ -569,6 +569,11 @@ internal static class Evaluation
                 continue;
             }
 
+            if (tokens[i].Keys.Length < ShortKeys)
+            {
+                Count(metrics.ShortWordChanges, new ShortWordChange(text, surface[i]));
+            }
+
             if (decision.Change == TokenChange.Typo && corpusTypos.IsFix(layout.Language, text, surface[i]))
             {
                 metrics.CorpusTypoFixes++;
@@ -592,6 +597,11 @@ internal static class Evaluation
             if (surface[i] != asTyped && surface[i] != truth)
             {
                 metrics.Wrong++;
+            }
+
+            if (keys.Length < ShortKeys && surface[i] != asTyped)
+            {
+                Count(metrics.ShortWordChanges, new ShortWordChange(truth, surface[i]));
             }
 
             if (asTyped == truth)
@@ -620,6 +630,15 @@ internal static class Evaluation
             metrics.ClassZeroCorrected += classZero && corrected ? 1 : 0;
         }
     }
+
+    /// <summary>
+    /// Tokens of fewer keys are short words the engine decides nothing of on their own (the gate holds no boundary after
+    /// them): only the retroactive pair changes them (ADR-0048).
+    /// </summary>
+    private const int ShortKeys = 3;
+
+    private static void Count(SortedDictionary<ShortWordChange, int> changes, ShortWordChange change) =>
+        changes[change] = changes.GetValueOrDefault(change) + 1;
 
     /// <summary>What the surface shows of keys left alone: each key's rendering in the current layout, nothing for a key it lacks.</summary>
     internal static string AsTyped(Keystroke[] keys, LayoutMap map) =>
