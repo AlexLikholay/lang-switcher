@@ -16,7 +16,8 @@ namespace EvalHarness;
 /// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>); and
 /// <c>misses</c> (ticket 059), <c>run</c>'s corpus options without the golden cases, which lists the tokens behind each
 /// miss (<see cref="Misses"/>) into <c>misses.tsv</c> and <c>misses.md</c>; and <c>gate</c> (ticket 054), the quality gate
-/// on two reports of <c>run</c> (<see cref="QualityGate"/>). The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// on two reports of <c>run</c> (<see cref="QualityGate"/>); and <c>short-words</c> (ticket 038), each short word of each pack
+/// measured for conversion on its own (<see cref="ShortWords"/>). The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
 /// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
 /// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
 /// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error; <c>run</c> exits 0 whatever
@@ -35,6 +36,7 @@ internal static class Cli
                eval perf --corpus <dir> --packs <dir> --thresholds <file> --runner-class <name> --out <dir> [--runs <n>] [--words <n>]
                eval perf-check --baseline <file>[,<file>...] --current <file>[,<file>...] [--out <file.md>]
                eval gate --report <report.json> --authored <report.json> [--out <file.md>]
+               eval short-words --corpus <dir> --packs <dir> --split calibration|gate --out <dir> [--authored <dir>]
         """;
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
@@ -83,6 +85,11 @@ internal static class Cli
                     && misses["--split"] is "calibration" or "gate"
                     && (misses.GetValueOrDefault("--set") is not { } missesSet || _sets.ContainsKey(missesSet))
                     ? ListMisses(misses, output, error)
+                    : UsageError(error);
+            case "short-words":
+                return Options(args, ["--corpus", "--packs", "--split", "--out"], ["--authored"]) is { } shortWords
+                    && shortWords["--split"] is "calibration" or "gate"
+                    ? ListShortWords(shortWords, output, error)
                     : UsageError(error);
             case "stats":
                 return Options(args, ["--corpus", "--out"], []) is { } stats ? CorpusCommands.Stats(stats["--corpus"]!, stats["--out"]!, output, error) : UsageError(error);
@@ -191,6 +198,51 @@ internal static class Cli
             return 0;
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>
+    /// <c>short-words</c> (ticket 038): measures each word of 1–2 letters of each pack in each other installed layout
+    /// (<see cref="ShortWords"/>) on the split's documents of the corpus and of the authored sets (clean text only), and writes
+    /// <c>short-words.md</c> and <c>short-words.tsv</c>. The report holds corpus words of 1–2 letters: it goes only into the
+    /// output directory (ADR-0011).
+    /// </summary>
+    private static int ListShortWords(Dictionary<string, string?> options, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            string split = options["--split"]!;
+            CorpusSplit corpusSplit = split == "calibration" ? CorpusSplit.Calibration : CorpusSplit.Gate;
+            Dictionary<string, string> packFiles = Directory.GetFiles(options["--packs"]!, "*.lspack")
+                .ToDictionary(file => Path.GetFileNameWithoutExtension(file), StringComparer.Ordinal);
+            IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"]!, corpusSplit);
+            IReadOnlyList<CorpusDocument> authored = options.GetValueOrDefault("--authored") is { } authoredDirectory ? Corpus.Read(authoredDirectory, corpusSplit) : [];
+            IReadOnlyList<ShortWordRendering> rows;
+            using (PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), new NoDiagnostics()))
+            {
+                if (packs.LoadFailures.Count > 0)
+                {
+                    error.WriteLine($"Packs rejected: {string.Join(", ", packs.LoadFailures.OrderBy(failure => failure.Key, StringComparer.Ordinal).Select(failure => $"{failure.Key} ({failure.Value})"))}.");
+                    return 1;
+                }
+
+                LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
+                output.WriteLine($"{documents.Count} corpus and {authored.Count} authored documents of the {split} split.");
+                rows = ShortWords.Measure(installed, packs, documents, authored);
+            }
+
+            (string, string)[] shas = [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))];
+            string outDirectory = options["--out"]!;
+            Directory.CreateDirectory(outDirectory);
+            File.WriteAllText(Path.Combine(outDirectory, "short-words.md"), ShortWordsWriter.Markdown(rows, split, shas, documents.Count, authored.Count));
+            File.WriteAllText(Path.Combine(outDirectory, "short-words.tsv"), ShortWordsWriter.Tsv(rows));
+            output.WriteLine($"{rows.Count} short-word renderings written to {outDirectory}.");
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
             error.WriteLine(exception.Message);
             return 1;

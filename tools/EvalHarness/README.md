@@ -53,6 +53,25 @@ dotnet run --project tools/EvalHarness -c Release -- misses \
 - `misses.md`: their counts by kind, direction and reason.
 - It holds the corpus's text, so it is written only into the output directory (ADR-0011).
 
+`short-words` (ticket 038) measures each short-word rendering (CONTEXT) of the packs, without the engine:
+
+```
+dotnet run --project tools/EvalHarness -c Release -- short-words \
+  --corpus eval/corpora --authored data/eval/authored --packs artifacts/packs \
+  --split calibration --out artifacts/short-words
+```
+
+- A word is a string of 1–2 lower-case letters of its pack's alphabet that the lexicon holds in lower case, capitalised or
+  in upper case; it is rendered in each other installed layout. A rendering that is the word itself is left out.
+- *Word of*: the installed languages whose lexicon holds the rendering in any of those cases, at its pack's minimum veto
+  frequency or more. *Clean text*: the rendering's tokens in each corpus and authored set (clean text only, as calibration
+  reads them); a token is the rendering when it is the rendering with edges that are no letters or digits around it, in any
+  case (`(vs)` and `VS` are `vs`; `,s` is `,s` and `s` is not). *Wins back*: the word's tokens in its own corpus that its
+  layout types, each typed in the wrong layout in broken mode. A *candidate* is no word of any language and in no clean text.
+- `short-words.md`: totals per direction, then the candidates and the others whose word wins something back, by what they
+  win back; `short-words.tsv`: every rendering. It holds corpus words, so it is written only into the output directory
+  (ADR-0011); `docs/eval/SHORT-WORDS.md` is the reviewed copy.
+
 The evaluation corpora (ticket 051; sources, licences, normalisation and stats in `docs/eval/CORPORA.md`):
 
 ```
