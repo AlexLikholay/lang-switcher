@@ -6,7 +6,7 @@ namespace LangSwitcher.Core.Tests;
 /// <summary>
 /// Listed short words (ADR-0049, ticket 039; ARCHITECTURE §5.4 step 2): a token whose as-typed core is a short word
 /// converts on its own only to a word its target pack lists for the current layout's language, in the normal profile where
-/// the text can be read, when the token is not unproved, under every other step and the <c>short.verified</c> set. The
+/// the text can be read (an unproved token too: the engine then converts it only on the verifier's Ok), under every other step and the <c>short.verified</c> set. The
 /// policy decides with the lexicons {ru: на, он, привет; en: to, ok, OK, hello; uk: щось} and the lowest thresholds; ru lists
 /// <c>на</c> from en, en lists <c>to</c> and <c>ok</c> from ru; <c>он</c> is listed nowhere.
 /// </summary>
@@ -112,9 +112,10 @@ public sealed class ListedShortWordTests
     }
 
     [Fact]
-    public void AnUnprovedListedWord_StaysAsTyped()
+    public void AnUnprovedListedWord_ConvertsAsALongWordDoes_TheEngineAsksTheVerifierFirst()
     {
-        Assert.Equal(new Decision.NoAction(NoActionReason.ShortWord), Decide(Fixture, "yf", Layouts.Us, _usRussian, unproved: true));
+        // ADR-0049 (decision of the user): the first word of a field, or after a click, converts on the verifier's Ok.
+        Assert.Equal("на", Assert.IsType<Decision.Convert>(Decide(Fixture, "yf", Layouts.Us, _usRussian, unproved: true)).Plan.Text);
     }
 
     [Fact]

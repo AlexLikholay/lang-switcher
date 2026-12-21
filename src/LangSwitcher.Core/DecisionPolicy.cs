@@ -514,12 +514,12 @@ internal sealed class DecisionPolicy(
 
     /// <summary>
     /// Whether a short word may take the steps after the length rule (ADR-0049): in the normal profile, where the text can be
-    /// read, not in ALL CAPS, not unproved (ADR-0045), and with a candidate whose core rendering is a word its pack lists
+    /// read, not in ALL CAPS (an unproved token converts on the verifier's Ok, as every token, ADR-0045), and with a candidate whose core rendering is a word its pack lists
     /// for the current layout's language. Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
     /// </summary>
     private bool HasListedCandidate(Token token, string asTypedCore, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile)
     {
-        if (profile.Mode != ProfileMode.Normal || !focus.CanReadText || token.IsUnproved || TokenFilter.IsAllCaps(asTypedCore))
+        if (profile.Mode != ProfileMode.Normal || !focus.CanReadText || TokenFilter.IsAllCaps(asTypedCore))
         {
             return false;
         }

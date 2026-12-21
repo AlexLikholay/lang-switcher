@@ -40,9 +40,12 @@ Findings that shape the decision:
      decision, on the data (no word of any pack, no clean occurrence in either split).
 3. **The rule (§5.4 step 2).** A token whose as-typed core is a short word still ends in `NoAction(ShortWord)`, unless
    one of its candidates types a listed word of its language, listed for the current layout's language, and:
-   - the profile is `normal` and the field can be read: only the verified set applies; `strict`, `normal.unverified` and
-     an unproved token (ADR-0045 §3) keep ADR-0006;
-   - the verifier's `WordBeforeCaretIsAsync` finds it standing alone (ADR-0045 §1), as for every token;
+   - the profile is `normal`, the field can be read and the core is not in ALL CAPS: only the verified set applies;
+     `strict` and `normal.unverified` keep ADR-0006;
+   - the verifier's `WordBeforeCaretIsAsync` finds it standing alone (ADR-0045 §1), as for every token. An unproved token
+     (the first word of a field, after a click or a caret key; ADR-0045 §3) converts on the verifier's `Ok` as a long word
+     does (decision of the user, 2026-12-21: `щл␣` as a chat message of its own becomes `ok␣`; `config` + click + `yf␣`
+     stays, a `Mismatch`);
    - every other step holds as for a long word: the token filter, the veto and ADR-0036 on the as-typed core and on the
      candidate's core keys rendered in the current layout, exceptions, eligibility, the same-script tie-break;
    - Evidence and Margin reach a threshold set of its own, `short.verified` in `thresholds.json`, calibrated on the
@@ -78,4 +81,6 @@ Findings that shape the decision:
 - **A Core rule from frequency classes.** `yt` (`YT`) and `vs` show that the data, not the class, separate safe from
   unsafe.
 - **In the unverified sets too.** A field that cannot be read cannot prove that the word stands alone; ADR-0045 already
-  keeps unproved tokens as typed.
+  keeps unproved tokens as typed there.
+- **Never an unproved token.** A second guard against a wrong verifier answer, but the most common use, a short reply
+  as the first word of a message, would never convert; the verifier's answer is trusted for long words already.

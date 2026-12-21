@@ -483,10 +483,10 @@ internal static class Evaluation
             throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
         }
 
-        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= ShortKeys)];
+        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= HeldKeys)];
         if (decided.Length != log.Decisions.Count)
         {
-            throw new InvalidOperationException($"The engine made {log.Decisions.Count} decisions on {decided.Length} tokens of 3 keys or more.");
+            throw new InvalidOperationException($"The engine made {log.Decisions.Count} decisions on {decided.Length} tokens of {HeldKeys} keys or more.");
         }
 
         var decisions = new TokenDecision[tokens.Count];
@@ -632,10 +632,16 @@ internal static class Evaluation
     }
 
     /// <summary>
-    /// Tokens of fewer keys are short words the engine decides nothing of on their own (the gate holds no boundary after
-    /// them): only the retroactive pair changes them (ADR-0048).
+    /// Tokens of fewer keys are short words: only the retroactive pair (ADR-0048) and the listed short words (ADR-0049)
+    /// change them; the report lists each change.
     /// </summary>
     private const int ShortKeys = 3;
+
+    /// <summary>
+    /// The printable keys after which the gate holds a boundary (ADR-0021, amended by ADR-0049): the engine decides every
+    /// token of this many keys or more, and nothing of a shorter one.
+    /// </summary>
+    internal const int HeldKeys = 2;
 
     private static void Count(SortedDictionary<ShortWordChange, int> changes, ShortWordChange change) =>
         changes[change] = changes.GetValueOrDefault(change) + 1;
