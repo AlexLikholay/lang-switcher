@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 037, 038 |
 | Blocks | 104 |
 
@@ -69,7 +69,7 @@ Core and golden tests on the fake platform; pack builder tests; EvalHarness gate
 - [x] EvalHarness gates
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [x] Docs updated; commit message references `#039`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Report: what was done, test counts, deferred items, open questions
 
 ## Implementation notes (2026-12-21)
 - **ADR-0049** (accepted, decisions of the user above). Two things the first draft missed, each the user's decision:
@@ -123,4 +123,10 @@ Core and golden tests on the fake platform; pack builder tests; EvalHarness gate
   first CI run (`899be83`) found two more Windows tests written for 3 keys (`InputGateResetTests.TheUsersLayoutSwitch_…`,
   `WindowsInputGateTests.AnArmedBoundaryAfterTwoPrintableKeys_…`): each now types one key fewer, keeping what it checks
   (a boundary under the threshold passes).
+- **Repeated runs on Windows** (§2): [flake-rate run 50912199816](https://github.com/AlexLikholay/lang-switcher/actions/runs/50912199816)
+  on `c0cd870`, `tests/LangSwitcher.Platform.Windows.Tests` with `FullyQualifiedName~InputGate`: 50 `windows-latest` runs,
+  127 tests each, 0 failures.
+- **CI:** [run 50912187007](https://github.com/AlexLikholay/lang-switcher/actions/runs/50912187007) (push) on `c0cd870`: all 9
+  jobs green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 4706 tests in 11 projects, on
+  `ubuntu-latest` 3693 in 8, none failed or skipped.
 - **Open for later tickets:** 104 (`From 039`).
