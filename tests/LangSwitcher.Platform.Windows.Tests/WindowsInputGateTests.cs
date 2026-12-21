@@ -58,14 +58,15 @@ public sealed class WindowsInputGateTests(ITestOutputHelper output)
     }
 
     [Fact]
-    public async Task AnArmedBoundaryAfterTwoPrintableKeys_ReachesTheWindowUntouched()
+    public async Task AnArmedBoundaryAfterOnePrintableKey_ReachesTheWindowUntouched()
     {
         using KeyEventObserver observer = KeyEventObserver.Install();
         using TestWindow window = TestWindow.Open();
         using WindowsKeyboardSource source = TestSource();
         await using var reader = new InputEventReader(source);
         source.SetArming(_armed);
-        TestKey[] keys = [.. TestKey.Tap(_a), .. TestKey.Tap(_b), .. TestKey.Tap(_space), .. TestKey.Tap(_f24)];
+        // ADR-0049 (amending ADR-0021): the gate holds from 2 printable keys, so one key's boundary passes.
+        TestKey[] keys = [.. TestKey.Tap(_a), .. TestKey.Tap(_space), .. TestKey.Tap(_f24)];
 
         TestInput.Send(window, keys);
         List<InputEvent> events = await reader.ReadUntilAsync(IsF24Release, _timeout);

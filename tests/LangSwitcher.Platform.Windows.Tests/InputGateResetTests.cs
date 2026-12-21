@@ -167,8 +167,9 @@ public sealed class InputGateResetTests
         gate.Arm();
         _ = gate.Send(A.Tap);
 
+        // The switch resets the count at B, so B alone counts: 1 key, under the 2 the gate holds from (ADR-0049).
         gate.Layouts.Next = new LayoutChanged(_russian, IsUserInitiated: true);
-        _ = gate.Send([.. B.Tap, .. C.Tap]);
+        _ = gate.Send(B.Tap);
         HookAction space = gate.Send(Space.Down);
 
         Assert.Equal(

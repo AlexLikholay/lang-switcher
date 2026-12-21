@@ -119,5 +119,8 @@ Core and golden tests on the fake platform; pack builder tests; EvalHarness gate
   `PackLexiconProviderTests`; LangPackBuilder `SourceManifestTests`, `PackPipelineTests`, `RepositorySourcesTests`;
   EvalHarness `ListedShortWordMetricsTests`, `QualityGateTests`, `CliTests`, `EvaluationTests`; Platform.Fake
   `FakeKeyboardSourceTests`: 10 of 10 each with the xUnit v3 in-process runner, another test project running beside them.
-  `InputGateTests` and `InputGateHotkeyTests` 93 of 93 on Linux with the in-process runner.
+  `InputGateTests`, `InputGateHotkeyTests` and `InputGateResetTests` 118 of 118 on Linux with the in-process runner. The
+  first CI run (`899be83`) found two more Windows tests written for 3 keys (`InputGateResetTests.TheUsersLayoutSwitch_…`,
+  `WindowsInputGateTests.AnArmedBoundaryAfterTwoPrintableKeys_…`): each now types one key fewer, keeping what it checks
+  (a boundary under the threshold passes).
 - **Open for later tickets:** 104 (`From 039`).
