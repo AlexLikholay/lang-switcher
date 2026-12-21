@@ -100,8 +100,20 @@ ARCHITECTURE §8, §10; ADR-0006, ADR-0013, ADR-0017.
   - *Leave the session as found:* each window test closes its window; each E2E test's session ends its app.
   - *Failures name their cause:* the E2E waits print the session's state (`Describe`) or the text found.
   - *Timing bounds, allocation counts, build residue, spread repeats, cold first paths, record before publish:* not applicable.
-- **Repeated runs** (`docs/TEST-STABILITY.md` §2): the Core classes (`EngineSettingsLiveTests`, `EngineStateMachineTests`,
-  `EngineStatesTests`) 10 of 10 locally, with UserData.Tests beside them as load.
+- **Repeated runs found** (flake-rate on `windows-latest`, at `6fa2cbf`): 4 of 50 E2E runs failed in the setup of
+  `RussianDisabledInTheSettings_…`: the first, cold reading of the text took 32.3–32.7 ms, over the verifier's 30 ms, or the
+  focus was not yet read through UI Automation, so the setup's `ghbdtn` stayed as typed (safe, ADR-0008). The setup now waits
+  for a readable focus and types the word again (`AppSession.TypeUntilCorrected`, as 092's journal tests do); the paused test
+  has its cold reading in its setup too.
+- **Repeated runs** (`docs/TEST-STABILITY.md` §2), 50 on `windows-latest` each, 0 failures: App.Tests' settings, tray,
+  configuration, data and pause classes at `6fa2cbf` ([50780134315](https://github.com/AlexLikholay/lang-switcher/actions/runs/50780134315));
+  the two E2E tests at `130982f` ([50782590269](https://github.com/AlexLikholay/lang-switcher/actions/runs/50782590269)); the run
+  before the fix: [50780138451](https://github.com/AlexLikholay/lang-switcher/actions/runs/50780138451) (4 of 50). The Core classes
+  (`EngineSettingsLiveTests`, `EngineStateMachineTests`, `EngineStatesTests`) 10 of 10 locally, with UserData.Tests beside them
+  as load.
+- **CI:** [run 50782591120](https://github.com/AlexLikholay/lang-switcher/actions/runs/50782591120) (push) on `130982f`: every job
+  green (both test jobs, packs, five quality gates, perf gate); on `windows-latest` 4571 tests in 11 projects, on
+  `ubuntu-latest` 3558 in 8, none failed or skipped.
 - **Looked at:** the four pages rendered on the headless platform in Russian (no manual round in the real tray yet).
 - **Not measured:** the memory budget with the settings window open (ARCHITECTURE §11.2: under 150 MB); left to 104's
   budget check.
