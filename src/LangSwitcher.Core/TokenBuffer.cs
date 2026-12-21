@@ -30,6 +30,7 @@ internal sealed class TokenBuffer
     private bool _previousLabelled;
     private bool _previousFollowsDeletion;
     private bool _previousUnproved;
+    private bool _previousConverted;
 
     /// <summary>How many Backspaces delete the previous token's text as it stands on screen; <see cref="Unknown"/> where that is not known.</summary>
     private int _previousShown = Unknown;
@@ -67,7 +68,7 @@ internal sealed class TokenBuffer
     /// token came after it (CONTEXT). Without one, its boundary is <see cref="BoundaryKind.None"/> and it has no keys.
     /// </summary>
     internal Token Previous =>
-        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved);
+        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved, _previousConverted);
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
@@ -163,6 +164,12 @@ internal sealed class TokenBuffer
             _manual = true;
         }
     }
+
+    /// <summary>
+    /// Marks the previous token converted automatically (ADR-0006 (a), ADR-0049): a listed short word converted on its own is
+    /// never taken again by the retroactive pair of the word after it.
+    /// </summary>
+    internal void MarkPreviousConverted() => _previousConverted = true;
 
     /// <summary>
     /// Marks the current token, or the previous one, labelled (ticket 028): its language is the newest label of the context
@@ -297,7 +304,7 @@ internal sealed class TokenBuffer
         (_keys, _previousKeys) = (_previousKeys, _keys);
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (_incomplete || MayJoinText, !_incomplete && _leftBefore is not null, Unknown);
-        (_previousUnproved, _unproved) = (_unproved, false);
+        (_previousUnproved, _unproved, _previousConverted) = (_unproved, false, false);
         (_count, _incomplete, _manual, _labelled, _leftBefore) = (0, false, false, false, null);
     }
 
@@ -312,6 +319,6 @@ internal sealed class TokenBuffer
     private void ClearPrevious()
     {
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
-        (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved) = (false, false, Unknown, false);
+        (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved, _previousConverted) = (false, false, Unknown, false, false);
     }
 }

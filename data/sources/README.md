@@ -43,6 +43,11 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   `alphabet`, none listed twice; anything else fails `check`. The merge normalisation keeps a one-letter form only where
   this list has it, in either case, and drops the others (letters' names, abbreviations). It does not go into the pack's
   manifest. Committed: en `a`, `i`; ru `а в и к о с у я`; uk `а б в є ж з і й о у я`.
+- `shortWords` (ticket 039, ADR-0049; may be `{}`): the *listed short words* (CONTEXT), each two lower-case letters of
+  `alphabet`, to the other languages from whose layouts it may be typed (at least one, none blank, none twice, never the
+  pack's own); anything else fails `check`. Each must be a form of the merged lexicon in some case, or the build fails;
+  one the sources hold only in another case is added in lower case with that form's class (en `OK` → `ok`). It goes into
+  the pack's manifest as `shortWords`. Committed: ADR-0049's lists.
 - `sources[]`, in this order, become the pack manifest's licence ledger: `sources[]` (name, version, licence,
   attribution) and `licenses[]` (the distinct SPDX ids). Source names are unique within a file.
 - A source is one file (`url`, `sha256`) or several (`files`: a list of objects with `url` and `sha256`, ticket 045), not

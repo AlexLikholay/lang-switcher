@@ -1,6 +1,27 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration).
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4), the only format the reader now reads.
+
+## Format 4 (ticket 039)
+
+The members of format 3 below, with `short`:
+
+```json
+{
+  "format": 4,
+  "...": "as format 3",
+  "pair": { "act": 14, "margin": 6 },
+  "short": {
+    "verified": { "act": 12, "margin": 6 }
+  },
+  "typo": { "...": "as format 3" }
+}
+```
+
+- `short.verified` (ADR-0049): the set of a *listed short word* converted on its own (ARCHITECTURE §5.4 step 2), only where
+  the text can be read. Required; each threshold at least `normal.verified`'s. Calibrated on its own by
+  `EvalHarness calibrate-short` (every other value kept) or after `pair` by `EvalHarness calibrate`.
+- Format 3 is not read any more: it has no set for listed short words.
 
 ## Format 3 (tickets 082, 083)
 

@@ -221,7 +221,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0018 Licensing | 043, 046, 051, 096 |
 | 0019 Phase-2 seams | 004, 040, 074 |
 | 0020 Solution additions, test categories | 001, 002, 003, 010, 011, 020 |
-| 0021 Input model, arming, atomic injection | 004, 011, 012, 013, 026 |
+| 0021 Input model, arming, atomic injection | 004, 011, 012, 013, 026, 039 |
 | 0022 Per-candidate filter | 022 |
 | 0023 Metrics, thresholds, corpora | 024, 050–054 |
 | 0024 Unknown password status | 031, 070 |
@@ -247,6 +247,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0046 Typed text in the tray tooltip only where Windows does not keep it | 087, 104, 099 |
 | 0047 One-letter words: a list per pack, and none converted into Latin text by the pair | 037, 039, 108 |
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
+| 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

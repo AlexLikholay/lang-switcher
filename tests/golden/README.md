@@ -58,6 +58,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `word` | More lexicon words, `<language>:<word>,…`, class 15 and −2 per character and word end. | none |
 | `userword` | User-lexicon words, `<language>:<word>,…`. | none |
 | `exception` | Exceptions, `<layout>:<text>:<from>><to>,…`: the keys of the text in that layout. | none |
+| `short` | Listed short words (ADR-0049), `<language>:<word>:<from>+<from>,…`: ru `на` typed from en is `ru:на:en`. EvalHarness's real packs carry their own lists and ignore it. | none |
 | `retro` | `on`: the retroactive pair correction. | off |
 | `undos` | The rule of undos (ADR-0043): how many undos of one correction record its exceptions. | off: an undo records nothing |
 | `typo` | The typo mode (ticket 082): `off`, `hotkey`, `hint` or `auto`. A hint leaves the text as typed; the reason is then §5.4's no action. | `hint`, the engine's default |

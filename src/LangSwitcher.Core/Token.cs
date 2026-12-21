@@ -17,9 +17,10 @@ internal readonly ref struct Token
     /// <param name="isLabelled">Whether its language is the newest label of its focus's context history already (ticket 028).</param>
     /// <param name="followsDeletion">Whether the buffer has all its keys, the first typed after a Backspace deleted text before it (ADR-0043).</param>
     /// <param name="isUnproved">Whether nothing the buffer saw tells what stands right before it (ADR-0045).</param>
+    /// <param name="isConverted">Whether it was converted automatically (ADR-0006 (a), ADR-0049).</param>
     internal Token(
         ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete, bool isManual = false, bool isLabelled = false, bool followsDeletion = false,
-        bool isUnproved = false)
+        bool isUnproved = false, bool isConverted = false)
     {
         Keys = keys;
         Boundary = boundary;
@@ -28,7 +29,14 @@ internal readonly ref struct Token
         IsLabelled = isLabelled;
         FollowsDeletion = followsDeletion;
         IsUnproved = isUnproved;
+        IsConverted = isConverted;
     }
+
+    /// <summary>
+    /// Whether the token was converted automatically (ADR-0006 (a)): since ADR-0049 a listed short word can be, and the
+    /// retroactive pair of the word after it never takes it again.
+    /// </summary>
+    internal bool IsConverted { get; }
 
     /// <summary>The key sequence: the token's printable key-downs that the buffer kept, oldest first.</summary>
     internal ReadOnlySpan<Keystroke> Keys { get; }

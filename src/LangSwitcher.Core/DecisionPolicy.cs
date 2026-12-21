@@ -560,6 +560,7 @@ internal sealed class DecisionPolicy(
         if (conversion.TargetLanguage is not { } target
             || previous.Boundary != BoundaryKind.Space
             || previous.IsManual
+            || previous.IsConverted // (a) unconverted: a listed short word converted on its own already (ADR-0049).
             || (previous.IsUnproved && !focus.CanReadText) // It may join other text, and no reading will tell (ADR-0045).
             || keys.IsEmpty
             || !previous.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.

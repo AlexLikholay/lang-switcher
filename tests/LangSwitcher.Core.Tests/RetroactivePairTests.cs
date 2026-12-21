@@ -85,6 +85,23 @@ public sealed class RetroactivePairTests
         Assert.Equal("был делать ", platform.Surface.Text);
     }
 
+    // Forbidden: (a) a short word converted already.
+
+    [Fact]
+    public void AListedShortWordConvertedOnItsOwn_IsNotTakenAgain_ByTheNextWordsPair()
+    {
+        // ADR-0049: `yf` → на (ru and uk both list it from en, so US is kept), then `,ele` → буду alone. Taken again, the plan
+        // would expect `yf ,ele` before the caret, find `на ,ele` and convert nothing.
+        TestLexicons lexicons = new TestLexicons(("ru", ["на", "буду"]), ("uk", ["на"]), ("en", ["hello"]))
+            .WithShortWord("ru", "на", "en")
+            .WithShortWord("uk", "на", "en");
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yf ,ele ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(platform, lexicons);
+
+        Assert.Equal("на буду ", platform.Surface.Text);
+    }
+
     // Forbidden: (b) a single boundary, no edits or resets in between.
 
     [Theory]

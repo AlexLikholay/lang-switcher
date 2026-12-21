@@ -166,10 +166,12 @@ internal static class CalibrationCommand
         Line(md, $"| normal.verified | {N(result.Chosen.NormalVerified.Set.Act)} | {N(result.Chosen.NormalVerified.Set.Margin)} | {YesNo(result.Chosen.NormalVerified.Score.Feasible)} |");
         Line(md, $"| normal.unverified, strict.verified, strict.unverified | {N(result.Chosen.Stricter.Set.Act)} | {N(result.Chosen.Stricter.Set.Margin)} | {YesNo(result.Chosen.Stricter.Score.Feasible)} |");
         Line(md, $"| pair | {N(result.Pair.Set.Act)} | {N(result.Pair.Set.Margin)} | {YesNo(result.Pair.Score.Feasible)} |");
+        Line(md, $"| short.verified | {N(result.Short.Set.Act)} | {N(result.Short.Set.Margin)} | {YesNo(result.Short.Score.Feasible)} |");
         Line(md);
         Metrics(md, "normal.verified (ALL CAPS with the stricter set)", result.Chosen.NormalVerified.Metrics, CalibrationTargets.NormalVerified);
         Metrics(md, "The stricter set (every token)", result.Chosen.Stricter.Metrics, CalibrationTargets.Stricter);
         PairMetrics(md, result.Pair.Metrics);
+        ShortMetrics(md, result.Short.Metrics);
 
         Line(md, "## The weight grid");
         Line(md);
@@ -309,6 +311,86 @@ internal static class CalibrationCommand
         }
 
         Line(md);
+    }
+
+    /// <summary>The listed short words' metrics (ADR-0049) of a replay with <c>short.verified</c>.</summary>
+    private static void ShortMetrics(StringBuilder md, ReplayMetrics metrics)
+    {
+        RecordedCorpus corpus = metrics.Corpus;
+        Line(md, "### short.verified (the listed short words, with normal.verified deciding the other tokens)");
+        Line(md);
+        Line(md, "| Language | Listed short words in clean text | Cap |");
+        Line(md, "|---|---|---|");
+        for (int l = 0; l < corpus.Languages.Length; l++)
+        {
+            Line(md, $"| {corpus.Languages[l]} | {metrics.ShortFalsePositives[l]} | {N(Math.Round(CalibrationTargets.Short * corpus.CleanWords[l], 2))} |");
+        }
+
+        Line(md);
+        Line(md, "| Direction | Listed short words corrected | Listed short words wrong |");
+        Line(md, "|---|---|---|");
+        for (int d = 0; d < corpus.Directions.Length; d++)
+        {
+            (string from, string to) = corpus.Directions[d];
+            Line(md, $"| {from}→{to} | {metrics.ShortCorrected[d]} | {metrics.ShortWrong[d]} |");
+        }
+
+        Line(md);
+    }
+
+    /// <summary>
+    /// <c>eval calibrate-short</c> (ticket 039, ADR-0049): records the calibration split with the thresholds given, checks the
+    /// replay, searches <c>short.verified</c> alone (<see cref="Calibrator.SearchShort(RecordedCorpus, ThresholdGrid, Thresholds)"/>)
+    /// and writes the thresholds given with that set (every other value and the provenance as given) and
+    /// <c>short-calibration.md</c>. Exit codes as <see cref="Run"/>'s.
+    /// </summary>
+    internal static int RunShort(string corpusDirectory, string authoredDirectory, string packDirectory, string thresholdsFile, string outDirectory, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            Thresholds given = Thresholds.Parse(File.ReadAllText(thresholdsFile));
+            Dictionary<string, string> packFiles = Directory.GetFiles(packDirectory, "*.lspack")
+                .ToDictionary(file => Path.GetFileNameWithoutExtension(file), StringComparer.Ordinal);
+            using PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), NoDiagnostics.Instance);
+            if (packs.LoadFailures.Count > 0)
+            {
+                error.WriteLine($"Packs rejected: {string.Join(", ", packs.LoadFailures.OrderBy(failure => failure.Key, StringComparer.Ordinal).Select(failure => $"{failure.Key} ({failure.Value})"))}.");
+                return 1;
+            }
+
+            LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
+            IReadOnlyList<CorpusDocument> documents = Corpus.Read(corpusDirectory, CorpusSplit.Calibration);
+            IReadOnlyList<CorpusDocument> authored = Corpus.Read(authoredDirectory, CorpusSplit.Calibration);
+            output.WriteLine($"Recording {documents.Count} corpus and {authored.Count} authored documents of the calibration split with the thresholds given.");
+            RecordedCorpus corpus = Recording.Record(documents, authored, installed, packs, given);
+            long mismatches = Replay.Mismatches(corpus, given);
+            if (mismatches > 0)
+            {
+                error.WriteLine($"The replay decides {mismatches} decisions otherwise than the engine: no calibration.");
+                return 1;
+            }
+
+            SearchResult result = Calibrator.SearchShort(corpus, ThresholdGrid.Default, given);
+            Thresholds calibrated = given.WithShortVerified(result.Set);
+            Directory.CreateDirectory(outDirectory);
+            File.WriteAllText(Path.Combine(outDirectory, "thresholds.json"), calibrated.ToJson());
+            var md = new StringBuilder();
+            Line(md, "# Calibration of short.verified");
+            Line(md);
+            Line(md, $"Calibrator {Version}, calibration split, the other sets as given (ADR-0049, ticket 039). Packs: {string.Join(", ", packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => $"{pack.Key} `{Cli.Sha256(pack.Value)}`"))}.");
+            Line(md);
+            Line(md, $"short.verified: act {N(result.Set.Act)}, margin {N(result.Set.Margin)} (at least normal.verified's {N(given.NormalVerified.Act)}, {N(given.NormalVerified.Margin)}); targets met on the calibration split: {YesNo(result.Score.Feasible)}.");
+            Line(md);
+            ShortMetrics(md, result.Metrics);
+            File.WriteAllText(Path.Combine(outDirectory, "short-calibration.md"), md.ToString());
+            output.WriteLine($"short.verified calibrated: act {N(result.Set.Act)}, margin {N(result.Set.Margin)}; written to {outDirectory}.");
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
     }
 
     private static string N(double value) => value.ToString("0.####", CultureInfo.InvariantCulture);
