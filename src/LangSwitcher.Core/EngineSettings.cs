@@ -4,7 +4,7 @@ namespace LangSwitcher.Core;
 
 /// <summary>
 /// The engine settings (CONTEXT): the user's settings the engine reads when it is created, besides the enabled languages
-/// (ticket 030). The settings UI (ticket 093) writes them; until then the composition root passes the defaults.
+/// (ticket 030), and again each time the settings window changes them (<see cref="Engine.ApplySettings"/>, ticket 093).
 /// </summary>
 public sealed record EngineSettings
 {

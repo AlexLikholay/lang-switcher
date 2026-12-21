@@ -47,6 +47,11 @@ Users can review and manage everything the app stores about them, and see all li
   and export carry them as the kind `typo`; "delete all my data" removes them.
   It did not add `RemoveWord` / `RemoveException`: removing records one by one is still this ticket's.
 
+- **From 093 (2026-12-21):** a page is a `SettingsPage` added to `SettingsViewModel.Pages` with its `DataTemplate` in
+  `SettingsWindow.axaml`. Every pack next to the app is mapped at the start (`AppData.PackLanguages`, `AppHost.PackLanguages`
+  for the ones loaded whole): About can list them and their attributions whether enabled or not. "Delete all my data" raises
+  `SettingsStore.Changed` with the defaults, which the window shows and the engine applies (every language enabled again).
+
 **Out:** —
 
 - **From 090:** "Delete all my data" is `AppHost.DeleteAllMyData()`: it closes the diagnostics log, calls `UserDataEraser.DeleteAll` and opens the log again (`DeleteAllResult.EntriesLeft` counts what could not be deleted). Pack load failures: `AppHost.PackFailures`.
