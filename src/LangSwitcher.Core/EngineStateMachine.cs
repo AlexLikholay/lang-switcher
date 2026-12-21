@@ -49,6 +49,20 @@ internal sealed class EngineStateMachine(bool degraded)
         }
     });
 
+    /// <summary>
+    /// Every enabled language has a pack again (ticket 093: the settings changed): where the focus called for <c>Degraded</c>,
+    /// it calls for <c>Active</c> from now on.
+    /// </summary>
+    /// <returns>Whether the state changed.</returns>
+    internal bool Restore() => Change(() =>
+    {
+        _degraded = false;
+        if (_focusState == EngineState.Degraded)
+        {
+            _focusState = EngineState.Active;
+        }
+    });
+
     /// <summary>The user pauses the engine.</summary>
     /// <returns>Whether the state changed.</returns>
     internal bool Pause() => Change(() => _paused = true);

@@ -25,7 +25,7 @@ public sealed class TrayUiFixture : IDisposable
     /// <summary>Found by name by the headless session.</summary>
     public static AppBuilder BuildAvaloniaApp() => AppBuilder
         .Configure(() => new TrayApplication(() => new TrayViewModel(
-            _host, action => Dispatcher.UIThread.Post(action), TimeProvider.System, CultureInfo.InvariantCulture, () => { }, () => _host.Asked.Add("open journal"), () => Exits++)))
+            _host, action => Dispatcher.UIThread.Post(action), TimeProvider.System, CultureInfo.InvariantCulture, () => { }, () => _host.Asked.Add("open journal"), () => _host.Asked.Add("open settings"), () => Exits++)))
         .UseSkia()
         .UseHarfBuzz()
         .UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });

@@ -90,4 +90,115 @@
   <data name="JournalUndoNote" xml:space="preserve">
     <value>Скасування працює, поки курсор стоїть одразу після слова.</value>
   </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Налаштування Lang Switcher</value>
+  </data>
+  <data name="SettingsPageGeneral" xml:space="preserve">
+    <value>Загальні</value>
+  </data>
+  <data name="SettingsPageLanguages" xml:space="preserve">
+    <value>Мови</value>
+  </data>
+  <data name="SettingsPageCorrection" xml:space="preserve">
+    <value>Виправлення</value>
+  </data>
+  <data name="SettingsPageFeedback" xml:space="preserve">
+    <value>Сповіщення</value>
+  </data>
+  <data name="SettingsUiLanguage" xml:space="preserve">
+    <value>Мова інтерфейсу</value>
+  </data>
+  <data name="UiLanguageSystem" xml:space="preserve">
+    <value>Мова системи</value>
+  </data>
+  <data name="SettingsAutostart" xml:space="preserve">
+    <value>Запускати разом з Windows</value>
+  </data>
+  <data name="SettingsUpdateCheck" xml:space="preserve">
+    <value>Перевіряти наявність нових версій</value>
+  </data>
+  <data name="SettingsUpdateCheckNote" xml:space="preserve">
+    <value>Лише дізнається, чи вийшла нова версія; набраний текст нікуди не надсилається.</value>
+  </data>
+  <data name="SettingsLanguagesNote" xml:space="preserve">
+    <value>Слова перекладаються між увімкненими тут мовами. Для мови потрібні розкладка клавіатури у Windows і словник.</value>
+  </data>
+  <data name="SettingsLanguagesNoneEnabled" xml:space="preserve">
+    <value>Жодну мову не ввімкнено: Lang Switcher на паузі й нічого не виправляє, доки ви не ввімкнете мову.</value>
+  </data>
+  <data name="LanguageNoLayout" xml:space="preserve">
+    <value>У Windows немає розкладки цієї мови</value>
+  </data>
+  <data name="LanguageNoDictionary" xml:space="preserve">
+    <value>Немає словника для цієї мови</value>
+  </data>
+  <data name="LanguageNoLayoutNoDictionary" xml:space="preserve">
+    <value>Немає ні розкладки у Windows, ні словника</value>
+  </data>
+  <data name="SettingsTypoMode" xml:space="preserve">
+    <value>Виправлення помилок</value>
+  </data>
+  <data name="TypoModeOff" xml:space="preserve">
+    <value>Вимк.</value>
+  </data>
+  <data name="TypoModeOffNote" xml:space="preserve">
+    <value>Помилки не виправляються.</value>
+  </data>
+  <data name="TypoModeHotkey" xml:space="preserve">
+    <value>Лише за клавішею</value>
+  </data>
+  <data name="TypoModeHotkeyNote" xml:space="preserve">
+    <value>Без підказок; клавіша ручної конвертації пропонує й виправлення помилки.</value>
+  </data>
+  <data name="TypoModeHint" xml:space="preserve">
+    <value>Підказка (рекомендовано)</value>
+  </data>
+  <data name="TypoModeHintNote" xml:space="preserve">
+    <value>Значок у треї показує, що в останньому слові може бути помилка; клавіша прийняття виправляє її.</value>
+  </data>
+  <data name="TypoModeAuto" xml:space="preserve">
+    <value>Автоматично</value>
+  </data>
+  <data name="TypoModeAutoNote" xml:space="preserve">
+    <value>Надійні виправлення вносяться одразу, решта показуються підказкою.</value>
+  </data>
+  <data name="SettingsHideHintText" xml:space="preserve">
+    <value>Приховувати слова в підказці про помилку</value>
+  </data>
+  <data name="SettingsHideHintTextNote" xml:space="preserve">
+    <value>Підказка значка в треї скаже лише, що в останньому слові може бути помилка.</value>
+  </data>
+  <data name="SettingsRetroactivePair" xml:space="preserve">
+    <value>Перекладати коротке слово разом із наступним</value>
+  </data>
+  <data name="SettingsRetroactivePairNote" xml:space="preserve">
+    <value>Коли слово перекладається, слово з однієї-двох літер прямо перед ним теж перекладається, якщо це слово тієї ж мови.</value>
+  </data>
+  <data name="SettingsExceptionRules" xml:space="preserve">
+    <value>Запам'ятовувати, що я скасовую</value>
+  </data>
+  <data name="SettingsAfterUndos" xml:space="preserve">
+    <value>Не виправляти знову те, що я скасував клавішею Backspace</value>
+  </data>
+  <data name="SettingsUndos" xml:space="preserve">
+    <value>Скасувань:</value>
+  </data>
+  <data name="SettingsAfterUndosNote" xml:space="preserve">
+    <value>Після стількох скасувань того самого виправлення воно більше не робиться. Для розкладки й помилок однаково.</value>
+  </data>
+  <data name="SettingsAfterDeletion" xml:space="preserve">
+    <value>Не виправляти знову слово, яке я видалив</value>
+  </data>
+  <data name="SettingsAfterDeletionNote" xml:space="preserve">
+    <value>Якщо виділити виправлене слово повністю й видалити його, надрукувати або вставити щось поверх, це виправлення більше не робиться. Для розкладки й помилок однаково.</value>
+  </data>
+  <data name="SettingsFlash" xml:space="preserve">
+    <value>Блимати значком у треї під час виправлення</value>
+  </data>
+  <data name="SettingsSound" xml:space="preserve">
+    <value>Звук під час виправлення</value>
+  </data>
+  <data name="SettingsSoundNote" xml:space="preserve">
+    <value>Короткий стукіт клавіші друкарської машинки, з гучністю системних звуків Windows.</value>
+  </data>
 </root>

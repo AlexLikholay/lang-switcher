@@ -6,8 +6,8 @@ namespace LangSwitcher.App.Tests;
 
 /// <summary>
 /// Loading the engine's data (ticket 090), fail-open (ADR-0016): the stores, the thresholds (missing or invalid →
-/// <see cref="Thresholds.Unavailable"/>, the engine Degraded) and the packs of the enabled languages (missing or invalid →
-/// none for that language).
+/// <see cref="Thresholds.Unavailable"/>, the engine Degraded) and the packs next to the app and of the enabled languages
+/// (missing or invalid → none for that language; ticket 093).
 /// </summary>
 public sealed class AppDataTests : IDisposable
 {
@@ -73,16 +73,46 @@ public sealed class AppDataTests : IDisposable
     }
 
     [Fact]
-    public void OnlyTheEnabledLanguages_AreLoaded()
+    public void EveryPackNextToTheApp_IsLoaded_EnabledOrNot()
     {
+        // Ticket 093 (decision of the user, 2026-12-21): a language enabled in the settings window finds its pack loaded.
         AppOptions options = Options();
         _directory.WriteSettings(options.DataDirectory, "ru");
         FixturePacks.WriteEnglishAndRussian(options.PacksDirectory);
 
         using AppData data = AppData.Load(options, _diagnostics);
 
-        Assert.Null(data.Packs.LexiconFor("en"));
+        Assert.NotNull(data.Packs.LexiconFor("en"));
         Assert.NotNull(data.Packs.LexiconFor("ru"));
+        Assert.Equal(["en", "ru"], data.PackLanguages);
+        Assert.Empty(data.Packs.LoadFailures);
+    }
+
+    [Fact]
+    public void AnEnabledLanguageWithoutAFile_HasNoPack_AndIsNoPackLanguage()
+    {
+        AppOptions options = Options();
+        _directory.WriteSettings(options.DataDirectory, "en", "uk");
+        FixturePacks.WriteEnglishAndRussian(options.PacksDirectory);
+
+        using AppData data = AppData.Load(options, _diagnostics);
+
+        Assert.Equal(PackRejection.Unreadable, Assert.Single(data.Packs.LoadFailures).Value);
+        Assert.Equal("uk", Assert.Single(data.Packs.LoadFailures).Key);
+        Assert.Equal(["en", "ru"], data.PackLanguages);
+    }
+
+    [Fact]
+    public void AnInvalidPackOfADisabledLanguage_IsNoPackLanguage()
+    {
+        AppOptions options = Options();
+        _directory.WriteSettings(options.DataDirectory, "en");
+        FixturePacks.WriteEnglishAndRussian(options.PacksDirectory);
+        File.WriteAllBytes(Path.Combine(options.PacksDirectory, "ru.lspack"), Enumerable.Repeat((byte)1, 4096).ToArray());
+
+        using AppData data = AppData.Load(options, _diagnostics);
+
+        Assert.Equal(["en"], data.PackLanguages);
     }
 
     [Fact]

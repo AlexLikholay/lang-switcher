@@ -83,4 +83,115 @@ internal enum TextKey
 
     /// <summary>When "Undo" works.</summary>
     JournalUndoNote,
+
+    /// <summary>The settings window's title.</summary>
+    SettingsTitle,
+
+    /// <summary>The settings' general page.</summary>
+    SettingsPageGeneral,
+
+    /// <summary>The settings' page of the enabled languages.</summary>
+    SettingsPageLanguages,
+
+    /// <summary>The settings' page of typo correction and the correction rules.</summary>
+    SettingsPageCorrection,
+
+    /// <summary>The settings' page of the feedback on a correction.</summary>
+    SettingsPageFeedback,
+
+    /// <summary>The label of the UI language.</summary>
+    SettingsUiLanguage,
+
+    /// <summary>The UI language that follows the system's.</summary>
+    UiLanguageSystem,
+
+    /// <summary>Whether the app starts with Windows.</summary>
+    SettingsAutostart,
+
+    /// <summary>Whether the app may check for new versions.</summary>
+    SettingsUpdateCheck,
+
+    /// <summary>What the update check does and does not.</summary>
+    SettingsUpdateCheckNote,
+
+    /// <summary>What the languages page says above the list.</summary>
+    SettingsLanguagesNote,
+
+    /// <summary>The warning while no language is enabled.</summary>
+    SettingsLanguagesNoneEnabled,
+
+    /// <summary>Why a language with a pack cannot be enabled.</summary>
+    LanguageNoLayout,
+
+    /// <summary>Why a language with a layout cannot be enabled.</summary>
+    LanguageNoDictionary,
+
+    /// <summary>Why a language with neither cannot be enabled.</summary>
+    LanguageNoLayoutNoDictionary,
+
+    /// <summary>The header of the typo-correction modes.</summary>
+    SettingsTypoMode,
+
+    /// <summary>The typo-correction mode off.</summary>
+    TypoModeOff,
+
+    /// <summary>What the mode off does.</summary>
+    TypoModeOffNote,
+
+    /// <summary>The typo-correction mode hotkey.</summary>
+    TypoModeHotkey,
+
+    /// <summary>What the mode hotkey does.</summary>
+    TypoModeHotkeyNote,
+
+    /// <summary>The typo-correction mode hint, the default.</summary>
+    TypoModeHint,
+
+    /// <summary>What the mode hint does.</summary>
+    TypoModeHintNote,
+
+    /// <summary>The typo-correction mode auto.</summary>
+    TypoModeAuto,
+
+    /// <summary>What the mode auto does.</summary>
+    TypoModeAutoNote,
+
+    /// <summary>Whether the tray hides a typo hint's words.</summary>
+    SettingsHideHintText,
+
+    /// <summary>What hiding a hint's words does.</summary>
+    SettingsHideHintTextNote,
+
+    /// <summary>Whether the retroactive pair rule is on.</summary>
+    SettingsRetroactivePair,
+
+    /// <summary>What the retroactive pair rule does.</summary>
+    SettingsRetroactivePairNote,
+
+    /// <summary>The header of the rules that record exceptions by themselves.</summary>
+    SettingsExceptionRules,
+
+    /// <summary>Whether the rule of undos is on.</summary>
+    SettingsAfterUndos,
+
+    /// <summary>The label of the number of undos.</summary>
+    SettingsUndos,
+
+    /// <summary>What the rule of undos does.</summary>
+    SettingsAfterUndosNote,
+
+    /// <summary>Whether the deletion rule is on.</summary>
+    SettingsAfterDeletion,
+
+    /// <summary>What the deletion rule does: the word must be selected whole.</summary>
+    SettingsAfterDeletionNote,
+
+    /// <summary>Whether the tray icon flashes on a correction.</summary>
+    SettingsFlash,
+
+    /// <summary>Whether the correction sound plays.</summary>
+    SettingsSound,
+
+    /// <summary>What the correction sound is, and how loud.</summary>
+    SettingsSoundNote,
 }

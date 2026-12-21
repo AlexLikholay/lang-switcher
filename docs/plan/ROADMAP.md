@@ -172,7 +172,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [034](tickets/034-exceptions-after-deletion.md) | Exceptions after a corrected word is deleted | M7 | win | M | 033, 070, 072, 073 | Done |
 | [035](tickets/035-token-after-a-reset.md) | A token is converted only where it stands alone | M7 | win | S | 021, 033, 071 | Done |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Done |
-| [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 033, 034, 061, 085, 091 | Todo |
+| [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 033, 034, 061, 085, 091 | Done |
 | [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Todo |
 | [095](tickets/095-settings-profiles.md) | Settings: app profiles and exclusions | M7 | win | S | 031, 085, 093 | Todo |
 | [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 086, 093 | Todo |

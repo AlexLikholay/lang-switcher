@@ -12,7 +12,7 @@ namespace LangSwitcher.App.Tray;
 /// </summary>
 internal sealed class AppTrayHost : ITrayHost, IDisposable
 {
-    /// <summary>The class names of Avalonia's windows start so; the tray's menu is the only one the app has (ticket 091).</summary>
+    /// <summary>The class names of Avalonia's windows start so: the tray's menu, the journal and the settings window (tickets 091–093).</summary>
     private const string AvaloniaWindowClass = "Avalonia-";
 
     /// <summary>
@@ -22,12 +22,16 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     private const int FirstBuildKeepingOnlyTheFirstToolTip = 22621;
 
     private readonly AppHost _app;
+    private readonly Func<IReadOnlyCollection<nint>> _userWindows;
     private volatile TypoHint? _typoHint;
 
     /// <summary>Follows an app until it is disposed.</summary>
-    internal AppTrayHost(AppHost app)
+    /// <param name="app">The app.</param>
+    /// <param name="userWindows">The handles of the app's windows the user types in, the settings window (ticket 093); read on the UI thread.</param>
+    internal AppTrayHost(AppHost app, Func<IReadOnlyCollection<nint>> userWindows)
     {
         _app = app;
+        _userWindows = userWindows;
         _app.Engine.StateChanged += OnStateChanged;
         _app.Engine.Corrected += OnCorrected;
         _app.Engine.TypoHintChanged += OnTypoHintChanged;
@@ -56,10 +60,11 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     }
 
     /// <inheritdoc/>
-    public bool IsTrayInForeground => IsTray(ForegroundWindow.Read());
+    public bool IsTrayInForeground => IsTray(ForegroundWindow.Read(), _userWindows());
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> LanguagesWithoutPack => [.. _app.PackFailures.Keys.Order(StringComparer.Ordinal)];
+    public IReadOnlyList<string> LanguagesWithoutPack =>
+        [.. _app.PackFailures.Keys.Intersect(_app.Settings.Current.EnabledLanguages, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// <inheritdoc/>
     public UserSettings Settings => _app.Settings.Current;
@@ -84,10 +89,12 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
 
     /// <summary>
     /// Whether a window is the tray's: the taskbar of the main or another monitor, the overflow of hidden icons on Windows 10
-    /// or 11, or the tray's menu.
+    /// or 11, or the tray's menu, an Avalonia window of the process that is none of the windows the user types in (ticket 093).
     /// </summary>
-    internal static bool IsTray(ForegroundWindow window) => window.IsOwn
-        ? window.ClassName.StartsWith(AvaloniaWindowClass, StringComparison.Ordinal)
+    /// <param name="window">The window.</param>
+    /// <param name="userWindows">The handles of the app's windows the user types in.</param>
+    internal static bool IsTray(ForegroundWindow window, IReadOnlyCollection<nint> userWindows) => window.IsOwn
+        ? window.ClassName.StartsWith(AvaloniaWindowClass, StringComparison.Ordinal) && !userWindows.Contains(window.Handle)
         : window.ClassName is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland";
 
     /// <summary>Follows the app no more.</summary>

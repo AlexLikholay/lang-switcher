@@ -145,6 +145,27 @@ public sealed class EngineStateMachineTests
         Assert.Equal(EngineState.Degraded, machine.State);
     }
 
+    [Theory]
+    [InlineData(Event.Field, EngineState.Active, true)]
+    [InlineData(Event.UnknownField, EngineState.Active, true)]
+    [InlineData(Event.PasswordField, EngineState.PasswordField, false)]
+    [InlineData(Event.ExcludedApp, EngineState.Excluded, false)]
+    [InlineData(Event.Pause, EngineState.Paused, false)]
+    public void Restoring_TurnsDegradedIntoActive_AndLeavesTheOtherStates(Event before, EngineState expected, bool changes)
+    {
+        // Ticket 093: the language without a pack was disabled in the settings.
+        var machine = new EngineStateMachine(degraded: true);
+        Apply(machine, before);
+
+        bool changed = machine.Restore();
+
+        Assert.Equal(expected, machine.State);
+        Assert.Equal(changes, changed);
+        Apply(machine, Event.Resume);
+        Apply(machine, Event.Field);
+        Assert.Equal(EngineState.Active, machine.State);
+    }
+
     [Fact]
     public void ADegradedMachine_ResumesToDegraded()
     {

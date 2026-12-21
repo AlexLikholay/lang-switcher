@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using LangSwitcher.App.Journal;
+using LangSwitcher.App.Settings;
 using LangSwitcher.Platform.Windows;
 
 namespace LangSwitcher.App.Tray;
@@ -21,7 +22,7 @@ internal static class TrayUi
     internal static void Run(AppHost app, Task stop, Action shown)
     {
         using var lifetime = new ClassicDesktopStyleApplicationLifetime { ShutdownMode = ShutdownMode.OnExplicitShutdown };
-        using var host = new AppTrayHost(app);
+        using var host = new AppTrayHost(app, () => UserWindows(lifetime.Windows));
         TrayViewModel? viewModel = null;
         _ = AppBuilder
             .Configure(() => new TrayApplication(() => viewModel = new TrayViewModel(
@@ -31,6 +32,7 @@ internal static class TrayUi
                 CultureInfo.CurrentUICulture,
                 CorrectionSound.Play,
                 () => JournalWindow.ShowOnly(lifetime.Windows, () => Journal(app)),
+                () => SettingsWindow.ShowOnly(lifetime.Windows, () => Settings(app)),
                 () => lifetime.Shutdown())))
             .UseWin32()
             .UseSkia()
@@ -53,6 +55,16 @@ internal static class TrayUi
         Dispatcher.UIThread.Post(shown);
         _ = lifetime.Start();
     }
+
+    private static SettingsWindow Settings(AppHost app)
+    {
+        var host = new AppSettingsHost(app);
+        return new SettingsWindow(new SettingsViewModel(host, action => Dispatcher.UIThread.Post(action), CultureInfo.CurrentUICulture), host);
+    }
+
+    /// <summary>The handles of the app's windows the user types in: the settings window, not the tray's menu (ticket 093).</summary>
+    private static nint[] UserWindows(IReadOnlyList<Window> windows) =>
+        [.. windows.OfType<SettingsWindow>().Select(window => window.TryGetPlatformHandle()?.Handle ?? 0)];
 
     private static JournalWindow Journal(AppHost app)
     {

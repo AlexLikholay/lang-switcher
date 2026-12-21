@@ -6,13 +6,28 @@ namespace LangSwitcher.App;
 
 /// <summary>
 /// The engine's part of the user's settings (tickets 030, 031, 061, 074, 085): the enabled languages and the engine
-/// settings, read once when the engine is created. A changed trigger, interval or typo mode needs a new engine (093's live
-/// update); the hotkey chords change live (<see cref="HotkeyBindings"/>).
+/// settings, given when the engine is created and, once they changed, applied to it live as an engine input (ticket 093,
+/// <c>Engine.ApplySettings</c>); the hotkey chords change live too (<see cref="HotkeyBindings"/>).
 /// </summary>
 internal static class EngineConfiguration
 {
     /// <summary>The enabled languages as the engine takes them.</summary>
     internal static HashSet<string> EnabledLanguages(UserSettings settings) => new(settings.EnabledLanguages, StringComparer.Ordinal);
+
+    /// <summary>Whether the engine's part differs between two settings: only then are they applied to the engine (ticket 093).</summary>
+    internal static bool Changed(UserSettings previous, UserSettings current)
+    {
+        ArgumentNullException.ThrowIfNull(previous);
+        ArgumentNullException.ThrowIfNull(current);
+        return !EnabledLanguages(previous).SetEquals(current.EnabledLanguages)
+            || previous.RetroactivePairCorrection != current.RetroactivePairCorrection
+            || previous.TypoCorrection != current.TypoCorrection
+            || !string.Equals(previous.ProfileOverrides, current.ProfileOverrides, StringComparison.Ordinal)
+            || previous.Hotkeys.ManualConversion != current.Hotkeys.ManualConversion
+            || previous.Hotkeys.DoubleTapInterval != current.Hotkeys.DoubleTapInterval
+            || UndosOf(previous) != UndosOf(current)
+            || previous.ExceptionRules.AfterDeletion != current.ExceptionRules.AfterDeletion;
+    }
 
     /// <summary>The engine settings of the user's settings.</summary>
     /// <param name="settings">The settings.</param>
@@ -35,8 +50,11 @@ internal static class EngineConfiguration
                 TypoCorrectionMode.Auto => TypoMode.Auto,
                 _ => TypoMode.Hint,
             },
-            UndosBeforeException = settings.ExceptionRules.AfterUndos ? settings.ExceptionRules.Undos : null,
+            UndosBeforeException = UndosOf(settings),
             ExceptionAfterDeletion = settings.ExceptionRules.AfterDeletion,
         };
     }
+
+    /// <summary>How many undos record an exception; none while the rule of undos is off (ADR-0043).</summary>
+    private static int? UndosOf(UserSettings settings) => settings.ExceptionRules.AfterUndos ? settings.ExceptionRules.Undos : null;
 }

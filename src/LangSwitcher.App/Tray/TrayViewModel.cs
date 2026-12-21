@@ -42,9 +42,17 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
     /// <param name="systemCulture">The system's UI language.</param>
     /// <param name="playSound">Plays the correction sound and returns at once.</param>
     /// <param name="openJournal">Opens the correction journal's window.</param>
+    /// <param name="openSettings">Opens the settings window (ticket 093).</param>
     /// <param name="exit">Stops the app.</param>
     internal TrayViewModel(
-        ITrayHost host, Action<Action> post, TimeProvider time, CultureInfo systemCulture, Action playSound, Action openJournal, Action exit)
+        ITrayHost host,
+        Action<Action> post,
+        TimeProvider time,
+        CultureInfo systemCulture,
+        Action playSound,
+        Action openJournal,
+        Action openSettings,
+        Action exit)
     {
         _host = host;
         _post = post;
@@ -52,9 +60,11 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         _playSound = playSound;
         _flashEnd = time.CreateTimer(_ => _post(EndFlash), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         _trayLeft = time.CreateTimer(_ => _post(Refresh), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
-        TogglePauseCommand = new RelayCommand(TogglePause);
+        // While no language is enabled the app holds the engine paused (ticket 093): the settings window resumes it.
+        TogglePauseCommand = new RelayCommand(TogglePause, () => _host.Settings.EnabledLanguages.Count > 0);
         AddLastWordCommand = new RelayCommand(_host.AddLastWordToDictionary);
         OpenJournalCommand = new RelayCommand(openJournal);
+        OpenSettingsCommand = new RelayCommand(openSettings);
         ExitCommand = new RelayCommand(exit);
 
         _host.Changed += OnChanged;
@@ -94,6 +104,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
     /// <summary>Opens the correction journal's window.</summary>
     public IRelayCommand OpenJournalCommand { get; }
 
+    /// <summary>Opens the settings window.</summary>
+    public IRelayCommand OpenSettingsCommand { get; }
+
     /// <summary>Stops the app.</summary>
     public IRelayCommand ExitCommand { get; }
 
@@ -125,7 +138,11 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         }
     }
 
-    private void Refresh() => Show(_host.TypoHint);
+    private void Refresh()
+    {
+        Show(_host.TypoHint);
+        TogglePauseCommand.NotifyCanExecuteChanged();
+    }
 
     private void Show(TypoHint? hint)
     {
