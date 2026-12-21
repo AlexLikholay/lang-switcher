@@ -11,6 +11,9 @@ internal sealed class UndoCounters(int threshold)
 {
     private readonly Dictionary<string, int> _counts = new(StringComparer.Ordinal);
 
+    /// <summary>How many undos of one correction record its exception.</summary>
+    internal int Needed => threshold;
+
     /// <summary>Counts an undo of a layout or combined correction, for one exception it would record.</summary>
     /// <param name="exception">The exception.</param>
     /// <returns><see langword="true"/> when the count reached the threshold: the counter is then forgotten.</returns>

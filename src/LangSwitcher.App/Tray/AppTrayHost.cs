@@ -59,7 +59,8 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     public bool IsTrayInForeground => IsTray(ForegroundWindow.Read());
 
     /// <inheritdoc/>
-    public IReadOnlyList<string> LanguagesWithoutPack => [.. _app.PackFailures.Keys.Order(StringComparer.Ordinal)];
+    public IReadOnlyList<string> LanguagesWithoutPack =>
+        [.. _app.PackFailures.Keys.Intersect(_app.Settings.Current.EnabledLanguages, StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
     /// <inheritdoc/>
     public UserSettings Settings => _app.Settings.Current;

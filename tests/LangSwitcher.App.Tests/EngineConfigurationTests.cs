@@ -95,4 +95,50 @@ public sealed class EngineConfigurationTests
 
         Assert.Equal(["en", "ru"], enabled.Order(StringComparer.Ordinal));
     }
+
+    public static TheoryData<UserSettings> EngineChanges =>
+    [
+        UserSettings.Default with { EnabledLanguages = ["en", "ru"] },
+        UserSettings.Default with { EnabledLanguages = ["en", "ru", "uk", "de"] },
+        UserSettings.Default with { RetroactivePairCorrection = true },
+        UserSettings.Default with { TypoCorrection = TypoCorrectionMode.Auto },
+        UserSettings.Default with { ProfileOverrides = """{ "format": 1, "profiles": [] }""" },
+        UserSettings.Default with { Hotkeys = HotkeySettings.Default with { ManualConversion = ManualConversionTrigger.Pause } },
+        UserSettings.Default with { Hotkeys = HotkeySettings.Default with { DoubleTapInterval = TimeSpan.FromMilliseconds(400) } },
+        UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = true } },
+        UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterDeletion = true } },
+    ];
+
+    public static TheoryData<UserSettings> OtherChanges =>
+    [
+        UserSettings.Default,
+        UserSettings.Default with { UiLanguage = UiLanguage.Russian },
+
+        // The engine takes the enabled languages as a set.
+        UserSettings.Default with { EnabledLanguages = ["ru", "en", "uk"] },
+        UserSettings.Default with { Autostart = true, UpdateCheck = true, HideHintText = true },
+        UserSettings.Default with { Feedback = new FeedbackSettings { Flash = false, Sound = true } },
+        UserSettings.Default with { Hotkeys = HotkeySettings.Default with { Pause = "Ctrl+Alt+P" } },
+
+        // The number of undos is the engine's only while the rule is on.
+        UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { Undos = 5 } },
+    ];
+
+    [Theory]
+    [MemberData(nameof(EngineChanges))]
+    public void AChangeOfWhatTheEngineReads_ChangesTheEngine(UserSettings changed) =>
+        Assert.True(EngineConfiguration.Changed(UserSettings.Default, changed));
+
+    [Theory]
+    [MemberData(nameof(OtherChanges))]
+    public void AnyOtherChange_LeavesTheEngineAlone(UserSettings changed) =>
+        Assert.False(EngineConfiguration.Changed(UserSettings.Default, changed));
+
+    [Fact]
+    public void TheNumberOfUndos_ChangesTheEngine_WhileTheRuleIsOn()
+    {
+        var on = UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = true } };
+
+        Assert.True(EngineConfiguration.Changed(on, on with { ExceptionRules = on.ExceptionRules with { Undos = 5 } }));
+    }
 }

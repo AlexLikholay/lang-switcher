@@ -1,3 +1,4 @@
+using System.Collections.Frozen;
 using LangSwitcher.Platform.Abstractions;
 
 namespace LangSwitcher.Core;
@@ -64,3 +65,8 @@ internal sealed record FollowJournalCommand(bool Follow) : EngineInput;
 /// read for its "Undo".
 /// </summary>
 internal sealed record JournalUndoDue : EngineInput;
+
+/// <summary>The settings window saved changed settings (ticket 093): the engine applies them from the next input on.</summary>
+/// <param name="EnabledLanguages">The languages enabled in the settings.</param>
+/// <param name="Settings">The engine settings.</param>
+internal sealed record ApplySettingsCommand(FrozenSet<string> EnabledLanguages, EngineSettings Settings) : EngineInput;

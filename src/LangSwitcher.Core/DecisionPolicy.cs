@@ -111,6 +111,9 @@ internal sealed class DecisionPolicy(
     private readonly IDecisionObserver? _observer = observer;
     private readonly TypoMode _typoMode = typoMode;
 
+    /// <summary>What typo correction does (ticket 082); the engine makes a policy anew when it changes (ticket 093).</summary>
+    internal TypoMode TypoMode => _typoMode;
+
     /// <summary>The edit term of each layout map typo candidates were scored in (ticket 082).</summary>
     private readonly Dictionary<LayoutId, TypoEditTerm> _editTerms = [];
 

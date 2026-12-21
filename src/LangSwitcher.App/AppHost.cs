@@ -33,6 +33,7 @@ internal sealed class AppHost : IDisposable
     private readonly CancellationTokenSource _stop = new();
     private readonly TaskCompletionSource _engineRun = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<IDisposable> _platform = [];
+    private LanguagesPause? _languagesPause;
     private Thread? _engineThread;
     private int _disposed;
 
@@ -80,6 +81,12 @@ internal sealed class AppHost : IDisposable
 
     /// <summary>The packs that could not be loaded, by language.</summary>
     internal IReadOnlyDictionary<string, PackRejection> PackFailures => _data.Packs.LoadFailures;
+
+    /// <summary>The languages with a pack loaded whole: the ones the settings may enable (ticket 093).</summary>
+    internal IReadOnlyList<string> PackLanguages => _data.PackLanguages;
+
+    /// <summary>Whether the app holds the engine paused, as the settings enable no language (ticket 093).</summary>
+    internal bool IsPausedForNoLanguage => _languagesPause?.IsPausing ?? false;
 
     /// <summary>When the hooks were installed (UTC): the end of the cold start (ARCHITECTURE §11.2).</summary>
     internal DateTimeOffset HooksInstalledAt { get; private set; }
@@ -205,6 +212,8 @@ internal sealed class AppHost : IDisposable
             TimeProvider.System,
             engineSettings);
         SetHotkeys(settings);
+        _languagesPause = new LanguagesPause(Engine.Pause, Engine.Resume);
+        _languagesPause.Follow(settings);
         _data.Settings.Changed += OnSettingsChanged;
         _engineThread = new Thread(RunEngine) { IsBackground = true, Name = "Engine" };
         _engineThread.Start();
@@ -217,7 +226,11 @@ internal sealed class AppHost : IDisposable
         return component;
     }
 
-    /// <summary>The settings changed (093 saves them): the hotkey chords change live, autostart follows (ticket 074's note).</summary>
+    /// <summary>
+    /// The settings changed (the settings window saves them, on its thread): the hotkey chords change live, autostart follows
+    /// (ticket 074's note), the engine's part is applied to the engine as an engine input, and no enabled language keeps the
+    /// engine paused (ticket 093).
+    /// </summary>
     private void OnSettingsChanged(object? sender, SettingsChangedEventArgs e)
     {
         SetHotkeys(e.Current);
@@ -225,6 +238,21 @@ internal sealed class AppHost : IDisposable
         {
             _ = _autostart?.Apply(e.Current.Autostart);
         }
+
+        if (EngineConfiguration.Changed(e.Previous, e.Current))
+        {
+            try
+            {
+                Engine.ApplySettings(EngineConfiguration.EnabledLanguages(e.Current), EngineConfiguration.For(e.Current, _diagnostics));
+            }
+            catch (ArgumentException)
+            {
+                // The store keeps valid settings only; settings it allows that the engine refuses are counted.
+                _diagnostics.Count(AppDiagnostic.EngineSettingsInvalid);
+            }
+        }
+
+        _languagesPause?.Follow(e.Current);
     }
 
     private void SetHotkeys(UserSettings settings)
