@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails (CI stability, as 005–009, 018, 110) |
 | Environment | `cloud` (measured through CI runs on `ubuntu-latest`) |
 | Size | S |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 110 |
 | Blocks | — |
 
@@ -47,7 +47,7 @@ ADR-0039, ADR-0052; ARCHITECTURE §11.1; RISKS R22; `docs/TEST-STABILITY.md` (*A
 - [x] Per-sample measurement on `ubuntu-latest` (20 runners, as 110's; an instrument that allocates nothing beside the timing):
       no background-collection pause in the head's typo-candidate timing.
 - [x] ru's excess on the uninstrumented head is measured again: gone, or its other cause named.
-- [ ] At least 40 repetitions of the gate on an unchanged commit (`perf-rate.yml`): 0 failures; the changes of the p99s and maxima
+- [x] At least 40 repetitions of the gate on an unchanged commit (`perf-rate.yml`): 0 failures; the changes of the p99s and maxima
       against 110's run 51126135382.
 - [x] A red demonstration: a slowdown of candidate generation above 20 % still fails the gate.
 
@@ -89,10 +89,11 @@ instrumented run and the red run on throwaway branches, with the user's approval
 
   (p: sign flips per repetition.) That fits the background collection as its cause; one run each, so chance is not excluded.
   The spikes left are on the CPU all the time, as in 110: the machine.
-- **Repeated runs on one commit** (`7872e6c`): [run 51148939183](https://github.com/AlexLikholay/lang-switcher/actions/runs/51148939183): **0 of 39 failed** (0 by the old rule; 110: 2
-  of 40), a background collection in none of 351 head processes. Highest changes, 110's in brackets: maxima +7.9 % (+9.7 %),
-  p99s of the typo candidates +5.9 % (+5.4 %), `lexiconLookup.mean` +12.9 % (+12.9 %). The 40th job measured nothing: its cache restore hung until
-  the job's 45 minutes were over. Three more repetitions, all of them counted: [run 51167662430](https://github.com/AlexLikholay/lang-switcher/actions/runs/51167662430), result pending.
+- **Repeated runs on one commit** (`7872e6c`): [run 51148939183](https://github.com/AlexLikholay/lang-switcher/actions/runs/51148939183): 0 of 39
+  failed, and [run 51167662430](https://github.com/AlexLikholay/lang-switcher/actions/runs/51167662430): 0 of 3; together
+  **0 of 42 failed** (0 by the old rule; 110: 2 of 40), a background collection in none of 378 head processes. Highest changes, 110's in brackets: maxima +7.9 % (+9.7 %),
+  p99s of the typo candidates +5.9 % (+5.4 %), `lexiconLookup.mean` +12.9 % (+12.9 %). The first
+  run's 40th job measured nothing (its cache restore hung until the job's 45 minutes were over), hence the second run.
 - **Red demonstration:** branch `claude/111-red-demo` (`2a20fe3`, 110's slowdown: about every second edited form looked up
   once more), [run 51149182750](https://github.com/AlexLikholay/lang-switcher/actions/runs/51149182750): only `Perf gate` failed: the maxima +45.7 to +47.5 %, the p99s +42.3 to
   +44.3 %, `decision.p99` +30.8 %.
