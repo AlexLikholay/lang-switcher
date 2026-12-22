@@ -115,7 +115,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Done |
 | [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Done |
 | [018](tickets/018-stable-perf-gate.md) | Intermittent Perf gate failures on unchanged code | M0 | cloud | M | 054 | Done |
-| [110](tickets/110-perf-gate-without-single-sample-maxima.md) | Perf gate failures on single-sample maxima | M0 | cloud | S | 018 | In progress |
+| [110](tickets/110-perf-gate-without-single-sample-maxima.md) | Perf gate failures on single-sample maxima | M0 | cloud | S | 018 | Done |
 | [019](tickets/019-forced-crash-dump.md) | A forced crash sometimes leaves a dump in `CrashDumps` | M0 | cloud | M | 090 | Done |
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Done |
 | [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Done |

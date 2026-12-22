@@ -34,4 +34,8 @@ Rules replayed on the 129 CI measurements of nine pairs that hold no deliberate 
   then does not: the report's per-process files still hold it.
 - The two sides' lowest values need not come from one pair, so the machine's drift does not cancel within a pair as for the
   other metrics. The highest change seen, +16.3 %, leaves less headroom than the p99s have.
+- The harness's own background garbage collection is one of the disturbances (ticket 110): it pauses the measuring thread for
+  0.2–0.9 ms, and which language it meets depends on what the process allocated before, so one side can have more of them.
+  The rule holds while one process of nine is free of it. In 170 CI measurements at most 6 of a side's 9 processes were
+  disturbed by anything; a change that brought the pause into all nine would fail the gate falsely.
 - With a single pair the rule is the plain comparison of ticket 053.
