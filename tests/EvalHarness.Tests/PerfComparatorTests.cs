@@ -154,6 +154,48 @@ public sealed class PerfComparatorTests
     }
 
     [Fact]
+    public void AMaximum_ComparesByTheLowestProcessOfEachSide_SoThatDisturbedProcessesDoNotFailIt()
+    {
+        // ADR-0052, the pairs' changes of CI run 51109497919 (ticket 110): five of nine are above 15 %, their median 33 %,
+        // though the measured code was the reference's.
+        double[] heads = [185, 102, 115, 133, 93, 148, 174, 233, 96];
+
+        PerfComparison comparison = Pairs("typoCandidates.ru.max", [.. heads.Select(_ => 100.0)], heads);
+
+        Assert.True(comparison.Passed);
+        PerfRow row = Assert.Single(comparison.Rows);
+        Assert.Equal((100.0, 93.0, -0.07), (row.Baseline, row.Current, Math.Round(row.Change, 9)));
+    }
+
+    [Theory]
+    [InlineData(1.20, true)]
+    [InlineData(1.21, false)]
+    public void AMaximum_SlowerInEveryProcess_FailsAboveTwentyPercent(double factor, bool passes)
+    {
+        double[] references = [100, 180, 104];
+        double[] heads = [.. new[] { 250.0, 103, 100 }.Select(value => value * factor)];
+
+        Assert.Equal(passes, Pairs("typoCandidates.ru.max", references, heads).Passed);
+    }
+
+    [Fact]
+    public void AP99_StillComparesByTheMedianOfThePairs()
+    {
+        // The lowest process of each side is the same: only the median of the pairs' changes shows the slowdown.
+        PerfComparison comparison = Pairs("typoCandidates.ru.p99", [100, 100, 100], [100, 121, 125]);
+
+        PerfRow row = Assert.Single(comparison.Rows);
+        Assert.Equal((PerfVerdict.Regression, 0.21), (row.Verdict, Math.Round(row.Change, 9)));
+    }
+
+    [Fact]
+    public void TheMarkdown_OfPairs_SaysHowAMaximumIsCompared()
+    {
+        Assert.Contains("lowest process", PerfComparator.Markdown(Pairs("typoCandidates.ru.max", [100, 100], [100, 100])), StringComparison.Ordinal);
+        Assert.DoesNotContain("lowest process", PerfComparator.Markdown(Pairs("typoCandidates.ru.max", [100], [100])), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void PairsOfUnequalCount_OrNone_OrOfAnotherRunnerClass_DoNotCompare()
     {
         Assert.Throws<InvalidOperationException>(() => PerfComparator.Compare([_baseline, _baseline], [_baseline]));
@@ -194,6 +236,10 @@ public sealed class PerfComparatorTests
 
     private static PerfResult Result(string runnerClass, params (string Name, string Unit, double Median)[] metrics) =>
         new(runnerClass, 5, 20_000, [("en", "aa"), ("ru", "bb"), ("uk", "cc")], "dd", [.. metrics.Select(metric => new PerfMetric(metric.Name, metric.Unit, metric.Median, metric.Median, metric.Median))]);
+
+    private static PerfComparison Pairs(string metric, double[] references, double[] heads) => PerfComparator.Compare(
+        [.. references.Select(value => Result("github-ubuntu-latest", (metric, "us", value)))],
+        [.. heads.Select(value => Result("github-ubuntu-latest", (metric, "us", value)))]);
 
     private static PerfResult Scaled(PerfResult result, double factor) =>
         result with { Metrics = [.. result.Metrics.Select(metric => metric with { Median = metric.Median * factor, Min = metric.Min * factor, Max = metric.Max * factor })] };

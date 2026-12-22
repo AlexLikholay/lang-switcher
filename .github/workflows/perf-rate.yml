@@ -12,8 +12,8 @@ on:
         description: Repetitions of each scheme
         default: '40'
       schemes:
-        description: Comma-separated schemes, <pairs>x<rounds>[+quiet] (3x3 is the gate before ticket 018)
-        default: '3x3,9x1+quiet'
+        description: Comma-separated schemes, <pairs>x<rounds>[+quiet] (9x1+quiet is the gate; 3x3 was, before ticket 018)
+        default: '9x1+quiet'
       commit:
         description: Full SHA of the commit to measure (empty for the workflow's own)
         default: ''
@@ -43,7 +43,7 @@ jobs:
         shell: python3 {0}
         env:
           RUNS: ${{ inputs.runs || '40' }}
-          SCHEMES: ${{ inputs.schemes || '3x3,9x1+quiet' }}
+          SCHEMES: ${{ inputs.schemes || '9x1+quiet' }}
         run: |
           import json, os, re
           include = []
@@ -230,7 +230,9 @@ jobs:
           path: results
 
       # Per scheme: the repetitions that failed (perf-check's exit 3), and each metric's change against the reference (the
-      # median over the pairs, as perf-check takes it): its median, 95th percentile and highest over the repetitions.
+      # median over the pairs; a maximum's between the lowest process of each side, ADR-0052; as perf-check takes it): its
+      # median, 95th percentile and highest over the repetitions. For comparison, how many repetitions would have failed with
+      # the maxima taken as the other metrics are (the rule before ADR-0052).
       - name: Failures and spread per scheme
         shell: python3 {0}
         env:
@@ -242,22 +244,27 @@ jobs:
               scheme, run = job.name[len("perf-"):].rsplit("-", 1)
               verdict = json.loads((job / "verdict.json").read_text())
               pairs = sorted(int(p.name.split("-")[1]) for p in job.glob("head-*"))
-              changes = collections.defaultdict(list)
+              changes, values = collections.defaultdict(list), collections.defaultdict(list)
               for pair in pairs:
                   reference = {m["name"]: m["median"] for m in json.loads((job / f"reference-{pair}" / "perf.json").read_text())["metrics"]}
                   head = {m["name"]: m["median"] for m in json.loads((job / f"head-{pair}" / "perf.json").read_text())["metrics"]}
                   for name, value in reference.items():
                       changes[name].append(head[name] / value - 1 if value > 0 else 0)
-              schemes[scheme].append((int(run), verdict, {name: statistics.median(c) for name, c in changes.items()}))
+                      values[name].append((value, head[name]))
+              medians = {name: statistics.median(c) for name, c in changes.items()}
+              lowest = {name: min(h for _, h in v) / min(r for r, _ in v) - 1 for name, v in values.items() if name.endswith(".max")}
+              schemes[scheme].append((int(run), verdict, medians | lowest, max(medians.values()) > 0.20 + 1e-9))
           lines = ["## Perf gate rate", "", f"Measured: `{os.environ['MEASURED']}`", ""]
           for scheme, runs in sorted(schemes.items()):
-              failed = sorted(run for run, verdict, _ in runs if verdict["status"] == 3)
-              minutes = statistics.median(verdict["seconds"] for _, verdict, _ in runs) / 60
+              failed = sorted(run for run, verdict, *_ in runs if verdict["status"] == 3)
+              before = sorted(run for run, _, _, failed_before in runs if failed_before)
+              minutes = statistics.median(verdict["seconds"] for _, verdict, *_ in runs) / 60
               lines += [f"### {scheme}: {len(failed)} of {len(runs)} failed{' (runs ' + ', '.join(map(str, failed)) + ')' if failed else ''}; "
                         f"measuring took {minutes:.1f} min (median)", "",
+                        f"With the maxima's change as the median of the pairs' (before ADR-0052): {len(before)} of {len(runs)}{' (runs ' + ', '.join(map(str, before)) + ')' if before else ''}.", "",
                         "| Metric | Median change | 95th percentile | Highest |", "|---|---|---|---|"]
               for name in runs[0][2]:
-                  values = sorted(changes[name] for _, _, changes in runs if name in changes)
+                  values = sorted(changes[name] for _, _, changes, _ in runs if name in changes)
                   p95 = values[max(0, -(-95 * len(values) // 100) - 1)]
                   lines.append(f"| {name} | {statistics.median(values) * 100:+.1f} % | {p95 * 100:+.1f} % | {values[-1] * 100:+.1f} % |")
               lines.append("")
