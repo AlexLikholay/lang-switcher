@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Done |
 | Blocked by | 027, 033, 034 |
-| Blocks | 106, 104 |
+| Blocks | 106, 109, 104 |
 
 ## Goal
 At the end of a sentence the user deletes the Space a correction left, to type a full stop, and today that Backspace

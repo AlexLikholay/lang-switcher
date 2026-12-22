@@ -6,7 +6,7 @@
 | Environment | `windows-local` |
 | Size | S |
 | Status | Todo |
-| Blocked by | 093, 105 |
+| Blocked by | 093, 105, 109 |
 | Blocks | 104 |
 
 ## Goal
@@ -21,6 +21,8 @@ decision of 2026-12-22).
 - The engine takes it through `Engine.ApplySettings` (093); `EngineConfiguration.Changed` compares it.
 - **From 105:** `EngineSettings.CorrectsUndoneTokens` (off by default) exists and applies live; no stored setting has it yet.
   `UserSettings` and `SettingsStore` get it, `EngineConfiguration.For` and `Changed` map it.
+- **From 109:** the option that a third Backspace deletes the undone word, and the length of its window: stored, mapped and
+  given controls too, with an E2E test.
 - A control for each on the Correction page; texts in en/ru/uk.
 - An E2E test of 105's rule on Windows: Backspace then `.` keeps the correction, two Backspaces undo it (`AppSession.Undo`,
   from 105; `PrivacySentinelTests` undo that way already).
