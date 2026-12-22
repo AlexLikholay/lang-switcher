@@ -27,7 +27,7 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
 
     /// <summary>Follows an app until it is disposed.</summary>
     /// <param name="app">The app.</param>
-    /// <param name="userWindows">The handles of the app's windows the user types in, the settings window (ticket 093); read on the UI thread.</param>
+    /// <param name="userWindows">The handles of the user's windows of the app, as the journal and the settings (tickets 093, 036); read on the UI thread.</param>
     internal AppTrayHost(AppHost app, Func<IReadOnlyCollection<nint>> userWindows)
     {
         _app = app;
@@ -89,10 +89,10 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
 
     /// <summary>
     /// Whether a window is the tray's: the taskbar of the main or another monitor, the overflow of hidden icons on Windows 10
-    /// or 11, or the tray's menu, an Avalonia window of the process that is none of the windows the user types in (ticket 093).
+    /// or 11, or the tray's menu, an Avalonia window of the process that is none of the user's (tickets 093, 036).
     /// </summary>
     /// <param name="window">The window.</param>
-    /// <param name="userWindows">The handles of the app's windows the user types in.</param>
+    /// <param name="userWindows">The handles of the user's windows of the app.</param>
     internal static bool IsTray(ForegroundWindow window, IReadOnlyCollection<nint> userWindows) => window.IsOwn
         ? window.ClassName.StartsWith(AvaloniaWindowClass, StringComparison.Ordinal) && !userWindows.Contains(window.Handle)
         : window.ClassName is "Shell_TrayWnd" or "Shell_SecondaryTrayWnd" or "NotifyIconOverflowWindow" or "TopLevelWindowForOverflowXamlIsland";
