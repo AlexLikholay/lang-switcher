@@ -301,7 +301,8 @@ jobs:
   # first in odd pairs, this commit first in even ones), 1 round each after a warm-up, with the build servers shut down
   # (ticket 018: the runner's memory-bound speed drifts by 20-35 % over seconds to minutes, so short processes taken in turn
   # and the median of nine pairs; 0 of 40 repetitions failed on an unchanged commit, 3 of 40 with 3 pairs of 3 rounds,
-  # perf-rate.yml); a metric's change is the median of the pairs' changes, so that the machine's drift cancels. `eval perf-check` fails the job on a metric more than 20 %
+  # perf-rate.yml); a metric's change is the median of the pairs' changes, so that the machine's drift cancels, and a
+  # maximum's is between the lowest process of each side (ADR-0052, ticket 110). `eval perf-check` fails the job on a metric more than 20 %
   # above the reference or a decision p99 at or above 5 ms. The reference moves only by a deliberate commit (data/perf/README.md).
   perf-gate:
     name: Perf gate

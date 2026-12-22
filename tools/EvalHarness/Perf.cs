@@ -43,10 +43,10 @@ internal enum PerfVerdict
 /// <summary>One row of a comparison.</summary>
 /// <param name="Metric">The metric's name.</param>
 /// <param name="Unit">Its unit.</param>
-/// <param name="Baseline">The baseline's median (of pairs: the median of the baselines' medians).</param>
-/// <param name="Current">The current run's median (of pairs: the median of the current runs' medians).</param>
+/// <param name="Baseline">The baseline's median (of pairs: the median of the baselines' medians; a maximum's lowest, ADR-0052).</param>
+/// <param name="Current">The current run's median (of pairs: the median of the current runs' medians; a maximum's lowest).</param>
 /// <param name="Change">The change from the baseline, as a fraction (0.25 is 25 % slower): of one pair, or the median over
-/// the pairs (ADR-0039).</param>
+/// the pairs (ADR-0039); of a maximum, between the two values shown (ADR-0052).</param>
 /// <param name="Budget">Its absolute budget, if it has one: the value must stay below it.</param>
 /// <param name="Verdict">The verdict.</param>
 internal sealed record PerfRow(string Metric, string Unit, double Baseline, double Current, double Change, double? Budget, PerfVerdict Verdict);
@@ -88,7 +88,8 @@ internal static class PerfComparator
     /// Compares runs measured in pairs (ADR-0039): the i-th baseline (the perf reference) and the i-th current run measured one
     /// after the other on one machine. A metric's change is the median over the pairs of the current run's median divided by
     /// its baseline's, so that the machine's speed, which drifts between pairs, cancels within each; the budget is checked
-    /// on the median of the current runs' medians. One pair is ticket 053's comparison.
+    /// on the median of the current runs' medians. A maximum is one sample, which a disturbance of the machine only makes
+    /// slower: its change is between the lowest value of each side (ADR-0052). One pair is ticket 053's comparison.
     /// </summary>
     /// <param name="baselines">The baselines, in the order measured.</param>
     /// <param name="currents">The current runs, one per baseline.</param>
@@ -117,13 +118,17 @@ internal static class PerfComparator
         {
             double[] baselineMedians = [.. baselines.Select(run => Measured(run, metric.Name, "baseline").Median)];
             double[] currentMedians = [.. currents.Select(run => Measured(run, metric.Name, "run").Median)];
-            double change = Median([.. baselineMedians.Zip(currentMedians, (before, after) => before > 0 ? (after / before) - 1 : 0)]);
-            double currentMedian = Median(currentMedians);
+            bool isMaximum = metric.Name.EndsWith(".max", StringComparison.Ordinal);
+            double baselineValue = isMaximum ? baselineMedians.Min() : Median(baselineMedians);
+            double currentValue = isMaximum ? currentMedians.Min() : Median(currentMedians);
+            double change = isMaximum
+                ? Change(baselineValue, currentValue)
+                : Median([.. baselineMedians.Zip(currentMedians, Change)]);
             double? budget = Budgets.TryGetValue(metric.Name, out double value) ? value : null;
-            PerfVerdict verdict = currentMedian >= budget ? PerfVerdict.OverBudget
+            PerfVerdict verdict = currentValue >= budget ? PerfVerdict.OverBudget
                 : change > MaxRegression + 1e-9 ? PerfVerdict.Regression
                 : PerfVerdict.Pass;
-            rows.Add(new PerfRow(metric.Name, metric.Unit, Median(baselineMedians), currentMedian, change, budget, verdict));
+            rows.Add(new PerfRow(metric.Name, metric.Unit, baselineValue, currentValue, change, budget, verdict));
         }
 
         List<string> notes = [];
@@ -158,6 +163,8 @@ internal static class PerfComparator
         run.Metrics.FirstOrDefault(candidate => candidate.Name == name)
             ?? throw new InvalidOperationException($"A {what} has no metric '{name}' of the baseline.");
 
+    private static double Change(double before, double after) => before > 0 ? (after / before) - 1 : 0;
+
     private static double Median(double[] values)
     {
         double[] sorted = [.. values.Order()];
@@ -171,7 +178,7 @@ internal static class PerfComparator
         ArgumentNullException.ThrowIfNull(comparison);
         var md = new StringBuilder();
         md.Append("# Performance against the baseline\n\n");
-        md.Append(CultureInfo.InvariantCulture, $"**{(comparison.Passed ? "Passed" : "Failed")}.** Runner class `{comparison.RunnerClass}`.{(comparison.Pairs > 1 ? $" {comparison.Pairs} pairs measured in turn on one machine: each change is the median of the pairs' changes, the values the medians (ADR-0039)." : string.Empty)} A metric fails more than {MaxRegression * 100:0} % above the baseline's median, or at or above its budget (ADR-0023, ARCHITECTURE §11.2).\n\n");
+        md.Append(CultureInfo.InvariantCulture, $"**{(comparison.Passed ? "Passed" : "Failed")}.** Runner class `{comparison.RunnerClass}`.{(comparison.Pairs > 1 ? $" {comparison.Pairs} pairs measured in turn on one machine: each change is the median of the pairs' changes, the values the medians (ADR-0039); a maximum (`.max`) compares the lowest process of each side (ADR-0052)." : string.Empty)} A metric fails more than {MaxRegression * 100:0} % above the baseline's median, or at or above its budget (ADR-0023, ARCHITECTURE §11.2).\n\n");
         md.Append("| Metric | Unit | Baseline | Current | Change | Budget | Verdict |\n|---|---|---|---|---|---|---|\n");
         foreach (PerfRow row in comparison.Rows)
         {
