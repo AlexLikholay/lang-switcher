@@ -553,6 +553,20 @@ public sealed class ManualConversionTests
     }
 
     [Fact]
+    public void AddLastWord_AfterTheUndoneWordsConversionWasNotConfirmed_AddsNothing()
+    {
+        // The conversion, the third plan, types привет but the layout stays: the token is forgotten, as any other.
+        FakePlatform platform = OnTextField(DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo()).Click(), Layouts.Us);
+        var injector = new SpyInjector(platform.Injector) { Before = plans => platform.Layouts.RefusesSwitches = plans == 3 };
+
+        Run(platform, injector: injector, addLastWordOnClick: true);
+
+        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal(3, injector.Plans.Count);
+        Assert.Empty(_userData.AddedWords);
+    }
+
+    [Fact]
     public void AddLastWord_AfterTheUndoneWordWasDeleted_AddsNothing()
     {
         KeystrokeScript script = new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo();
@@ -658,9 +672,13 @@ public sealed class ManualConversionTests
 
         internal List<GateEpoch?> Gates { get; } = [];
 
+        /// <summary>Runs before each plan, with how many came up to it.</summary>
+        internal Action<int>? Before { get; init; }
+
         public Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate)
         {
             Plans.Add(plan);
+            Before?.Invoke(Plans.Count);
             Gates.Add(heldGate);
             return inner.ApplyAsync(plan, heldGate);
         }

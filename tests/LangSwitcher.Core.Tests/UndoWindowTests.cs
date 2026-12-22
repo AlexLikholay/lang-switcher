@@ -641,10 +641,18 @@ public sealed class UndoWindowTests
     }
 
     [Fact]
-    public void AnUndoInsertedInPart_LeavesTheTextUnknown_SoTheNextKeysStayAsTyped()
+    public void AnUndoInsertedInPart_LeavesTheTextUnknown_SoNoCountOfBackspacesProvesTheNextWord()
     {
+        // What stands before the caret is unknown, and the field cannot be read: the six Backspaces that would delete привет
+        // prove nothing (ADR-0043).
+        KeystrokeScript script = new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Undo();
+        for (int i = 0; i < "привет".Length; i++)
+        {
+            _ = script.Press(KeyKind.Backspace);
+        }
+
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().SwitchLayout(Layouts.Us.Id).Type("ghbdtn ", Layouts.Us), Layouts.Us);
+            script.SwitchLayout(Layouts.Us.Id).Type("ghbdtn ", Layouts.Us), Layouts.Us, FocusSnapshots.UnreadableTextField);
         var injector = new SpyInjector(platform.Injector) { InsertsSecondInPart = true };
 
         Run(platform, injector: injector);
@@ -653,6 +661,18 @@ public sealed class UndoWindowTests
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.Incomplete));
         Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Applied));
         Assert.Empty(_userData.Exceptions);
+    }
+
+    [Fact]
+    public void AfterAResetTrigger_TheNextTokenIsNoUndoneOne()
+    {
+        // The undone word is selected with the mouse and deleted; the word typed in its place is read to stand alone.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Select(0, 6).Press(KeyKind.Backspace).Type("ghbdtn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, undosBeforeException: null);
+
+        Assert.Equal("привет ", platform.Surface.Text);
     }
 
     [Fact]
