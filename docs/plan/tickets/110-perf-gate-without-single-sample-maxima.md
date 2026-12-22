@@ -5,7 +5,7 @@
 | Milestone | M0 — Skeleton & guardrails (CI stability, as 005–009, 018) |
 | Environment | `cloud` (measured through CI runs on `ubuntu-latest`) |
 | Size | S |
-| Status | Todo |
+| Status | In progress |
 | Blocked by | 018 |
 | Blocks | — |
 

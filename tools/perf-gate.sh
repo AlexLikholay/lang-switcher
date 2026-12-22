@@ -2,7 +2,7 @@
 # The perf gate's measurement (ticket 054, ADR-0039; ticket 018): the perf reference and the head measured with `eval perf`
 # in PAIRS pairs of RUNS rounds each (after each process's warm-up round), taken in turn on this machine (the reference first
 # in odd pairs, the head first in even ones), then `eval perf-check` over the pairs (a metric's change is the median of the
-# pairs' changes). Shared by ci.yml's `Perf gate` and perf-rate.yml, so that both measure the same way.
+# pairs' changes; a maximum's is between the lowest process of each side, ADR-0052). Shared by ci.yml's `Perf gate` and perf-rate.yml, so that both measure the same way.
 #
 # Run from the head's checkout, with both EvalHarness projects built in Release. Every path is absolute or relative to the
 # head's checkout. Exits with perf-check's code: 0 passed, 3 failed (ADR-0023), 1 unusable inputs.

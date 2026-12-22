@@ -200,7 +200,8 @@ dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline <perf
   rounds failed 3 of 40 on an unchanged commit, 9 pairs of 1 round 0 of 40). On a shared runner a memory-bound metric
   (the lexicon lookup, the character-model query) moves by 20–35 % over seconds to minutes with the machine, and a
   maximum (`typoCandidates.<language>.max`) is one sample: short processes taken in turn and the median of nine pairs
-  keep both under the bound.
+  keep the first under the bound. The median was not enough for a maximum (ticket 110): its change is that between the
+  lowest process of each side (ADR-0052), as a disturbance only makes a sample slower.
 
 Exit codes: 0 done, 1 the inputs cannot be used (a missing directory, a rejected pack, an invalid thresholds file),
 2 a usage error, 3 `perf-check` or `gate` failed (tickets 053, 054). `run` exits 0 whatever its metrics; `gate` reads them.
