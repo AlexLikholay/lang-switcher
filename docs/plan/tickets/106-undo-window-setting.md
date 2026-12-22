@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 093, 105, 109 |
 | Blocks | 104 |
 
@@ -48,7 +48,7 @@ ADR-0025, ADR-0050, ADR-0051, ADR-0053; ARCHITECTURE §4.1 (live apply), §5.6, 
       window, it applies at once. `AppHostTests.ASpaceAfterAnUndo_CorrectsTheWordAgain_OnlyWhereTheSettingsSaySo`.
 - [x] A stored value out of range is refused as other engine settings are (`AppDiagnostic.EngineSettingsInvalid`), and
       the window offers only the range. In the file it takes its default and is counted
-      (`SettingsStoreTests.AnInvalidField_…`), a save of it is refused, and so does the engine
+      (`SettingsStoreTests.AnInvalidField_…`), the store refuses to save it, and the engine refuses it too
       (`UndoWindowTests.ALengthOutOfRange_IsRefused`); `SettingsWindowTests.TheCorrectionPage_SavesUndosControls_AndOffersOnlyTheRange`.
 - [x] E2E: 105's two cases in a real control. `AppHostTests.AfterACorrection_ABackspaceAndAFullStop_KeepIt`,
       `AfterACorrection_TwoBackspacesUndoIt`; 109's: `AThirdBackspace_DeletesTheUndoneWord_WithinTheWindowOfTheSettings`.
@@ -63,7 +63,7 @@ Core tests on fake time; `App.Tests` headless; `RequiresDesktop` E2E; repeated r
 - [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [x] Docs updated; commit message references `#106`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Report: what was done, test counts, deferred items, open questions
 
 ## Implementation notes (2026-12-22, 2026-12-23)
 - **Decision of the user (2026-12-22),** ADR-0053: the undo window's length is 1 to 10 s in whole seconds, 3 s by default. An open
@@ -91,3 +91,10 @@ Core tests on fake time; `App.Tests` headless; `RequiresDesktop` E2E; repeated r
   - *Failures name their cause:* the E2E waits print the session's state.
   - The others do not apply: the Core tests run on fake time, and no test holds a time budget. The two E2E tests past 3 s wait 3.5 s of a
     window of 10 s.
+- **Repeated runs** (§2): Core.Tests and UserData.Tests 10 of 10 each locally, beside each other; at `cf2b19d`, 50 `windows-latest`
+  runs each, 0 failures: the six new E2E cases and `TrayLanguageTests` ([51184638492](https://github.com/AlexLikholay/lang-switcher/actions/runs/51184638492)); App.Tests'
+  settings, configuration and text classes ([51184638458](https://github.com/AlexLikholay/lang-switcher/actions/runs/51184638458)).
+- **EvalHarness gates:** in CI, all five quality gates and the perf gate pass; thresholds unchanged.
+- **CI:** [run 51184616733](https://github.com/AlexLikholay/lang-switcher/actions/runs/51184616733) (push) on `cf2b19d`: all 9 jobs green; on `windows-latest` 4873 tests in 11
+  projects, on `ubuntu-latest` 3831 in 8, none failed or skipped.
+- **Open for later tickets:** none.
