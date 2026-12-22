@@ -66,11 +66,11 @@ public sealed class HotkeyTests
     public void AHotkey_ClosesNoUndoWindow()
     {
         FakePlatform platform = OnTextField(
-            string.Empty, new KeystrokeScript().Type("ghbdtn ", Layouts.Us).PressHotkey(Hotkey.AcceptTypoFix).Press(KeyKind.Backspace));
+            string.Empty, new KeystrokeScript().Type("ghbdtn ", Layouts.Us).PressHotkey(Hotkey.AcceptTypoFix).Press(KeyKind.Backspace).PressHotkey(Hotkey.AcceptTypoFix).Press(KeyKind.Backspace));
 
         Run(platform);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
     }
 

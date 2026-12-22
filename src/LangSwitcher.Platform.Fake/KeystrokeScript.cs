@@ -104,6 +104,22 @@ public sealed class KeystrokeScript
     }
 
     /// <summary>
+    /// Holds Backspace down and releases it (ticket 105): the press, then the key-downs Windows' auto-repeat sends, then one
+    /// key-up.
+    /// </summary>
+    /// <param name="repeats">How many auto-repeated key-downs follow the press.</param>
+    /// <returns>This script.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="repeats"/> is negative.</exception>
+    public KeystrokeScript HoldBackspace(int repeats)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(repeats);
+        KeyStep down = Key(CodeOf(KeyKind.Backspace), KeyKind.Backspace, ModifierState.None, KeyDirection.Down);
+        _steps.AddRange(Enumerable.Repeat<ScriptStep>(down, repeats + 1));
+        _steps.Add(Key(CodeOf(KeyKind.Backspace), KeyKind.Backspace, ModifierState.None, KeyDirection.Up));
+        return this;
+    }
+
+    /// <summary>
     /// Presses a key of the alphanumeric block as a shortcut (ticket 034), Ctrl+V say: it types nothing, and what the
     /// application does with it is not modelled (<see cref="SurfaceSelects"/> stands for a selection it makes).
     /// </summary>

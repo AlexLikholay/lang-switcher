@@ -249,37 +249,37 @@ public sealed class ManualConversionTests
     }
 
     [Fact]
-    public void AManualConversion_ClosesTheUndoWindow_SoABackspaceAfterItIsOrdinary()
+    public void AManualConversion_ClosesTheUndoWindow_SoTheBackspacesAfterItAreOrdinary()
     {
         // ghbdtn␣ is corrected to привет␣ and switched to Russian; double Right Ctrl takes the just-finished token back to
-        // US; the Backspace then deletes the Space. A field that cannot read its text, so that no verification of an undo
+        // US; the two Backspaces then delete the Space and a letter. A field that cannot read its text, so that no verification of an undo
         // stands in for the closed window.
         FakePlatform platform = OnTextField(
-            DoubleRightCtrl(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us)).Press(KeyKind.Backspace), Layouts.Us, FocusSnapshots.UnreadableTextField);
+            DoubleRightCtrl(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us)).Undo(), Layouts.Us, FocusSnapshots.UnreadableTextField);
         var keyboard = new RecordingKeyboard(platform.Keyboard);
         var injector = new SpyInjector(platform.Injector);
 
         Run(platform, keyboard: keyboard, injector: injector);
 
-        Assert.Equal(" ghbdtn", platform.Surface.Text);
+        Assert.Equal(" ghbdt", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
         Assert.Equal(new ReplacementPlan(7, "ghbdtn", BoundaryKind.Space, Layouts.Us.Id, "привет "), injector.Plans[1]);
         Assert.Empty(_userData.Exceptions);
-        Assert.Equal([new GateArming(true, false), new GateArming(true, true), new GateArming(true, false), default], keyboard.Armings);
+        Assert.Equal([new GateArming(true, false), default], keyboard.Armings);
     }
 
     [Fact]
     public void AfterAnUndo_TheAsTypedToken_IsConvertedManually_ItsExceptionBypassed()
     {
-        FakePlatform platform = OnTextField(DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace)), Layouts.Us);
+        FakePlatform platform = OnTextField(DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo()), Layouts.Us);
         var injector = new SpyInjector(platform.Injector);
 
         Run(platform, injector: injector);
 
-        Assert.Equal("привет ", platform.Surface.Text);
+        Assert.Equal("привет", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Single(_userData.Exceptions);
-        Assert.Equal(new ReplacementPlan(7, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn "), injector.Plans[2]);
+        Assert.Equal(new ReplacementPlan(6, "привет", BoundaryKind.None, Layouts.Russian.Id, "ghbdtn"), injector.Plans[2]);
     }
 
     [Fact]
@@ -524,6 +524,65 @@ public sealed class ManualConversionTests
         Assert.Empty(_userData.AddedWords);
     }
 
+    [Theory]
+    [InlineData("", 1)]
+    [InlineData("x", 0)]
+    public void AddLastWord_AfterAnUndo_AddsTheUndoneWord_UntilMoreKeysJoinIt(string typedNext, int added)
+    {
+        // The undone word is no finished token again (ADR-0050), but it is the last word on screen.
+        KeystrokeScript script = new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(typedNext, Layouts.Us).Click();
+        FakePlatform platform = OnTextField(script, Layouts.Us);
+
+        Run(platform, addLastWordOnClick: true);
+
+        Assert.Equal("ghbdtn" + typedNext, platform.Surface.Text);
+        Assert.Equal(added, _userData.AddedWords.Count);
+        Assert.All(_userData.AddedWords, word => Assert.Equal(("en", "ghbdtn", UserLexiconSource.Manual), word));
+    }
+
+    [Fact]
+    public void AddLastWord_AfterTheUndoneWordWasConvertedManually_AddsTheTextOnScreen()
+    {
+        KeystrokeScript script = DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo()).Click();
+        FakePlatform platform = OnTextField(script, Layouts.Us);
+
+        Run(platform, addLastWordOnClick: true);
+
+        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal([("ru", "привет", UserLexiconSource.Manual)], _userData.AddedWords);
+    }
+
+    [Fact]
+    public void AddLastWord_AfterTheUndoneWordsConversionWasNotConfirmed_AddsNothing()
+    {
+        // The conversion, the third plan, types привет but the layout stays: the token is forgotten, as any other.
+        FakePlatform platform = OnTextField(DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo()).Click(), Layouts.Us);
+        var injector = new SpyInjector(platform.Injector) { Before = plans => platform.Layouts.RefusesSwitches = plans == 3 };
+
+        Run(platform, injector: injector, addLastWordOnClick: true);
+
+        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal(3, injector.Plans.Count);
+        Assert.Empty(_userData.AddedWords);
+    }
+
+    [Fact]
+    public void AddLastWord_AfterTheUndoneWordWasDeleted_AddsNothing()
+    {
+        KeystrokeScript script = new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo();
+        for (int i = 0; i < "ghbdtn".Length; i++)
+        {
+            _ = script.Press(KeyKind.Backspace);
+        }
+
+        FakePlatform platform = OnTextField(script.Click(), Layouts.Us);
+
+        Run(platform, addLastWordOnClick: true);
+
+        Assert.Empty(platform.Surface.Text);
+        Assert.Empty(_userData.AddedWords);
+    }
+
     [Fact]
     public void AddLastWord_AfterTheWordWasDeleted_AddsNothing()
     {
@@ -613,9 +672,13 @@ public sealed class ManualConversionTests
 
         internal List<GateEpoch?> Gates { get; } = [];
 
+        /// <summary>Runs before each plan, with how many came up to it.</summary>
+        internal Action<int>? Before { get; init; }
+
         public Task<InjectionResult> ApplyAsync(ReplacementPlan plan, GateEpoch? heldGate)
         {
             Plans.Add(plan);
+            Before?.Invoke(Plans.Count);
             Gates.Add(heldGate);
             return inner.ApplyAsync(plan, heldGate);
         }

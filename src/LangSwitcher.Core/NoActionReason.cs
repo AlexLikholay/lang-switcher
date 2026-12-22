@@ -32,6 +32,12 @@ internal enum NoActionReason
     /// </summary>
     ManuallyConverted,
 
+    /// <summary>
+    /// The user undid a correction of the token (ADR-0050, ticket 105), and the setting that would correct it again is off:
+    /// the as-typed text is the user's choice.
+    /// </summary>
+    Undone,
+
     /// <summary>A key of the token is a dead key in the current layout (ADR-0003, ticket 021).</summary>
     DeadKey,
 

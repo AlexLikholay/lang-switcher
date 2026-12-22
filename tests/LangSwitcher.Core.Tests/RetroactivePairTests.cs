@@ -407,7 +407,7 @@ public sealed class RetroactivePairTests
     public void AnUndoOfAPair_RestoresBothWords_AndForbidsBothAgain()
     {
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("yt ,ele ", Layouts.Us).Press(KeyKind.Backspace).Type("yt ,ele ", Layouts.Us));
+            new KeystrokeScript().Type("yt ,ele ", Layouts.Us).Undo().Type(" yt ,ele ", Layouts.Us));
 
         Run(platform);
 

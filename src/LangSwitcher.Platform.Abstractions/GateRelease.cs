@@ -14,4 +14,9 @@ namespace LangSwitcher.Platform.Abstractions;
 /// undo's previous layout), or <see langword="null"/> when it did not switch. Queued keys that type text are replayed as
 /// scan codes, which the target interprets under its active layout (ARCHITECTURE §5.5, ADR-0030).
 /// </param>
-public readonly record struct GateRelease(GateEpoch Epoch, bool ReplayClosingKey, LayoutId? Layout);
+/// <param name="TokenKeys">
+/// How many printable keys the token has that an undo put back before the caret, where that token may be corrected again
+/// (ADR-0050): the gate counts them before the keys that came after the undo request, unless one of those started the count
+/// again. 0 where the opening puts no such token back.
+/// </param>
+public readonly record struct GateRelease(GateEpoch Epoch, bool ReplayClosingKey, LayoutId? Layout, int TokenKeys = 0);

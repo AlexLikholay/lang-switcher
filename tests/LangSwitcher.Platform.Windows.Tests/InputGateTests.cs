@@ -595,6 +595,64 @@ public sealed class InputGateTests
         Assert.Equal(HookAction.Pass, gate.Send(A.Down));
     }
 
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    public void AnUndosOpening_CountsTheKeysOfTheTokenItPutBack(int tokenKeys, bool held)
+    {
+        // ADR-0050: the Space right after the undo ends that token.
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: true));
+        _ = gate.Send(Backspace.Tap);
+        GateEpoch undo = Assert.Single(gate.Events.Events.OfType<UndoRequested>()).Epoch;
+
+        gate.Gate.Open(new GateRelease(undo, ReplayClosingKey: false, Layout: null, tokenKeys));
+
+        Assert.Equal(held ? HookAction.Swallow : HookAction.Pass, gate.Send(Space.Down));
+    }
+
+    [Theory]
+    [InlineData("a letter", true)]
+    [InlineData("navigation", false)]
+    [InlineData("a boundary", false)]
+    [InlineData("foreign input", false)]
+    public void KeysDuringAnUndo_CountAfterItsToken_UnlessOneStartedTheCountAgain(string during, bool held)
+    {
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: true));
+        _ = gate.Send(Backspace.Tap);
+        GateEpoch undo = Assert.Single(gate.Events.Events.OfType<UndoRequested>()).Epoch;
+        _ = during switch
+        {
+            "a letter" => gate.Send(A.Tap),
+            "navigation" => gate.Send(Left.Tap),
+            "a boundary" => gate.Send(Space.Tap),
+            _ => [gate.Send(A.Down.InjectedWith(marker: 0x1234))],
+        };
+
+        gate.Gate.Open(new GateRelease(undo, ReplayClosingKey: false, Layout: null, TokenKeys: 1));
+        _ = gate.Send(during == "a letter" ? [] : A.Tap);
+
+        Assert.Equal(held ? HookAction.Swallow : HookAction.Pass, gate.Send(Space.Down));
+    }
+
+    [Fact]
+    public void AStaleOpening_CountsNothing()
+    {
+        // The watchdog opened the undo's closing first: the Backspace reached the target, and no token is back.
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: true));
+        _ = gate.Send(Backspace.Tap);
+        GateEpoch undo = Assert.Single(gate.Events.Events.OfType<UndoRequested>()).Epoch;
+        gate.Time.Advance(_watchdog);
+        gate.Gate.OnTimer();
+
+        gate.Gate.Open(new GateRelease(undo, ReplayClosingKey: false, Layout: null, TokenKeys: 6));
+
+        Assert.Equal(HookAction.Pass, gate.Send(Space.Down));
+    }
+
     // --- Modifiers of keys typed while the gate is closed (from ticket 011) ---
 
     [Fact]

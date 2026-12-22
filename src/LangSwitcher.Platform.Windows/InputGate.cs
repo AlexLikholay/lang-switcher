@@ -256,6 +256,12 @@ internal sealed class InputGate : IHookThreadHandler
         Release how = release.ReplayClosingKey ? Release.WithClosingKey : Release.WithoutClosingKey;
         if (index == _first)
         {
+            // Before the held keys are replayed: a key typed meanwhile already counts after the token.
+            if (release.TokenKeys > 0)
+            {
+                _counter.PutBack(release.TokenKeys);
+            }
+
             OpenFirst(how);
         }
         else
@@ -559,6 +565,7 @@ internal sealed class InputGate : IHookThreadHandler
         {
             if (isUndo)
             {
+                _counter.UndoRequested();
                 _events.EnqueueUndoRequested(keystroke, new GateEpoch(epoch));
             }
             else

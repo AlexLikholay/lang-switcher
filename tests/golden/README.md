@@ -15,7 +15,7 @@ UTF-8, tab-separated. Lines starting with `#` and empty lines are comments. The 
 id	typed	layout	setup	action	expected	expected_layout	reason
 ```
 
-Every column is non-empty; `-` stands for none. In `typed` and `expected`, `␣` is a Space, `⏎` an Enter, `⇥` a Tab; in `typed`, `⌫` is a Backspace.
+Every column is non-empty; `-` stands for none. In `typed` and `expected`, `␣` is a Space, `⏎` an Enter, `⇥` a Tab; in `typed`, `⌫` is a Backspace, pressed and released.
 
 | Column | Meaning |
 |---|---|
@@ -23,7 +23,7 @@ Every column is non-empty; `-` stands for none. In `typed` and `expected`, `␣`
 | `typed` | What the user does before the action, typed with the keys of `layout` (see below). For a `selection` action: the surface's text, selected whole. |
 | `layout` | The layout current at the start: a KLID (`00000409` US, `00000419` Russian, `00000422` Ukrainian, `00020422` Ukrainian (Enhanced), `00010419` Russian (Typewriter)), the id of a layout built in the tests (`test:ru-latin`, `test:en-dead-apostrophe`, …), or an id no layout has, for a layout that is not installed. |
 | `setup` | `key=value` entries separated by `;`, or `-` (below). |
-| `action` | `space`, `enter`, `tab`: that boundary is typed after `typed`. `undo`: Space, then Backspace. `accept`: Space, then the accept typo fix hotkey (ticket 085; the runner assigns it Ctrl+H). `manual`: double Right Ctrl; `manual×N`: N of them. `selection`, `selection×N`: double Right Ctrl, once or N times, on the selected text. `none`: `typed` is everything. |
+| `action` | `space`, `enter`, `tab`: that boundary is typed after `typed`. `undo`: Space, then Backspace twice (ADR-0050). `accept`: Space, then the accept typo fix hotkey (ticket 085; the runner assigns it Ctrl+H). `manual`: double Right Ctrl; `manual×N`: N of them. `selection`, `selection×N`: double Right Ctrl, once or N times, on the selected text. `none`: `typed` is everything. |
 | `expected` | The surface's whole text at the end. |
 | `expected_layout` | The current layout at the end. |
 | `reason` | The last outcome the engine counted (content-free diagnostics): `Applied`, `Undone`, `ManuallyConverted`, `NotInserted`, `Partial`, or `NoAction(<NoActionReason>)`; `-` when it counted none, e.g. a boundary the gate did not hold. A switch that was not confirmed is no outcome of its own. |
@@ -61,6 +61,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `short` | Listed short words (ADR-0049), `<language>:<word>:<from>+<from>,…`: ru `на` typed from en is `ru:на:en`. EvalHarness's real packs carry their own lists and ignore it. | none |
 | `retro` | `on`: the retroactive pair correction. | off |
 | `undos` | The rule of undos (ADR-0043): how many undos of one correction record its exceptions. | off: an undo records nothing |
+| `undone` | `correct`: a token an undo put back may be corrected again (ADR-0050). | off: it stays as typed |
 | `typo` | The typo mode (ticket 082): `off`, `hotkey`, `hint` or `auto`. A hint leaves the text as typed; the reason is then §5.4's no action. | `hint`, the engine's default |
 | `surface` | The surface's text at the start. | empty |
 | `autocorrect` | `<from>><to>`: where the text ends with `<from>`, the application replaces that end by `<to>`. | none |

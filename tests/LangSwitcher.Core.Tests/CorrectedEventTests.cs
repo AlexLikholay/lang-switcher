@@ -53,11 +53,11 @@ public sealed class CorrectedEventTests
     [Fact]
     public void AnUndo_RaisesNothingMore()
     {
-        FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
 
         Run(platform);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
         Assert.Equal([CorrectionKind.Layout], _raised);
     }

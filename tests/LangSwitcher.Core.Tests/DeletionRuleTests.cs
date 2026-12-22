@@ -243,7 +243,7 @@ public sealed class DeletionRuleTests
     [Fact]
     public void AnUndoneCorrection_RecordsNothing_WhenItsAsTypedTextOrItsWordIsDeleted()
     {
-        FakePlatform platform = On(Corrected().Press(KeyKind.Backspace).Select(0, 6).Wait(Settled).Press(KeyKind.Delete));
+        FakePlatform platform = On(Corrected().Undo().Select(0, 6).Wait(Settled).Press(KeyKind.Delete));
 
         SpySelection selection = Run(platform);
 

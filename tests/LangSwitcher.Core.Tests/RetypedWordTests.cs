@@ -128,14 +128,14 @@ public sealed class RetypedWordTests
     // By count, where the text cannot be read. The Space typed first proves the place of the word after it (ADR-0045).
 
     [Theory]
-    [InlineData(7, " привет ", 2)]
-    [InlineData(6, " gghbdtn ", 1)]
-    [InlineData(1, " ghbdtnghbdtn ", 1)]
+    [InlineData(6, " привет ", 2)]
+    [InlineData(5, " gghbdtn ", 1)]
+    [InlineData(0, " ghbdtnghbdtn ", 1)]
     public void AnUndoneWordDeletedLetterByLetter_IsConvertedAgain_OnlyOnceItIsGone(int deleted, string expected, int corrections)
     {
         FakePlatform platform = On(
             FocusSnapshots.UnreadableTextField,
-            Backspaces(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), deleted).Type("ghbdtn ", Layouts.Us));
+            Backspaces(new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Undo(), deleted).Type("ghbdtn ", Layouts.Us));
 
         Run(platform);
 

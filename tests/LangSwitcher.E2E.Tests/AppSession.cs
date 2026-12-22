@@ -195,6 +195,24 @@ internal sealed class AppSession : IAsyncDisposable
         Assert.True(Window.EditText == "привет ", $"The setup's word was not corrected. {Describe()}");
     }
 
+    /// <summary>
+    /// Waits until the engine has recorded the last word's correction, the layout switched: its undo window is then open for
+    /// every key that comes after. Undo is pending only after the first Backspace (ADR-0050), so the arming does not tell.
+    /// </summary>
+    internal void WaitForTheCorrection() =>
+        Assert.True(SpinWait.SpinUntil(() => App.Engine.JournalItems is [{ IsUndo: false }, ..], _timeout), $"No correction was recorded. {Describe()}");
+
+    /// <summary>
+    /// Undoes the correction as a person does (ADR-0050): a Backspace, and another once the engine has undo pending, which a
+    /// second press that comes too soon after the first would miss.
+    /// </summary>
+    internal void Undo(ScanCode backspace)
+    {
+        TestInput.Send(Window, TestKey.Tap(backspace));
+        Assert.True(SpinWait.SpinUntil(() => App.Keyboard.Arming.IsUndoPending, _timeout), $"Undo did not become pending. {Describe()}");
+        TestInput.Send(Window, TestKey.Tap(backspace));
+    }
+
     /// <summary>Types text on US keys into the test window in one batch, as fast as input can come: keys typed during a hold.</summary>
     internal void TypeBurst(string text) => TestInput.Send(Window, [.. text.SelectMany(character => TestKey.Tap(KeyOnUs(character)))]);
 

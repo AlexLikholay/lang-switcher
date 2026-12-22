@@ -49,6 +49,12 @@ public sealed record EngineSettings
     public int? UndosBeforeException { get; init; }
 
     /// <summary>
+    /// Whether a token an undo put back may be corrected automatically again, at its next boundary (ADR-0050, ticket 105). Off
+    /// by default: the user rejected the correction, so the token stays as typed, also where more keys join it.
+    /// </summary>
+    public bool CorrectsUndoneTokens { get; init; }
+
+    /// <summary>
     /// Whether the deletion rule is on (ADR-0043, ticket 034): deleting exactly the corrected word, selected, with Delete, by
     /// typing or by pasting over it records the correction's exceptions. Off by default: no selection is then read for it.
     /// </summary>

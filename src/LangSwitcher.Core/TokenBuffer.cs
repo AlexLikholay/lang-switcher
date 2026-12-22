@@ -21,6 +21,7 @@ internal sealed class TokenBuffer
     private bool _incomplete;
     private bool _manual;
     private bool _labelled;
+    private bool _undone;
 
     private Keystroke[] _previousKeys = new Keystroke[16];
     private int _previousCount;
@@ -31,6 +32,7 @@ internal sealed class TokenBuffer
     private bool _previousFollowsDeletion;
     private bool _previousUnproved;
     private bool _previousConverted;
+    private bool _previousUndone;
 
     /// <summary>How many Backspaces delete the previous token's text as it stands on screen; <see cref="Unknown"/> where that is not known.</summary>
     private int _previousShown = Unknown;
@@ -61,14 +63,14 @@ internal sealed class TokenBuffer
     private bool MayJoinText => _leftBefore is not (null or 0);
 
     /// <summary>The token being typed; its boundary is <see cref="BoundaryKind.None"/>.</summary>
-    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null, _unproved);
+    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null, _unproved, isUndone: _undone);
 
     /// <summary>
     /// The previous token: the one the last word boundary ended, with that boundary's kind, while only keys of the current
     /// token came after it (CONTEXT). Without one, its boundary is <see cref="BoundaryKind.None"/> and it has no keys.
     /// </summary>
     internal Token Previous =>
-        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved, _previousConverted);
+        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved, _previousConverted, _previousUndone);
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
@@ -86,7 +88,7 @@ internal sealed class TokenBuffer
                 return true;
 
             // Applied only when the engine releases the Backspace to the target unchanged: no undo window was open, or the
-            // undo did not happen. An undo restores the previous token's text, so the buffer is left as it is (ticket 027).
+            // undo did not happen. An undo puts the token back instead (Restore, ADR-0050).
             case UndoRequested:
                 TakeBack();
                 return false;
@@ -148,6 +150,52 @@ internal sealed class TokenBuffer
     /// holds and the token after the fault is incomplete (decision of 2026-12-04).
     /// </summary>
     internal void ResetAfterFault() => Reset(incomplete: true);
+
+    /// <summary>
+    /// A copy of the current token's keys and of the previous token, taken before a boundary ends the current one, so that an
+    /// undo can put both back (ADR-0050).
+    /// </summary>
+    internal Saved Save() => new()
+    {
+        Keys = _keys.AsSpan(0, _count).ToArray(),
+        PreviousKeys = _previousKeys.AsSpan(0, _previousCount).ToArray(),
+        PreviousBoundary = _previousBoundary,
+        PreviousIncomplete = _previousIncomplete,
+        PreviousManual = _previousManual,
+        PreviousLabelled = _previousLabelled,
+        PreviousFollowsDeletion = _previousFollowsDeletion,
+        PreviousUnproved = _previousUnproved,
+        PreviousConverted = _previousConverted,
+        PreviousUndone = _previousUndone,
+        PreviousShown = _previousShown,
+    };
+
+    /// <summary>
+    /// An undo put a corrected token's as-typed text back, without the Space that ended it (ADR-0050): the token is the current
+    /// one again, with the token before it. It was corrected, so it stands alone; the correction's label is gone.
+    /// </summary>
+    /// <param name="saved">The buffer before the token's boundary.</param>
+    /// <param name="undone">Whether the token stays as typed from now on, whatever keys join it.</param>
+    internal void Restore(Saved saved, bool undone)
+    {
+        Fill(ref _keys, out _count, saved.Keys);
+        Fill(ref _previousKeys, out _previousCount, saved.PreviousKeys);
+        (_incomplete, _manual, _labelled, _undone, _leftBefore, _unproved) = (false, false, false, undone, null, false);
+        (_previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (saved.PreviousBoundary, saved.PreviousIncomplete, saved.PreviousManual, saved.PreviousLabelled);
+        (_previousFollowsDeletion, _previousUnproved) = (saved.PreviousFollowsDeletion, saved.PreviousUnproved);
+        (_previousConverted, _previousUndone, _previousShown) = (saved.PreviousConverted, saved.PreviousUndone, saved.PreviousShown);
+
+        static void Fill(ref Keystroke[] memory, out int count, Keystroke[] keys)
+        {
+            if (memory.Length < keys.Length)
+            {
+                memory = new Keystroke[keys.Length];
+            }
+
+            keys.CopyTo(memory, 0);
+            count = keys.Length;
+        }
+    }
 
     /// <summary>
     /// Marks the current token, or the previous one, converted manually (ticket 028): it is never decided automatically.
@@ -275,10 +323,10 @@ internal sealed class TokenBuffer
     {
         if (_count > 0)
         {
-            // A token taken back to nothing is no token: what is typed next is not what was converted manually.
+            // A token taken back to nothing is no token: what is typed next is not what was converted manually, or undone.
             if (--_count == 0)
             {
-                (_manual, _labelled) = (false, false);
+                (_manual, _labelled, _undone) = (false, false, false);
             }
 
             return;
@@ -304,21 +352,51 @@ internal sealed class TokenBuffer
         (_keys, _previousKeys) = (_previousKeys, _keys);
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (_incomplete || MayJoinText, !_incomplete && _leftBefore is not null, Unknown);
-        (_previousUnproved, _unproved, _previousConverted) = (_unproved, false, false);
-        (_count, _incomplete, _manual, _labelled, _leftBefore) = (0, false, false, false, null);
+        (_previousUnproved, _unproved, _previousConverted, _previousUndone) = (_unproved, false, false, _undone);
+        (_count, _incomplete, _manual, _labelled, _undone, _leftBefore) = (0, false, false, false, false, null);
     }
 
     /// <summary>Empties the token and drops the previous one; the token after the reset is unproved (ADR-0045).</summary>
     /// <param name="incomplete">Whether the token after the reset is incomplete.</param>
     private void Reset(bool incomplete)
     {
-        (_count, _incomplete, _manual, _labelled, _leftBefore, _unproved) = (0, incomplete, false, false, null, true);
+        (_count, _incomplete, _manual, _labelled, _undone, _leftBefore, _unproved) = (0, incomplete, false, false, false, null, true);
         ClearPrevious();
     }
 
     private void ClearPrevious()
     {
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
-        (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved, _previousConverted) = (false, false, Unknown, false, false);
+        (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved, _previousConverted, _previousUndone) = (false, false, Unknown, false, false, false);
+    }
+
+    /// <summary>What <see cref="Save"/> kept. Holds typed content: in memory only.</summary>
+    internal sealed class Saved
+    {
+        internal required Keystroke[] Keys { get; init; }
+
+        internal required Keystroke[] PreviousKeys { get; init; }
+
+        internal required BoundaryKind PreviousBoundary { get; init; }
+
+        internal required bool PreviousIncomplete { get; init; }
+
+        internal required bool PreviousManual { get; init; }
+
+        internal required bool PreviousLabelled { get; init; }
+
+        internal required bool PreviousFollowsDeletion { get; init; }
+
+        internal required bool PreviousUnproved { get; init; }
+
+        internal required bool PreviousConverted { get; init; }
+
+        internal required bool PreviousUndone { get; init; }
+
+        internal required int PreviousShown { get; init; }
+
+        /// <summary>The previous token, a view of this copy.</summary>
+        internal Token Previous =>
+            new(PreviousKeys, PreviousBoundary, PreviousIncomplete, PreviousManual, PreviousLabelled, PreviousFollowsDeletion, PreviousUnproved, PreviousConverted, PreviousUndone);
     }
 }

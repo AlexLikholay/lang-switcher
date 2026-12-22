@@ -59,19 +59,27 @@ pair/z-ljvf-off	z␣ljvf	00000409	word=ru:я,ru:дома	space	z␣дома␣	0
 pair/sh-ruddshch	ш␣руддщ	00000419	retro=on;word=en:i	space	i␣hello␣	00000409	Applied
 pair/f-ruddshch	ф␣руддщ	00000419	retro=on;word=en:a	space	a␣hello␣	00000409	Applied
 learning/vfif-after-two-manual-conversions	vfif{manual}{switch 00000409}␣vfif{manual}{switch 00000409}␣vfif	00000409	-	space	маша␣маша␣маша␣	00000419	Applied
-undo/ghbdtn	ghbdtn	00000409	-	undo	ghbdtn␣	00000409	Undone
-undo/then-again	ghbdtn␣⌫ghbdtn	00000409	-	space	ghbdtn␣привет␣	00000419	Applied
-undo/records-an-exception	ghbdtn␣⌫ghbdtn	00000409	undos=1	space	ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
-undo/nfr-records-both-exceptions	nfr␣⌫nfr	00000409	installed=00000409,00000419,00000422;undos=1	space	nfr␣nfr␣	00000409	NoAction(Exception)
-undo/second-of-3-records-nothing	ghbdtn␣⌫ghbdtn␣⌫ghbdtn	00000409	undos=3	space	ghbdtn␣ghbdtn␣привет␣	00000419	Applied
-undo/third-of-3-records-an-exception	ghbdtn␣⌫ghbdtn␣⌫ghbdtn␣⌫ghbdtn	00000409	undos=3	space	ghbdtn␣ghbdtn␣ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
+undo/ghbdtn	ghbdtn	00000409	-	undo	ghbdtn	00000409	Undone
+undo/then-again	ghbdtn␣⌫⌫␣ghbdtn	00000409	-	space	ghbdtn␣привет␣	00000419	Applied
+undo/records-an-exception	ghbdtn␣⌫⌫␣ghbdtn	00000409	undos=1	space	ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
+undo/nfr-records-both-exceptions	nfr␣⌫⌫␣nfr	00000409	installed=00000409,00000419,00000422;undos=1	space	nfr␣nfr␣	00000409	NoAction(Exception)
+undo/second-of-3-records-nothing	ghbdtn␣⌫⌫␣ghbdtn␣⌫⌫␣ghbdtn	00000409	undos=3	space	ghbdtn␣ghbdtn␣привет␣	00000419	Applied
+undo/third-of-3-records-an-exception	ghbdtn␣⌫⌫␣ghbdtn␣⌫⌫␣ghbdtn␣⌫⌫␣ghbdtn	00000409	undos=3	space	ghbdtn␣ghbdtn␣ghbdtn␣ghbdtn␣	00000409	NoAction(Exception)
 undo/then-deleted-and-again	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	-	space	привет␣	00000419	Applied
 undo/then-deleted-and-again-unreadable	␣ghbdtn␣⌫⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	␣привет␣	00000419	Applied
-undo/then-deleted-but-one-letter	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	-	space	gghbdtn␣	00000409	NoAction(Incomplete)
-undo/then-deleted-but-one-letter-unreadable	␣ghbdtn␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	␣gghbdtn␣	00000409	NoAction(Incomplete)
-undo/none-after-enter	ghbdtn⏎⌫	00000409	-	none	привет	00000419	Applied
-undo/none-after-3-seconds	ghbdtn␣{wait 3000}⌫	00000409	-	none	привет	00000419	Applied
-undo/pair	yt␣,ele	00000409	retro=on	undo	yt␣,ele␣	00000409	Undone
+undo/then-deleted-but-one-letter	ghbdtn␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	-	space	gghbdtn␣	00000409	NoAction(Undone)
+undo/then-deleted-but-one-letter-unreadable	␣ghbdtn␣⌫⌫⌫⌫⌫⌫⌫ghbdtn	00000409	focus=unreadable	space	␣gghbdtn␣	00000409	NoAction(Undone)
+undo/none-after-enter	ghbdtn⏎⌫⌫	00000409	-	none	приве	00000419	Applied
+undo/none-after-3-seconds	ghbdtn␣{wait 3000}⌫⌫	00000409	-	none	приве	00000419	Applied
+undo/pair	yt␣,ele	00000409	retro=on	undo	yt␣,ele	00000409	Undone
+undo/full-stop-after-the-first-backspace	ghbdtn␣⌫/	00000409	-	none	привет.	00000419	Applied
+undo/full-stop-after-the-first-backspace-typo	пирвет␣⌫.	00000419	typo=auto	none	привет.	00000419	Applied
+undo/full-stop-after-the-first-backspace-combined	gbhdtn␣⌫/	00000409	typo=auto	none	привет.	00000419	Applied
+undo/full-stop-after-the-first-backspace-pair	yt␣,ele␣⌫/	00000409	retro=on	none	не␣буду.	00000419	Applied
+undo/none-when-3-seconds-end-between	ghbdtn␣{wait 1500}⌫{wait 1500}⌫	00000409	-	none	приве	00000419	Applied
+undo/then-space-stays-as-typed	ghbdtn␣⌫⌫	00000409	-	space	ghbdtn␣	00000409	Undone
+undo/then-more-letters-stay-as-typed	ghbdtn␣⌫⌫tn	00000409	word=ru:приветет	space	ghbdtntn␣	00000409	NoAction(Undone)
+undo/corrected-again-with-the-setting	ghbdtn␣⌫⌫	00000409	undone=correct	space	привет␣	00000419	Applied
 manual/ghbdtn	ghbdtn	00000409	-	manual	привет	00000419	ManuallyConverted
 manual/ghbdtn-back-to-the-original	ghbdtn	00000409	-	manual×2	ghbdtn	00000409	ManuallyConverted
 manual/vfif-out-of-vocabulary	vfif	00000409	-	manual	маша	00000419	ManuallyConverted
@@ -92,7 +100,7 @@ typo/пирвет-auto	пирвет	00000419	typo=auto	space	привет␣	000
 typo/пирвет-hint	пирвет	00000419	typo=hint	space	пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-default	пирвет	00000419	-	space	пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-off	пирвет	00000419	typo=off	space	пирвет␣	00000419	NoAction(NotEligible)
-typo/пирвет-undo	пирвет	00000419	typo=auto	undo	пирвет␣	00000419	Undone
+typo/пирвет-undo	пирвет	00000419	typo=auto	undo	пирвет	00000419	Undone
 typo/ПИРВЕТ-auto	ПИРВЕТ	00000419	typo=auto	space	ПРИВЕТ␣	00000419	Applied
 typo/пирвет-unreadable	␣пирвет	00000419	typo=auto;focus=unreadable	space	␣привет␣	00000419	Applied
 typo/пирвет-enter	пирвет	00000419	typo=auto	enter	привет⏎	00000419	Applied
@@ -102,8 +110,8 @@ typo/thats-without-contraction	thats	00000409	typo=auto;word=en:that	space	that�
 typo/gbhdtn-combined-auto	gbhdtn	00000409	typo=auto	space	привет␣	00000419	Applied
 typo/gbhdtn-combined-default	gbhdtn	00000409	-	space	gbhdtn␣	00000409	NoAction(NotEligible)
 typo/GBHDTN-combined-auto	GBHDTN	00000409	typo=auto	space	ПРИВЕТ␣	00000419	Applied
-typo/gbhdtn-combined-undo	gbhdtn	00000409	typo=auto	undo	gbhdtn␣	00000409	Undone
-typo/gbhdtn-combined-undo-then-again	gbhdtn␣⌫gbhdtn	00000409	typo=auto;undos=1	space	gbhdtn gbhdtn␣	00000409	NoAction(Exception)
+typo/gbhdtn-combined-undo	gbhdtn	00000409	typo=auto	undo	gbhdtn	00000409	Undone
+typo/gbhdtn-combined-undo-then-again	gbhdtn␣⌫⌫␣gbhdtn	00000409	typo=auto;undos=1	space	gbhdtn gbhdtn␣	00000409	NoAction(Exception)
 typo/пирвет-off-manual	пирвет␣	00000419	typo=off	manual	gbhdtn␣	00000409	ManuallyConverted
 typo/пирвет-hotkey	пирвет	00000419	typo=hotkey	space	пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-hotkey-manual	пирвет␣	00000419	typo=hotkey	manual	привет␣	00000419	ManuallyConverted
@@ -115,7 +123,7 @@ typo/пирвет-hint-next-key-accept	пирвет␣м	00000419	typo=hint	acce
 typo/пирвет-hint-click-accept	пирвет␣{click}	00000419	typo=hint	accept	пирвет ␣	00000419	NoAction(NotEligible)
 typo/пирвет-ignored-thrice	пирвет мир пирвет мир пирвет мир пирвет	00000419	typo=hint	accept	пирвет мир пирвет мир пирвет мир пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-auto-accept	пирвет	00000419	typo=auto	accept	привет␣	00000419	Applied
-typo/пирвет-undo-then-again	пирвет␣⌫пирвет	00000419	typo=auto;undos=1	space	пирвет пирвет␣	00000419	NoAction(NotEligible)
+typo/пирвет-undo-then-again	пирвет␣⌫⌫␣пирвет	00000419	typo=auto;undos=1	space	пирвет пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-profile-off	пирвет	00000419	typo=auto;profile=typo:off	accept	пирвет␣	00000419	NoAction(NotEligible)
 typo/пирвет-profile-off-manual	пирвет␣	00000419	typo=auto;profile=typo:off	manual	gbhdtn␣	00000409	ManuallyConverted
 typo/пирвет-profile-hint	пирвет	00000419	typo=auto;profile=typo:hint	accept	привет␣	00000419	ManuallyConverted

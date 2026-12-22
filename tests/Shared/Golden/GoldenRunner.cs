@@ -96,6 +96,7 @@ internal static class GoldenRunner
             {
                 RetroactivePairCorrection = setup.TryGetValue("retro", out string? retro) && (retro == "on" ? true : throw Unknown("retro", retro)),
                 UndosBeforeException = setup.TryGetValue("undos", out string? undos) ? int.Parse(undos, CultureInfo.InvariantCulture) : null,
+                CorrectsUndoneTokens = setup.TryGetValue("undone", out string? undone) && (undone == "correct" ? true : throw Unknown("undone", undone)),
                 Profiles = setup.TryGetValue("profile", out string? profile) ? Profiles(profile, process, diagnostics) : AppProfiles.BuiltIn,
                 TypoMode = setup.TryGetValue("typo", out string? typo) ? TypoModeOf(typo) : EngineSettings.Default.TypoMode,
             });
@@ -234,7 +235,7 @@ internal static class GoldenRunner
         "space" => script.Press(KeyKind.Space),
         "enter" => script.Press(KeyKind.Enter),
         "tab" => script.Press(KeyKind.Tab),
-        "undo" => script.Press(KeyKind.Space).Press(KeyKind.Backspace),
+        "undo" => script.Press(KeyKind.Space).Press(KeyKind.Backspace).Press(KeyKind.Backspace),
         "accept" => script.Press(KeyKind.Space).PressHotkey(Hotkey.AcceptTypoFix),
         "manual" or "selection" => DoubleRightCtrl(script),
         "none" => script,

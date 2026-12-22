@@ -134,6 +134,11 @@ public sealed class FakeKeyboardSource : IKeyboardSource
         Release how = release.ReplayClosingKey ? Release.WithClosingKey : Release.WithoutClosingKey;
         if (index == 0)
         {
+            if (release.TokenKeys > 0)
+            {
+                _counter.PutBack(release.TokenKeys);
+            }
+
             OpenFirst(how);
         }
         else
@@ -325,6 +330,11 @@ public sealed class FakeKeyboardSource : IKeyboardSource
     private void Close(Keystroke key, bool isUndo)
     {
         _counter.Observe(key);
+        if (isUndo)
+        {
+            _counter.UndoRequested();
+        }
+
         var epoch = new GateEpoch(++_lastEpoch);
         _reported.Enqueue(isUndo ? new UndoRequested(key, epoch) : new BoundaryHeld(key, epoch));
         _held.Add(new Held(key, epoch.Value, Release.None, KeyReplaced: false, Switch: null));

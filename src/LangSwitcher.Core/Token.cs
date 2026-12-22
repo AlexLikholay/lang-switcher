@@ -18,9 +18,10 @@ internal readonly ref struct Token
     /// <param name="followsDeletion">Whether the buffer has all its keys, the first typed after a Backspace deleted text before it (ADR-0043).</param>
     /// <param name="isUnproved">Whether nothing the buffer saw tells what stands right before it (ADR-0045).</param>
     /// <param name="isConverted">Whether it was converted automatically (ADR-0006 (a), ADR-0049).</param>
+    /// <param name="isUndone">Whether the user undid a correction of it and it stays as typed (ADR-0050).</param>
     internal Token(
         ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete, bool isManual = false, bool isLabelled = false, bool followsDeletion = false,
-        bool isUnproved = false, bool isConverted = false)
+        bool isUnproved = false, bool isConverted = false, bool isUndone = false)
     {
         Keys = keys;
         Boundary = boundary;
@@ -30,7 +31,14 @@ internal readonly ref struct Token
         FollowsDeletion = followsDeletion;
         IsUnproved = isUnproved;
         IsConverted = isConverted;
+        IsUndone = isUndone;
     }
+
+    /// <summary>
+    /// Whether the user undid a correction of the token, or of the keys it began with, and the setting that corrects it again
+    /// is off (ADR-0050): the as-typed text is the user's choice, so it is never decided automatically.
+    /// </summary>
+    internal bool IsUndone { get; }
 
     /// <summary>
     /// Whether the token was converted automatically (ADR-0006 (a)): since ADR-0049 a listed short word can be, and the
@@ -61,7 +69,7 @@ internal readonly ref struct Token
     internal bool IsUnproved { get; }
 
     /// <summary>The token as a complete one, to decide on it before the text proves that it stands alone (ADR-0043).</summary>
-    internal Token AsComplete() => new(Keys, Boundary, isIncomplete: false, IsManual, IsLabelled);
+    internal Token AsComplete() => new(Keys, Boundary, isIncomplete: false, IsManual, IsLabelled, isUndone: IsUndone);
 
     /// <summary>
     /// Whether the user converted the token manually (CONTEXT: manual conversion, ticket 028): the text is the user's

@@ -141,9 +141,9 @@ public sealed class EngineStatesTests
         RecordedEngine engine = Run(platform, keyboard: keyboard, beforeRun: e => commands.Actions.AddRange([e.Pause, e.Resume]));
 
         Assert.Equal("ghbdtn привет ", platform.Surface.Text);
-        // Armed for the field, disarmed by the pause, armed by the resume, undo pending after the correction, disarmed at the end.
+        // Armed for the field, disarmed by the pause, armed by the resume, disarmed at the end; undo is pending only after a first Backspace (ADR-0050).
         Assert.Equal(
-            [new GateArming(true, false), new GateArming(false, false), new GateArming(true, false), new GateArming(true, true), default],
+            [new GateArming(true, false), new GateArming(false, false), new GateArming(true, false), default],
             keyboard.Armings);
         Assert.Equal([EngineState.Paused, EngineState.Active], engine.StatesRaised);
         Assert.All(engine.StateThreads, thread => Assert.Equal(engine.EngineThreadId, thread));
