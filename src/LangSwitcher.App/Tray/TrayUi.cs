@@ -62,9 +62,12 @@ internal static class TrayUi
         return new SettingsWindow(new SettingsViewModel(host, action => Dispatcher.UIThread.Post(action), CultureInfo.CurrentUICulture), host);
     }
 
-    /// <summary>The handles of the app's windows the user types in: the settings window, not the tray's menu (ticket 093).</summary>
-    private static nint[] UserWindows(IReadOnlyList<Window> windows) =>
-        [.. windows.OfType<SettingsWindow>().Select(window => window.TryGetPlatformHandle()?.Handle ?? 0)];
+    /// <summary>
+    /// The handles of the user's windows among the process's (tickets 093, 036): every window the app declares, whichever it is.
+    /// The tray's menu is a <see cref="Window"/> too, but Avalonia's own.
+    /// </summary>
+    internal static nint[] UserWindows(IReadOnlyList<Window> windows) =>
+        [.. windows.Where(window => window.GetType().Assembly == typeof(TrayUi).Assembly).Select(window => window.TryGetPlatformHandle()?.Handle ?? 0)];
 
     private static JournalWindow Journal(AppHost app)
     {

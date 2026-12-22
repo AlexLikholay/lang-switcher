@@ -57,6 +57,12 @@ internal static class JournalUi
         return window;
     });
 
+    /// <summary>Runs work on the UI thread and returns once it is done.</summary>
+    internal static T OnUiThread<T>(Func<T> work) => _dispatcher.Value.Invoke(work);
+
+    /// <summary>Runs work on the UI thread, later.</summary>
+    internal static void Post(Action work) => _dispatcher.Value.Post(work);
+
     /// <summary>The window's handle.</summary>
     internal static nint HandleOf(JournalWindow window) => _dispatcher.Value.Invoke(() => window.TryGetPlatformHandle()!.Handle);
 
