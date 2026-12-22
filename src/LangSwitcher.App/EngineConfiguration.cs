@@ -26,7 +26,10 @@ internal static class EngineConfiguration
             || previous.Hotkeys.ManualConversion != current.Hotkeys.ManualConversion
             || previous.Hotkeys.DoubleTapInterval != current.Hotkeys.DoubleTapInterval
             || UndosOf(previous) != UndosOf(current)
-            || previous.ExceptionRules.AfterDeletion != current.ExceptionRules.AfterDeletion;
+            || previous.ExceptionRules.AfterDeletion != current.ExceptionRules.AfterDeletion
+            || previous.Undo.WindowSeconds != current.Undo.WindowSeconds
+            || previous.Undo.CorrectsUndone != current.Undo.CorrectsUndone
+            || DeletionWindowOf(previous) != DeletionWindowOf(current);
     }
 
     /// <summary>The engine settings of the user's settings.</summary>
@@ -52,9 +55,16 @@ internal static class EngineConfiguration
             },
             UndosBeforeException = UndosOf(settings),
             ExceptionAfterDeletion = settings.ExceptionRules.AfterDeletion,
+            UndoWindow = TimeSpan.FromSeconds(settings.Undo.WindowSeconds),
+            CorrectsUndoneTokens = settings.Undo.CorrectsUndone,
+            DeletesUndoneText = settings.Undo.DeletesUndone,
+            DeletionWindow = TimeSpan.FromSeconds(settings.Undo.DeletionWindowSeconds),
         };
     }
 
     /// <summary>How many undos record an exception; none while the rule of undos is off (ADR-0043).</summary>
     private static int? UndosOf(UserSettings settings) => settings.ExceptionRules.AfterUndos ? settings.ExceptionRules.Undos : null;
+
+    /// <summary>The deletion window's length in seconds; none while a third Backspace deletes a letter only (ADR-0051).</summary>
+    private static int? DeletionWindowOf(UserSettings settings) => settings.Undo.DeletesUndone ? settings.Undo.DeletionWindowSeconds : null;
 }

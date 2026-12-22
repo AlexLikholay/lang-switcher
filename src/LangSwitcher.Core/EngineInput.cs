@@ -22,7 +22,7 @@ internal sealed record KeyboardInput(InputEvent Event) : EngineInput;
 /// <param name="Snapshot">The snapshot.</param>
 internal sealed record FocusInput(FocusSnapshot Snapshot) : EngineInput;
 
-/// <summary>The undo window opened <paramref name="Window"/>-th has lasted its 3 s (ADR-0025, ticket 027).</summary>
+/// <summary>The undo window opened <paramref name="Window"/>-th has lasted its length (ADR-0025, ADR-0053, ticket 027).</summary>
 /// <param name="Window">Which undo window, by the order the engine opened them in.</param>
 internal sealed record UndoWindowTimeout(long Window) : EngineInput;
 

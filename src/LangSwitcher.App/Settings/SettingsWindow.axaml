@@ -81,6 +81,20 @@
         <TextBlock Classes="note" Text="{Binding HideHintTextNote}" />
         <CheckBox x:Name="RetroactivePair" IsChecked="{Binding RetroactivePair}" Content="{Binding RetroactivePairText}" Margin="0,8,0,0" />
         <TextBlock Classes="note" Text="{Binding RetroactivePairNote}" />
+        <TextBlock Classes="header" Text="{Binding UndoText}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <TextBlock Text="{Binding UndoWindowText}" VerticalAlignment="Center" />
+          <ComboBox x:Name="UndoWindow" ItemsSource="{Binding WindowChoices}" SelectedItem="{Binding UndoWindow}" MinWidth="72" />
+        </StackPanel>
+        <TextBlock Classes="note" Text="{Binding UndoWindowNote}" />
+        <CheckBox x:Name="CorrectsUndone" IsChecked="{Binding CorrectsUndone}" Content="{Binding CorrectsUndoneText}" />
+        <TextBlock Classes="note" Text="{Binding CorrectsUndoneNote}" />
+        <CheckBox x:Name="DeletesUndone" IsChecked="{Binding DeletesUndone}" Content="{Binding DeletesUndoneText}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0" IsEnabled="{Binding DeletesUndone}">
+          <TextBlock Text="{Binding DeletionWindowText}" VerticalAlignment="Center" />
+          <ComboBox x:Name="DeletionWindow" ItemsSource="{Binding WindowChoices}" SelectedItem="{Binding DeletionWindow}" MinWidth="72" />
+        </StackPanel>
+        <TextBlock Classes="note" Text="{Binding DeletesUndoneNote}" />
         <TextBlock Classes="header" Text="{Binding ExceptionRulesText}" />
         <CheckBox x:Name="AfterUndos" IsChecked="{Binding AfterUndos}" Content="{Binding AfterUndosText}" />
         <StackPanel Orientation="Horizontal" Spacing="8" Margin="28,0,0,0" IsEnabled="{Binding AfterUndos}">

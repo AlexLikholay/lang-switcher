@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LangSwitcher.App.Settings;
 using LangSwitcher.App.Tests.Tray;
+using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Tests.Settings;
 
@@ -42,6 +43,41 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
         Assert.True(activated);
         Assert.True(afterDeletion);
         Assert.True(sound);
+    }
+
+    [Fact]
+    public async Task TheCorrectionPage_SavesUndosControls_AndOffersOnlyTheRange()
+    {
+        var host = new FakeSettingsHost();
+
+        (bool before, bool after, int[] undo, int[] deletion) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation").SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
+                ComboBox undoWindow = Combo(window, "UndoWindow");
+                ComboBox deletionWindow = Combo(window, "DeletionWindow");
+                bool before = deletionWindow.IsEffectivelyEnabled;
+                Check(window, "CorrectsUndone");
+                Check(window, "DeletesUndone");
+                undoWindow.SelectedItem = 5;
+                deletionWindow.SelectedItem = 8;
+                Dispatcher.UIThread.RunJobs();
+                return (before, deletionWindow.IsEffectivelyEnabled, undoWindow.Items.Cast<int>().ToArray(), deletionWindow.Items.Cast<int>().ToArray());
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal(new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 8 }, host.Settings.Undo);
+        Assert.False(before);
+        Assert.True(after);
+        Assert.Equal(Enumerable.Range(1, 10), undo);
+        Assert.Equal(Enumerable.Range(1, 10), deletion);
     }
 
     [Fact]
@@ -145,6 +181,9 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
         box.IsChecked = true;
         Dispatcher.UIThread.RunJobs();
     }
+
+    private static ComboBox Combo(SettingsWindow window, string name) =>
+        window.GetVisualDescendants().OfType<ComboBox>().Single(box => box.Name == name);
 
     private static SettingsWindow Open(FakeSettingsHost host)
     {

@@ -63,9 +63,6 @@ public sealed class Engine
     /// </summary>
     private static readonly TimeSpan _journalReadsAgain = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>How long an undo window stays open after its correction (ADR-0025).</summary>
-    private static readonly TimeSpan _undoWindowLength = TimeSpan.FromSeconds(3);
-
     private readonly IKeyboardSource _keyboard;
     private readonly ILayoutService _layouts;
     private readonly IFocusContextProvider _focus;
@@ -142,6 +139,9 @@ public sealed class Engine
 
     /// <summary>Whether a token an undo put back may be corrected automatically again (ADR-0050).</summary>
     private bool _correctsUndone;
+
+    /// <summary>How long the next undo window stays open after its correction (ADR-0053).</summary>
+    private TimeSpan _undoWindowLength;
 
     /// <summary>How long after an undo the next Backspace deletes the undone text (ADR-0051); null where the user has that off.</summary>
     private TimeSpan? _deletionWindow;
@@ -323,6 +323,7 @@ public sealed class Engine
         Validate(settings);
         _thresholds = thresholds;
         _diagnostics = diagnostics;
+        _undoWindowLength = settings.UndoWindow;
         _correctsUndone = settings.CorrectsUndoneTokens;
         _deletionWindow = settings.DeletesUndoneText ? settings.DeletionWindow : null;
         _followsDeletion = settings.ExceptionAfterDeletion;
@@ -562,10 +563,17 @@ public sealed class Engine
             throw new ArgumentException("An exception takes one undo or more.", nameof(settings));
         }
 
-        if (settings.DeletionWindow < TimeSpan.FromSeconds(1) || settings.DeletionWindow > TimeSpan.FromSeconds(10))
+        if (IsOutOfRange(settings.UndoWindow))
+        {
+            throw new ArgumentException("The undo window is 1 to 10 s.", nameof(settings));
+        }
+
+        if (IsOutOfRange(settings.DeletionWindow))
         {
             throw new ArgumentException("The deletion window is 1 to 10 s.", nameof(settings));
         }
+
+        static bool IsOutOfRange(TimeSpan window) => window < TimeSpan.FromSeconds(1) || window > TimeSpan.FromSeconds(10);
     }
 
     /// <summary>
@@ -601,6 +609,7 @@ public sealed class Engine
             _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         }
 
+        _undoWindowLength = settings.UndoWindow;
         _correctsUndone = settings.CorrectsUndoneTokens;
         _deletionWindow = settings.DeletesUndoneText ? settings.DeletionWindow : null;
         if (_deletionWindow is null && _undoWindow is { DeletesUndoneText: true })

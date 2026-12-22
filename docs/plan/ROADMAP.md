@@ -254,6 +254,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0050 The second Backspace undoes a correction | 105, 106, 109 |
 | 0051 A third Backspace deletes the undone text | 109, 106 |
 | 0052 The perf gate compares a maximum by its lowest process | 110, 111 |
+| 0053 The user sets the length of the undo window | 106 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

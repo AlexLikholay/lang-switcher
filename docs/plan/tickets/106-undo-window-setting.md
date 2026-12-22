@@ -34,28 +34,60 @@ decision of 2026-12-22).
 **Out:** separate lengths per correction kind.
 
 ## References
-ADR-0025, ADR-0050, ADR-0051; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093's notes.
+ADR-0025, ADR-0050, ADR-0051, ADR-0053; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093's notes.
 
 ## Projects and interfaces
 `Core` (`EngineSettings`, undo window), `UserData`, `App` (`Settings/CorrectionPage`, `EngineConfiguration`), resx;
 `Core.Tests`, `App.Tests`, `E2E.Tests`.
 
 ## Acceptance criteria
-- [ ] The length set in the window applies at once, without a restart (Core and E2E).
-- [ ] With "corrected again" on, `ghbdtn␣`, two Backspaces and a Space give `привет␣`; off, the default, `ghbdtn␣`. Set in the
-      window, it applies at once.
-- [ ] A stored value out of range is refused as other engine settings are (`AppDiagnostic.EngineSettingsInvalid`), and
-      the window offers only the range.
-- [ ] E2E: 105's two cases in a real control.
+- [x] The length set in the window applies at once, without a restart (Core and E2E).
+      `EngineSettingsLiveTests.TheUndoWindow_ChangedLive_HasItsNewLengthAtTheNextCorrection`,
+      `AppHostTests.ALongerUndoWindowSavedInTheSettings_HoldsForTheNextCorrection`.
+- [x] With "corrected again" on, `ghbdtn␣`, two Backspaces and a Space give `привет␣`; off, the default, `ghbdtn␣`. Set in the
+      window, it applies at once. `AppHostTests.ASpaceAfterAnUndo_CorrectsTheWordAgain_OnlyWhereTheSettingsSaySo`.
+- [x] A stored value out of range is refused as other engine settings are (`AppDiagnostic.EngineSettingsInvalid`), and
+      the window offers only the range. In the file it takes its default and is counted
+      (`SettingsStoreTests.AnInvalidField_…`), a save of it is refused, and so does the engine
+      (`UndoWindowTests.ALengthOutOfRange_IsRefused`); `SettingsWindowTests.TheCorrectionPage_SavesUndosControls_AndOffersOnlyTheRange`.
+- [x] E2E: 105's two cases in a real control. `AppHostTests.AfterACorrection_ABackspaceAndAFullStop_KeepIt`,
+      `AfterACorrection_TwoBackspacesUndoIt`; 109's: `AThirdBackspace_DeletesTheUndoneWord_WithinTheWindowOfTheSettings`.
 
 ## Test plan
 Core tests on fake time; `App.Tests` headless; `RequiresDesktop` E2E; repeated runs per `docs/TEST-STABILITY.md` §2.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#106`
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#106`
 - [ ] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-22, 2026-12-23)
+- **Decision of the user (2026-12-22),** ADR-0053: the undo window's length is 1 to 10 s in whole seconds, 3 s by default. An open
+  window keeps its length; a changed one holds from the next correction on.
+- **Design:** `EngineSettings.UndoWindow`; `UserSettings.Undo` (`UndoSettings`: `WindowSeconds`, `CorrectsUndone`, `DeletesUndone`,
+  `DeletionWindowSeconds`), the group `undo` of `settings.json`. The lengths are whole numbers of seconds there, so no fraction can be
+  stored. The deletion window's length reaches the engine only while its option is on, as the number of undos does (033).
+- **`EngineSettingsInvalid`:** the store refuses or defaults what is out of range, so such a length does not reach the engine from it;
+  the count stays the engine's own guard behind the store.
+- **Tests:** Core.Tests 1949 → 1961, UserData.Tests 173 → 189, App.Tests 292 → 302, E2E.Tests 48 → 54. Written first against settings
+  without effect: 8 failed in Core, the store's and the page's too. The E2E tests of the three settings failed with the mapping in
+  `EngineConfiguration` taken out; 105's two guard what already held. Whole suite 4873 in 11 projects, none failed or skipped, on the dev
+  machine.
+- **An older failure found by the baseline:** both `TrayLanguageTests` (036) failed in every full `dotnet test` on the dev machine and
+  passed alone. They are the first of E2E.Tests; in a full run the process first waits about 35 s for the other projects, and Windows
+  then lets it bring no window of its own to the front before it had input. Reproduced alone by holding the test run lock for 35 s: both
+  failed. The setup now types a key into the test window first, as a person's Alt+Tab or right click is input too: under the same hold
+  both pass, and so does the full run. Assertions unchanged; noted in `docs/TEST-STABILITY.md` §1.
+- **Looked at:** the correction page rendered on the headless platform in Russian; no manual round in the real window.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1):
+  - *Published is not idle:* the E2E tests wait for the recorded correction, for undo pending and for the text before each next key.
+  - *Cold first paths:* `AppSession.TypeUntilCorrected` has the first, cold reading in the setup.
+  - *The last input before a window comes to the front:* above.
+  - *Leave the session as found:* each session stops its app and switches back to US; the window test closes its window.
+  - *Failures name their cause:* the E2E waits print the session's state.
+  - The others do not apply: the Core tests run on fake time, and no test holds a time budget. The two E2E tests past 3 s wait 3.5 s of a
+    window of 10 s.

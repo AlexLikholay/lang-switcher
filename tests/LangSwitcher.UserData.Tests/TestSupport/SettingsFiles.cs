@@ -30,6 +30,7 @@ internal static class SettingsFiles
         TypoCorrection = TypoCorrectionMode.Auto,
         HideHintText = true,
         ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 5, AfterDeletion = true },
+        Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 7 },
     };
 
     /// <summary>The file of <see cref="NonDefault"/>, as a JSON object to change.</summary>
@@ -53,7 +54,8 @@ internal static class SettingsFiles
           "updateCheck": true,
           "typoCorrection": "auto",
           "hideHintText": true,
-          "exceptionRules": { "afterUndos": true, "undos": 5, "afterDeletion": true }
+          "exceptionRules": { "afterUndos": true, "undos": 5, "afterDeletion": true },
+          "undo": { "windowSeconds": 5, "correctsUndone": true, "deletesUndone": true, "deletionWindowSeconds": 7 }
         }
         """)!.AsObject();
 
@@ -107,6 +109,10 @@ internal static class SettingsFiles
         SettingsField.ExceptionsAfterUndos => settings with { ExceptionRules = settings.ExceptionRules with { AfterUndos = false } },
         SettingsField.ExceptionUndos => settings with { ExceptionRules = settings.ExceptionRules with { Undos = 3 } },
         SettingsField.ExceptionsAfterDeletion => settings with { ExceptionRules = settings.ExceptionRules with { AfterDeletion = false } },
+        SettingsField.UndoWindow => settings with { Undo = settings.Undo with { WindowSeconds = 3 } },
+        SettingsField.CorrectsUndone => settings with { Undo = settings.Undo with { CorrectsUndone = false } },
+        SettingsField.DeletesUndone => settings with { Undo = settings.Undo with { DeletesUndone = false } },
+        SettingsField.DeletionWindow => settings with { Undo = settings.Undo with { DeletionWindowSeconds = 3 } },
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 }

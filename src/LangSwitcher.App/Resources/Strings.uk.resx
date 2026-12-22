@@ -174,6 +174,30 @@
   <data name="SettingsRetroactivePairNote" xml:space="preserve">
     <value>Коли слово перекладається, слово з однієї-двох літер прямо перед ним теж перекладається, якщо це слово тієї ж мови.</value>
   </data>
+  <data name="SettingsUndo" xml:space="preserve">
+    <value>Скасування клавішею Backspace</value>
+  </data>
+  <data name="SettingsUndoWindow" xml:space="preserve">
+    <value>Час на скасування, секунд:</value>
+  </data>
+  <data name="SettingsUndoWindowNote" xml:space="preserve">
+    <value>Два натискання Backspace за цей час після виправлення скасовують його; перше лише видаляє пробіл.</value>
+  </data>
+  <data name="SettingsCorrectsUndone" xml:space="preserve">
+    <value>Виправляти слово знову після того, як я скасував виправлення</value>
+  </data>
+  <data name="SettingsCorrectsUndoneNote" xml:space="preserve">
+    <value>Вимкнено: слово лишається таким, як ви його надрукували. Увімкнено: наступний пробіл виправить його знову.</value>
+  </data>
+  <data name="SettingsDeletesUndone" xml:space="preserve">
+    <value>Видаляти слово повністю третім натисканням Backspace</value>
+  </data>
+  <data name="SettingsDeletionWindow" xml:space="preserve">
+    <value>Час на видалення, секунд:</value>
+  </data>
+  <data name="SettingsDeletesUndoneNote" xml:space="preserve">
+    <value>Одразу після скасування наступне натискання Backspace видаляє слово повністю. Після будь-якої іншої клавіші або коли цей час минув, воно видаляє одну літеру.</value>
+  </data>
   <data name="SettingsExceptionRules" xml:space="preserve">
     <value>Запам'ятовувати, що я скасовую</value>
   </data>
