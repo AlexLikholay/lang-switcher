@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Done |
 | Blocked by | 018 |
-| Blocks | — |
+| Blocks | 111 |
 
 ## Goal
 `Perf gate` still fails now and then on code that changes no measured path, after ticket 018: on
@@ -106,5 +106,5 @@ ADR-0015, ADR-0023, ADR-0035, ADR-0039; ARCHITECTURE §5.7, §11.1, §11.2; RISK
   `dotnet test`: 3801 tests in 8 projects, none failed or skipped (3796 before).
 - **CI:** [run 51126376469](https://github.com/AlexLikholay/lang-switcher/actions/runs/51126376469) (push) on `b489850`: every job green.
 - **Open for later tickets:** the harness could collect before it times the typo candidates, so that no background collection
-  meets them; it changes the measurement, for the user to decide.
+  meets them; it changes the measurement: ticket 111 (decision of the user, 2026-12-22).
 - The branches `claude/110-diagnostics` and `claude/110-red-demo` are left for the user to delete.
