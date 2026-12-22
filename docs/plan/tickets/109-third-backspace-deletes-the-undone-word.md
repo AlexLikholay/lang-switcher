@@ -98,4 +98,7 @@ An E2E test on Windows lands with 106.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): the new tests run on fake time and the fake platform, with no wall
   clock, thread or session of their own, so no check applies but *Failures name their cause*: each asserts the text or a count.
 - **Repeated runs** (§2): Core.Tests 10 of 10 locally beside LangPackBuilder.Tests.
+- **CI:** [run 51106203962](https://github.com/AlexLikholay/lang-switcher/actions/runs/51106203962) (push) on `8e49402`: all 9 jobs
+  green (both test jobs, packs, five quality gates, perf gate); on `windows-latest` 4822 tests in 11 projects, on
+  `ubuntu-latest` 3796 in 8, none failed or skipped.
 - **Open for later tickets** (also noted there): 106 (the stored settings, their controls and mapping, the E2E test).
