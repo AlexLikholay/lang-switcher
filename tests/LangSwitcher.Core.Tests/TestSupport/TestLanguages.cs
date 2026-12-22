@@ -35,6 +35,14 @@ internal static class TestLanguages
     internal static ILanguageInfo? For(string language, byte minVetoFreq) =>
         For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq } : null;
 
+    /// <summary>The facts of a test language with another minimum veto frequency and listed short words (ADR-0049).</summary>
+    /// <param name="language">A BCP-47 language.</param>
+    /// <param name="minVetoFreq">The minimum veto frequency.</param>
+    /// <param name="shortWords">Each listed short word to the languages from whose layouts it may be typed.</param>
+    /// <returns>The facts of en, ru or uk; <see langword="null"/> for any other language.</returns>
+    internal static ILanguageInfo? For(string language, byte minVetoFreq, IReadOnlyDictionary<string, IReadOnlySet<string>> shortWords) =>
+        For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq, ShortWords = shortWords } : null;
+
     private sealed record Facts(
         string Language,
         string Script,
@@ -49,6 +57,8 @@ internal static class TestLanguages
         }
 
         public byte MinVetoFreq { get; init; } = 1;
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
 
         private static Dictionary<char, char> BothCases(string variants)
         {

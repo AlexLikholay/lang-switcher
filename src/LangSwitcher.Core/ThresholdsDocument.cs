@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The JSON document of <see cref="Thresholds"/> (format 3, data/thresholds/README.md). Every member is nullable,
+/// The JSON document of <see cref="Thresholds"/> (format 4, data/thresholds/README.md). Every member is nullable,
 /// so that a missing or null one is reported by its path.
 /// </summary>
 internal sealed class ThresholdsDocument
@@ -17,6 +17,8 @@ internal sealed class ThresholdsDocument
     public ProfileModeDocument? Strict { get; init; }
 
     public ThresholdSetDocument? Pair { get; init; }
+
+    public ShortSetsDocument? Short { get; init; }
 
     public TypoSetsDocument? Typo { get; init; }
 
@@ -75,6 +77,12 @@ internal sealed class ProfileModeDocument
     public ThresholdSetDocument? Verified { get; init; }
 
     public ThresholdSetDocument? Unverified { get; init; }
+}
+
+/// <summary>The listed short words' sets of a thresholds document (ADR-0049): <c>verified</c> alone.</summary>
+internal sealed class ShortSetsDocument
+{
+    public ThresholdSetDocument? Verified { get; init; }
 }
 
 /// <summary>A threshold set of a thresholds document.</summary>

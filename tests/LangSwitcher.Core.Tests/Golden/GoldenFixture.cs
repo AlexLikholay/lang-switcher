@@ -13,8 +13,8 @@ internal static class GoldenFixture
     internal static GoldenData Data { get; } = new(TestThresholds.Fixture, Lexicons);
 
     /// <summary>
-    /// The fixture lexicon of the languages with packs, with the setup's words (class 15, −2 per character and word end);
-    /// every other string scores −4.5 per character and word end.
+    /// The fixture lexicon of the languages with packs, with the setup's words (class 15, −2 per character and word end)
+    /// and listed short words (ADR-0049); every other string scores −4.5 per character and word end.
     /// </summary>
     private static TestLexicons Lexicons(IReadOnlyDictionary<string, string> setup, FakePlatform platform)
     {
@@ -42,6 +42,11 @@ internal static class GoldenFixture
         foreach ((string language, string word, byte frequencyClass, double perSymbol) in words)
         {
             _ = lexicons.WithClass(language, word, frequencyClass).WithLogProb(language, word, perSymbol * (word.Length + 1));
+        }
+
+        foreach ((string language, string word, string[] from) in GoldenRunner.ShortWords(setup))
+        {
+            _ = lexicons.WithShortWord(language, word, from);
         }
 
         if (setup.TryGetValue("fault", out string? fault))

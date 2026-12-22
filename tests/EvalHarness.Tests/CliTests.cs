@@ -101,6 +101,35 @@ public sealed class CliTests : IDisposable
         Assert.Contains("the same thresholds as its recording's", report, StringComparison.Ordinal); // the layout sets settled
     }
 
+    [Fact]
+    public void CalibrateShort_KeepsEveryOtherValue_AndWritesTheShortSetAtLeastNormalVerified()
+    {
+        // ADR-0049: the fixture packs list no short word; with nothing to win back, the search takes the strictest cell (as
+        // for pair: among the sets that correct the most, the highest act, then the highest margin).
+        string thresholdsFile = Path.Combine(AppContext.BaseDirectory, "golden", "thresholds.json");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int code = Cli.Run(
+            [
+                "calibrate-short",
+                "--corpus", Path.Combine(_directory, "corpus"),
+                "--authored", Path.Combine(_directory, "corpus"),
+                "--packs", Path.Combine(_directory, "packs"),
+                "--thresholds", thresholdsFile,
+                "--out", Path.Combine(_directory, "short"),
+            ],
+            output,
+            error);
+
+        Assert.Equal(0, code);
+        LangSwitcher.Core.Thresholds given = LangSwitcher.Core.Thresholds.Parse(File.ReadAllText(thresholdsFile));
+        LangSwitcher.Core.Thresholds written = LangSwitcher.Core.Thresholds.Parse(File.ReadAllText(Path.Combine(_directory, "short", "thresholds.json")));
+        Assert.Equal(new LangSwitcher.Core.ThresholdSet(ThresholdGrid.Default.Act(ThresholdGrid.Default.ActCount - 1), ThresholdGrid.Default.Margin(ThresholdGrid.Default.MarginCount - 1)), written.ShortVerified);
+        Assert.Equal(given.WithShortVerified(written.ShortVerified).ToJson(), written.ToJson());
+        Assert.StartsWith("# Calibration of short.verified", File.ReadAllText(Path.Combine(_directory, "short", "short-calibration.md")), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("gate")]
     [InlineData("calibration")]
@@ -126,6 +155,7 @@ public sealed class CliTests : IDisposable
     [InlineData("misses", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate")]
     [InlineData("misses", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "all", "--out", "o")]
     [InlineData("calibrate", "--corpus", "c", "--packs", "p", "--out", "o")]
+    [InlineData("calibrate-short", "--corpus", "c", "--authored", "a", "--packs", "p", "--out", "o")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate", "--out", "o", "--set", "strict")]
     [InlineData("run", "--corpus")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "all", "--out", "o")]

@@ -26,9 +26,13 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
   profile's unverified set wherever it is typed); `pair` is `normal.verified` with the retroactive pair correction on, and
   the counter `Pair.Converted` counts the conversions it extended (in clean text, each a false positive of `pair`).
-  ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which only the pair
-  changes: per clean language and direction their count, how many became their own text (right) and how many another,
-  then each run's ten most frequent changes (`word → became`); `report.json` has all of them (`shortWordChanges`).
+  ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which the pair and the
+  listed short words change: per clean language and direction their count, how many became their own text (right) and how
+  many another, then each run's ten most frequent changes (`word → became`); `report.json` has all of them
+  (`shortWordChanges`). ADR-0049 (ticket 039): every token of 2 keys or more is decided (the gate holds it); `report.json`
+  gives per clean language `shortWordConversions` (listed short words converted, decided with `short.verified`, each a false
+  positive too) and its rate per 100,000 words, per direction `listedShortWords` (wrong-layout tokens whose own text the
+  target pack lists for the layout typed in), `listedShortWordsCorrected` and `listedShortWordRecallPercent`.
 - `--corpus-typos` (ticket 084, optional; also for `misses` and `calibrate`): the corpus typo list
   (`data/eval/corpus-typos/README.md`, ADR-0041): a typo correction of a listed misspelling of clean text into its word is
   a corpus typo fix, not a false positive. CI passes it.
@@ -96,7 +100,7 @@ dotnet run --project tools/EvalHarness -c Release -- calibrate \
   --corpus-typos data/eval/corpus-typos --out artifacts/calibration
 ```
 
-Writes `thresholds.json` (format 3 with its provenance, `data/thresholds/README.md`) and `calibration.md`, identical for
+Writes `thresholds.json` (format 4 with its provenance, `data/thresholds/README.md`) and `calibration.md`, identical for
 identical inputs; exit 0 whether or not the targets were met (the report says), 1 when the inputs cannot be used or a replay
 decides a token otherwise than the engine did. About 5 minutes a recording on 4 vCPUs.
 
@@ -126,7 +130,13 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   context history that replay builds (`ScoredToken.Analyse`); the best cell is replayed in turn until it repeats, and the
   best exactly replayed set wins. The point whose sets both meet their targets with the highest lowest recall wins. Then
   `pair`, at least the stricter set: its false positives ≤ 1/100,000, wrong-language conversions (the token's and the
-  pair's) ≤ 1/10,000, the most short words corrected.
+  pair's) ≤ 1/10,000, the most short words corrected. Then `short.verified` (ADR-0049), at least `normal.verified`: the
+  listed short words (tokens recorded with `short.verified`, which convert nothing in the searches before it) changed in
+  clean text ≤ 1/100,000 words per language, wrong-language conversions ≤ 1/10,000, the most listed short words corrected,
+  ties to the higher `act`, then `margin` (a corpus with no listed word gets the grid's bound, 60 / 30).
+- **`calibrate-short` (ticket 039).** `eval calibrate-short --corpus … --authored … --packs … --thresholds <file> --out <dir>`
+  records the calibration split with the thresholds given, checks the replay, searches `short.verified` alone as above and
+  writes those thresholds with it, every other value and the provenance kept, and `short-calibration.md`.
 - **Typo calibration (ticket 084; ADR-0035, ADR-0041).** With the layout sets found, the calibration split is recorded once
   more (`TypoRecording`) in clean, typo and combined mode as `run` types it (the authored sets in clean mode), with the typo
   mode `Hint`, so that no typo decision changes what the engine sees, and the lowest typo sets: every token the typo stage
@@ -209,8 +219,9 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
   a wrong-language rate above 1 per 10,000 broken words or a correctable recall below 90 % in a direction (corpora), a
   failed regression case. Ticket 084 (ADR-0035, ADR-0041): typo corrections of clean text above 1 per 30,000 words or
   combined corrections above 1 per 100,000 in a language (corpora and authored sets), wrong fixes above 1 per 1,000 typo
-  tokens in a language's typo mode or a combined direction (corpora). Typo recall, combined recall and the typo hints of
-  clean text are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
+  tokens in a language's typo mode or a combined direction (corpora). ADR-0049 (ticket 039): listed short words changed in
+  clean text above 1 per 100,000 words in a language (corpora and authored sets). Typo recall, combined recall, the typo
+  hints of clean text and the listed short words' recall per direction are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
   with nothing counted fails.
   The golden suite's differences on the real packs are a review list (ticket 050), not a failure.
 - Writes the checks as a Markdown table (to `--out` and the output), for the job summary.

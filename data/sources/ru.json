@@ -7,6 +7,9 @@
   "minVetoFreq": 0,
   "spellingVariants": { "ё": "е" },
   "oneLetterWords": ["а", "в", "и", "к", "о", "с", "у", "я"],
+  "shortWords": {
+    "бы": ["uk"], "вы": ["uk"], "да": ["en"], "ей": ["en"], "на": ["en"], "но": ["en"], "он": ["en"], "от": ["en"]
+  },
   "sources": [
     {
       "name": "Hunspell ru_RU (Lebedev)",

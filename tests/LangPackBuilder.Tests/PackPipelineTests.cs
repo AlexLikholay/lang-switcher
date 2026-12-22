@@ -37,6 +37,59 @@ public sealed class PackPipelineTests : IDisposable
         Assert.Equal("'ʼ-", manifest.InWordChars);
         Assert.Equal(1, manifest.MinVetoFreq);
         Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г' }, manifest.SpellingVariants);
+        Assert.Empty(manifest.ShortWords);
+    }
+
+    [Fact]
+    public async Task AListedShortWord_IsCarriedByThePackManifest()
+    {
+        byte[] words = "ні\nдякую\n"u8.ToArray();
+        JsonObject json = WithWords(Fixture.Manifest(), words);
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("en", "ru") };
+
+        string path = await BuildAsync(json, Fixture.Handler().Serve(Fixture.MoreWordsUrl, words), "a");
+
+        using PackReader reader = PackReader.Open(path);
+        Assert.Equal(["en", "ru"], Assert.Single(reader.Manifest.ShortWords, word => word.Key == "ні").Value);
+        Assert.Single(reader.Manifest.ShortWords);
+    }
+
+    [Fact]
+    public async Task AListedShortWordTheSourcesHoldOnlyInAnotherCase_IsAddedInLowerCase_WithThatFormsClass()
+    {
+        // ADR-0049: the en lexicon holds only `OK`; `ok` is listed. Here `НІ` alone, and the corpus counts `ні` 1000 times.
+        byte[] words = "НІ\nдякую\n"u8.ToArray();
+        JsonObject json = WithWords(Fixture.Manifest(), words);
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("en") };
+        byte[] frequency = "ні 1000\nдякую 1000\n"u8.ToArray();
+        ((JsonObject)json["sources"]![2]!)["sha256"] = Fixture.Sha256(frequency);
+        FakeHttpHandler handler = Fixture.Handler().Serve(Fixture.MoreWordsUrl, words).Serve(Fixture.FrequencyUrl, frequency);
+
+        string path = await BuildAsync(json, handler, "a");
+
+        using PackReader reader = PackReader.Open(path);
+        Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
+        ILexicon lexicon = LexiconSection.Read(section);
+        Assert.Equal(ClassOf(lexicon, "НІ"), ClassOf(lexicon, "ні"));
+        Assert.True(ClassOf(lexicon, "ні") > 0);
+    }
+
+    [Fact]
+    public async Task AListedShortWordTheSourcesLack_StopsTheBuildAndWritesNoPack()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("en") };
+
+        BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, Fixture.Handler(), "a"));
+
+        Assert.Equal("uk.json: 'shortWords': 'ні' is no form of the lexicon in any case.", Assert.Single(exception.Problems));
+        Assert.False(File.Exists(_directory.Combine("a", "out", "uk.lspack")));
+    }
+
+    private static JsonObject WithWords(JsonObject json, byte[] words)
+    {
+        ((JsonObject)json["sources"]![1]!)["sha256"] = Fixture.Sha256(words);
+        return json;
     }
 
     [Fact]
@@ -163,6 +216,7 @@ public sealed class PackPipelineTests : IDisposable
             ["minVetoFreq"] = 0,
             ["spellingVariants"] = new JsonObject { ["ё"] = "е" },
             ["oneLetterWords"] = new JsonArray("а", "в", "и", "к", "о", "с", "у", "я"),
+            ["shortWords"] = new JsonObject(),
             ["sources"] = new JsonArray(
                 Fixture.Source("Words", "word-list", "1", "https://example.org/ru/words.txt", Fixture.Sha256(words), "BSD-3-Clause", "Words"),
                 Fixture.Source("Frequency", "frequency-list", "1", "https://example.org/ru/frequency.txt", Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency")),

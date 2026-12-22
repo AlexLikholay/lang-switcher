@@ -30,6 +30,7 @@ internal static class Cli
         Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>] [--corpus-typos <dir>] [--real-typos <dir>]
                eval misses --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--corpus-typos <dir>]
                eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir> [--corpus-typos <dir>]
+               eval calibrate-short --corpus <dir> --authored <dir> --packs <dir> --thresholds <file> --out <dir>
                eval check --manifests <dir>
                eval fetch --manifests <dir> --out <dir> [--cache <dir>] [--offline]
                eval stats --corpus <dir> --out <file.md>
@@ -65,6 +66,10 @@ internal static class Cli
             case "calibrate":
                 return Options(args, ["--corpus", "--authored", "--packs", "--out"], ["--corpus-typos"]) is { } calibrate
                     ? CalibrationCommand.Run(calibrate["--corpus"]!, calibrate["--authored"]!, calibrate["--packs"]!, calibrate["--out"]!, calibrate.GetValueOrDefault("--corpus-typos"), output, error)
+                    : UsageError(error);
+            case "calibrate-short":
+                return Options(args, ["--corpus", "--authored", "--packs", "--thresholds", "--out"], []) is { } calibrateShort
+                    ? CalibrationCommand.RunShort(calibrateShort["--corpus"]!, calibrateShort["--authored"]!, calibrateShort["--packs"]!, calibrateShort["--thresholds"]!, calibrateShort["--out"]!, output, error)
                     : UsageError(error);
             case "perf":
                 return Options(args, ["--corpus", "--packs", "--thresholds", "--runner-class", "--out"], ["--runs", "--words"]) is { } perf

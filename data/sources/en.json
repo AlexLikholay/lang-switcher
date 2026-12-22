@@ -7,6 +7,12 @@
   "minVetoFreq": 0,
   "spellingVariants": {},
   "oneLetterWords": ["a", "i"],
+  "shortWords": {
+    "am": ["ru", "uk"], "an": ["ru", "uk"], "as": ["ru"], "be": ["ru", "uk"], "do": ["ru", "uk"], "go": ["ru", "uk"],
+    "hi": ["ru", "uk"], "is": ["ru"], "me": ["ru", "uk"], "my": ["ru", "uk"], "no": ["ru", "uk"], "of": ["ru", "uk"],
+    "ok": ["ru", "uk"], "on": ["ru", "uk"], "or": ["ru", "uk"], "so": ["ru", "uk"], "to": ["ru", "uk"], "up": ["ru", "uk"],
+    "us": ["ru"]
+  },
   "sources": [
     {
       "name": "Hunspell en_US (SCOWL)",

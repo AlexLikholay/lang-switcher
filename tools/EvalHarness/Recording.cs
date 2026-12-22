@@ -141,10 +141,10 @@ internal static class Recording
     {
         var observer = new Observer();
         _ = Evaluation.Play(tokens, current, clean, setup, timing, observer);
-        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= 3)];
+        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= Evaluation.HeldKeys)];
         if (decided.Length != observer.Decisions.Count)
         {
-            throw new InvalidOperationException($"The engine made {observer.Decisions.Count} decisions on {decided.Length} tokens of 3 keys or more.");
+            throw new InvalidOperationException($"The engine made {observer.Decisions.Count} decisions on {decided.Length} tokens of {Evaluation.HeldKeys} keys or more.");
         }
 
         RecordedDecision[] decisions = new RecordedDecision[decided.Length];

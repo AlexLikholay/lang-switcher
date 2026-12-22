@@ -8,7 +8,7 @@ one-letter-words/z-ljvf	z␣ljvf	00000409	retro=on	space	я␣дома␣	000004
 one-letter-words/d-gfhrt	d␣gfhrt	00000409	retro=on	space	в␣парке␣	00000419	Applied
 one-letter-words/z-ljvf-pair-off	z␣ljvf	00000409	-	space	z␣дома␣	00000419	Applied
 one-letter-words/d-gfhrt-pair-off	d␣gfhrt	00000409	-	space	d␣парке␣	00000419	Applied
-one-letter-words/i-am	I␣am	00000409	retro=on	space	I␣am␣	00000409	-
+one-letter-words/i-am	I␣am	00000409	retro=on	space	I␣am␣	00000409	NoAction(ShortWord)
 one-letter-words/a-dog	a␣dog	00000409	retro=on	space	a␣dog␣	00000409	NoAction(Veto)
 one-letter-words/a-before-a-corrected-word	a␣,ele	00000409	retro=on	space	a␣буду␣	00000419	Applied
 one-letter-words/lone-z	z	00000409	retro=on	space	z␣	00000409	-

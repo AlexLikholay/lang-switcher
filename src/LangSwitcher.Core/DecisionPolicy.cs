@@ -414,8 +414,9 @@ internal sealed class DecisionPolicy(
         ReadOnlySpan<Keystroke> keys = token.Keys;
         LayoutInfo currentLayout = source.Layout;
 
-        // Step 2 on the as-typed core.
-        if (IsShort(asTypedCore))
+        // Step 2 on the as-typed core: a short word stays, unless a candidate types a listed short word (ADR-0049).
+        bool listed = IsShort(asTypedCore);
+        if (listed && !HasListedCandidate(token, asTypedCore, source, installed, focus, profile))
         {
             return NoAction(NoActionReason.ShortWord);
         }
@@ -453,7 +454,7 @@ internal sealed class DecisionPolicy(
                 continue;
             }
 
-            if (Judge(candidate, keys, source) is { } reason)
+            if (Judge(candidate, keys, source, shortWord: listed && IsListed(candidate, source)) is { } reason)
             {
                 if (lastStepReached is null || reason > lastStepReached)
                 {
@@ -493,8 +494,8 @@ internal sealed class DecisionPolicy(
 
         exactCandidate = true;
 
-        // Steps 7 and 10: the threshold set of the profile, the verification path and the case.
-        if (profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore)) is not { } set)
+        // Steps 7 and 10: the threshold set of the profile, the verification path and the case; a listed short word's own.
+        if ((listed ? ThresholdSetId.ShortVerified : profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore))) is not { } set)
         {
             return NoAction(NoActionReason.VerificationRequired);
         }
@@ -508,8 +509,36 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
-        return _retroactivePair ? WithPair(conversion, texts[choice.Text], previous, source, installed, focus, contextHistory) : conversion;
+        return _retroactivePair && !listed ? WithPair(conversion, texts[choice.Text], previous, source, installed, focus, contextHistory) : conversion;
     }
+
+    /// <summary>
+    /// Whether a short word may take the steps after the length rule (ADR-0049): in the normal profile, where the text can be
+    /// read, not in ALL CAPS (an unproved token converts on the verifier's Ok, as every token, ADR-0045), and with a candidate whose core rendering is a word its pack lists
+    /// for the current layout's language. Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
+    /// </summary>
+    private bool HasListedCandidate(Token token, string asTypedCore, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile)
+    {
+        if (profile.Mode != ProfileMode.Normal || !focus.CanReadText || TokenFilter.IsAllCaps(asTypedCore))
+        {
+            return false;
+        }
+
+        string asTyped = Rendering.Render(token.Keys, source.Layout.Map)!;
+        foreach (LayoutInfo layout in installed)
+        {
+            if (CandidateOf(layout, token.Keys, source, asTyped) is { } candidate && IsListed(candidate, source))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Whether a candidate's core rendering, in lower case, is a short word its pack lists for the current layout's language (ADR-0049).</summary>
+    private static bool IsListed(Candidate candidate, Source source) =>
+        candidate.Pack.Facts.ShortWords.TryGetValue(candidate.Word.ToLowerInvariant(), out IReadOnlySet<string>? from) && from.Contains(source.Layout.Language);
 
     /// <summary>
     /// Step 9, the retroactive pair correction (ADR-0006, ticket 030), where the setting is on: extends a conversion to the
@@ -531,6 +560,7 @@ internal sealed class DecisionPolicy(
         if (conversion.TargetLanguage is not { } target
             || previous.Boundary != BoundaryKind.Space
             || previous.IsManual
+            || previous.IsConverted // (a) unconverted: a listed short word converted on its own already (ADR-0049).
             || (previous.IsUnproved && !focus.CanReadText) // It may join other text, and no reading will tell (ADR-0045).
             || keys.IsEmpty
             || !previous.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.

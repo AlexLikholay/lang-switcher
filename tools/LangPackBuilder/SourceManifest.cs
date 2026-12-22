@@ -26,6 +26,7 @@ public sealed partial class SourceManifest
         byte minVetoFreq,
         IReadOnlyDictionary<char, char> spellingVariants,
         string oneLetterWords,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> shortWords,
         IReadOnlyList<SourceEntry> sources)
     {
         Language = language;
@@ -36,6 +37,7 @@ public sealed partial class SourceManifest
         MinVetoFreq = minVetoFreq;
         SpellingVariants = spellingVariants;
         OneLetterWords = oneLetterWords;
+        ShortWords = shortWords;
         Sources = sources;
     }
 
@@ -68,6 +70,12 @@ public sealed partial class SourceManifest
     /// lexicon keeps, each a lower-case letter of the alphabet; its capital letter follows it. May be empty.
     /// </summary>
     public string OneLetterWords { get; }
+
+    /// <summary>
+    /// The manifest's <c>shortWords</c> (ADR-0049, ticket 039): each listed short word, two lower-case letters of the
+    /// alphabet, to the other languages from whose layouts it may be typed, in the file's order. May be empty.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> ShortWords { get; }
 
     /// <summary>The sources, in the order the file lists them: the order of the licence ledger.</summary>
     public IReadOnlyList<SourceEntry> Sources { get; }
@@ -141,6 +149,16 @@ public sealed partial class SourceManifest
             }
         }
 
+        Dictionary<string, IReadOnlyList<string>> shortWords = new(StringComparer.Ordinal);
+        if (file.ShortWords is null)
+        {
+            problems.Add($"{origin}: 'shortWords' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            problems.AddRange(ShortWordProblemsOf(file.ShortWords, file.Alphabet, file.Language, shortWords).Select(problem => $"{origin}: 'shortWords': {problem}."));
+        }
+
         List<SourceEntry> sources = [];
         if (file.Sources is null or { Count: 0 })
         {
@@ -180,7 +198,7 @@ public sealed partial class SourceManifest
         }
 
         return new SourceManifest(
-            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, sources);
+            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sources);
     }
 
     /// <summary>The problems of the spelling variants; the pairs that have none go into <paramref name="variants"/>.</summary>
@@ -219,6 +237,41 @@ public sealed partial class SourceManifest
             {
                 yield return $"'{word}' is listed twice";
             }
+        }
+    }
+
+    /// <summary>
+    /// The problems of the short words (ADR-0049): each two lower-case letters of the alphabet, listed for at least one
+    /// language, none blank, none twice, never the pack's own; the words that have none go into <paramref name="words"/>.
+    /// </summary>
+    private static IEnumerable<string> ShortWordProblemsOf(
+        Dictionary<string, List<string?>?> listed, string alphabet, string? language, Dictionary<string, IReadOnlyList<string>> words)
+    {
+        foreach ((string word, List<string?>? languages) in listed)
+        {
+            if (word.Length != 2 || word.Any(letter => LetterProblemOf(letter.ToString(), alphabet) is not null))
+            {
+                yield return $"'{word}' is not two lower-case letters of the alphabet";
+                continue;
+            }
+
+            if (languages is null or { Count: 0 })
+            {
+                yield return $"'{word}' is listed for no language";
+                continue;
+            }
+
+            string? problem = languages.Any(string.IsNullOrWhiteSpace) ? $"'{word}' is listed for a blank language"
+                : languages.Contains(language, StringComparer.Ordinal) ? $"'{word}' is listed for the pack's own language"
+                : languages.GroupBy(source => source, StringComparer.Ordinal).FirstOrDefault(group => group.Count() > 1) is { } twice ? $"'{word}' lists '{twice.Key}' twice"
+                : null;
+            if (problem is not null)
+            {
+                yield return problem;
+                continue;
+            }
+
+            words.Add(word, [.. languages.Select(source => source!)]);
         }
     }
 
@@ -309,6 +362,8 @@ public sealed partial class SourceManifest
         public Dictionary<string, string?>? SpellingVariants { get; set; }
 
         public List<string?>? OneLetterWords { get; set; }
+
+        public Dictionary<string, List<string?>?>? ShortWords { get; set; }
 
         public List<SourceJson?>? Sources { get; set; }
     }

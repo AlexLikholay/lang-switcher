@@ -181,7 +181,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [036](tickets/036-journal-window-is-the-users.md) | The journal window freezes the tray icon's layout | M7 | win | S | 092, 093 | Todo |
 | [037](tickets/037-single-letter-words-in-the-pair.md) | One-letter words in the retroactive pair | M7 | cloud | M | 030, 035, 052 | Done |
 | [038](tickets/038-short-word-candidates.md) | Short words measured for conversion on their own | M7 | cloud | S | 052 | Done |
-| [039](tickets/039-safe-short-words.md) | Safe short words converted on their own | M7 | cloud | M | 037, 038 | Todo |
+| [039](tickets/039-safe-short-words.md) | Safe short words converted on their own | M7 | cloud | M | 037, 038 | Done |
 | [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Todo |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
 | [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Todo |
@@ -221,7 +221,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0018 Licensing | 043, 046, 051, 096 |
 | 0019 Phase-2 seams | 004, 040, 074 |
 | 0020 Solution additions, test categories | 001, 002, 003, 010, 011, 020 |
-| 0021 Input model, arming, atomic injection | 004, 011, 012, 013, 026 |
+| 0021 Input model, arming, atomic injection | 004, 011, 012, 013, 026, 039 |
 | 0022 Per-candidate filter | 022 |
 | 0023 Metrics, thresholds, corpora | 024, 050–054 |
 | 0024 Unknown password status | 031, 070 |
@@ -247,6 +247,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0046 Typed text in the tray tooltip only where Windows does not keep it | 087, 104, 099 |
 | 0047 One-letter words: a list per pack, and none converted into Latin text by the pair | 037, 039, 108 |
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
+| 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

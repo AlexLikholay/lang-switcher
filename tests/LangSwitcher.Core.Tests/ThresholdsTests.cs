@@ -17,7 +17,7 @@ public sealed class ThresholdsTests
     /// <summary>A valid document whose numbers all differ, so that a mix-up shows.</summary>
     private const string Valid = """
         {
-          "format": 3,
+          "format": 4,
           "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5 },
           "normal": {
             "verified": { "act": 10, "margin": 2 },
@@ -28,6 +28,9 @@ public sealed class ThresholdsTests
             "unverified": { "act": 13, "margin": 5 }
           },
           "pair": { "act": 14, "margin": 6 },
+          "short": {
+            "verified": { "act": 21, "margin": 13 }
+          },
           "typo": {
             "hint": { "act": 15, "margin": 7 },
             "auto": {
@@ -56,6 +59,7 @@ public sealed class ThresholdsTests
         Assert.Equal(new ThresholdSet(Act: 12, Margin: 4), thresholds.StrictVerified);
         Assert.Equal(new ThresholdSet(Act: 13, Margin: 5), thresholds.StrictUnverified);
         Assert.Equal(new ThresholdSet(Act: 14, Margin: 6), thresholds.Pair);
+        Assert.Equal(new ThresholdSet(Act: 21, Margin: 13), thresholds.ShortVerified);
         Assert.Equal(new ThresholdSet(Act: 15, Margin: 7), thresholds.Typo.Hint);
         Assert.Equal(new ThresholdSet(Act: 16, Margin: 8), thresholds.Typo.AutoVerified);
         Assert.Equal(new ThresholdSet(Act: 17, Margin: 9), thresholds.Typo.AutoUnverified);
@@ -70,6 +74,7 @@ public sealed class ThresholdsTests
         Thresholds thresholds = Thresholds.Parse(Valid);
 
         Assert.Equal(thresholds.NormalVerified, thresholds[ThresholdSetId.NormalVerified]);
+        Assert.Equal(thresholds.ShortVerified, thresholds[ThresholdSetId.ShortVerified]);
         Assert.Equal(thresholds.NormalUnverified, thresholds[ThresholdSetId.NormalUnverified]);
         Assert.Equal(thresholds.StrictVerified, thresholds[ThresholdSetId.StrictVerified]);
         Assert.Equal(thresholds.StrictUnverified, thresholds[ThresholdSetId.StrictUnverified]);
@@ -149,6 +154,10 @@ public sealed class ThresholdsTests
     [InlineData("strict.unverified.act")]
     [InlineData("pair.act")]
     [InlineData("pair.margin")]
+    [InlineData("short")]
+    [InlineData("short.verified")]
+    [InlineData("short.verified.act")]
+    [InlineData("short.verified.margin")]
     [InlineData("typo")]
     [InlineData("typo.hint")]
     [InlineData("typo.auto")]
@@ -204,6 +213,29 @@ public sealed class ThresholdsTests
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, path, value)));
 
         Assert.Contains(Invariant($"{path} ({value}) is below {normal}"), error.Message, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("short.verified.act", 9.5, "normal.verified.act")]
+    [InlineData("short.verified.margin", 1.5, "normal.verified.margin")]
+    public void AShortThresholdBelowItsNormalVerifiedOne_IsRejected(string path, double value, string normal)
+    {
+        // ADR-0049: a listed short word decides with a set at least as strict as normal.verified.
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, path, value)));
+
+        Assert.Contains(Invariant($"{path} ({value}) is below {normal}"), error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void ThresholdsBuiltInMemory_TakeNormalVerifiedAsTheShortSet_UnlessGiven()
+    {
+        var weights = new ScoringWeights(1, 1, 1, 1, 1);
+        var set = new ThresholdSet(5, 2);
+        var typo = new TypoThresholdSets(set, set, set);
+
+        Assert.Equal(set, new Thresholds(weights, set, set, set, set, set, typo, typo).ShortVerified);
+        Assert.Equal(new ThresholdSet(6, 3), new Thresholds(weights, set, set, set, set, set, typo, typo).WithShortVerified(new ThresholdSet(6, 3)).ShortVerified);
+        Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set, typo, typo, shortVerified: set with { Act = 4 }));
     }
 
     [Theory]
@@ -319,10 +351,11 @@ public sealed class ThresholdsTests
     [Theory]
     [InlineData(1)]
     [InlineData(2)]
-    [InlineData(4)]
+    [InlineData(3)]
+    [InlineData(5)]
     public void AnotherFormatVersion_IsRejected(int format)
     {
-        // Format 3 (ticket 082) is the only one read: formats 1 and 2 have no typo sets, and the next one is not known.
+        // Format 4 (ticket 039) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, and the next one is not known.
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", format)));
 
         Assert.Contains(Invariant($"format {format} is not supported"), error.Message, StringComparison.Ordinal);
@@ -339,6 +372,19 @@ public sealed class ThresholdsTests
             document.Remove("combined");
             document["weights"]!.AsObject().Remove("edit");
             document["provenance"]!.AsObject().Remove("typo");
+        });
+
+        Assert.Throws<InvalidDataException>(() => Thresholds.Parse(json));
+    }
+
+    [Fact]
+    public void AFormat3Document_WithoutTheShortSet_IsRejected()
+    {
+        // The calibrated file of tickets 082 to 038, as it was.
+        string json = With(ValidCalibrated, document =>
+        {
+            document["format"] = 3;
+            document.Remove("short");
         });
 
         Assert.Throws<InvalidDataException>(() => Thresholds.Parse(json));
@@ -442,6 +488,7 @@ public sealed class ThresholdsTests
             Assert.Equal(
                 [thresholds.NormalVerified, thresholds.NormalUnverified, thresholds.StrictVerified, thresholds.StrictUnverified, thresholds.Pair],
                 [read.NormalVerified, read.NormalUnverified, read.StrictVerified, read.StrictUnverified, read.Pair]);
+            Assert.Equal(thresholds.ShortVerified, read.ShortVerified);
             Assert.Equal(thresholds.Typo, read.Typo);
             Assert.Equal(thresholds.Combined, read.Combined);
             Assert.Equal(thresholds.Provenance?.Typo, read.Provenance?.Typo);
@@ -458,7 +505,7 @@ public sealed class ThresholdsTests
         Assert.Equal(
             """
             {
-              "format": 3,
+              "format": 4,
               "weights": {
                 "lexiconFrequency": 1.5,
                 "charModel": 0.30000000000000004,
@@ -475,6 +522,9 @@ public sealed class ThresholdsTests
                 "unverified": { "act": 13, "margin": 5 }
               },
               "pair": { "act": 14, "margin": 6 },
+              "short": {
+                "verified": { "act": 21, "margin": 13 }
+              },
               "typo": {
                 "hint": { "act": 15, "margin": 7 },
                 "auto": {

@@ -90,6 +90,7 @@ public sealed class PackPipeline
         HashSet<string> folded = new(forms.Select(normalization.FoldedSpelling).OfType<string>(), StringComparer.Ordinal);
         long alreadyForms = folded.Count(forms.Contains);
         forms.UnionWith(folded);
+        AddShortWords(manifest, origin, forms);
 
         string[] sorted = [.. forms];
         Array.Sort(sorted, StringComparer.Ordinal);
@@ -103,6 +104,37 @@ public sealed class PackPipeline
 
         Write(outputPath, manifest, LedgerOf(manifest), sections);
         return StatsOf(join, words, dropped.Count, folded.Count - alreadyForms, alreadyForms, counts);
+    }
+
+    /// <summary>
+    /// The listed short words (ADR-0049) as forms: each must be a form in some case; one the sources hold only in another
+    /// case (en <c>OK</c> for <c>ok</c>) is added in lower case, and the frequency join gives it that form's class (one key).
+    /// </summary>
+    /// <exception cref="BuildException">A listed word is no form in any case.</exception>
+    private static void AddShortWords(SourceManifest manifest, string origin, HashSet<string> forms)
+    {
+        List<string> problems = [];
+        foreach (string word in manifest.ShortWords.Keys.Order(StringComparer.Ordinal))
+        {
+            if (forms.Contains(word))
+            {
+                continue;
+            }
+
+            if (forms.Any(form => form.Length == word.Length && string.Equals(form.ToLowerInvariant(), word, StringComparison.Ordinal)))
+            {
+                forms.Add(word);
+            }
+            else
+            {
+                problems.Add($"{origin}: 'shortWords': '{word}' is no form of the lexicon in any case.");
+            }
+        }
+
+        if (problems.Count > 0)
+        {
+            throw new BuildException(problems);
+        }
     }
 
     /// <summary>The stats report (ticket 045): the lexicon's forms and its coverage of the frequency sources.</summary>
@@ -144,7 +176,8 @@ public sealed class PackPipeline
         manifest.MinVetoFreq,
         manifest.SpellingVariants,
         [.. manifest.Sources.Select(s => new PackSource(s.Name, s.Version, s.License, s.Attribution))],
-        [.. manifest.Sources.Select(s => s.License).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)]);
+        [.. manifest.Sources.Select(s => s.License).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
+        manifest.ShortWords);
 
     private static void Write(
         string outputPath,

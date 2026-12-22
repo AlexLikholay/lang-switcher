@@ -24,6 +24,9 @@ public sealed class PackLexiconProviderTests : IDisposable
         Assert.DoesNotContain('ы', facts.Alphabet);
         Assert.Equal(new HashSet<char> { '\'', 'ʼ', '-' }, facts.InWordChars);
         Assert.Equal(new Dictionary<char, char> { ['ґ'] = 'г', ['Ґ'] = 'Г' }, facts.SpellingVariants);
+        Assert.Equal(["ні", "чи"], facts.ShortWords.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(new HashSet<string> { "en", "pl" }, facts.ShortWords["ні"]);
+        Assert.Equal(new HashSet<string> { "en" }, facts.ShortWords["чи"]);
 
         FakeSectionReaders.SectionLexicon lexicon = Assert.IsType<FakeSectionReaders.SectionLexicon>(provider.LexiconFor("uk"));
         Assert.Equal(SamplePacks.Sections()[PackSectionType.Lexicon].ToArray(), lexicon.Section.ToArray());
@@ -40,6 +43,14 @@ public sealed class PackLexiconProviderTests : IDisposable
         using PackLexiconProvider provider = Load(("uk", SamplePacks.WriteRaw(SamplePacks.ManifestJson())));
 
         Assert.Empty(Assert.IsAssignableFrom<ILanguageInfo>(provider.LanguageInfoFor("uk")).SpellingVariants);
+    }
+
+    [Fact]
+    public void APackBuiltWithoutShortWords_ListsNone()
+    {
+        using PackLexiconProvider provider = Load(("uk", SamplePacks.WriteRaw(SamplePacks.ManifestJson())));
+
+        Assert.Empty(Assert.IsAssignableFrom<ILanguageInfo>(provider.LanguageInfoFor("uk")).ShortWords);
     }
 
     [Fact]

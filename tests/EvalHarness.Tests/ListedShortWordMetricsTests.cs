@@ -1,0 +1,87 @@
+using System.Text.Json;
+using EvalHarness.Tests.Support;
+using LangSwitcher.Core;
+using LangSwitcher.Core.Tests.TestSupport;
+
+namespace EvalHarness.Tests;
+
+/// <summary>
+/// The listed short words of a run (ADR-0049, ticket 039): a conversion of a listed short word in clean text is a false
+/// positive of its own (<see cref="CleanMetrics.ShortWordConversions"/>, gated at 1 per 100,000 words), and in broken text
+/// each wrong-layout occurrence of a word its target pack lists for the layout typed in counts toward its recall per
+/// direction. ru lists <c>на</c> from en; the replay and the calibration decide such tokens with <c>short.verified</c>.
+/// </summary>
+public sealed class ListedShortWordMetricsTests
+{
+    private static TestLexicons Lexicons() =>
+        new TestLexicons(("en", ["hello"]), ("ru", ["на", "привет"])) { FrequencyClass = 10 }.WithShortWord("ru", "на", "en");
+
+    private static readonly CorpusDocument[] _documents = [new("ru", "на привет"), new("en", "hello yf hello")];
+
+    [Fact]
+    public void BrokenText_CountsTheListedWordsTypedInTheWrongLayout_AndThoseCorrected()
+    {
+        CorpusResult result = Evaluation.Run(_documents, new EvalSetup([Layouts.Us, Layouts.Russian], Lexicons(), Recording.Thresholds));
+
+        BrokenMetrics enRu = result.Broken.Single(broken => broken.From == "en");
+        Assert.Equal((1, 1), (enRu.ListedShortWords, enRu.ListedShortWordsCorrected));
+        Assert.Equal([(new ShortWordChange("на", "на"), 1)], enRu.ShortWordChanges.Select(pair => (pair.Key, pair.Value)));
+        BrokenMetrics ruEn = result.Broken.Single(broken => broken.From == "ru");
+        Assert.Equal((0, 0), (ruEn.ListedShortWords, ruEn.ListedShortWordsCorrected));
+    }
+
+    [Fact]
+    public void CleanText_CountsAListedWordsConversion_AsAShortWordConversion_AndAFalsePositive()
+    {
+        // `yf` in English text is no English word here: na converts, a false positive of the listed short words.
+        CorpusResult result = Evaluation.Run(_documents, new EvalSetup([Layouts.Us, Layouts.Russian], Lexicons(), Recording.Thresholds));
+
+        CleanMetrics en = result.Clean.Single(clean => clean.Language == "en");
+        Assert.Equal((1, 1), (en.ShortWordConversions, en.FalsePositives));
+        Assert.Equal(0, result.Clean.Single(clean => clean.Language == "ru").ShortWordConversions);
+    }
+
+    [Fact]
+    public void TheReport_GivesTheShortWordConversions_AndTheListedWordsRecall()
+    {
+        CorpusResult result = Evaluation.Run(_documents, new EvalSetup([Layouts.Us, Layouts.Russian], Lexicons(), Recording.Thresholds));
+
+        using JsonDocument json = JsonDocument.Parse(ReportWriter.Json(Report(result)));
+
+        JsonElement en = json.RootElement.GetProperty("clean").EnumerateArray().Single(clean => clean.GetProperty("language").GetString() == "en");
+        Assert.Equal(1, en.GetProperty("shortWordConversions").GetInt32());
+        Assert.True(en.GetProperty("shortWordConversionsPer100k").GetDouble() > 0);
+        JsonElement enRu = json.RootElement.GetProperty("broken").EnumerateArray().Single(broken => broken.GetProperty("from").GetString() == "en");
+        Assert.Equal((1, 1, 100.0), (enRu.GetProperty("listedShortWords").GetInt32(), enRu.GetProperty("listedShortWordsCorrected").GetInt32(), enRu.GetProperty("listedShortWordRecallPercent").GetDouble()));
+    }
+
+    [Fact]
+    public void TheReplay_DecidesTheListedWordsWithTheShortSet_AsTheEngineDid()
+    {
+        RecordedCorpus corpus = Recording.Record(_documents, [], [Layouts.Us, Layouts.Russian], Lexicons());
+
+        Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
+        Thresholds strict = Recording.Thresholds.WithShortVerified(new ThresholdSet(1_000, 1_000));
+        ReplayMetrics lowest = Replay.Run(corpus, Calibrator.ReplayParamsOf(Recording.Thresholds));
+        ReplayMetrics high = Replay.Run(corpus, Calibrator.ReplayParamsOf(strict));
+        Assert.Equal((1, 1), (lowest.ShortCorrected.Sum(), lowest.ShortFalsePositives.Sum()));
+        Assert.Equal((0, 0), (high.ShortCorrected.Sum(), high.ShortFalsePositives.Sum()));
+    }
+
+    [Fact]
+    public void TheShortSetsSearch_KeepsItsTarget_AndIsNeverBelowNormalVerified()
+    {
+        RecordedCorpus corpus = Recording.Record(_documents, [], [Layouts.Us, Layouts.Russian], Lexicons());
+        Thresholds thresholds = Recording.Thresholds;
+
+        SearchResult result = Calibrator.SearchShort(corpus, ThresholdGrid.Default, thresholds);
+
+        // The one listed word in clean text is a false positive at any set that converts the broken one: none is feasible
+        // under 1 per 100,000 of 3 clean words, so the search keeps the excess least, converting neither.
+        Assert.True(result.Set.Act >= thresholds.NormalVerified.Act && result.Set.Margin >= thresholds.NormalVerified.Margin);
+        Assert.Equal(0, result.Metrics.ShortFalsePositives.Sum());
+    }
+
+    private static EvalReport Report(CorpusResult result) =>
+        new(new EvalInputs(CorpusSplit.Gate, [("en", "aa"), ("ru", "bb")], "cc"), result, Golden: null, Regression: null);
+}

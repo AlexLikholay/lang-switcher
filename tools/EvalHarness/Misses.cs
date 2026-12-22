@@ -94,7 +94,7 @@ internal static class Misses
 
                 var observer = new Observer();
                 (string[] surface, _, TokenDecision[] decisions) = Evaluation.Play(typed, current, clean, setup, timing, observer, clean ? TypoMode.Auto : TypoMode.Hint);
-                int[] decided = [.. Enumerable.Range(0, typed.Count).Where(i => typed[i].Keys.Length >= 3)];
+                int[] decided = [.. Enumerable.Range(0, typed.Count).Where(i => typed[i].Keys.Length >= Evaluation.HeldKeys)];
                 for (int d = 0; d < decided.Length; d++)
                 {
                     int i = decided[d];

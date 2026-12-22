@@ -1105,6 +1105,7 @@ public sealed class Engine
                 }
 
                 _buffer.MarkPreviousComplete();
+                _buffer.MarkPreviousConverted();
 
                 _buffer.ShowPrevious(conversion.TokenText);
                 _lastWord = ShownAfterCorrection(plan.TargetLayout, conversion.TokenText, conversion.TargetLanguage, focus);
@@ -1832,7 +1833,7 @@ public sealed class Engine
     }
 
     /// <summary>A copy of a token, in memory of its own: valid after the buffer follows its next event.</summary>
-    private static Token Copy(Token token) => new(token.Keys.ToArray(), token.Boundary, token.IsIncomplete, token.IsManual, token.IsLabelled, isUnproved: token.IsUnproved);
+    private static Token Copy(Token token) => new(token.Keys.ToArray(), token.Boundary, token.IsIncomplete, token.IsManual, token.IsLabelled, isUnproved: token.IsUnproved, isConverted: token.IsConverted);
 
     /// <summary>A Backspace with no key of the current token to take back deletes into the last word: it is no longer on screen.</summary>
     private void ForgetTheLastWordIfDeleted()

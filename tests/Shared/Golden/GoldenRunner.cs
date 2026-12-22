@@ -297,6 +297,12 @@ internal static class GoldenRunner
     internal static (string Language, string Text) LanguageAndText(string entry) =>
         entry.Split(':') is [string language, string text] ? (language, text) : throw new FormatException($"\"{entry}\" is no <language>:<text>.");
 
+    /// <summary>The listed short words of the <c>short</c> setup (ADR-0049): <c>&lt;language&gt;:&lt;word&gt;:&lt;from&gt;+&lt;from&gt;,…</c>.</summary>
+    internal static IEnumerable<(string Language, string Word, string[] From)> ShortWords(IReadOnlyDictionary<string, string> setup) =>
+        List(setup, "short", []).Select(entry => entry.Split(':') is [string language, string word, string from]
+            ? (language, word, from.Split('+'))
+            : throw new FormatException($"\"{entry}\" is no <language>:<word>:<from>+<from>."));
+
     internal static string[] List(IReadOnlyDictionary<string, string> setup, string key, string[] defaults) =>
         setup.TryGetValue(key, out string? value) ? value.Split(',') : defaults;
 

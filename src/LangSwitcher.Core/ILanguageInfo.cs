@@ -24,4 +24,10 @@ public interface ILanguageInfo
     /// Empty for a language without any, and for a pack built before ticket 058.
     /// </summary>
     IReadOnlyDictionary<char, char> SpellingVariants { get; }
+
+    /// <summary>
+    /// The listed short words (ADR-0049, ticket 039): each word of 2 lower-case letters that may convert on its own into
+    /// this language, to the languages from whose layouts it may be typed. Empty for a pack that lists none.
+    /// </summary>
+    IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; }
 }

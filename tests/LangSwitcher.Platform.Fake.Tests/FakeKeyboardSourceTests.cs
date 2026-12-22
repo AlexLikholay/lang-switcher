@@ -65,26 +65,38 @@ public sealed class FakeKeyboardSourceTests
     }
 
     [Fact]
-    public async Task AnArmedGate_PassesABoundaryAfterFewerThanThreePrintableKeys()
+    public async Task AnArmedGate_PassesABoundaryAfterOnePrintableKey()
     {
-        FakePlatform platform = Armed(new KeystrokeScript().Type("ab ", Snapshots.Us));
+        FakePlatform platform = Armed(new KeystrokeScript().Type("a ", Snapshots.Us));
 
         List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
 
         Assert.DoesNotContain(events, inputEvent => inputEvent is BoundaryHeld);
+        Assert.Equal("a ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public async Task AnArmedGate_HoldsABoundaryAfterTwoPrintableKeys()
+    {
+        // ADR-0049 (amending ADR-0021): from 2 keys, so that a listed short word is decided.
+        FakePlatform platform = Armed(new KeystrokeScript().Type("ab ", Snapshots.Us));
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.Single(events, inputEvent => inputEvent is BoundaryHeld);
         Assert.Equal("ab ", platform.Surface.Text);
     }
 
     [Fact]
     public async Task AShortcutBoundary_IsNeverHeld()
     {
-        FakePlatform platform = Armed(new KeystrokeScript().Type("abc", Snapshots.Us).Press(KeyKind.Space, ModifierState.Ctrl).Type("de ", Snapshots.Us));
+        FakePlatform platform = Armed(new KeystrokeScript().Type("abc", Snapshots.Us).Press(KeyKind.Space, ModifierState.Ctrl).Type("d ", Snapshots.Us));
 
         List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
 
-        // Ctrl+Space types nothing and starts the count again: "de " has only two printable keys.
+        // Ctrl+Space types nothing and starts the count again: "d " has only one printable key.
         Assert.DoesNotContain(events, inputEvent => inputEvent is BoundaryHeld);
-        Assert.Equal("abcde ", platform.Surface.Text);
+        Assert.Equal("abcd ", platform.Surface.Text);
     }
 
     [Fact]

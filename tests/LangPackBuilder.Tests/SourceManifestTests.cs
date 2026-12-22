@@ -240,6 +240,7 @@ public sealed class SourceManifestTests
     [InlineData("minVetoFreq")]
     [InlineData("spellingVariants")]
     [InlineData("oneLetterWords")]
+    [InlineData("shortWords")]
     public void AMissingPackField_Fails(string field)
     {
         JsonObject json = Fixture.Manifest();
@@ -271,6 +272,59 @@ public sealed class SourceManifestTests
         json["spellingVariants"] = new JsonObject { [variant] = letter };
 
         Assert.Equal($"uk.json: 'spellingVariants': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void ShortWords_AreRead_WithTheLanguagesInTheFilesOrder()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("ru", "en"), ["чи"] = new JsonArray("en") };
+
+        IReadOnlyDictionary<string, IReadOnlyList<string>> words = SourceManifest.Parse(json.Text(), "uk.json").ShortWords;
+
+        Assert.Equal(2, words.Count);
+        Assert.Equal(["ru", "en"], words["ні"]);
+        Assert.Equal(["en"], words["чи"]);
+    }
+
+    [Fact]
+    public void AnEmptyObjectOfShortWords_IsRead()
+    {
+        Assert.Empty(SourceManifest.Parse(Fixture.Manifest().Text(), "uk.json").ShortWords);
+    }
+
+    [Theory]
+    [InlineData("н", "en", "'н' is not two lower-case letters of the alphabet")]
+    [InlineData("нів", "en", "'нів' is not two lower-case letters of the alphabet")]
+    [InlineData("Ні", "en", "'Ні' is not two lower-case letters of the alphabet")]
+    [InlineData("ны", "en", "'ны' is not two lower-case letters of the alphabet")]
+    [InlineData("н-", "en", "'н-' is not two lower-case letters of the alphabet")]
+    [InlineData("ні", "uk", "'ні' is listed for the pack's own language")]
+    [InlineData("ні", "", "'ні' is listed for a blank language")]
+    public void AShortWordThatBreaksARule_Fails(string word, string language, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { [word] = new JsonArray(language) };
+
+        Assert.Equal($"uk.json: 'shortWords': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void AShortWordWithoutALanguage_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray() };
+
+        Assert.Equal("uk.json: 'shortWords': 'ні' is listed for no language.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void AShortWordWithALanguageTwice_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("en", "en") };
+
+        Assert.Equal("uk.json: 'shortWords': 'ні' lists 'en' twice.", Assert.Single(ProblemsOf(json)));
     }
 
     [Fact]

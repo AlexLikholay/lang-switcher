@@ -14,13 +14,13 @@ public sealed class EvaluationTests
     public void CleanEnglish_ChangesOnlyRfr_WhichIsNoEnglishWordButRussianKak()
     {
         // hello, Hello: vetoed. world: class 0, under the veto's minimum 1, and no other layout renders a word: not
-        // eligible. it: 2 keys, the gate holds no boundary. rfr: как. naïve: ï cannot be typed on US. The typo stage (ticket
+        // eligible. it: 2 keys, a short word no pack lists (the gate holds its boundary since ADR-0049). rfr: как. naïve: ï cannot be typed on US. The typo stage (ticket
         // 081) leaves hello, Hello and world alone as words of English (any frequency).
         CleanMetrics en = Clean("en");
 
         Assert.Equal((1, 5, 1, 1, 1, 0), (en.Documents, en.Words, en.Skipped, en.FalsePositives, en.CapitalisedWords, en.CapitalisedFalsePositives));
         Assert.Equal(
-            Counts(("NoAction.NotEligible", 1), ("NoAction.Veto", 2), ("Outcome.Applied", 1), ("TypoReason.WordOfEnabledLanguage", 3)),
+            Counts(("NoAction.NotEligible", 1), ("NoAction.ShortWord", 1), ("NoAction.Veto", 2), ("Outcome.Applied", 1), ("TypoReason.TooShort", 1), ("TypoReason.WordOfEnabledLanguage", 3)),
             en.Counters.Counts);
     }
 
@@ -51,9 +51,10 @@ public sealed class EvaluationTests
         Assert.Equal(
             [(Correctability.ShortWord, 1), (rfr == "NoAction.Veto" ? Correctability.Veto : Correctability.OtherLanguageWord, 1)],
             broken.NotCorrectable.Select(pair => (pair.Key, pair.Value)));
-        // The typo stage (ticket 081): цщкдв has world as its exact candidate; rfr's as-typed core is too short.
+        // The typo stage (ticket 081): цщкдв has world as its exact candidate; rfr's and ше's as-typed cores are too short.
+        // ше: 2 keys, a short word no pack lists (the gate holds its boundary since ADR-0049).
         Assert.Equal(
-            Counts(("NoAction.InsufficientEvidence", 1), (rfr, 1), ("Outcome.Applied", 2), ("TypoReason.ExactCandidate", 1), ("TypoReason.TooShort", 1)),
+            Counts(("NoAction.InsufficientEvidence", 1), (rfr, 1), ("NoAction.ShortWord", 1), ("Outcome.Applied", 2), ("TypoReason.ExactCandidate", 1), ("TypoReason.TooShort", 2)),
             broken.Counters.Counts);
     }
 

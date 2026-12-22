@@ -28,7 +28,30 @@ public sealed class QualityGateTests : IDisposable
         Assert.Equal(6, result.Rows.Count(row => row.Check == "Wrong per 10k"));
         Assert.Equal(6, result.Rows.Count(row => row.Check == "Recall %"));
         Assert.Single(result.Rows, row => row.Check == "Regression failures");
-        Assert.Equal(12, result.Rows.Count(row => row.Corpus == "authored"));
+        Assert.Equal(15, result.Rows.Count(row => row.Corpus == "authored"));
+    }
+
+    [Fact]
+    public void TheListedShortWords_HaveAGatedFpRowPerLanguage_OnBoth_AndARecallRowPerDirection_ReportedOnly()
+    {
+        // ADR-0049: listed short words changed in clean text at most 1 per 100,000 words; recall per direction reported.
+        GateResult result = QualityGate.Evaluate(new Report().Json(), new Report().Json());
+
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Short-word FP per 100k" && row.Gated));
+        Assert.Equal(6, result.Rows.Count(row => row.Check == "Short-word recall %" && !row.Gated));
+    }
+
+    [Fact]
+    public void OneListedShortWordChangedPer100kCleanWords_Passes_AndOneMore_Fails_OnTheAuthoredSetsToo()
+    {
+        Assert.True(QualityGate.Evaluate(new Report { ShortWordConversions = { ["uk"] = (2, 200_000) } }.Json(), new Report().Json()).Passed);
+
+        GateResult corpora = QualityGate.Evaluate(new Report { ShortWordConversions = { ["uk"] = (3, 200_000) } }.Json(), new Report().Json());
+        GateResult authored = QualityGate.Evaluate(new Report().Json(), new Report { ShortWordConversions = { ["en"] = (1, 50_000) } }.Json());
+
+        GateRow failed = Assert.Single(corpora.Rows, row => !row.Passed);
+        Assert.Equal(("corpora", "Short-word FP per 100k", "uk", "≤ 1 / 100,000"), (failed.Corpus, failed.Check, failed.Scope, failed.Limit));
+        Assert.Equal(("authored", "Short-word FP per 100k", "en"), Assert.Single(authored.Rows, row => !row.Passed) is var row ? (row.Corpus, row.Check, row.Scope) : default);
     }
 
     [Fact]
@@ -255,6 +278,8 @@ public sealed class QualityGateTests : IDisposable
 
         public Dictionary<string, (int Hints, int Words)> TypoHints { get; } = [];
 
+        public Dictionary<string, (int Conversions, int Words)> ShortWordConversions { get; } = [];
+
         public Dictionary<string, (int WrongFixes, int TypoTokens)> TypoWrongFixes { get; } = [];
 
         public Dictionary<string, (int WrongFixes, int TypoTokens)> CombinedWrongFixes { get; } = [];
@@ -277,8 +302,9 @@ public sealed class QualityGateTests : IDisposable
                 (int typo, int typoWords) = TypoCorrections.GetValueOrDefault(language, (0, words));
                 (int combined, int combinedWords) = CombinedCorrections.GetValueOrDefault(language, (0, words));
                 (int hints, int hintWords) = TypoHints.GetValueOrDefault(language, (0, words));
-                words = Math.Max(words, Math.Max(typoWords, Math.Max(combinedWords, hintWords)));
-                return $$"""{ "language": "{{language}}", "words": {{words}}, "falsePositives": {{fp}}, "falsePositivesPer10k": {{Rate(fp * 10_000.0, words)}}, "typoCorrections": {{typo}}, "typoCorrectionsPer10k": {{Rate(typo * 10_000.0, words)}}, "combinedCorrections": {{combined}}, "combinedCorrectionsPer10k": {{Rate(combined * 10_000.0, words)}}, "typoHints": {{hints}}, "typoHintsPer1k": {{Rate(hints * 1_000.0, words)}} }""";
+                (int shortWords, int shortWordWords) = ShortWordConversions.GetValueOrDefault(language, (0, words));
+                words = Math.Max(words, Math.Max(typoWords, Math.Max(combinedWords, Math.Max(hintWords, shortWordWords))));
+                return $$"""{ "language": "{{language}}", "words": {{words}}, "shortWordConversions": {{shortWords}}, "shortWordConversionsPer100k": {{Rate(shortWords * 100_000.0, words)}}, "falsePositives": {{fp}}, "falsePositivesPer10k": {{Rate(fp * 10_000.0, words)}}, "typoCorrections": {{typo}}, "typoCorrectionsPer10k": {{Rate(typo * 10_000.0, words)}}, "combinedCorrections": {{combined}}, "combinedCorrectionsPer10k": {{Rate(combined * 10_000.0, words)}}, "typoHints": {{hints}}, "typoHintsPer1k": {{Rate(hints * 1_000.0, words)}} }""";
             }));
             json.Append("], \"broken\": [");
             json.AppendJoin(", ", languages.SelectMany(from => languages.Where(to => to != from).Select(to => (from, to))).Select(pair =>
@@ -286,7 +312,7 @@ public sealed class QualityGateTests : IDisposable
                 string direction = $"{pair.from}→{pair.to}";
                 (int wrong, int words) = Wrong.GetValueOrDefault(direction, (0, 20_000));
                 (int corrected, int correctable) = Recall.GetValueOrDefault(direction, (990, 1000));
-                return $$"""{ "from": "{{pair.from}}", "to": "{{pair.to}}", "words": {{words}}, "wrong": {{wrong}}, "wrongPer10k": {{Rate(wrong * 10_000.0, words)}}, "correctable": {{correctable}}, "correctableCorrected": {{corrected}}, "recallPercent": {{Rate(corrected * 100.0, correctable)}} }""";
+                return $$"""{ "from": "{{pair.from}}", "to": "{{pair.to}}", "words": {{words}}, "wrong": {{wrong}}, "wrongPer10k": {{Rate(wrong * 10_000.0, words)}}, "correctable": {{correctable}}, "correctableCorrected": {{corrected}}, "recallPercent": {{Rate(corrected * 100.0, correctable)}}, "listedShortWords": 100, "listedShortWordsCorrected": 90, "listedShortWordRecallPercent": 90 }""";
             }));
             json.Append("], \"typo\": [");
             json.AppendJoin(", ", languages.Select(language =>
