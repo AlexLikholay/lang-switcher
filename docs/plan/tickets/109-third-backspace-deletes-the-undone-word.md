@@ -23,9 +23,9 @@ third one deletes the whole undone word, instead of one letter (the user's wish;
    and `yt` left alone is no word they want.
 5. **The text is checked first** where the field can be read: the undone text stands right before the caret. Otherwise the
    Backspace is an ordinary one.
+6. **The option is off by default,** as the other options of undo.
 
 ## To ask the user before code
-- Whether the option is off by default (proposed: yes, as the other options of undo; it deletes more than one key usually does).
 - The range of the window's length (proposed: that of the undo window, ticket 106).
 
 ## Scope
@@ -60,7 +60,7 @@ to be told from an undo.
       (golden).
 - [ ] The same for a typo and a combined correction; `yt ,ele␣` corrected as a pair, three Backspaces → both words gone and the
       text before them untouched (golden).
-- [ ] Option off: the third Backspace deletes one letter (golden).
+- [ ] Option off, the default: the third Backspace deletes one letter (golden).
 - [ ] After the window's timeout, any other key, a click or a focus change, and for a Backspace held down: letter by letter.
 - [ ] Where the text before the caret is not the undone text, the Backspace is ordinary.
 
