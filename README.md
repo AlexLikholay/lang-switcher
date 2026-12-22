@@ -5,7 +5,7 @@
 Open-source (Apache-2.0) Windows background app that detects words typed in the wrong keyboard layout (English / Russian / Ukrainian) and converts them — `ghbdtn` → `привет`, `руддщ` → `hello` — switching the layout when appropriate. A safer successor to the Punto Switcher idea: **when unsure, it does nothing.**
 
 - Offline, no telemetry; typed text is never stored.
-- Manual conversion: double Right Ctrl (cycles through candidates); Backspace right after a correction undoes it.
+- Manual conversion: double Right Ctrl (cycles through candidates); right after a correction, one Backspace deletes its Space and a second one undoes it.
 - User dictionary and exceptions with implicit learning.
 - New languages via language packs.
 

@@ -144,16 +144,32 @@ public sealed class EngineSettingsLiveTests
         // The first undo, with the rule off, records nothing; the second, with the rule on at one undo, records en→ru.
         FakePlatform platform = On(
             new KeystrokeScript()
-                .Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace)
+                .Type("ghbdtn ", Layouts.Us).Undo()
                 .Click()
-                .Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace));
+                .Type(" ghbdtn ", Layouts.Us).Undo());
 
         Run(platform, _enRu, e => [() => e.ApplySettings(_enRu, new EngineSettings { UndosBeforeException = 1 })]);
 
-        Assert.Equal("ghbdtn ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn ghbdtn", platform.Surface.Text);
         Assert.Equal(2, _diagnostics.CountOf(CorrectionOutcome.Undone));
         (_, string from, string to, ExceptionSource source) = Assert.Single(_userData.Exceptions);
         Assert.Equal(("en", "ru", ExceptionSource.Undo), (from, to, source));
+    }
+
+    [Theory]
+    [InlineData(true, "привет ")]
+    [InlineData(false, "ghbdtn ")]
+    public void CorrectingUndoneTokens_ChangedLive_AppliesToTheNextUndo(bool corrects, string expected)
+    {
+        FakePlatform platform = On(new KeystrokeScript().Click().Type("ghbdtn ", Layouts.Us).Undo().Type(" ", Layouts.Us));
+
+        Run(
+            platform,
+            _enRu,
+            e => [() => e.ApplySettings(_enRu, new EngineSettings { CorrectsUndoneTokens = corrects })],
+            settings: new EngineSettings { CorrectsUndoneTokens = !corrects });
+
+        Assert.Equal(expected, platform.Surface.Text);
     }
 
     [Fact]

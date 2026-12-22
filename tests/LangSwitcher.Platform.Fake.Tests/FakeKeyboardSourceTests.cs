@@ -204,6 +204,55 @@ public sealed class FakeKeyboardSourceTests
         Assert.Equal("ab", platform.Surface.Text);
     }
 
+    [Theory]
+    [InlineData("", 6, true)]
+    [InlineData("", 1, false)]
+    [InlineData("", 0, false)]
+    [InlineData("d", 1, true)]
+    public async Task AnOpening_CountsTheKeysOfTheTokenAnUndoPutBack(string typedNext, int tokenKeys, bool held)
+    {
+        // The Space is held from 2 printable keys on (ADR-0049, ADR-0050).
+        FakePlatform platform = Platform(new KeystrokeScript().Press(KeyKind.Backspace).Type(typedNext + " ", Snapshots.Us));
+        platform.Keyboard.SetArming(new GateArming(IsArmed: true, IsUndoPending: true));
+        await using var events = new EventReader(platform.Keyboard);
+        UndoRequested undo = await events.NextAsync<UndoRequested>();
+
+        platform.Keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: false, Layout: null, tokenKeys));
+
+        Assert.Equal(held, (await events.ToEndAsync()).Any(inputEvent => inputEvent is BoundaryHeld));
+    }
+
+    [Theory]
+    [InlineData(false, 1, true)]
+    [InlineData(true, 6, false)]
+    public async Task AKeyTypedDuringTheUndo_IsCountedAfterItsToken_UnlessAClickStartedTheCountAgain(bool click, int tokenKeys, bool held)
+    {
+        // The key comes while the undo's closing is held: without the click the token has 1 + 1 keys.
+        KeystrokeScript script = new KeystrokeScript().Press(KeyKind.Backspace).Type("d", Snapshots.Us);
+        FakePlatform platform = Platform((click ? script.Click() : script).Wait(1).Type(" ", Snapshots.Us));
+        platform.Keyboard.SetArming(new GateArming(IsArmed: true, IsUndoPending: true));
+        await using var events = new EventReader(platform.Keyboard);
+        UndoRequested undo = await events.NextAsync<UndoRequested>();
+        await events.NextAsync(click ? 5 : 3);
+
+        platform.Keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: false, Layout: null, tokenKeys));
+
+        Assert.Equal(held, (await events.ToEndAsync()).Any(inputEvent => inputEvent is BoundaryHeld));
+    }
+
+    [Fact]
+    public async Task ABackspaceHeldDown_IsOnePressWithItsAutoRepeat_AndOneRelease()
+    {
+        FakePlatform platform = Platform(new KeystrokeScript().Type("abcd", Snapshots.Us).HoldBackspace(2));
+
+        List<InputEvent> events = await EventReader.PlayAsync(platform.Keyboard);
+
+        Assert.Equal("a", platform.Surface.Text);
+        Assert.Equal(
+            [KeyDirection.Down, KeyDirection.Down, KeyDirection.Down, KeyDirection.Up],
+            events.OfType<KeystrokeEvent>().Where(e => e.Keystroke.Kind == KeyKind.Backspace).Select(e => e.Keystroke.Direction));
+    }
+
     [Fact]
     public async Task UndoPending_EndsAtTheNextNonModifierKey()
     {

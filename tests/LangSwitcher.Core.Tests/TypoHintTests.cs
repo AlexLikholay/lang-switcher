@@ -335,7 +335,7 @@ public sealed class TypoHintTests
         Engine? engine = null;
         FakePlatform platform = Run(
             new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 1 },
-            Typed("пирвет ").Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian),
+            Typed("пирвет ").Undo().Type(" пирвет ", Layouts.Russian),
             beforeRun: created => engine = created);
 
         Assert.Equal("пирвет пирвет ", platform.Surface.Text);
@@ -349,7 +349,7 @@ public sealed class TypoHintTests
     public void ByDefault_TheUndoOfATypoCorrection_RecordsNothing_AndTheWordIsCorrectedAgain()
     {
         FakePlatform platform = Run(
-            new EngineSettings { TypoMode = TypoMode.Auto }, Typed("пирвет ").Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian));
+            new EngineSettings { TypoMode = TypoMode.Auto }, Typed("пирвет ").Undo().Type(" пирвет ", Layouts.Russian));
 
         Assert.Equal("пирвет привет ", platform.Surface.Text);
         Assert.Empty(_userData.TypoExceptions);
@@ -361,7 +361,7 @@ public sealed class TypoHintTests
     {
         FakePlatform platform = Run(
             new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 2 },
-            Typed("пирвет ").Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian).Press(KeyKind.Backspace).Type("пирвет ", Layouts.Russian));
+            Typed("пирвет ").Undo().Type(" пирвет ", Layouts.Russian).Undo().Type(" пирвет ", Layouts.Russian));
 
         Assert.Equal("пирвет пирвет пирвет ", platform.Surface.Text);
         Assert.Equal(("ru", "пирвет", TypoExceptionSource.Undo), Assert.Single(_userData.TypoExceptions));
@@ -372,7 +372,7 @@ public sealed class TypoHintTests
     {
         _ = Run(
             new EngineSettings { TypoMode = TypoMode.Auto, UndosBeforeException = 1 },
-            new KeystrokeScript().Type("gbhdtn ", Layouts.Us).Press(KeyKind.Backspace),
+            new KeystrokeScript().Type("gbhdtn ", Layouts.Us).Undo(),
             current: Layouts.Us);
 
         Assert.Empty(_userData.TypoExceptions);

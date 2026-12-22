@@ -225,7 +225,7 @@ public sealed class AppHostTests(ITestOutputHelper output)
         await using AppSession session = AppSession.Start();
         session.Type("ghbdtn ");
         Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
-        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+        session.WaitForTheCorrection();
 
         TestInput.Send(session.Window, [TestKey.Down(_leftShift), .. TestKey.Tap(_home), TestKey.Up(_leftShift)]);
         TestInput.Send(session.Window, TestKey.Tap(_backspace));
@@ -247,7 +247,7 @@ public sealed class AppHostTests(ITestOutputHelper output)
         await using AppSession session = AppSession.Start(exceptionAfterDeletion: true);
         session.Type("ghbdtn ");
         Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
-        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+        session.WaitForTheCorrection();
 
         session.SelectUntilRead(() => TestInput.Send(session.Window, [TestKey.Down(_leftShift), .. TestKey.Tap(_home), TestKey.Up(_leftShift)]));
         TestInput.Send(session.Window, deletion switch
@@ -269,7 +269,7 @@ public sealed class AppHostTests(ITestOutputHelper output)
         await using AppSession session = AppSession.Start(exceptionAfterDeletion: true);
         session.Type("ghbdtn ");
         Assert.Equal("привет ", session.Window.WaitForEditText("привет ", _timeout));
-        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+        session.WaitForTheCorrection();
 
         session.SelectUntilRead(() => TestInput.DragToTheStart(session.Window));
         TestInput.Send(session.Window, TestKey.Tap(_f));
@@ -285,7 +285,7 @@ public sealed class AppHostTests(ITestOutputHelper output)
         await using AppSession session = AppSession.Start(exceptionAfterDeletion: true);
         session.Type("hello ghbdtn ");
         Assert.Equal("hello привет ", session.Window.WaitForEditText("hello привет ", _timeout));
-        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+        session.WaitForTheCorrection();
 
         session.SelectUntilRead(() => TestInput.Send(session.Window, [TestKey.Down(_leftShift), .. TestKey.Tap(_home), TestKey.Up(_leftShift)]));
         TestInput.Send(session.Window, TestKey.Tap(_delete));

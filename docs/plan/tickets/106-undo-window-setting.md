@@ -1,4 +1,4 @@
-# 106 — The undo window's length as a setting [win]
+# 106 — The undo window's settings: its length, undone words corrected again [win]
 
 | Field | Value |
 |---|---|
@@ -11,20 +11,26 @@
 
 ## Goal
 The user chooses how long the undo window stays open, for example 5 s instead of 3 (the user's wish, 2026-12-21), in the
-settings window, applied live.
+settings window, applied live. The user also chooses whether a word they undid may be corrected again (ADR-0050, the user's
+decision of 2026-12-22).
 
 ## Scope
 **In**
 - `EngineSettings` and `UserSettings` get the length; 3 s stays the default. The range and step are asked of the user
-  before code (proposed: 1 to 10 s, whole seconds) and recorded in 105's ADR or an amendment of it.
+  before code (proposed: 1 to 10 s, whole seconds) and recorded in an amendment of ADR-0050.
 - The engine takes it through `Engine.ApplySettings` (093); `EngineConfiguration.Changed` compares it.
-- A control on the Correction page; texts in en/ru/uk.
-- An E2E test of 105's rule on Windows: Backspace then `.` keeps the correction, two Backspaces undo it.
+- **From 105:** `EngineSettings.CorrectsUndoneTokens` (off by default) exists and applies live; no stored setting has it yet.
+  `UserSettings` and `SettingsStore` get it, `EngineConfiguration.For` and `Changed` map it.
+- A control for each on the Correction page; texts in en/ru/uk.
+- An E2E test of 105's rule on Windows: Backspace then `.` keeps the correction, two Backspaces undo it (`AppSession.Undo`,
+  from 105; `PrivacySentinelTests` undo that way already).
+- **From 105:** the length counts from the correction, for both Backspaces together (ADR-0050); the engine has it in
+  `Engine._undoWindowLength`.
 
 **Out:** separate lengths per correction kind.
 
 ## References
-ADR-0025 and 105's ADR; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093's notes.
+ADR-0025, ADR-0050; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093's notes.
 
 ## Projects and interfaces
 `Core` (`EngineSettings`, undo window), `UserData`, `App` (`Settings/CorrectionPage`, `EngineConfiguration`), resx;
@@ -32,6 +38,8 @@ ADR-0025 and 105's ADR; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093
 
 ## Acceptance criteria
 - [ ] The length set in the window applies at once, without a restart (Core and E2E).
+- [ ] With "corrected again" on, `ghbdtn␣`, two Backspaces and a Space give `привет␣`; off, the default, `ghbdtn␣`. Set in the
+      window, it applies at once.
 - [ ] A stored value out of range is refused as other engine settings are (`AppDiagnostic.EngineSettingsInvalid`), and
       the window offers only the range.
 - [ ] E2E: 105's two cases in a real control.

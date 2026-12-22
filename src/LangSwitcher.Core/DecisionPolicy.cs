@@ -221,6 +221,11 @@ internal sealed class DecisionPolicy(
             return NoAction(NoActionReason.ManuallyConverted);
         }
 
+        if (token.IsUndone)
+        {
+            return NoAction(NoActionReason.Undone);
+        }
+
         if (!token.IsAutoConvertibleIn(currentLayout.Map))
         {
             return NoAction(NoActionReason.DeadKey);
@@ -543,7 +548,7 @@ internal sealed class DecisionPolicy(
     /// <summary>
     /// Step 9, the retroactive pair correction (ADR-0006, ticket 030), where the setting is on: extends a conversion to the
     /// token before, the previous token before the boundary ended this one, when it is a short word that (a) is complete,
-    /// was not converted manually and, where the text cannot be read, is not unproved (ADR-0045), (b) ended at a Space, the buffer having kept it while only keys of this token
+    /// was not converted manually nor put back by an undo (ADR-0050) and, where the text cannot be read, is not unproved (ADR-0045), (b) ended at a Space, the buffer having kept it while only keys of this token
     /// followed (no edit or reset between them), (c) renders, in each layout the conversion left, as one text that is a
     /// word of the target language's lexicon or user lexicon and that no exception forbids, which the token filter passes,
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
@@ -560,6 +565,7 @@ internal sealed class DecisionPolicy(
         if (conversion.TargetLanguage is not { } target
             || previous.Boundary != BoundaryKind.Space
             || previous.IsManual
+            || previous.IsUndone
             || previous.IsConverted // (a) unconverted: a listed short word converted on its own already (ADR-0049).
             || (previous.IsUnproved && !focus.CanReadText) // It may join other text, and no reading will tell (ADR-0045).
             || keys.IsEmpty

@@ -12,6 +12,9 @@ internal sealed class RecordingKeyboard(IKeyboardSource inner) : IKeyboardSource
     /// <summary>Every arming published, in order.</summary>
     internal List<GateArming> Armings { get; } = [];
 
+    /// <summary>Every opening of the gate the engine asked for, in order.</summary>
+    internal List<GateRelease> Releases { get; } = [];
+
     public IAsyncEnumerable<InputEvent> Events => inner.Events;
 
     public void SetArming(GateArming arming)
@@ -20,7 +23,11 @@ internal sealed class RecordingKeyboard(IKeyboardSource inner) : IKeyboardSource
         inner.SetArming(arming);
     }
 
-    public void OpenGate(GateRelease release) => inner.OpenGate(release);
+    public void OpenGate(GateRelease release)
+    {
+        Releases.Add(release);
+        inner.OpenGate(release);
+    }
 
     public void SetHotkeys(IReadOnlyList<HotkeyBinding> bindings) => inner.SetHotkeys(bindings);
 }

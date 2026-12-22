@@ -39,18 +39,21 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
         await using AppSession session = AppSession.Start(extraRussian: [Sentinel], undosBeforeException: 1);
         var scan = new FileScan(Sentinel, SentinelOnUs, session.KeysOnUs(SentinelOnUs));
 
-        // Corrected automatically, then undone by Backspace (an exception, source undo, where the rule of undos asks for one
+        // Corrected automatically, then undone by the second Backspace (ADR-0050; an exception, source undo, where the rule of undos asks for one
         // undo, ADR-0043).
         session.Type(SentinelOnUs + " ");
         Assert.Equal(Sentinel + " ", session.Window.WaitForEditText(Sentinel + " ", _timeout));
 
         // The text shows the correction before the engine has switched the layout and opened the undo window (ADR-0025);
-        // a Backspace that soon would be an ordinary key (found by flake-rate: 8 of 100). A person's comes later.
-        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
-        TestInput.Send(session.Window, TestKey.Tap(_backspace));
-        Assert.Equal(SentinelOnUs + " ", session.Window.WaitForEditText(SentinelOnUs + " ", _timeout));
+        // Backspaces that soon would be ordinary keys (found by flake-rate: 8 of 100). A person's come later.
+        session.WaitForTheCorrection();
+        session.Undo(_backspace);
+        Assert.Equal(SentinelOnUs, session.Window.WaitForEditText(SentinelOnUs, _timeout));
 
-        // Converted manually (double Right Ctrl on the last word), counted once in memory, then left by the next word.
+        // Ended by a Space, which leaves the undone word as typed; converted manually (double Right Ctrl on the last word),
+        // counted once in memory, then left by the next word.
+        session.Type(" ");
+        Assert.Equal(SentinelOnUs + " ", session.Window.WaitForEditText(SentinelOnUs + " ", _timeout));
         await session.SwitchBackToUsAsync();
         TestInput.Send(session.Window, [.. TestKey.Tap(_rightCtrl), .. TestKey.Tap(_rightCtrl)]);
         Assert.Equal(Sentinel + " ", session.Window.WaitForEditText(Sentinel + " ", _timeout));
@@ -115,10 +118,10 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
 
         session.Type(MisspeltOnUs + " ");
         Assert.Equal(Sentinel + " ", session.Window.WaitForEditText(Sentinel + " ", _timeout));
-        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), session.Describe());
+        session.WaitForTheCorrection();
         Assert.True(SpinWait.SpinUntil(() => Volatile.Read(ref corrected) == 1, _timeout), $"The tray did not learn of the typo correction. {session.Describe()}");
-        TestInput.Send(session.Window, TestKey.Tap(_backspace));
-        Assert.Equal(Misspelt + " ", session.Window.WaitForEditText(Misspelt + " ", _timeout));
+        session.Undo(_backspace);
+        Assert.Equal(Misspelt, session.Window.WaitForEditText(Misspelt, _timeout));
         session.Log!.Flush();
         session.StopApp();
 

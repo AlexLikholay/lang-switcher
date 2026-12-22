@@ -6,8 +6,8 @@ namespace LangSwitcher.Core.Tests;
 
 /// <summary>
 /// The undo window of ticket 027 on the fake platform (ARCHITECTURE §5.6, ADR-0025): after an automatic correction whose
-/// boundary was Space, a Backspace as the next non-modifier key within 3 s restores the as-typed text and its Space and
-/// the previous layout. Where the user turned the rule of undos on (ADR-0043), it records an exception (source <c>undo</c>)
+/// boundary was Space, the next two non-modifier keys within 3 s, both Backspace, delete its Space and then restore the
+/// as-typed text and the previous layout (ADR-0050). Where the user turned the rule of undos on (ADR-0043), it records an exception (source <c>undo</c>)
 /// for every language of the text's layouts (decision of 2026-12-04); these tests turn it on from the first undo, and
 /// those of the default say so. The engine publishes undo pending itself; no test arms the gate. The engine decides with the golden
 /// lexicon {ru: привет, как, en: hello} and the lowest thresholds unless a test says otherwise, on the fake platform's
@@ -23,13 +23,13 @@ public sealed class UndoWindowTests
     private readonly TestUserData _userData = new();
 
     [Fact]
-    public void GhbdtnSpaceCorrected_ThenBackspaceWithin3s_RestoresGhbdtnSpace_TheLayout_AndRecordsAnException()
+    public void GhbdtnSpaceCorrected_ThenTwoBackspacesWithin3s_RestoreGhbdtn_TheLayout_AndRecordAnException()
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Wait(1000).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Wait(1000).Undo(), Layouts.Us);
 
         Engine engine = Run(platform);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
         (Keystroke[] keys, string from, string to, ExceptionSource source) = Assert.Single(_userData.Exceptions);
         Assert.Equal(KeysOf("ghbdtn"), WithoutTime(keys));
@@ -41,7 +41,7 @@ public sealed class UndoWindowTests
     public void TheUndo_IsVerified_AndInjectedUnderItsOwnClosing_InThePlaceOfTheBackspace()
     {
         var injector = new SpyInjector(platform: null);
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         injector.Inner = platform.Injector;
 
         Run(platform, injector: injector);
@@ -49,7 +49,7 @@ public sealed class UndoWindowTests
         Assert.Equal(
             [
                 new ReplacementPlan(6, "привет", BoundaryKind.Space, Layouts.Russian.Id, "ghbdtn"),
-                new ReplacementPlan(7, "ghbdtn", BoundaryKind.Space, Layouts.Us.Id, "привет "),
+                new ReplacementPlan(6, "ghbdtn", BoundaryKind.None, Layouts.Us.Id, "привет"),
             ],
             injector.Plans);
         Assert.Equal([new GateEpoch(1), new GateEpoch(2)], injector.Gates);
@@ -63,7 +63,7 @@ public sealed class UndoWindowTests
         // Without the exception ghbdtn would convert as it did the first time, and Ghbdtn to Привет. ghbdsn types привіт
         // under Ukrainian; under Russian it types привыт, which is no word.
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("ghbdtn Ghbdtn ghbdsn ", Layouts.Us),
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(" ghbdtn Ghbdtn ghbdsn ", Layouts.Us),
             Layouts.Us,
             Layouts.Us,
             Layouts.Russian,
@@ -81,11 +81,11 @@ public sealed class UndoWindowTests
     {
         // так is a word of Russian and of Ukrainian: the text's layouts are of both, and the layout is not switched.
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("nfr ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+            new KeystrokeScript().Type("nfr ", Layouts.Us).Undo(), Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
 
         Run(platform, new TestLexicons(("ru", ["так"]), ("uk", ["так"]), ("en", ["hello"])));
 
-        Assert.Equal("nfr ", platform.Surface.Text);
+        Assert.Equal("nfr", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
         Assert.Equal(
             [("en", "ru", ExceptionSource.Undo), ("en", "uk", ExceptionSource.Undo)],
@@ -99,7 +99,7 @@ public sealed class UndoWindowTests
         // дякую (uk) first, so that the context history's uk label picks Ukrainian for так; the user then switches back to
         // US. The correction switches to Ukrainian, and the undo forbids both directions all the same.
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("lzre. ", Layouts.Us).SwitchLayout(Layouts.Us.Id).Type("nfr ", Layouts.Us).Press(KeyKind.Backspace),
+            new KeystrokeScript().Type("lzre. ", Layouts.Us).SwitchLayout(Layouts.Us.Id).Type("nfr ", Layouts.Us).Undo(),
             Layouts.Us,
             Layouts.Us,
             Layouts.Russian,
@@ -107,80 +107,138 @@ public sealed class UndoWindowTests
 
         Run(platform, new TestLexicons(("ru", ["так"]), ("uk", ["так", "дякую"]), ("en", ["hello"])));
 
-        Assert.Equal("дякую nfr ", platform.Surface.Text);
+        Assert.Equal("дякую nfr", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
         Assert.Equal([("en", "ru"), ("en", "uk")], _userData.Exceptions.Select(exception => (exception.From, exception.To)).Order());
     }
 
     [Theory]
-    [InlineData(2999, true)]
-    [InlineData(3000, false)]
-    public void ABackspace_UndoesOnlyWithin3s(int waitMs, bool undone)
+    [InlineData(2999, 0, true)]
+    [InlineData(0, 2999, true)]
+    [InlineData(1500, 1499, true)]
+    [InlineData(1500, 1500, false)]
+    [InlineData(0, 3000, false)]
+    [InlineData(3000, 0, false)]
+    public void TheSecondBackspace_UndoesOnlyWithin3sOfTheCorrection(int beforeMs, int betweenMs, bool undone)
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Wait(waitMs).Press(KeyKind.Backspace), Layouts.Us);
+        // ADR-0050: the first Backspace does not start the time again.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Wait(beforeMs).Press(KeyKind.Backspace).Wait(betweenMs).Press(KeyKind.Backspace), Layouts.Us);
         var keyboard = new RecordingKeyboard(platform.Keyboard);
 
         Run(platform, keyboard: keyboard);
 
-        Assert.Equal(undone ? "ghbdtn " : "привет", platform.Surface.Text);
+        Assert.Equal(undone ? "ghbdtn" : "приве", platform.Surface.Text);
         Assert.Equal(undone ? Layouts.Us.Id : Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal(undone ? 1 : 0, _userData.Exceptions.Count);
 
-        // The window opened with the correction and closed with the Backspace or the timeout, whichever came first; the
-        // engine disarmed the gate when it stopped.
-        Assert.Equal([new GateArming(true, false), new GateArming(true, true), new GateArming(true, false), default], keyboard.Armings);
+        // Undo is pending from the first Backspace to the second or the timeout, whichever comes first, and never where the
+        // window ran out before the first; the engine disarmed the gate when it stopped.
+        Assert.Equal(
+            beforeMs < 3000
+                ? [new GateArming(true, false), new GateArming(true, true), new GateArming(true, false), default]
+                : [new GateArming(true, false), default],
+            keyboard.Armings);
     }
 
     [Fact]
-    public void ModifierOnlyPressesBeforeTheBackspace_StillUndo()
+    public void TheFirstBackspace_OnlyDeletesTheSpace_AsAKeyTheGateNeverHeld()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        var injector = new SpyInjector(platform.Injector);
+
+        Engine engine = Run(platform, injector: injector);
+
+        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+        Assert.Single(injector.Plans);
+        Assert.Single(engine.Journal.Entries);
+        Assert.Empty(_userData.Exceptions);
+    }
+
+    [Theory]
+    [InlineData(1, "приве")]
+    [InlineData(3, "при")]
+    public void ABackspaceHeldDown_OnlyDeletes_AndClosesTheWindow(int repeats, string expected)
+    {
+        // ADR-0050: Windows' auto-repeat is no second press; the Backspace pressed after it is ordinary too.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).HoldBackspace(repeats).Type("ы", Layouts.Russian).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform pressedAgain = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).HoldBackspace(repeats).Press(KeyKind.Backspace), Layouts.Us);
+        var keyboard = new RecordingKeyboard(pressedAgain.Keyboard);
+
+        Run(platform);
+        Run(pressedAgain, keyboard: keyboard);
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(expected[..^1], pressedAgain.Surface.Text);
+        Assert.Equal(0, _diagnostics.CountOf(CorrectionOutcome.Undone));
+        Assert.DoesNotContain(keyboard.Armings, arming => arming.IsUndoPending);
+    }
+
+    [Fact]
+    public void ModifierOnlyPressesBeforeEitherBackspace_StillUndo()
     {
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.LeftShift).Press(KeyKind.RightCtrl).Press(KeyKind.Backspace), Layouts.Us);
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us)
+                .Press(KeyKind.LeftShift).Press(KeyKind.RightCtrl).Press(KeyKind.Backspace)
+                .Press(KeyKind.LeftShift).Press(KeyKind.RightCtrl).Press(KeyKind.Backspace),
+            Layouts.Us);
 
         Run(platform);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
         Assert.Single(_userData.Exceptions);
     }
 
-    public static TheoryData<string, Func<KeystrokeScript, KeystrokeScript>, string> WhatClosesTheWindow => new()
+    /// <summary>What closes the window, the text after it and two Backspaces, and the text where it comes between the two.</summary>
+    public static TheoryData<string, Func<KeystrokeScript, KeystrokeScript>, string, string> WhatClosesTheWindow => new()
     {
-        { "a letter", script => script.Type("а", Layouts.Russian), "привет " },
-        { "a Space", script => script.Press(KeyKind.Space), "привет " },
-        { "a navigation key", script => script.Press(KeyKind.Navigation), "привет" },
-        { "Ctrl+Backspace", script => script.Press(KeyKind.Backspace, ModifierState.Ctrl), "привет" },
-        { "a click", script => script.Click(), "привет" },
-        { "foreign input", script => script.ForeignInput(), "привет" },
-        { "the user's layout switch", script => script.SwitchLayout(Layouts.Us.Id), "привет" },
-        { "another focus", script => script.Focus(FocusSnapshots.OtherTextField), "привет" },
+        { "a letter", script => script.Type("а", Layouts.Russian), "привет", "привет" },
+        { "a full stop", script => script.Type(".", Layouts.Russian), "привет", "привет" },
+        { "a Space", script => script.Press(KeyKind.Space), "привет", "привет" },
+        { "a navigation key", script => script.Press(KeyKind.Navigation), "приве", "приве" },
+        { "Ctrl+Backspace", script => script.Press(KeyKind.Backspace, ModifierState.Ctrl), "приве", "приве" },
+        { "a click", script => script.Click(), "приве", "приве" },
+        { "foreign input", script => script.ForeignInput(), "приве", "приве" },
+        { "the user's layout switch", script => script.SwitchLayout(Layouts.Us.Id), "приве", "приве" },
+        { "another focus", script => script.Focus(FocusSnapshots.OtherTextField), "приве", "приве" },
     };
 
     [Theory]
     [MemberData(nameof(WhatClosesTheWindow))]
-    public void AKeyOrAResetTriggerBeforeTheBackspace_ClosesTheWindow_SoTheBackspaceIsOrdinary(
-        string what, Func<KeystrokeScript, KeystrokeScript> before, string expected)
+    public void AKeyOrAResetTrigger_ClosesTheWindow_SoTheBackspacesAreOrdinary(
+        string what, Func<KeystrokeScript, KeystrokeScript> closing, string before, string between)
     {
-        // The Backspace deletes a letter or a Space typed before it; after the rest, which type nothing on the fake surface
-        // (it keeps one text, whatever has the focus), it deletes the correction's Space.
-        // The engine closes the window itself, not only the gate: it publishes that undo is no longer pending.
+        // The Backspaces delete a letter or a Space typed before them; after the rest, which type nothing on the fake surface
+        // (it keeps one text, whatever has the focus), they delete the correction's Space and a letter.
         _ = what;
-        FakePlatform platform = OnTextField(before(new KeystrokeScript().Type("ghbdtn ", Layouts.Us)).Press(KeyKind.Backspace), Layouts.Us);
-        var keyboard = new RecordingKeyboard(platform.Keyboard);
+        FakePlatform first = OnTextField(closing(new KeystrokeScript().Type("ghbdtn ", Layouts.Us)).Undo(), Layouts.Us);
+        FakePlatform second = OnTextField(
+            closing(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace)).Press(KeyKind.Backspace), Layouts.Us);
+        var untouched = new RecordingKeyboard(first.Keyboard);
+        var pending = new RecordingKeyboard(second.Keyboard);
 
-        Run(platform, keyboard: keyboard);
+        Run(first, keyboard: untouched);
+        Run(second, keyboard: pending);
 
-        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal((before, between), (first.Surface.Text, second.Surface.Text));
         Assert.Empty(_userData.Exceptions);
         Assert.Equal(0, _diagnostics.CountOf(CorrectionOutcome.Undone));
-        Assert.Equal([new GateArming(true, false), new GateArming(true, true), new GateArming(true, false), default], keyboard.Armings);
+
+        // The engine closes the window itself, not only the gate: closed before the first Backspace, undo is never pending;
+        // after it, the engine publishes that it no longer is.
+        Assert.Equal([new GateArming(true, false), default], untouched.Armings);
+        Assert.Equal([new GateArming(true, false), new GateArming(true, true), new GateArming(true, false), default], pending.Armings);
     }
 
     [Theory]
-    [InlineData("ghbdtn\n", "привет")]
-    [InlineData("ghbdtn\t", "привет")]
+    [InlineData("ghbdtn\n", "приве")]
+    [InlineData("ghbdtn\t", "приве")]
     public void ACorrectionWithAnEnterOrTabBoundary_OpensNoUndoWindow(string typed, string expected)
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type(typed, Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(typed, Layouts.Us).Undo(), Layouts.Us);
         var keyboard = new RecordingKeyboard(platform.Keyboard);
 
         Run(platform, keyboard: keyboard);
@@ -194,19 +252,19 @@ public sealed class UndoWindowTests
     [Fact]
     public void NoActionAtASpace_OpensNoUndoWindow()
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("hello ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("hello ", Layouts.Us).Undo(), Layouts.Us);
         var keyboard = new RecordingKeyboard(platform.Keyboard);
 
         Run(platform, keyboard: keyboard);
 
-        Assert.Equal("hello", platform.Surface.Text);
+        Assert.Equal("hell", platform.Surface.Text);
         Assert.DoesNotContain(keyboard.Armings, arming => arming.IsUndoPending);
     }
 
     [Fact]
     public void TheUndo_IsJournalledAsAnUndo()
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
 
         Engine engine = Run(platform);
 
@@ -231,7 +289,7 @@ public sealed class UndoWindowTests
                     LayoutSwitched: true,
                     "привет",
                     "ghbdtn",
-                    BoundaryKind.Space,
+                    BoundaryKind.None,
                     undo.UndoExceptions,
                     IsUndo: true),
                 undo));
@@ -242,11 +300,12 @@ public sealed class UndoWindowTests
     public void ABackspaceAfterTheUndo_IsOrdinary_TheUndoOpensNoWindow()
     {
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Press(KeyKind.Backspace), Layouts.Us);
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Press(KeyKind.Backspace),
+            Layouts.Us);
 
         Run(platform);
 
-        Assert.Equal("ghbdtn", platform.Surface.Text);
+        Assert.Equal("ghbdt", platform.Surface.Text);
         Assert.Single(_userData.Exceptions);
     }
 
@@ -254,7 +313,7 @@ public sealed class UndoWindowTests
     public void ByDefault_AnUndoRecordsNoException_AndTheSameWordConvertsAgain()
     {
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("ghbdtn ", Layouts.Us), Layouts.Us);
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(" ghbdtn ", Layouts.Us), Layouts.Us);
 
         Run(platform, undosBeforeException: null);
 
@@ -273,7 +332,7 @@ public sealed class UndoWindowTests
         var script = new KeystrokeScript();
         for (int i = 0; i < undos; i++)
         {
-            _ = script.Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace);
+            _ = script.Type("ghbdtn ", Layouts.Us).Undo().Type(" ", Layouts.Us);
         }
 
         FakePlatform platform = OnTextField(script.Type("ghbdtn ", Layouts.Us), Layouts.Us);
@@ -289,9 +348,9 @@ public sealed class UndoWindowTests
     {
         FakePlatform platform = OnTextField(
             new KeystrokeScript()
-                .Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace)
-                .Type("rfr ", Layouts.Us).Press(KeyKind.Backspace)
-                .Type("Ghbdtn ", Layouts.Us).Press(KeyKind.Backspace),
+                .Type("ghbdtn ", Layouts.Us).Undo()
+                .Type(" rfr ", Layouts.Us).Undo()
+                .Type(" Ghbdtn ", Layouts.Us).Undo(),
             Layouts.Us);
 
         Run(platform, new TestLexicons(("ru", ["привет", "Привет", "как"]), ("en", ["hello"])), undosBeforeException: 2);
@@ -315,7 +374,7 @@ public sealed class UndoWindowTests
         // ADR-0043: the same keys are decided as they were the first time. привыт (ru) and привіт (uk) tie for ghbdsn; with
         // the correction's ru label left, the tie-break would pick привыт.
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("ghbdsn ", Layouts.Us),
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(" ghbdsn ", Layouts.Us),
             Layouts.Us,
             Layouts.Us,
             Layouts.Russian,
@@ -335,11 +394,11 @@ public sealed class UndoWindowTests
     {
         // The undone token has no label any more: the conversion's is added, and hello's stays.
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("hello ghbdtn ", Layouts.Us).Press(KeyKind.Backspace).Press(KeyKind.RightCtrl).Press(KeyKind.RightCtrl).Click(), Layouts.Us);
+            new KeystrokeScript().Type("hello ghbdtn ", Layouts.Us).Undo().Press(KeyKind.RightCtrl).Press(KeyKind.RightCtrl).Click(), Layouts.Us);
 
         Engine engine = Run(platform, new TestLexicons(("ru", ["привет"]), ("en", ["hello"])).WithClass("ru", "привет", 20));
 
-        Assert.Equal("hello привет ", platform.Surface.Text);
+        Assert.Equal("hello привет", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
         Assert.Equal(["en", "ru"], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
     }
@@ -349,24 +408,24 @@ public sealed class UndoWindowTests
     {
         // так names no target language, so its correction recorded no label: the undo has none to remove.
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type("hello nfr ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+            new KeystrokeScript().Type("hello nfr ", Layouts.Us).Undo(), Layouts.Us, Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
 
         Engine engine = Run(platform, new TestLexicons(("ru", ["так"]), ("uk", ["так"]), ("en", ["hello"])).WithClass("ru", "так", 20).WithClass("uk", "так", 20));
 
-        Assert.Equal("hello nfr ", platform.Surface.Text);
+        Assert.Equal("hello nfr", platform.Surface.Text);
         Assert.Equal(["en"], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
     }
 
     [Fact]
     public void WhenTheApplicationChangedTheCorrectedText_TheUndoMismatches_AndTheBackspaceIsOrdinary()
     {
-        // The application capitalises привет once the Space after it comes; the undo expects привет and its Space.
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        // The application capitalises привет once the Space after it comes; the undo expects привет.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         platform.Surface.AutoCorrect = text => text.EndsWith("привет ", StringComparison.Ordinal) ? text[..^7] + "Привет " : text;
 
         Engine engine = Run(platform);
 
-        Assert.Equal("Привет", platform.Surface.Text);
+        Assert.Equal("Приве", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
         Assert.Empty(_userData.Exceptions);
@@ -378,12 +437,12 @@ public sealed class UndoWindowTests
     {
         // The focus says its text can be read, so the verified set decided the correction; the undo is asked once text
         // access is gone.
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         var injector = new SpyInjector(platform.Injector) { AfterFirst = () => platform.Verifier.CanReadText = false };
 
         Run(platform, injector: injector);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
         Assert.Single(_userData.Exceptions);
         Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyUnavailable));
     }
@@ -392,11 +451,11 @@ public sealed class UndoWindowTests
     public void WhereTheFocusCannotReadItsText_TheUndoGoesOn_WithoutAskingTheVerifier()
     {
         FakePlatform platform = OnTextField(
-            new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
+            new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Undo(), Layouts.Us, focus: FocusSnapshots.UnreadableTextField);
 
         Run(platform);
 
-        Assert.Equal(" ghbdtn ", platform.Surface.Text);
+        Assert.Equal(" ghbdtn", platform.Surface.Text);
         Assert.Single(_userData.Exceptions);
         Assert.Empty(_diagnostics.DurationsOf(EngineMetric.Verification));
     }
@@ -404,12 +463,12 @@ public sealed class UndoWindowTests
     [Fact]
     public void AnUndoThePlatformRefuses_ReleasesTheBackspace_AndRecordsNothing()
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         var injector = new SpyInjector(platform.Injector) { AfterFirst = () => platform.Injector.RefusesPlans = true };
 
         Engine engine = Run(platform, injector: injector);
 
-        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal("приве", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.NotInserted));
         Assert.Empty(_userData.Exceptions);
@@ -419,12 +478,12 @@ public sealed class UndoWindowTests
     [Fact]
     public void WhenTheWatchdogOpenedTheUndosClosingFirst_NothingIsInjected_GateTimeout()
     {
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         var injector = new SpyInjector(platform.Injector) { BeforeSecond = () => platform.Time.Advance(_watchdog) };
 
         Run(platform, injector: injector);
 
-        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal("приве", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.GateTimeout));
         Assert.Empty(_userData.Exceptions);
@@ -434,16 +493,181 @@ public sealed class UndoWindowTests
     public void WhenTheLayoutCannotBeRestored_TheTextIsStillRestored_AndTheSwitchIsCounted()
     {
         // The switch to Russian is confirmed; then the target stops taking switches, so the undo's switch back is not.
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Press(KeyKind.Backspace), Layouts.Us);
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         var injector = new SpyInjector(platform.Injector) { BeforeSecond = () => platform.Layouts.RefusesSwitches = true };
 
         Engine engine = Run(platform, injector: injector);
 
-        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.SwitchUnconfirmed));
         Assert.Single(_userData.Exceptions);
         Assert.False(engine.Journal.Entries[1].LayoutSwitched);
+    }
+
+    // The undone token (ADR-0050): the current token again, which stays as typed unless the setting corrects it again.
+
+    private static TestLexicons WithPrivetik => new(("ru", ["привет", "приветик"]), ("en", ["hello"]));
+
+    [Theory]
+    [InlineData(false, " ", "ghbdtn ")]
+    [InlineData(false, "br ", "ghbdtnbr ")]
+    [InlineData(true, " ", "привет ")]
+    [InlineData(true, "br ", "приветик ")]
+    [InlineData(true, "z ", "ghbdtnz ")]
+    public void TheUndoneToken_IsCorrectedAgain_OnlyWhereTheSettingSaysSo(bool corrects, string typedNext, string expected)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(typedNext, Layouts.Us), Layouts.Us);
+
+        Run(platform, WithPrivetik, undosBeforeException: null, correctsUndoneTokens: corrects);
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.False(EngineSettings.Default.CorrectsUndoneTokens);
+    }
+
+    [Fact]
+    public void ABoundaryHeldForTheUndoneToken_IsNoAction_Undone()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type("br ", Layouts.Us), Layouts.Us);
+
+        Run(platform, WithPrivetik);
+
+        Assert.Equal(1, _diagnostics.CountOf(NoActionReason.Undone));
+    }
+
+    [Fact]
+    public void WithTheSetting_AWordGoesBackAndForth()
+    {
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(" ", Layouts.Us).Undo().Type(" ", Layouts.Us).Undo(), Layouts.Us);
+
+        Run(platform, undosBeforeException: null, correctsUndoneTokens: true);
+
+        Assert.Equal("ghbdtn", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Equal(3, _diagnostics.CountOf(CorrectionOutcome.Applied));
+        Assert.Equal(3, _diagnostics.CountOf(CorrectionOutcome.Undone));
+    }
+
+    [Fact]
+    public void WithTheSetting_TheRuleOfUndosStillEndsIt()
+    {
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().Type(" ", Layouts.Us).Undo().Type(" ", Layouts.Us), Layouts.Us);
+
+        Run(platform, undosBeforeException: 2, correctsUndoneTokens: true);
+
+        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Single(_userData.Exceptions);
+    }
+
+    [Fact]
+    public void WithTheSetting_AnUndonePairIsAPairAgain()
+    {
+        // The token before the undone one is the previous token again, as before the Space.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us).Undo().Type(" ", Layouts.Us), Layouts.Us);
+
+        Run(platform, new TestLexicons(("ru", ["не", "буду"]), ("en", ["hello"])), undosBeforeException: null, correctsUndoneTokens: true, pairs: true);
+
+        Assert.Equal("не буду ", platform.Surface.Text);
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
+    }
+
+    [Fact]
+    public void TheUndoneToken_DeletedWholeAndTypedAnew_IsCorrected()
+    {
+        KeystrokeScript script = new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo();
+        for (int i = 0; i < "ghbdtn".Length; i++)
+        {
+            _ = script.Press(KeyKind.Backspace);
+        }
+
+        FakePlatform platform = OnTextField(script.Type("ghbdtn ", Layouts.Us), Layouts.Us);
+
+        Run(platform, undosBeforeException: null);
+
+        Assert.Equal("привет ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AfterTheUndoneToken_TheWordBeforeIsKnown_SoDeletingBothLeavesNoDoubt()
+    {
+        // The field cannot be read: only the count of the Backspaces proves where the last ghbdtn stands (ADR-0043).
+        KeystrokeScript script = new KeystrokeScript().Type(" hello ghbdtn ", Layouts.Us).Undo();
+        for (int i = 0; i < "hello ghbdtn".Length; i++)
+        {
+            _ = script.Press(KeyKind.Backspace);
+        }
+
+        FakePlatform platform = OnTextField(script.Type("ghbdtn ", Layouts.Us), Layouts.Us, FocusSnapshots.UnreadableTextField);
+
+        Run(platform, Golden.WithClass("ru", "привет", 20), undosBeforeException: null);
+
+        Assert.Equal(" привет ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void WhenTheLayoutCannotBeRestored_TheUndoneTokenIsForgotten()
+    {
+        // Its keys would type привет under the layout that stayed, while ghbdtn is on screen: no manual conversion of it.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type(" ghbdtn ", Layouts.Us).Undo().Press(KeyKind.RightCtrl).Press(KeyKind.RightCtrl),
+            Layouts.Us,
+            FocusSnapshots.UnreadableTextField);
+        var injector = new SpyInjector(platform.Injector) { BeforeSecond = () => platform.Layouts.RefusesSwitches = true };
+
+        Run(platform, injector: injector);
+
+        Assert.Equal(" ghbdtn", platform.Surface.Text);
+        Assert.Equal(2, injector.Plans.Count);
+    }
+
+    [Theory]
+    [InlineData(false, "yt буду ")]
+    [InlineData(true, "не буду ")]
+    public void AnUndoneShortWord_IsNoPartOfAPair_UnlessTheSettingCorrectsItAgain(bool corrects, string expected)
+    {
+        // yt is a listed short word, corrected on its own (ADR-0049) and undone; then its Space and a word that pairs with it.
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ", Layouts.Us).Undo().Type(" ,ele ", Layouts.Us), Layouts.Us);
+
+        Run(
+            platform,
+            new TestLexicons(("ru", ["не", "буду"]), ("en", ["hello"])).WithShortWord("ru", "не", "en"),
+            undosBeforeException: null,
+            correctsUndoneTokens: corrects,
+            pairs: true);
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AnUndoInsertedInPart_LeavesTheTextUnknown_SoTheNextKeysStayAsTyped()
+    {
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo().SwitchLayout(Layouts.Us.Id).Type("ghbdtn ", Layouts.Us), Layouts.Us);
+        var injector = new SpyInjector(platform.Injector) { InsertsSecondInPart = true };
+
+        Run(platform, injector: injector);
+
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Partial));
+        Assert.Equal(1, _diagnostics.CountOf(NoActionReason.Incomplete));
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Applied));
+        Assert.Empty(_userData.Exceptions);
+    }
+
+    [Fact]
+    public void TheUndosOpening_NamesTheKeysOfATokenThatMayBeCorrectedAgain()
+    {
+        var releases = new List<int>();
+        foreach (bool corrects in new[] { false, true })
+        {
+            FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
+            var keyboard = new RecordingKeyboard(platform.Keyboard);
+            Run(platform, keyboard: keyboard, undosBeforeException: null, correctsUndoneTokens: corrects);
+            releases.AddRange(keyboard.Releases.Select(release => release.TokenKeys));
+        }
+
+        Assert.Equal([0, 0, 0, 6], releases);
     }
 
     /// <summary>The keys that type a text in the US layout, without their timestamps.</summary>
@@ -476,7 +700,9 @@ public sealed class UndoWindowTests
         Thresholds? thresholds = null,
         IKeyboardSource? keyboard = null,
         ITextInjector? injector = null,
-        int? undosBeforeException = 1)
+        int? undosBeforeException = 1,
+        bool correctsUndoneTokens = false,
+        bool pairs = false)
     {
         var engine = new Engine(
             keyboard ?? platform.Keyboard,
@@ -492,7 +718,7 @@ public sealed class UndoWindowTests
             thresholds ?? TestThresholds.Lowest,
             _diagnostics,
             platform.Time,
-            new EngineSettings { UndosBeforeException = undosBeforeException });
+            new EngineSettings { UndosBeforeException = undosBeforeException, CorrectsUndoneTokens = correctsUndoneTokens, RetroactivePairCorrection = pairs });
         EngineThread.RunUntilStopped(engine);
         return engine;
     }
@@ -508,6 +734,9 @@ public sealed class UndoWindowTests
         internal Action? AfterFirst { get; init; }
 
         internal Action? BeforeSecond { get; init; }
+
+        /// <summary>Whether only part of the second plan reaches the target.</summary>
+        internal bool InsertsSecondInPart { get; init; }
 
         internal List<ReplacementPlan> Plans { get; } = [];
 
@@ -528,7 +757,7 @@ public sealed class UndoWindowTests
                 AfterFirst?.Invoke();
             }
 
-            return result;
+            return Plans.Count == 2 && InsertsSecondInPart ? new InjectionResult(InjectionStatus.Partial, result.RequestedEvents, 1) : result;
         }
     }
 }

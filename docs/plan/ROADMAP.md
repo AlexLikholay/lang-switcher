@@ -184,8 +184,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [039](tickets/039-safe-short-words.md) | Safe short words converted on their own | M7 | cloud | M | 037, 038 | Done |
 | [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Todo |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
-| [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Todo |
-| [106](tickets/106-undo-window-setting.md) | The undo window's length as a setting | M7 | win | S | 093, 105 | Todo |
+| [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Done |
+| [106](tickets/106-undo-window-setting.md) | The undo window's settings: its length, undone words corrected again | M7 | win | S | 093, 105 | Todo |
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
@@ -248,6 +248,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0047 One-letter words: a list per pack, and none converted into Latin text by the pair | 037, 039, 108 |
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
 | 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104 |
+| 0050 The second Backspace undoes a correction | 105, 106 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

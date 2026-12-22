@@ -296,11 +296,10 @@ public sealed class CorrectionFlowTests
         Run(platform, BothWays, keyboard: keyboard);
 
         // Nothing was held in the field whose password status is unknown: руддщ stayed as typed there. Each correction
-        // with a Space opens an undo window (ticket 027), which the next focus, or the end of the run, closes.
+        // with a Space opens an undo window (ticket 027), but undo is pending only after a first Backspace (ADR-0050).
         Assert.Equal("привет руддщ hello ", platform.Surface.Text);
         var armed = new GateArming(IsArmed: true, IsUndoPending: false);
-        var undoPending = new GateArming(IsArmed: true, IsUndoPending: true);
-        Assert.Equal([armed, undoPending, default, armed, undoPending, default], keyboard.Armings);
+        Assert.Equal([armed, default, armed, default], keyboard.Armings);
     }
 
     [Fact]

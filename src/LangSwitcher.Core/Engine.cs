@@ -140,6 +140,9 @@ public sealed class Engine
     /// </summary>
     private UndoCounters? _undos;
 
+    /// <summary>Whether a token an undo put back may be corrected automatically again (ADR-0050).</summary>
+    private bool _correctsUndone;
+
     /// <summary>Whether the user turned the deletion rule on (ADR-0043, ticket 034).</summary>
     private bool _followsDeletion;
 
@@ -317,6 +320,7 @@ public sealed class Engine
         Validate(settings);
         _thresholds = thresholds;
         _diagnostics = diagnostics;
+        _correctsUndone = settings.CorrectsUndoneTokens;
         _followsDeletion = settings.ExceptionAfterDeletion;
         _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
@@ -588,6 +592,7 @@ public sealed class Engine
             _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         }
 
+        _correctsUndone = settings.CorrectsUndoneTokens;
         _followsDeletion = settings.ExceptionAfterDeletion;
         if (!_followsDeletion)
         {
@@ -695,9 +700,18 @@ public sealed class Engine
                 EndCycle();
             }
 
-            if (ClosesTheUndoWindow(keyboardEvent))
+            if (!StepsTheUndoWindow(keyboardEvent) && ClosesTheUndoWindow(keyboardEvent))
             {
                 CloseUndoWindow();
+            }
+
+            if (ClosesTheUndoWindow(keyboardEvent))
+            {
+                // More keys join an undone token, or take some of it back: it is no last word any more (ADR-0050).
+                if (_lastWord is { IsUnfinished: true } && keyboardEvent is KeystrokeEvent)
+                {
+                    _lastWord = null;
+                }
 
                 // The same keys end a typo hint (ticket 085); the next token's first key leaves its word as typed.
                 EndHint(ignored: IsTheNextTokensFirstKey(keyboardEvent));
@@ -777,7 +791,7 @@ public sealed class Engine
             case KeyboardInput { Event: UndoRequested undo }:
                 if (_undoWindow is { } open)
                 {
-                    return UndoAsync(open.Correction, undo);
+                    return UndoAsync(open, undo);
                 }
 
                 // No undo window is open (the gate held the Backspace before the publication that ended undo pending reached
@@ -946,14 +960,14 @@ public sealed class Engine
     /// differs from the last one: armed only in the states that correct automatically (<c>Active</c>, <c>Degraded</c>;
     /// ticket 031), for a classified focus with positive evidence of no password field, or with none either way where its
     /// app profile allows it (<c>passwordUnknown: allow</c>, ADR-0024); unarmed otherwise; undo pending while an undo
-    /// window is open (ADR-0025, ticket 027). The hook counts the printable keys itself.
+    /// window is open and its first Backspace was released (ADR-0025, ADR-0050). The hook counts the printable keys itself.
     /// </summary>
     private void PublishArming()
     {
         FocusSnapshot snapshot = _focusSnapshot;
         var arming = new GateArming(
             IsArmed: _states.CorrectsAutomatically && snapshot.Id != default && _profile.AllowsAutomaticCorrection(snapshot.PasswordStatus),
-            IsUndoPending: _undoWindow is not null);
+            IsUndoPending: _undoWindow is { Step: UndoStep.Pending });
         if (_arming != arming)
         {
             _arming = arming;
@@ -987,8 +1001,10 @@ public sealed class Engine
         long decisionStart = _time.GetTimestamp();
 
         // The token before this one is the buffer's previous token until the boundary ends this one: the retroactive pair's
-        // short word (ticket 030) and the typo stage's sentence start (ticket 081). A copy, since the buffer reuses its memory.
-        Token before = Copy(_buffer.Previous);
+        // short word (ticket 030) and the typo stage's sentence start (ticket 081). A copy, since the buffer reuses its memory;
+        // an undo of the correction puts it back (ADR-0050).
+        TokenBuffer.Saved saved = _buffer.Save();
+        Token before = saved.Previous;
 
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _ = _buffer.Apply(boundary);
@@ -1027,7 +1043,7 @@ public sealed class Engine
         {
             case Decision.Convert convert:
                 bool unproved = ended.IsUnproved || (convert.Pair is not null && before.IsUnproved);
-                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete);
+                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, saved);
                 return;
 
             case Decision.Hint hint:
@@ -1069,12 +1085,12 @@ public sealed class Engine
     /// unverified set may decide without it. A plan the platform did not apply opens the gate with the closing key, which
     /// stays the gate's to replay unless the plan took its place (ticket 013). Verification, the injection and the switch
     /// are timed, each over its own span. A correction whose boundary was Space opens the undo window before the gate
-    /// opens, so that the gate holds a Backspace typed at once (ADR-0025, ticket 027). A token that is
+    /// opens (ADR-0025, ticket 027), with the buffer as it was before that Space (<paramref name="saved"/>, ADR-0050). A token that is
     /// <paramref name="unproved"/>, or <paramref name="incomplete"/> until it is read (ADR-0043), converts only once the text
     /// was read.
     /// </summary>
     private async Task ConvertAsync(
-        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete)
+        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete, TokenBuffer.Saved saved)
     {
         ReplacementPlan plan = conversion.Plan;
         VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText, standsAlone: true) : VerifyResult.Unavailable;
@@ -1135,7 +1151,7 @@ public sealed class Engine
                 RecordInJournal(correction);
                 if (plan.Boundary == BoundaryKind.Space)
                 {
-                    OpenUndoWindow(correction);
+                    OpenUndoWindow(correction, saved);
 
                     // A retroactive pair is several words: which of them a deletion means is not certain (ADR-0043).
                     if (_followsDeletion && conversion.Pair is null)
@@ -1169,26 +1185,29 @@ public sealed class Engine
     }
 
     /// <summary>
-    /// Undoes a correction (ARCHITECTURE §5.6, ADR-0025, ticket 027): the Backspace the gate held as the next non-modifier
-    /// key in its undo window takes back the correction's text and Space and types the as-typed text and Space, under the
+    /// Undoes a correction (ARCHITECTURE §5.6, ADR-0025, ADR-0050): the second Backspace in its undo window, which the gate
+    /// held, takes back the correction's text, whose Space the first one deleted, and types the as-typed text, under the
     /// Backspace's closing, in its place; the layout the correction switched from is switched back to; the correction's label
     /// is removed from the context history; the undo is journalled. It records no exception unless the user turned the rule of
     /// undos on (ADR-0043): then the undo that rule asks for records every exception the correction's text calls for (source
     /// <c>undo</c>). Where the focus can read its text, verification that mismatches (the
     /// application changed the text) releases the Backspace as typed; one that cannot tell does not stop the undo
     /// (decisions of 2026-12-04): nothing came between the correction and the Backspace. A plan the platform did not apply
-    /// releases the Backspace too; the token buffer is left as it is after an undo, its previous token being the as-typed
-    /// token before the caret again.
+    /// releases the Backspace too. After an undo the token buffer is as it was before the Space: the as-typed token is the
+    /// current one, which stays as typed unless the setting corrects it again; then the gate learns how many keys it has. A
+    /// layout that could not be restored leaves the token's keys no rendering of the text: it is forgotten.
     /// </summary>
-    private async Task UndoAsync(CorrectionJournalEntry correction, UndoRequested undo)
+    private async Task UndoAsync(UndoWindow window, UndoRequested undo)
     {
+        CorrectionJournalEntry correction = window.Correction;
+
         // An undo window is used once.
         CloseUndoWindow();
         FocusSnapshot focus = _focusSnapshot;
         LayoutId before = _layouts.Current;
         LayoutId? restored = correction.TargetLayout is null ? null : correction.SourceLayout;
         var plan = new ReplacementPlan(
-            correction.Text.Length + 1, correction.AsTyped, BoundaryKind.Space, restored, expectedText: correction.Text + " ");
+            correction.Text.Length, correction.AsTyped, BoundaryKind.None, restored, expectedText: correction.Text);
         if (focus.CanReadText && await VerifyAsync(plan.ExpectedText) == VerifyResult.Mismatch)
         {
             _diagnostics.Count(NoActionReason.VerifyMismatch);
@@ -1215,17 +1234,26 @@ public sealed class Engine
                     // The correction recorded its target language as the newest label (ticket 025): the same keys are decided
                     // again as they were before it.
                     _contextHistories.RemoveNewest(focus.Id);
-                    _buffer.MarkLabelled(previous: true, labelled: false);
                 }
 
-                // The as-typed text is on screen again (ticket 028).
+                // The as-typed text is on screen again (ticket 028), and its token the current one (ADR-0050).
+                Keystroke[] keys = window.Before.Keys;
                 _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == correction.SourceLayout) is { } sourceLayout
-                    ? new LastWord(_buffer.Previous.Keys.ToArray(), sourceLayout, correction.SourceLanguage, focus.PasswordStatus)
+                    ? new LastWord(keys, sourceLayout, correction.SourceLanguage, focus.PasswordStatus, IsUnfinished: true)
                     : null;
-                _buffer.ShowPrevious(_lastWord is { } shown ? Rendering.Render(shown.Keys, shown.Shown.Map) : null);
+                bool known = restored is null || switched;
+                if (known)
+                {
+                    _buffer.Restore(window.Before, undone: !_correctsUndone);
+                }
+                else
+                {
+                    _buffer.ForgetCurrent();
+                }
 
-                RecordInJournal(UndoOf(correction, before, restored, switched));
-                _keyboard.OpenGate(new GateRelease(undo.Epoch, ReplayClosingKey: false, switched ? restored : null));
+                RecordInJournal(UndoOf(correction, before, restored, switched) with { Boundary = BoundaryKind.None });
+                _keyboard.OpenGate(new GateRelease(
+                    undo.Epoch, ReplayClosingKey: false, switched ? restored : null, TokenKeys: known && _correctsUndone ? keys.Length : 0));
                 return;
 
             case InjectionStatus.GateTimeout:
@@ -1237,7 +1265,7 @@ public sealed class Engine
 
             case InjectionStatus.Partial:
                 _diagnostics.Count(CorrectionOutcome.Partial);
-                _buffer.ForgetPrevious();
+                _buffer.ForgetCurrent();
                 _lastWord = null;
                 OpenWithClosingKey(undo.Epoch);
                 return;
@@ -1370,9 +1398,38 @@ public sealed class Engine
     private LayoutMap? MapOf(LayoutId layout) => _layouts.Installed.FirstOrDefault(installed => installed.Id == layout)?.Map;
 
     /// <summary>
-    /// Whether an input event closes the undo window (ADR-0025): any non-modifier key-down but the Backspace the gate holds
-    /// as an undo request, a Backspace the gate let pass included, and every buffer reset trigger; modifier-only presses,
-    /// key-ups, the engine's own layout switches and forced gate openings do not.
+    /// Whether an input event takes an open undo window a step on (ADR-0050): its first Backspace, which is no shortcut and
+    /// deletes the correction's Space as an ordinary key; then that key's release, from which on undo is pending. A second
+    /// key-down before the release is the auto-repeat of a Backspace held down, which closes the window as any other key.
+    /// </summary>
+    private bool StepsTheUndoWindow(InputEvent inputEvent)
+    {
+        if (_undoWindow is not { } window || inputEvent is not KeystrokeEvent { Keystroke: { Kind: KeyKind.Backspace } key })
+        {
+            return false;
+        }
+
+        switch (window.Step, key.Direction)
+        {
+            case (UndoStep.Open, KeyDirection.Down) when (key.Modifiers & (ModifierState.Ctrl | ModifierState.Alt | ModifierState.Win)) == 0:
+                window.Step = UndoStep.SpaceDeleted;
+                return true;
+
+            case (UndoStep.SpaceDeleted, KeyDirection.Up):
+                window.Step = UndoStep.Pending;
+                PublishArming();
+                return true;
+
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether an input event closes the undo window (ADR-0025), unless it is the window's first Backspace
+    /// (<see cref="StepsTheUndoWindow"/>): any non-modifier key-down but the Backspace the gate holds as an undo request, a
+    /// Backspace the gate let pass included, and every buffer reset trigger; modifier-only presses, key-ups, the engine's own
+    /// layout switches and forced gate openings do not.
     /// </summary>
     private static bool ClosesTheUndoWindow(InputEvent inputEvent) => inputEvent switch
     {
@@ -1383,17 +1440,16 @@ public sealed class Engine
     };
 
     /// <summary>
-    /// Opens the undo window after a correction whose boundary was Space (ADR-0025): undo pending is published, and the
-    /// window closes after 3 s on the engine's clock unless something closes it first.
+    /// Opens the undo window after a correction whose boundary was Space (ADR-0025): it closes after 3 s on the engine's clock
+    /// unless something closes it first. Undo is pending only after its first Backspace (ADR-0050).
     /// </summary>
-    private void OpenUndoWindow(CorrectionJournalEntry correction)
+    private void OpenUndoWindow(CorrectionJournalEntry correction, TokenBuffer.Saved before)
     {
         DisposeUndoWindow();
         long number = ++_undoWindows;
         ITimer timer = _time.CreateTimer(
             _ => _inputs.Writer.TryWrite(new UndoWindowTimeout(number)), state: null, _undoWindowLength, Timeout.InfiniteTimeSpan);
-        _undoWindow = new UndoWindow(number, correction, timer);
-        PublishArming();
+        _undoWindow = new UndoWindow(number, correction, before, timer);
     }
 
     /// <summary>Closes the undo window, if one is open, and publishes that undo is no longer pending.</summary>
@@ -1513,9 +1569,14 @@ public sealed class Engine
                 if (cycle.OfPrevious)
                 {
                     _buffer.ShowPrevious(next.Text);
+                }
 
+                // The current token is the last word too where an undo put it back (ADR-0050).
+                bool unfinished = !cycle.OfPrevious && _lastWord is { IsUnfinished: true };
+                if (cycle.OfPrevious || unfinished)
+                {
                     // A typo text is no rendering of the token's keys: what is on screen is no last word then (ticket 085).
-                    _lastWord = next.Typo is null ? new LastWord(cycle.Keys, next.Layout, next.Layout.Language, cycle.PasswordStatus) : null;
+                    _lastWord = next.Typo is null ? new LastWord(cycle.Keys, next.Layout, next.Layout.Language, cycle.PasswordStatus, unfinished) : null;
                 }
 
                 cycle.Switched = await SwitchAsync(next.Layout.Id);
@@ -1787,6 +1848,10 @@ public sealed class Engine
         else
         {
             _buffer.ForgetCurrent();
+            if (_lastWord is { IsUnfinished: true })
+            {
+                _lastWord = null;
+            }
         }
     }
 
@@ -1831,9 +1896,6 @@ public sealed class Engine
 
         return null;
     }
-
-    /// <summary>A copy of a token, in memory of its own: valid after the buffer follows its next event.</summary>
-    private static Token Copy(Token token) => new(token.Keys.ToArray(), token.Boundary, token.IsIncomplete, token.IsManual, token.IsLabelled, isUnproved: token.IsUnproved, isConverted: token.IsConverted);
 
     /// <summary>A Backspace with no key of the current token to take back deletes into the last word: it is no longer on screen.</summary>
     private void ForgetTheLastWordIfDeleted()
@@ -2232,15 +2294,34 @@ public sealed class Engine
         public Task<string?> CopySelectionAsync(TimeSpan timeout) => Task.FromResult<string?>(null);
     }
 
-    /// <summary>An open undo window (ADR-0025): its number, the correction it may undo and the timer that closes it.</summary>
-    private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, ITimer Timer);
+    /// <summary>How far an open undo window is (ADR-0050).</summary>
+    private enum UndoStep
+    {
+        /// <summary>No key since the correction.</summary>
+        Open,
+
+        /// <summary>The first Backspace deleted the correction's Space and is still down.</summary>
+        SpaceDeleted,
+
+        /// <summary>The first Backspace was released: the next one undoes the correction.</summary>
+        Pending,
+    }
+
+    /// <summary>
+    /// An open undo window (ADR-0025): its number, the correction it may undo, the token buffer before the correction's
+    /// boundary and the timer that closes it. Holds typed content: in memory only.
+    /// </summary>
+    private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, TokenBuffer.Saved Before, ITimer Timer)
+    {
+        internal UndoStep Step { get; set; }
+    }
 
     /// <summary>
     /// The last word (CONTEXT, ticket 028): the keys of the last finished token, the layout whose rendering of them is on
     /// screen, the text's language (null where it is unknown), and the password status of the focus it was typed in. Holds
-    /// typed content: in memory only.
+    /// typed content: in memory only. It is unfinished where an undo made it the current token again (ADR-0050).
     /// </summary>
-    private sealed record LastWord(Keystroke[] Keys, LayoutInfo Shown, string? Language, PasswordStatus PasswordStatus);
+    private sealed record LastWord(Keystroke[] Keys, LayoutInfo Shown, string? Language, PasswordStatus PasswordStatus, bool IsUnfinished = false);
 
     /// <summary>
     /// A conversion cycle (CONTEXT, ticket 028): whether it converts the previous token, its focus and that focus's password

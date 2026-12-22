@@ -476,17 +476,17 @@ public sealed class SelectionConversionTests
     public void ASelectionConversion_ClosesTheUndoWindow()
     {
         // ghbdtn␣ is corrected with an undo window open; the application then selects привет, which converts back to
-        // ghbdtn. The conversion closes the window, so the Backspace deletes a letter. Where the focus cannot read its text,
+        // ghbdtn. The conversion closes the window, so the two Backspaces delete two letters. Where the focus cannot read its text,
         // an undo would not be stopped by verification.
         KeystrokeScript script = new KeystrokeScript()
-            .Type(" ghbdtn ", Layouts.Us).Press(KeyKind.RightCtrl).Press(KeyKind.RightCtrl).Press(KeyKind.Backspace);
+            .Type(" ghbdtn ", Layouts.Us).Press(KeyKind.RightCtrl).Press(KeyKind.RightCtrl).Undo();
         FakePlatform platform = OnTextField(string.Empty, script, Layouts.Us, FocusSnapshots.UnreadableTextField, Layouts.Us, Layouts.Russian);
         var selecting = new SelectOnFirstRightCtrl(platform.Keyboard, platform.Surface, LastWord);
 
         Run(platform, keyboard: selecting);
 
         // The caret is at the end of the selection, before the space.
-        Assert.Equal(" ghbdt ", platform.Surface.Text);
+        Assert.Equal(" ghbd ", platform.Surface.Text);
         Assert.Equal(0, _diagnostics.CountOf(CorrectionOutcome.Undone));
     }
 

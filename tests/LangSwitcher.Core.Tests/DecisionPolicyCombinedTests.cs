@@ -227,7 +227,7 @@ public sealed class DecisionPolicyCombinedTests
     public void TheEngine_AppliesACombinedCorrection_AndItsUndoRecordsTheLayoutException()
     {
         var userData = new TestUserData();
-        var script = new KeystrokeScript().Type("gbhdtn ", Layouts.Us).Press(KeyKind.Backspace).Type("gbhdtn ", Layouts.Us);
+        var script = new KeystrokeScript().Type("gbhdtn ", Layouts.Us).Undo().Type(" gbhdtn ", Layouts.Us);
         var platform = new FakePlatform([Layouts.Us, Layouts.Russian], Layouts.Us.Id, script);
         platform.Focus.Publish(FocusSnapshots.TextField);
         var engine = new Engine(
