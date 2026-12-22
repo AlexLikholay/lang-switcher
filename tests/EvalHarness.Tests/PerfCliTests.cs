@@ -38,7 +38,11 @@ public sealed class PerfCliTests : IDisposable
         Assert.Equal(["en", "ru", "uk"], result.Packs.Select(pack => pack.Language));
         Assert.Equal(PerfMeasurement.MetricNames(["en", "ru", "uk"]), result.Metrics.Select(metric => metric.Name));
         Assert.All(result.Metrics, metric => Assert.True(metric.Min <= metric.Median && metric.Median <= metric.Max && metric.Min > 0, metric.ToString()));
-        Assert.Contains("decision.p99", File.ReadAllText(Path.Combine(_directory, "out", "perf.md")), StringComparison.Ordinal);
+        string markdown = File.ReadAllText(Path.Combine(_directory, "out", "perf.md"));
+        Assert.Contains("decision.p99", markdown, StringComparison.Ordinal);
+
+        // Ticket 111: 3 rounds of 3 languages. How many is not asserted: the other tests' allocations start collections too.
+        Assert.Matches(@"A background collection ran in \d of 9 typo-candidate timings\.", markdown);
     }
 
     [Fact]

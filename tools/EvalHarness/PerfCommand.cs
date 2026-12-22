@@ -43,12 +43,14 @@ internal static class PerfCommand
             output.WriteLine($"{slice.Count} documents of the gate split, {probes.Length} words; 1 warm-up round and {runs} measured.");
 
             List<Dictionary<string, double>> rounds = [];
+            int metCollections = 0;
             for (int round = 0; round <= runs; round++)
             {
-                Dictionary<string, double> measured = Round(packFiles, thresholds, slice, probes, typoProbes);
+                (Dictionary<string, double> measured, int met) = Round(packFiles, thresholds, slice, probes, typoProbes);
                 if (round > 0)
                 {
                     rounds.Add(measured);
+                    metCollections += met;
                 }
             }
 
@@ -62,7 +64,7 @@ internal static class PerfCommand
                 [.. PerfMeasurement.MetricNames(languages).Select(name => Summary(name, rounds.Select(round => round[name]).ToArray()))]);
             Directory.CreateDirectory(outDirectory);
             File.WriteAllText(Path.Combine(outDirectory, "perf.json"), PerfJson.Write(result));
-            File.WriteAllText(Path.Combine(outDirectory, "perf.md"), Markdown(result, slice.Count, probes.Length));
+            File.WriteAllText(Path.Combine(outDirectory, "perf.md"), Markdown(result, slice.Count, probes.Length, metCollections));
             output.WriteLine($"perf.json and perf.md written to {outDirectory}.");
             return 0;
         }
@@ -99,11 +101,12 @@ internal static class PerfCommand
         static PerfResult[] Read(string files) => [.. files.Split(',').Select(file => PerfJson.Parse(File.ReadAllText(file)))];
     }
 
-    /// <summary>One round: every metric, by name.</summary>
-    private static Dictionary<string, double> Round(
+    /// <summary>One round: every metric, by name, and how many of its typo-candidate timings a background collection met.</summary>
+    private static (Dictionary<string, double> Metrics, int MetCollections) Round(
         SortedDictionary<string, string> packFiles, Thresholds thresholds, IReadOnlyList<CorpusDocument> slice, string[] probes, Dictionary<string, string[]> typoProbes)
     {
         var round = new Dictionary<string, double>(StringComparer.Ordinal);
+        int metCollections = 0;
 
         // Memory: the pages of the packs' mappings resident after the load (its body checksum reads them all) and the managed
         // heap's growth, the three packs loaded together (ADR-0023 measures the app's working set; this is the packs' share).
@@ -135,7 +138,8 @@ internal static class PerfCommand
             // Ticket 081: the typo stage's generation and lookups per token (ADR-0035 budgets the stage at 1 ms p99, RISKS R29).
             foreach (string language in packFiles.Keys)
             {
-                double[] typo = TypoCandidatesMicroseconds(typoProbes.GetValueOrDefault(language, []), packs, language);
+                (double[] typo, bool met) = TypoCandidatesMicroseconds(typoProbes.GetValueOrDefault(language, []), packs, language);
+                metCollections += met ? 1 : 0;
                 round[$"typoCandidates.{language}.p99"] = Percentile(typo, 0.99);
                 round[$"typoCandidates.{language}.max"] = Math.Round(typo.Max(), 3);
             }
@@ -155,7 +159,7 @@ internal static class PerfCommand
             round[$"packOpen.{language}"] = Median(opens);
         }
 
-        return round;
+        return (round, metCollections);
     }
 
     /// <summary>
@@ -200,8 +204,11 @@ internal static class PerfCommand
             language => language.SelectMany(document => Corpus.Tokens(document.Text)).Select(Core).Where(core => core.EnumerateRunes().Count() >= 5).ToArray(),
             StringComparer.Ordinal);
 
-    /// <summary>The time of each core's typo candidates in a language's pack, in microseconds, timed one by one.</summary>
-    private static double[] TypoCandidatesMicroseconds(string[] cores, PackLexiconProvider packs, string language)
+    /// <summary>
+    /// The time of each core's typo candidates in a language's pack, in microseconds, timed one by one, and whether a
+    /// background collection met the timing (ticket 111).
+    /// </summary>
+    private static (double[] Durations, bool MetCollection) TypoCandidatesMicroseconds(string[] cores, PackLexiconProvider packs, string language)
     {
         if (cores.Length == 0)
         {
@@ -212,15 +219,18 @@ internal static class PerfCommand
         ILexicon lexicon = packs.LexiconFor(language)!;
         double[] durations = new double[cores.Length];
         int found = 0;
-        for (int i = 0; i < cores.Length; i++)
+        bool met = QuietTiming.MetBackgroundCollection(() =>
         {
-            long start = Stopwatch.GetTimestamp();
-            found += generator.Of(cores[i], lexicon, Evaluation.NoUserData.Instance, language).Count;
-            durations[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
-        }
+            for (int i = 0; i < cores.Length; i++)
+            {
+                long start = Stopwatch.GetTimestamp();
+                found += generator.Of(cores[i], lexicon, Evaluation.NoUserData.Instance, language).Count;
+                durations[i] = Stopwatch.GetElapsedTime(start).TotalMicroseconds;
+            }
+        });
 
         GC.KeepAlive(found);
-        return durations;
+        return (durations, met);
     }
 
     private static PackLexiconProvider Load(IReadOnlyDictionary<string, string> packFiles)
@@ -281,7 +291,7 @@ internal static class PerfCommand
         return new PerfMetric(name, unit, Median(rounds), rounds.Min(), rounds.Max());
     }
 
-    private static string Markdown(PerfResult result, int documents, int words)
+    private static string Markdown(PerfResult result, int documents, int words, int metCollections)
     {
         var md = new StringBuilder();
         md.Append("# EvalHarness performance\n\n");
@@ -293,6 +303,8 @@ internal static class PerfCommand
             md.Append(CultureInfo.InvariantCulture, $"| {metric.Name} | {metric.Unit} | {PerfComparator.Number(metric.Median)} | {PerfComparator.Number(metric.Min)} | {PerfComparator.Number(metric.Max)} | {spread:0.0} % |\n");
         }
 
+        int timings = result.Runs * result.Packs.Count;
+        md.Append(CultureInfo.InvariantCulture, $"\nA background collection ran in {metCollections} of {timings} typo-candidate timings.\n");
         return md.ToString();
     }
 }

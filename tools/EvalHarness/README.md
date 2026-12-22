@@ -184,7 +184,9 @@ dotnet run --project tools/EvalHarness -c Release -- perf-check --baseline <perf
   - `typoCandidates.<language>.p99` and `.max` (us, ticket 081): the typo stage's generation and lookups
     (`TypoCandidates`) for each core of 5 letters or more of the language's documents in the slice, timed one by one, no
     user data. ADR-0035 budgets the stage at 1 ms p99 (RISKS R29). `perf-check` compares the baseline's metrics, so these
-    are reported, not compared, until the perf reference has them.
+    are reported, not compared, until the perf reference has them. Each language is timed right after a full blocking
+    collection (ticket 111): the measurements before it left a background collection running or due, whose pause of
+    0.2–0.9 ms was measured as one word's time. `perf.md` says in how many of the timings a background collection ran.
 - **Rounds.** One warm-up round, then `--runs` rounds (5 by default; CI 7), each measuring everything; each metric is the
   median of the rounds, with the lowest and highest (`perf.md`: their spread).
 - **perf-check** fails (exit 3) when a metric's median is more than 20 % above the baseline's, or the decision's p99 is
