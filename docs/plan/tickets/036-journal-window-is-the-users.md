@@ -68,4 +68,9 @@ ARCHITECTURE §10; ticket 093's implementation notes (`AppTrayHost`, `IsTray`, `
     and the session's state.
   - *Start before subscribe, allocation counts, build residue, spread repeats, cold first paths, fakes' time, record before
     publish:* not applicable.
+- **Repeated runs** (`docs/TEST-STABILITY.md` §2), at `a99ac92`, 50 on `windows-latest` each, 0 failures: `TrayLanguageTests`
+  ([51067553149](https://github.com/AlexLikholay/lang-switcher/actions/runs/51067553149)); `TrayUiTests`
+  ([51067559464](https://github.com/AlexLikholay/lang-switcher/actions/runs/51067559464)).
+- **CI:** [run 51067540273](https://github.com/AlexLikholay/lang-switcher/actions/runs/51067540273) (push) on `a99ac92`: every job
+  green; on `windows-latest` 4711 tests in 11 projects, on `ubuntu-latest` 3693 in 8, none failed or skipped.
 - **Open for later tickets:** none. 099's popup, declared by the app, needs no change here.
