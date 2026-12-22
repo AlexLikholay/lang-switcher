@@ -21,7 +21,7 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
 
     /// <summary>The setup keys the runner knows.</summary>
     internal static IReadOnlySet<string> SetupKeys { get; } = new HashSet<string>(
-        ["installed", "focus", "process", "profile", "paused", "armed", "thresholds", "enabled", "packs", "word", "userword", "exception", "short", "retro", "undos", "undone", "typo", "surface", "autocorrect", "verifier", "slow", "fault"],
+        ["installed", "focus", "process", "profile", "paused", "armed", "thresholds", "enabled", "packs", "word", "userword", "exception", "short", "retro", "undos", "undone", "third", "typo", "surface", "autocorrect", "verifier", "slow", "fault"],
         StringComparer.Ordinal);
 
     private static readonly Lazy<IReadOnlyList<GoldenCase>> _all = new(() => Parse(System.IO.File.ReadAllLines(PathOf("golden-pairs.tsv"))));
@@ -75,7 +75,7 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
                 columns[2],
                 ParseSetup(columns[3], i + 1),
                 columns[4],
-                new GoldenOutcome(GoldenText.Decode(columns[5]), columns[6], columns[7]))
+                new GoldenOutcome(columns[5] == "-" ? string.Empty : GoldenText.Decode(columns[5]), columns[6], columns[7]))
             {
                 File = file,
             });
@@ -118,7 +118,7 @@ internal sealed record GoldenCase(int Line, string Id, string Typed, string Layo
 /// <param name="Text">The surface's whole text.</param>
 /// <param name="Layout">The id of the current layout.</param>
 /// <param name="Reason">
-/// The last correction outcome or no action the engine counted: <c>Applied</c>, <c>Undone</c>, <c>ManuallyConverted</c>,
+/// The last correction outcome or no action the engine counted: <c>Applied</c>, <c>Undone</c>, <c>UndoneTextDeleted</c>, <c>ManuallyConverted</c>,
 /// <c>NotInserted</c>, <c>Partial</c>, <c>NoAction(&lt;reason&gt;)</c>; <c>-</c> when it counted none.
 /// </param>
 internal sealed record GoldenOutcome(string Text, string Layout, string Reason)

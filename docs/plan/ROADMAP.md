@@ -185,7 +185,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Todo |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
 | [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Done |
-| [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Todo |
+| [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Done |
 | [106](tickets/106-undo-window-setting.md) | The undo window's settings: its length, undone words corrected again | M7 | win | S | 093, 105, 109 | Todo |
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
@@ -250,6 +250,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
 | 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104 |
 | 0050 The second Backspace undoes a correction | 105, 106, 109 |
+| 0051 A third Backspace deletes the undone text | 109, 106 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

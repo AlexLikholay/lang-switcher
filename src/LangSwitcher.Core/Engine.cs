@@ -116,7 +116,7 @@ public sealed class Engine
     /// <summary>The arming the engine published last; <see langword="null"/> before its first publication.</summary>
     private GateArming? _arming;
 
-    /// <summary>The undo window open, if one is (ADR-0025, ticket 027).</summary>
+    /// <summary>The undo window open, if one is (ADR-0025, ticket 027), or the deletion window an undo opened (ADR-0051).</summary>
     private UndoWindow? _undoWindow;
 
     /// <summary>How many undo windows the engine opened: the last one's number.</summary>
@@ -142,6 +142,9 @@ public sealed class Engine
 
     /// <summary>Whether a token an undo put back may be corrected automatically again (ADR-0050).</summary>
     private bool _correctsUndone;
+
+    /// <summary>How long after an undo the next Backspace deletes the undone text (ADR-0051); null where the user has that off.</summary>
+    private TimeSpan? _deletionWindow;
 
     /// <summary>Whether the user turned the deletion rule on (ADR-0043, ticket 034).</summary>
     private bool _followsDeletion;
@@ -276,7 +279,7 @@ public sealed class Engine
     /// </exception>
     /// <exception cref="ArgumentException">
     /// The settings' manual conversion key is neither Right Ctrl nor Right Shift, their double-tap interval is not positive, or
-    /// their number of undos before an exception is below 1.
+    /// their number of undos before an exception is below 1, or their deletion window is not 1 to 10 s.
     /// </exception>
     public Engine(
         IKeyboardSource keyboard,
@@ -321,6 +324,7 @@ public sealed class Engine
         _thresholds = thresholds;
         _diagnostics = diagnostics;
         _correctsUndone = settings.CorrectsUndoneTokens;
+        _deletionWindow = settings.DeletesUndoneText ? settings.DeletionWindow : null;
         _followsDeletion = settings.ExceptionAfterDeletion;
         _undos = settings.UndosBeforeException is int undos ? new UndoCounters(undos) : null;
         _hotkey = new ManualConversionHotkey(settings.ManualConversionKey, settings.DoubleTapInterval);
@@ -557,6 +561,11 @@ public sealed class Engine
         {
             throw new ArgumentException("An exception takes one undo or more.", nameof(settings));
         }
+
+        if (settings.DeletionWindow < TimeSpan.FromSeconds(1) || settings.DeletionWindow > TimeSpan.FromSeconds(10))
+        {
+            throw new ArgumentException("The deletion window is 1 to 10 s.", nameof(settings));
+        }
     }
 
     /// <summary>
@@ -593,6 +602,12 @@ public sealed class Engine
         }
 
         _correctsUndone = settings.CorrectsUndoneTokens;
+        _deletionWindow = settings.DeletesUndoneText ? settings.DeletionWindow : null;
+        if (_deletionWindow is null && _undoWindow is { DeletesUndoneText: true })
+        {
+            DisposeUndoWindow();
+        }
+
         _followsDeletion = settings.ExceptionAfterDeletion;
         if (!_followsDeletion)
         {
@@ -791,7 +806,7 @@ public sealed class Engine
             case KeyboardInput { Event: UndoRequested undo }:
                 if (_undoWindow is { } open)
                 {
-                    return UndoAsync(open, undo);
+                    return open.DeletesUndoneText ? DeleteUndoneTextAsync(open, undo) : UndoAsync(open, undo);
                 }
 
                 // No undo window is open (the gate held the Backspace before the publication that ended undo pending reached
@@ -960,7 +975,8 @@ public sealed class Engine
     /// differs from the last one: armed only in the states that correct automatically (<c>Active</c>, <c>Degraded</c>;
     /// ticket 031), for a classified focus with positive evidence of no password field, or with none either way where its
     /// app profile allows it (<c>passwordUnknown: allow</c>, ADR-0024); unarmed otherwise; undo pending while an undo
-    /// window is open and its first Backspace was released (ADR-0025, ADR-0050). The hook counts the printable keys itself.
+    /// window is open and its first Backspace was released (ADR-0025, ADR-0050), or a deletion window and the undo's Backspace
+    /// was (ADR-0051). The hook counts the printable keys itself.
     /// </summary>
     private void PublishArming()
     {
@@ -1151,7 +1167,7 @@ public sealed class Engine
                 RecordInJournal(correction);
                 if (plan.Boundary == BoundaryKind.Space)
                 {
-                    OpenUndoWindow(correction, saved);
+                    OpenUndoWindow(new UndoWindow(++_undoWindows, correction, saved, IsPair: conversion.Pair is not null), _undoWindowLength);
 
                     // A retroactive pair is several words: which of them a deletion means is not certain (ADR-0043).
                     if (_followsDeletion && conversion.Pair is null)
@@ -1195,7 +1211,8 @@ public sealed class Engine
     /// (decisions of 2026-12-04): nothing came between the correction and the Backspace. A plan the platform did not apply
     /// releases the Backspace too. After an undo the token buffer is as it was before the Space: the as-typed token is the
     /// current one, which stays as typed unless the setting corrects it again; then the gate learns how many keys it has. A
-    /// layout that could not be restored leaves the token's keys no rendering of the text: it is forgotten.
+    /// layout that could not be restored leaves the token's keys no rendering of the text: it is forgotten. Otherwise the undo
+    /// opens the deletion window, where the user turned it on (ADR-0051).
     /// </summary>
     private async Task UndoAsync(UndoWindow window, UndoRequested undo)
     {
@@ -1208,11 +1225,86 @@ public sealed class Engine
         LayoutId? restored = correction.TargetLayout is null ? null : correction.SourceLayout;
         var plan = new ReplacementPlan(
             correction.Text.Length, correction.AsTyped, BoundaryKind.None, restored, expectedText: correction.Text);
-        if (focus.CanReadText && await VerifyAsync(plan.ExpectedText) == VerifyResult.Mismatch)
+        if (!await ReplacesTheBackspaceAsync(plan, undo))
+        {
+            return;
+        }
+
+        _diagnostics.Count(CorrectionOutcome.Undone);
+        bool switched = restored is LayoutId source && await SwitchAsync(source);
+        if (restored is not null && !switched)
+        {
+            _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
+        }
+
+        CountUndo(correction);
+        if (correction.TargetLanguage is not null)
+        {
+            // The correction recorded its target language as the newest label (ticket 025): the same keys are decided again as
+            // they were before it.
+            _contextHistories.RemoveNewest(focus.Id);
+        }
+
+        // The as-typed text is on screen again (ticket 028), and its token the current one (ADR-0050).
+        Keystroke[] keys = window.Before.Keys;
+        _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == correction.SourceLayout) is { } sourceLayout
+            ? new LastWord(keys, sourceLayout, correction.SourceLanguage, focus.PasswordStatus, IsUnfinished: true)
+            : null;
+        bool known = restored is null || switched;
+        if (known)
+        {
+            _buffer.Restore(window.Before, undone: !_correctsUndone);
+            if (_deletionWindow is TimeSpan length)
+            {
+                // The undo's Backspace is still down as far as the engine knows: the deletion is pending from its release on.
+                OpenUndoWindow(window with { Number = ++_undoWindows, DeletesUndoneText = true, Step = UndoStep.BackspaceDown }, length);
+            }
+        }
+        else
+        {
+            _buffer.ForgetCurrent();
+        }
+
+        RecordInJournal(UndoOf(correction, before, restored, switched) with { Boundary = BoundaryKind.None });
+        _keyboard.OpenGate(new GateRelease(
+            undo.Epoch, ReplayClosingKey: false, switched ? restored : null, TokenKeys: known && _correctsUndone ? keys.Length : 0));
+    }
+
+    /// <summary>
+    /// Deletes the undone text (ADR-0051, ticket 109): the next Backspace after an undo, which the gate held, takes back the
+    /// whole as-typed text the undo put back, both words of a retroactive pair, and types nothing; the layout stays. The token
+    /// typed there is decided as the first time. It counts for no rule and is not journalled. Verified as an undo is.
+    /// </summary>
+    private async Task DeleteUndoneTextAsync(UndoWindow window, UndoRequested request)
+    {
+        CloseUndoWindow();
+
+        // The undone token is the last word until some of it is taken back, by the plan or by the Backspace released.
+        _lastWord = null;
+        string undone = window.Correction.AsTyped;
+        var plan = new ReplacementPlan(undone.Length, string.Empty, BoundaryKind.None, targetLayout: null, expectedText: undone);
+        if (!await ReplacesTheBackspaceAsync(plan, request))
+        {
+            return;
+        }
+
+        _diagnostics.Count(CorrectionOutcome.UndoneTextDeleted);
+        _buffer.DeleteCurrent(withPrevious: window.IsPair);
+        _keyboard.OpenGate(new GateRelease(request.Epoch, ReplayClosingKey: false, Layout: null));
+    }
+
+    /// <summary>
+    /// Injects a plan in the place of a Backspace the gate held as an undo request, verified first where the focus can read its
+    /// text. Whether the platform applied it; the gate is then still to open. Otherwise the Backspace was released as typed, or
+    /// the text is unknown after a plan inserted in part, and the gate is open.
+    /// </summary>
+    private async Task<bool> ReplacesTheBackspaceAsync(ReplacementPlan plan, UndoRequested undo)
+    {
+        if (_focusSnapshot.CanReadText && await VerifyAsync(plan.ExpectedText) == VerifyResult.Mismatch)
         {
             _diagnostics.Count(NoActionReason.VerifyMismatch);
             ReleaseBackspace(undo);
-            return;
+            return false;
         }
 
         long injectionStart = _time.GetTimestamp();
@@ -1221,59 +1313,26 @@ public sealed class Engine
         switch (injection.Status)
         {
             case InjectionStatus.Applied:
-                _diagnostics.Count(CorrectionOutcome.Undone);
-                bool switched = restored is LayoutId source && await SwitchAsync(source);
-                if (restored is not null && !switched)
-                {
-                    _diagnostics.Count(CorrectionOutcome.SwitchUnconfirmed);
-                }
-
-                CountUndo(correction);
-                if (correction.TargetLanguage is not null)
-                {
-                    // The correction recorded its target language as the newest label (ticket 025): the same keys are decided
-                    // again as they were before it.
-                    _contextHistories.RemoveNewest(focus.Id);
-                }
-
-                // The as-typed text is on screen again (ticket 028), and its token the current one (ADR-0050).
-                Keystroke[] keys = window.Before.Keys;
-                _lastWord = _layouts.Installed.FirstOrDefault(layout => layout.Id == correction.SourceLayout) is { } sourceLayout
-                    ? new LastWord(keys, sourceLayout, correction.SourceLanguage, focus.PasswordStatus, IsUnfinished: true)
-                    : null;
-                bool known = restored is null || switched;
-                if (known)
-                {
-                    _buffer.Restore(window.Before, undone: !_correctsUndone);
-                }
-                else
-                {
-                    _buffer.ForgetCurrent();
-                }
-
-                RecordInJournal(UndoOf(correction, before, restored, switched) with { Boundary = BoundaryKind.None });
-                _keyboard.OpenGate(new GateRelease(
-                    undo.Epoch, ReplayClosingKey: false, switched ? restored : null, TokenKeys: known && _correctsUndone ? keys.Length : 0));
-                return;
+                return true;
 
             case InjectionStatus.GateTimeout:
                 // The watchdog replayed the Backspace already: it reached the target as typed.
                 ForgetTheLastWordIfDeleted();
                 _ = _buffer.Apply(undo);
                 NoAction(NoActionReason.GateTimeout, undo.Epoch);
-                return;
+                return false;
 
             case InjectionStatus.Partial:
                 _diagnostics.Count(CorrectionOutcome.Partial);
                 _buffer.ForgetCurrent();
                 _lastWord = null;
                 OpenWithClosingKey(undo.Epoch);
-                return;
+                return false;
 
             default:
                 _diagnostics.Count(CorrectionOutcome.NotInserted);
                 ReleaseBackspace(undo);
-                return;
+                return false;
         }
     }
 
@@ -1400,7 +1459,8 @@ public sealed class Engine
     /// <summary>
     /// Whether an input event takes an open undo window a step on (ADR-0050): its first Backspace, which is no shortcut and
     /// deletes the correction's Space as an ordinary key; then that key's release, from which on undo is pending. A second
-    /// key-down before the release is the auto-repeat of a Backspace held down, which closes the window as any other key.
+    /// key-down before the release is the auto-repeat of a Backspace held down, which closes the window as any other key. A
+    /// deletion window starts at the release, that of the undo's Backspace (ADR-0051).
     /// </summary>
     private bool StepsTheUndoWindow(InputEvent inputEvent)
     {
@@ -1412,10 +1472,10 @@ public sealed class Engine
         switch (window.Step, key.Direction)
         {
             case (UndoStep.Open, KeyDirection.Down) when (key.Modifiers & (ModifierState.Ctrl | ModifierState.Alt | ModifierState.Win)) == 0:
-                window.Step = UndoStep.SpaceDeleted;
+                window.Step = UndoStep.BackspaceDown;
                 return true;
 
-            case (UndoStep.SpaceDeleted, KeyDirection.Up):
+            case (UndoStep.BackspaceDown, KeyDirection.Up):
                 window.Step = UndoStep.Pending;
                 PublishArming();
                 return true;
@@ -1440,16 +1500,18 @@ public sealed class Engine
     };
 
     /// <summary>
-    /// Opens the undo window after a correction whose boundary was Space (ADR-0025): it closes after 3 s on the engine's clock
-    /// unless something closes it first. Undo is pending only after its first Backspace (ADR-0050).
+    /// Opens an undo window after a correction whose boundary was Space (ADR-0025), or a deletion window after its undo
+    /// (ADR-0051): it closes after its length on the engine's clock unless something closes it first. Undo is pending only once a
+    /// Backspace was released (ADR-0050).
     /// </summary>
-    private void OpenUndoWindow(CorrectionJournalEntry correction, TokenBuffer.Saved before)
+    private void OpenUndoWindow(UndoWindow window, TimeSpan length)
     {
         DisposeUndoWindow();
-        long number = ++_undoWindows;
-        ITimer timer = _time.CreateTimer(
-            _ => _inputs.Writer.TryWrite(new UndoWindowTimeout(number)), state: null, _undoWindowLength, Timeout.InfiniteTimeSpan);
-        _undoWindow = new UndoWindow(number, correction, before, timer);
+        _undoWindow = window with
+        {
+            Timer = _time.CreateTimer(
+                _ => _inputs.Writer.TryWrite(new UndoWindowTimeout(window.Number)), state: null, length, Timeout.InfiniteTimeSpan),
+        };
     }
 
     /// <summary>Closes the undo window, if one is open, and publishes that undo is no longer pending.</summary>
@@ -1462,7 +1524,7 @@ public sealed class Engine
     /// <summary>Closes the undo window, if one is open, without publishing the arming.</summary>
     private void DisposeUndoWindow()
     {
-        _undoWindow?.Timer.Dispose();
+        _undoWindow?.Timer?.Dispose();
         _undoWindow = null;
     }
 
@@ -2300,19 +2362,26 @@ public sealed class Engine
         /// <summary>No key since the correction.</summary>
         Open,
 
-        /// <summary>The first Backspace deleted the correction's Space and is still down.</summary>
-        SpaceDeleted,
+        /// <summary>The Backspace that deleted the correction's Space, or the one that undid it, is still down.</summary>
+        BackspaceDown,
 
-        /// <summary>The first Backspace was released: the next one undoes the correction.</summary>
+        /// <summary>That Backspace was released: the next one undoes the correction, or deletes the undone text.</summary>
         Pending,
     }
 
     /// <summary>
     /// An open undo window (ADR-0025): its number, the correction it may undo, the token buffer before the correction's
-    /// boundary and the timer that closes it. Holds typed content: in memory only.
+    /// boundary and whether it was a retroactive pair's. Once the correction is undone, the deletion window of the same
+    /// correction (ADR-0051). Holds typed content: in memory only.
     /// </summary>
-    private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, TokenBuffer.Saved Before, ITimer Timer)
+    private sealed record UndoWindow(long Number, CorrectionJournalEntry Correction, TokenBuffer.Saved Before, bool IsPair)
     {
+        /// <summary>Whether it is a deletion window: its Backspace deletes the undone text.</summary>
+        internal bool DeletesUndoneText { get; init; }
+
+        /// <summary>The timer that closes it; set once it is open.</summary>
+        internal ITimer? Timer { get; init; }
+
         internal UndoStep Step { get; set; }
     }
 

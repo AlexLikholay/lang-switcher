@@ -34,6 +34,12 @@ internal enum CorrectionOutcome
     Undone,
 
     /// <summary>
+    /// The user's next Backspace after an undo deleted the undone text (ADR-0051, ticket 109): the platform applied the plan,
+    /// which types nothing and keeps the layout.
+    /// </summary>
+    UndoneTextDeleted,
+
+    /// <summary>
     /// The platform applied a plan of a manual conversion (ticket 028): one press of double Right Ctrl typed the next text of
     /// its conversion cycle; a switch that was not confirmed is counted as <see cref="SwitchUnconfirmed"/>.
     /// </summary>
