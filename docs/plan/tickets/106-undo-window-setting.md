@@ -22,7 +22,9 @@ decision of 2026-12-22).
 - **From 105:** `EngineSettings.CorrectsUndoneTokens` (off by default) exists and applies live; no stored setting has it yet.
   `UserSettings` and `SettingsStore` get it, `EngineConfiguration.For` and `Changed` map it.
 - **From 109:** the option that a third Backspace deletes the undone word, and the length of its window: stored, mapped and
-  given controls too, with an E2E test.
+  given controls too, with an E2E test. The engine has them: `EngineSettings.DeletesUndoneText` (off) and `DeletionWindow` (3 s;
+  the engine refuses a length outside 1 to 10 s, the store and the control also keep to whole seconds, ADR-0051), both applied
+  live. `EngineConfiguration.For` and `Changed` do not map them yet.
 - A control for each on the Correction page; texts in en/ru/uk.
 - An E2E test of 105's rule on Windows: Backspace then `.` keeps the correction, two Backspaces undo it (`AppSession.Undo`,
   from 105; `PrivacySentinelTests` undo that way already).
@@ -32,7 +34,7 @@ decision of 2026-12-22).
 **Out:** separate lengths per correction kind.
 
 ## References
-ADR-0025, ADR-0050; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093's notes.
+ADR-0025, ADR-0050, ADR-0051; ARCHITECTURE §4.1 (live apply), §5.6, §10; ticket 093's notes.
 
 ## Projects and interfaces
 `Core` (`EngineSettings`, undo window), `UserData`, `App` (`Settings/CorrectionPage`, `EngineConfiguration`), resx;

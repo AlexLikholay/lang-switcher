@@ -88,7 +88,7 @@ graph LR
 
 ### Parallel lanes
 
-- **Cloud lane:** 002, 003 (→ 005 → 006 → 007 → 008 → 009), 054 → 018, 090 → 019, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086, 088 (from 052); 037 → 039, 108 and 038 (from 052), 105 (from 034) → 109.
+- **Cloud lane:** 002, 003 (→ 005 → 006 → 007 → 008 → 009), 054 → 018 → 110, 090 → 019, 004 → 014 → 020…032 → 050…054; 040…046 (from 004); 060…062 (from 027/028); 058, 080…086, 088 (from 052); 037 → 039, 108 and 038 (from 052), 105 (from 034) → 109.
 - **Windows lane:** 001 → 010…013, 015…017 → 070…075 → 090…098 → 100…104; 087 (from 085, 091); 036 → 099, 106 (from 109), 107 (from 093).
 
 The real-app matrix (098) sits in M7 because it needs the composed app (090) with real packs and calibrated thresholds (052).
@@ -115,6 +115,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [016](tickets/016-spike-uia-verification.md) | Spike: UIA verification & password detection | M1 | win | M | 001 | Done |
 | [017](tickets/017-spike-layout-switching.md) | Spike: layout switching across apps | M1 | win | S | 013 | Done |
 | [018](tickets/018-stable-perf-gate.md) | Intermittent Perf gate failures on unchanged code | M0 | cloud | M | 054 | Done |
+| [110](tickets/110-perf-gate-without-single-sample-maxima.md) | Perf gate failures on single-sample maxima | M0 | cloud | S | 018 | Todo |
 | [019](tickets/019-forced-crash-dump.md) | A forced crash sometimes leaves a dump in `CrashDumps` | M0 | cloud | M | 090 | Done |
 | [020](tickets/020-fake-platform.md) | Fake platform | M2 | cloud | M | 004, 010, 014 | Done |
 | [021](tickets/021-token-buffer-segmentation.md) | Token buffer, resets, segmentation | M2 | cloud | M | 014, 020 | Done |
@@ -185,7 +186,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Todo |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
 | [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Done |
-| [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Todo |
+| [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Done |
 | [106](tickets/106-undo-window-setting.md) | The undo window's settings: its length, undone words corrected again | M7 | win | S | 093, 105, 109 | Todo |
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
@@ -194,7 +195,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-96 tickets: 59 cloud, 37 win (109 on 2026-12-22, deleting the undone word with a third Backspace, wish of the user; 108 on 2026-12-21, found in 037: the pair with Russian and Ukrainian both installed, decision of the user; 036–039, 099, 105–107 on 2026-12-21, from 093's manual round, decisions of the user; 035 on 2026-12-20, the join after a click that ADR-0043 left open, decision of the user; 033 and 034 on 2026-12-20, from 091's manual round, decision of the user; 019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+97 tickets: 60 cloud, 37 win (110 on 2026-12-22, `Perf gate` failing on a maximum of one sample, seen in 109, decision of the user; 109 on 2026-12-22, deleting the undone word with a third Backspace, wish of the user; 108 on 2026-12-21, found in 037: the pair with Russian and Ukrainian both installed, decision of the user; 036–039, 099, 105–107 on 2026-12-21, from 093's manual round, decisions of the user; 035 on 2026-12-20, the join after a click that ADR-0043 left open, decision of the user; 033 and 034 on 2026-12-20, from 091's manual round, decision of the user; 019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -238,7 +239,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0036 Word of another enabled language | 055 |
 | 0037 wordfreq frequencies for ru and uk | 056 |
 | 0038 Shared words, unseen twins, calibration headroom | 059, 054 |
-| 0039 Perf gate against a reference measured in the same job | 054, 018 |
+| 0039 Perf gate against a reference measured in the same job | 054, 018, 110 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
 | 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
 | 0042 No typo candidate for a word whose apostrophe was left out | 089 |
@@ -250,6 +251,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
 | 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104 |
 | 0050 The second Backspace undoes a correction | 105, 106, 109 |
+| 0051 A third Backspace deletes the undone text | 109, 106 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

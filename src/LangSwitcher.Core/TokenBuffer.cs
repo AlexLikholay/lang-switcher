@@ -198,6 +198,20 @@ internal sealed class TokenBuffer
     }
 
     /// <summary>
+    /// The current token's text was deleted whole (ADR-0051), as if its keys had been taken back one by one: the token typed
+    /// next stands where it began.
+    /// </summary>
+    /// <param name="withPrevious">Whether the previous token's text and Space were deleted with it, an undone pair's.</param>
+    internal void DeleteCurrent(bool withPrevious)
+    {
+        (_count, _manual, _labelled, _undone) = (0, false, false, false);
+        if (withPrevious)
+        {
+            ClearPrevious();
+        }
+    }
+
+    /// <summary>
     /// Marks the current token, or the previous one, converted manually (ticket 028): it is never decided automatically.
     /// </summary>
     /// <param name="previous">Whether the previous token is meant.</param>

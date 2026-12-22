@@ -55,6 +55,18 @@ public sealed record EngineSettings
     public bool CorrectsUndoneTokens { get; init; }
 
     /// <summary>
+    /// Whether the next Backspace after an undo deletes the whole undone text (ADR-0051, ticket 109), within
+    /// <see cref="DeletionWindow"/>. Off by default: it deletes a letter.
+    /// </summary>
+    public bool DeletesUndoneText { get; init; }
+
+    /// <summary>
+    /// How long after an undo a Backspace deletes the undone text, where <see cref="DeletesUndoneText"/> is on (ADR-0051): 1 to
+    /// 10 s, 3 s by default.
+    /// </summary>
+    public TimeSpan DeletionWindow { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
     /// Whether the deletion rule is on (ADR-0043, ticket 034): deleting exactly the corrected word, selected, with Delete, by
     /// typing or by pasting over it records the correction's exceptions. Off by default: no selection is then read for it.
     /// </summary>

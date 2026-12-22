@@ -97,6 +97,7 @@ internal static class GoldenRunner
                 RetroactivePairCorrection = setup.TryGetValue("retro", out string? retro) && (retro == "on" ? true : throw Unknown("retro", retro)),
                 UndosBeforeException = setup.TryGetValue("undos", out string? undos) ? int.Parse(undos, CultureInfo.InvariantCulture) : null,
                 CorrectsUndoneTokens = setup.TryGetValue("undone", out string? undone) && (undone == "correct" ? true : throw Unknown("undone", undone)),
+                DeletesUndoneText = setup.TryGetValue("third", out string? third) && (third == "deletes" ? true : throw Unknown("third", third)),
                 Profiles = setup.TryGetValue("profile", out string? profile) ? Profiles(profile, process, diagnostics) : AppProfiles.BuiltIn,
                 TypoMode = setup.TryGetValue("typo", out string? typo) ? TypoModeOf(typo) : EngineSettings.Default.TypoMode,
             });
