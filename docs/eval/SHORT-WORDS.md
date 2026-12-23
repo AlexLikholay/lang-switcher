@@ -37,6 +37,48 @@ exclusions, `ok` and `hi`), per direction.
   holds. The chat words win back little here (`OK` 36, `hi` 20): the corpora are encyclopaedia, treebank and Tatoeba text,
   and the authored chat sets are clean text only.
 
+## Blocked by position and case (ticket 112)
+
+The short words typed on US whose rendering is a word of the en pack, so that the veto keeps it. The command above writes the full table as
+`blocked-short-words.md`; here are both splits added up, the 28 words that win back most. Each count is lower case / capitalised. *First*: the
+document's first token. *After an end*: after a token that ends in `.`, `!`, `?` or `…`. ALL CAPS is left out: the token filter keeps it.
+
+| Direction | Word | Rendering | Blocked in | Clean, first | Clean, after an end | Clean, elsewhere | Wins back, first | Wins back, after an end | Wins back, elsewhere |
+|---|---|---|---|---|---|---|---|---|---|
+| en→uk | не | yt | YT | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 522 | 2 / 80 | 7,687 / 3 |
+| en→ru | не | yt | YT | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 420 | 6 / 109 | 7,156 / 48 |
+| en→uk | що | oj | OJ | 0 / 0 | 0 / 0 | 0 / 0 | 1 / 425 | 4 / 40 | 6,257 / 2 |
+| en→uk | та | nf | NF | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 9 | 0 / 9 | 4,358 / 0 |
+| en→uk | це | wt | wt, Wt, WT | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 925 | 1 / 289 | 2,865 / 2 |
+| en→uk | ти | nb | Nb, NB | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 1,595 | 0 / 0 | 1,302 / 0 |
+| en→uk | за | pf | pf, Pf, PF | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 142 | 2 / 226 | 2,333 / 35 |
+| en→ru | из | bp | BP | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 44 | 2 / 57 | 2,411 / 7 |
+| en→uk | ми | vb | vb, Vb, VB | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 860 | 2 / 177 | 1,134 / 6 |
+| en→uk | як | zr | Zr | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 276 | 0 / 95 | 1,704 / 3 |
+| en→uk | ви | db | db, Db, DB | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 902 | 1 / 38 | 899 / 20 |
+| en→ru | за | pf | pf, Pf, PF | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 65 | 3 / 51 | 1,467 / 2 |
+| en→ru | ты | ns | NS | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 764 | 1 / 16 | 767 / 24 |
+| en→uk | ще | ot | OT | 0 / 0 | 0 / 0 | 1 / 0 | 1 / 39 | 0 / 27 | 938 / 20 |
+| en→uk | із | sp | Sp | 0 / 0 | 0 / 1 | 1 / 0 | 0 / 17 | 0 / 16 | 964 / 1 |
+| en→ru | то | nj | NJ | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 18 | 3 / 18 | 929 / 4 |
+| en→ru | мы | vs | vs, Vs, VS | 0 / 0 | 0 / 0 | 22 / 1 | 0 / 434 | 2 / 24 | 355 / 17 |
+| en→ru | во | dj | DJ | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 87 | 1 / 68 | 666 / 4 |
+| en→uk | де | lt | Lt | 0 / 0 | 0 / 0 | 0 / 5 | 4 / 207 | 0 / 6 | 448 / 2 |
+| en→uk | те | nt | NT | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 19 | 0 / 9 | 490 / 0 |
+| en→uk | зі | ps | PS | 0 / 0 | 1 / 0 | 2 / 0 | 0 / 9 | 0 / 7 | 422 / 0 |
+| en→ru | ли | kb | Kb, KB | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 1 | 0 / 0 | 351 / 12 |
+| en→ru | ни | yb | Yb | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 19 | 4 / 14 | 295 / 3 |
+| en→uk | то | nj | NJ | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 18 | 0 / 9 | 247 / 0 |
+| en→uk | ті | ns | NS | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 6 | 0 / 8 | 134 / 0 |
+| en→uk | ну | ye | ye, Ye, YE | 0 / 1 | 0 / 0 | 3 / 2 | 0 / 43 | 0 / 49 | 23 / 1 |
+| en→ru | ну | ye | ye, Ye, YE | 0 / 1 | 0 / 0 | 3 / 2 | 0 / 45 | 8 / 17 | 33 / 13 |
+| en→ru | км | rv | RV | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 | 2 / 0 | 107 / 0 |
+
+- **`vs`** stands in clean text only in the middle of a sentence. `wt`, `pf`, `zr`, `kb`, `yb`, `vb` and `db` do not stand in it, ALL CAPS aside;
+  `Nb` does once.
+- **Blocked in ALL CAPS only** (`yt`, `oj`, `nf`, `bp`, `ns`, `nj`, `dj`, `nt`, `ps`): the lexicon does not stop the pair on their other cases.
+- Most documents are one sentence, so the first token weighs more here than in long texts.
+
 ## What the measurement cannot tell
 
 - **No occurrence is bounded evidence.** Each split has about 250,000 clean words per language (`docs/eval/CORPORA.md`).

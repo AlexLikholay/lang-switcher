@@ -301,7 +301,14 @@ internal static class GoldenRunner
 
     /// <summary>The listed short words of the <c>short</c> setup (ADR-0049): <c>&lt;language&gt;:&lt;word&gt;:&lt;from&gt;+&lt;from&gt;,…</c>.</summary>
     internal static IEnumerable<(string Language, string Word, string[] From)> ShortWords(IReadOnlyDictionary<string, string> setup) =>
-        List(setup, "short", []).Select(entry => entry.Split(':') is [string language, string word, string from]
+        Listed(setup, "short");
+
+    /// <summary>The sentence-start words of the <c>start</c> setup (ADR-0056), in the form of <c>short</c>.</summary>
+    internal static IEnumerable<(string Language, string Word, string[] From)> SentenceStartWords(IReadOnlyDictionary<string, string> setup) =>
+        Listed(setup, "start");
+
+    private static IEnumerable<(string Language, string Word, string[] From)> Listed(IReadOnlyDictionary<string, string> setup, string key) =>
+        List(setup, key, []).Select(entry => entry.Split(':') is [string language, string word, string from]
             ? (language, word, from.Split('+'))
             : throw new FormatException($"\"{entry}\" is no <language>:<word>:<from>+<from>."));
 

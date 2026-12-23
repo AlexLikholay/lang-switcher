@@ -419,15 +419,17 @@ internal sealed class DecisionPolicy(
         ReadOnlySpan<Keystroke> keys = token.Keys;
         LayoutInfo currentLayout = source.Layout;
 
-        // Step 2 on the as-typed core: a short word stays, unless a candidate types a listed short word (ADR-0049).
-        bool listed = IsShort(asTypedCore);
-        if (listed && !HasListedCandidate(token, asTypedCore, source, installed, focus, profile))
+        // Step 2 on the as-typed core: a short word stays, unless a candidate types a listed short word (ADR-0049), or, at a
+        // sentence start, a sentence-start word (ADR-0056), for which the as-typed core may be a word of the current language.
+        ShortWordList? list = null;
+        if (IsShort(asTypedCore) && (list = ListFor(token, asTypedCore, source, installed, focus, profile)) is null)
         {
             return NoAction(NoActionReason.ShortWord);
         }
 
+        bool atSentenceStart = list == ShortWordList.SentenceStart;
         string asTyped = Rendering.Render(keys, currentLayout.Map)!;
-        bool vetoed = IsWordOf(source, asTypedCore);
+        bool vetoed = !atSentenceStart && IsWordOf(source, asTypedCore);
         bool otherLanguageWord = !vetoed && IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore);
         word = vetoed || otherLanguageWord;
         bool anyCandidate = false;
@@ -459,7 +461,7 @@ internal sealed class DecisionPolicy(
                 continue;
             }
 
-            if (Judge(candidate, keys, source, shortWord: listed && IsListed(candidate, source)) is { } reason)
+            if (Judge(candidate, keys, source, shortWord: list is { } ofList && IsListed(candidate, source, ofList), mayBeWord: atSentenceStart) is { } reason)
             {
                 if (lastStepReached is null || reason > lastStepReached)
                 {
@@ -499,8 +501,13 @@ internal sealed class DecisionPolicy(
 
         exactCandidate = true;
 
-        // Steps 7 and 10: the threshold set of the profile, the verification path and the case; a listed short word's own.
-        if ((listed ? ThresholdSetId.ShortVerified : profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore))) is not { } set)
+        // Steps 7 and 10: the threshold set of the profile, the verification path and the case; a listed short word's own, normal.verified for a sentence-start word.
+        if ((list switch
+            {
+                ShortWordList.Short => ThresholdSetId.ShortVerified,
+                ShortWordList.SentenceStart => ThresholdSetId.ShortAtSentenceStart,
+                _ => profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore)),
+            }) is not { } set)
         {
             return NoAction(NoActionReason.VerificationRequired);
         }
@@ -514,36 +521,66 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
-        return _retroactivePair && !listed ? WithPair(conversion, choice, previous, source, installed, focus, contextHistory) : conversion;
+        if (list is null)
+        {
+            return _retroactivePair ? WithPair(conversion, choice, previous, source, installed, focus, contextHistory) : conversion;
+        }
+
+        return atSentenceStart && token.SentenceStart == SentenceStart.WhereNothingIsBefore
+            ? conversion with { Otherwise = NoAction(NoActionReason.ShortWord) }
+            : conversion;
+    }
+
+    /// <summary>The lists of a pack's short words that may convert on their own.</summary>
+    private enum ShortWordList
+    {
+        /// <summary>The listed short words (ADR-0049).</summary>
+        Short,
+
+        /// <summary>The sentence-start words (ADR-0056).</summary>
+        SentenceStart,
     }
 
     /// <summary>
-    /// Whether a short word may take the steps after the length rule (ADR-0049): in the normal profile, where the text can be
+    /// The list that lets a short word take the steps after the length rule (ADR-0049, ADR-0056): in the normal profile, where the text can be
     /// read, not in ALL CAPS (an unproved token converts on the verifier's Ok, as every token, ADR-0045), and with a candidate whose core rendering is a word its pack lists
-    /// for the current layout's language. Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
+    /// for the current layout's language, among the short words or, where the token is or may be at a sentence start, the
+    /// sentence-start words. Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
     /// </summary>
-    private bool HasListedCandidate(Token token, string asTypedCore, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile)
+    /// <returns>The list; <see langword="null"/> where none has the word.</returns>
+    private ShortWordList? ListFor(Token token, string asTypedCore, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile)
     {
         if (profile.Mode != ProfileMode.Normal || !focus.CanReadText || TokenFilter.IsAllCaps(asTypedCore))
         {
-            return false;
+            return null;
         }
 
         string asTyped = Rendering.Render(token.Keys, source.Layout.Map)!;
+        ShortWordList? list = null;
         foreach (LayoutInfo layout in installed)
         {
-            if (CandidateOf(layout, token.Keys, source, asTyped) is { } candidate && IsListed(candidate, source))
+            if (CandidateOf(layout, token.Keys, source, asTyped) is not { } candidate)
             {
-                return true;
+                continue;
+            }
+
+            if (IsListed(candidate, source, ShortWordList.Short))
+            {
+                return ShortWordList.Short;
+            }
+
+            if (token.SentenceStart != SentenceStart.No && IsListed(candidate, source, ShortWordList.SentenceStart))
+            {
+                list = ShortWordList.SentenceStart;
             }
         }
 
-        return false;
+        return list;
     }
 
-    /// <summary>Whether a candidate's core rendering, in lower case, is a short word its pack lists for the current layout's language (ADR-0049).</summary>
-    private static bool IsListed(Candidate candidate, Source source) =>
-        candidate.Pack.Facts.ShortWords.TryGetValue(candidate.Word.ToLowerInvariant(), out IReadOnlySet<string>? from) && from.Contains(source.Layout.Language);
+    /// <summary>Whether a candidate's core rendering, in lower case, is a word its pack has in the list for the current layout's language (ADR-0049, ADR-0056).</summary>
+    private static bool IsListed(Candidate candidate, Source source, ShortWordList list) =>
+        (list == ShortWordList.Short ? candidate.Pack.Facts.ShortWords : candidate.Pack.Facts.SentenceStartWords).TryGetValue(candidate.Word.ToLowerInvariant(), out IReadOnlySet<string>? from) && from.Contains(source.Layout.Language);
 
     /// <summary>
     /// Step 9, the retroactive pair correction (ADR-0006, ticket 030), where the setting is on: extends a conversion to the
@@ -557,7 +594,8 @@ internal sealed class DecisionPolicy(
     /// short word. Where the conversion names no target language (ADR-0055), the short word's best text is the one that may
     /// convert: one that every layout the conversion left types leaves the conversion as it is, one of a single language of
     /// theirs tells that language, and the conversion is narrowed to it. One plan then replaces the short word, its Space and
-    /// the token.
+    /// the token. At a sentence start (ADR-0056) the short word may be a word of the current language; where only reading the
+    /// text tells that it is one, the conversion without the pair is what holds otherwise.
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
@@ -577,7 +615,14 @@ internal sealed class DecisionPolicy(
         }
 
         string asTypedCore = Rendering.Render(keys[own.Core], source.Layout.Map)!;
-        if (!IsShort(asTypedCore) || IsWordOf(source, asTypedCore) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore))
+        if (!IsShort(asTypedCore) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore))
+        {
+            return conversion;
+        }
+
+        // (d) no word of the current language, but at a sentence start (ADR-0056).
+        bool word = IsWordOf(source, asTypedCore);
+        if (word && previous.SentenceStart == SentenceStart.No)
         {
             return conversion;
         }
@@ -587,9 +632,11 @@ internal sealed class DecisionPolicy(
         List<TextCandidate> texts = [];
         foreach (LayoutInfo layout in installed)
         {
+            // A word of the current language gives way only to a text of the same keys: `it.` never becomes `шею`.
             if (CandidateOf(layout, keys, source, asTyped) is { } candidate
+                && (!word || candidate.AsTypedCore == asTypedCore)
                 && filter.Judge(layout.Map, candidate.Pack.Facts) is null
-                && Judge(candidate, keys, source, shortWord: true) is null)
+                && Judge(candidate, keys, source, shortWord: true, mayBeWord: word) is null)
             {
                 AddTo(texts, candidate);
             }
@@ -600,14 +647,16 @@ internal sealed class DecisionPolicy(
             return conversion;
         }
 
-        // Its Evidence and Margin on the scores' terms, which the observer sees too (ticket 052).
+        // Its Evidence and Margin on the scores' terms, which the observer sees too (ticket 052). Where the conversion names its
+        // language, a text of another language only is no rival (ADR-0056).
         _pair = new ScoredPair(
             source.Layout.Language,
             choice.TargetLanguage,
             AsTypedTermsOf(asTypedCore, source, texts),
             Array.FindAll(ScoredLayoutsOf(pair), layout => choice.TargetLanguage is null || layout.Language == choice.TargetLanguage),
             [.. pair.Candidates.Select(candidate => candidate.Layout.Id)],
-            [.. texts.Where(other => !ReferenceEquals(other, pair)).Select(ScoredLayoutsOf)]);
+            [.. texts.Where(other => !ReferenceEquals(other, pair)
+                && (choice.TargetLanguage is not { } named || other.Candidates.Exists(candidate => candidate.Layout.Language == named))).Select(ScoredLayoutsOf)]);
         if (!_pair.Passes(_thresholds.Weights, _thresholds.Pair, contextHistory))
         {
             return conversion;
@@ -630,6 +679,7 @@ internal sealed class DecisionPolicy(
             Plan = new ReplacementPlan(
                 asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(told), $"{asTyped} {plan.ExpectedText}"),
             Pair = new RetroactivePair(plan.Text, exceptions),
+            Otherwise = word && previous.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion : null,
         };
     }
 
@@ -892,13 +942,16 @@ internal sealed class DecisionPolicy(
 
         var source = new Source(currentLayout, currentPack);
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
+
+        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056).
+        bool shortWord = Segmentation.Interpret(keys, currentLayout.Map) is { } own && IsShort(Rendering.Render(keys[own.Core], currentLayout.Map)!);
         List<UndoException> exceptions = [];
         foreach (LayoutInfo layout in installed)
         {
             if (CandidateOf(layout, keys, source, asTyped) is { } candidate
                 && candidate.Rendering == text
                 && filter.Judge(layout.Map, candidate.Pack.Facts) is null
-                && Judge(candidate, keys, source) is null
+                && Judge(candidate, keys, source, shortWord, mayBeWord: shortWord) is null
                 && !Holds(exceptions, keys[candidate.Reading.Core], layout.Language))
             {
                 exceptions.Add(new UndoException(keys[candidate.Reading.Core].ToArray(), currentLayout.Language, layout.Language));
@@ -1394,17 +1447,18 @@ internal sealed class DecisionPolicy(
     /// <param name="keys">The token's keys.</param>
     /// <param name="source">The current layout.</param>
     /// <param name="shortWord">
-    /// Whether the token is a short word the retroactive pair rule judges (ticket 030): the length rule is not applied.
+    /// Whether the token is a short word the retroactive pair rule or a pack's list judges (tickets 030, 039): the length rule is not applied.
     /// </param>
+    /// <param name="mayBeWord">Whether its as-typed core may be a word of the current language, at a sentence start (ADR-0056).</param>
     /// <returns>Why the candidate is dropped; <see langword="null"/> when it is eligible.</returns>
-    private NoActionReason? Judge(Candidate candidate, ReadOnlySpan<Keystroke> keys, Source source, bool shortWord = false)
+    private NoActionReason? Judge(Candidate candidate, ReadOnlySpan<Keystroke> keys, Source source, bool shortWord = false, bool mayBeWord = false)
     {
         if (!shortWord && IsShort(candidate.AsTypedCore))
         {
             return NoActionReason.ShortWord;
         }
 
-        if (IsWordOf(source, candidate.AsTypedCore))
+        if (!mayBeWord && IsWordOf(source, candidate.AsTypedCore))
         {
             return VetoOf(source, candidate.AsTypedCore);
         }

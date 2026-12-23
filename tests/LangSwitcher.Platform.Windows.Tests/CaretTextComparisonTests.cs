@@ -41,5 +41,16 @@ public sealed class CaretTextComparisonTests
     [InlineData(" ghbdt", "LastKeysMissing")]
     [InlineData(" ghbdtm", "Differs")]
     public void ATokenThatMustStandAlone_HasWhiteSpaceOrTheStartBeforeIt(string read, string match) =>
-        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", standsAlone: true));
+        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", CaretTextRule.StandsAlone));
+
+    /// <summary>The first word of a field (ADR-0056): nothing is before it, not even white space.</summary>
+    [Theory]
+    [InlineData("ghbdtn", "EndsWithToken")]
+    [InlineData(" ghbdtn", "Differs")]
+    [InlineData("\rghbdtn", "Differs")]
+    [InlineData("xghbdtn", "Differs")]
+    [InlineData("ghbdt", "LastKeysMissing")]
+    [InlineData("ghbdtm", "Differs")]
+    public void ATokenThatMustBeAllTheText_HasNothingBeforeIt(string read, string match) =>
+        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", CaretTextRule.IsAllTheText));
 }

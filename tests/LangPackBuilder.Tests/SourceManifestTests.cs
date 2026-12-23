@@ -241,6 +241,8 @@ public sealed class SourceManifestTests
     [InlineData("spellingVariants")]
     [InlineData("oneLetterWords")]
     [InlineData("shortWords")]
+    [InlineData("sentenceStartWords")]
+    [InlineData("notWords")]
     public void AMissingPackField_Fails(string field)
     {
         JsonObject json = Fixture.Manifest();
@@ -325,6 +327,55 @@ public sealed class SourceManifestTests
         json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("en", "en") };
 
         Assert.Equal("uk.json: 'shortWords': 'ні' lists 'en' twice.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void SentenceStartWordsAndNotWords_AreRead()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
+        json["notWords"] = new JsonArray("кг", "см");
+
+        SourceManifest manifest = SourceManifest.Parse(json.Text(), "uk.json");
+
+        Assert.Equal(["en"], Assert.Single(manifest.SentenceStartWords, word => word.Key == "ми").Value);
+        Assert.Equal(new HashSet<string> { "кг", "см" }, manifest.NotWords);
+    }
+
+    [Fact]
+    public void ASentenceStartWordThatBreaksARuleOfTheShortWords_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("uk") };
+
+        Assert.Equal("uk.json: 'sentenceStartWords': 'ми' is listed for the pack's own language.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void AWordInBothLists_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
+        json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
+
+        Assert.Equal("uk.json: 'sentenceStartWords': 'ми' is in 'shortWords' too.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Theory]
+    [InlineData("к", "'к' is not two lower-case letters of the alphabet")]
+    [InlineData("Кг", "'Кг' is not two lower-case letters of the alphabet")]
+    [InlineData("kg", "'kg' is not two lower-case letters of the alphabet")]
+    [InlineData("см", "'см' is listed twice")]
+    [InlineData("чи", "'чи' is in 'shortWords' or 'sentenceStartWords' too")]
+    [InlineData("ми", "'ми' is in 'shortWords' or 'sentenceStartWords' too")]
+    public void ANotWordThatBreaksARule_Fails(string word, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["shortWords"] = new JsonObject { ["чи"] = new JsonArray("en") };
+        json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
+        json["notWords"] = new JsonArray("см", word);
+
+        Assert.Equal($"uk.json: 'notWords': {problem}.", Assert.Single(ProblemsOf(json)));
     }
 
     [Fact]

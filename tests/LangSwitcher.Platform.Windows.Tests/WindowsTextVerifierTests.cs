@@ -73,13 +73,32 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         window.SetEditText(Token);
         using var test = new VerifierUnderTest(window);
 
-        _ = await test.VerifyTimed(Token, standsAlone: true);
+        _ = await test.VerifyTimed(Token, CaretTextRule.StandsAlone);
         window.SetEditText("x " + Token);
-        _ = await test.VerifyTimed(Token, standsAlone: true);
+        _ = await test.VerifyTimed(Token, CaretTextRule.StandsAlone);
         window.SetEditText("x" + Token);
-        _ = await test.VerifyTimed(Token, standsAlone: true);
+        _ = await test.VerifyTimed(Token, CaretTextRule.StandsAlone);
 
         test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
+    }
+
+    /// <summary>ADR-0056: the token is all the text before the caret only with nothing before it in the control.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AToken_IsAllTheText_OnlyWithNothingBeforeIt(bool richEdit)
+    {
+        using TestWindow window = TestWindow.Open(richEdit ? TestEdit.RichEdit : TestEdit.SingleLine);
+        window.SetEditText(Token);
+        using var test = new VerifierUnderTest(window);
+
+        _ = await test.VerifyTimed(Token, CaretTextRule.IsAllTheText);
+        window.SetEditText(" " + Token);
+        _ = await test.VerifyTimed(Token, CaretTextRule.IsAllTheText);
+        window.SetEditText("x " + Token);
+        _ = await test.VerifyTimed(Token, CaretTextRule.IsAllTheText);
+
+        test.AssertResults(VerifyResult.Ok, VerifyResult.Mismatch, VerifyResult.Mismatch);
     }
 
     /// <summary>
@@ -190,14 +209,17 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
 
         internal WindowsTextVerifier Verifier { get; }
 
-        internal async Task<(VerifyResult Result, TimeSpan Took)> VerifyTimed(string expected, bool standsAlone = false)
+        internal async Task<(VerifyResult Result, TimeSpan Took)> VerifyTimed(string expected, CaretTextRule rule = CaretTextRule.EndsWith)
         {
             double askedAtMs = SinceStartMs();
             bool atWork = Provider.IsUiaThreadAtWork;
             long start = Stopwatch.GetTimestamp();
-            VerifyResult result = standsAlone
-                ? await Verifier.WordBeforeCaretIsAsync(expected, _deadline)
-                : await Verifier.TextBeforeCaretEndsWithAsync(expected, _deadline);
+            VerifyResult result = await (rule switch
+            {
+                CaretTextRule.StandsAlone => Verifier.WordBeforeCaretIsAsync(expected, _deadline),
+                CaretTextRule.IsAllTheText => Verifier.TextBeforeCaretIsAsync(expected, _deadline),
+                _ => Verifier.TextBeforeCaretEndsWithAsync(expected, _deadline),
+            });
             TimeSpan took = Stopwatch.GetElapsedTime(start);
             _verifications.Enqueue((result, took, askedAtMs, atWork));
             return (result, took);

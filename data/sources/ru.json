@@ -10,6 +10,8 @@
   "shortWords": {
     "бы": ["uk"], "вы": ["uk"], "да": ["en"], "ей": ["en"], "на": ["en"], "но": ["en"], "он": ["en"], "от": ["en"]
   },
+  "sentenceStartWords": { "мы": ["en"] },
+  "notWords": [],
   "sources": [
     {
       "name": "Hunspell ru_RU (Lebedev)",

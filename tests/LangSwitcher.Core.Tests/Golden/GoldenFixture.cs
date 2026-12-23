@@ -49,6 +49,11 @@ internal static class GoldenFixture
             _ = lexicons.WithShortWord(language, word, from);
         }
 
+        foreach ((string language, string word, string[] from) in GoldenRunner.SentenceStartWords(setup))
+        {
+            _ = lexicons.WithSentenceStartWord(language, word, from);
+        }
+
         if (setup.TryGetValue("fault", out string? fault))
         {
             lexicons.FaultsWhileScoring = fault == "scoring" ? 1 : throw GoldenRunner.Unknown("fault", fault);

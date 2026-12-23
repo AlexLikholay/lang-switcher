@@ -30,4 +30,11 @@ public interface ILanguageInfo
     /// this language, to the languages from whose layouts it may be typed. Empty for a pack that lists none.
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; }
+
+    /// <summary>
+    /// The sentence-start words (CONTEXT; ADR-0056, ticket 112): each word of 2 lower-case letters that may convert on its own
+    /// into this language at a sentence start, though its as-typed text is a word there, to the languages from whose layouts it
+    /// may be typed (ru <c>мы</c> from en, typed <c>vs</c>). Empty for a pack that lists none.
+    /// </summary>
+    IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords { get; }
 }

@@ -13,6 +13,8 @@
     "ok": ["ru", "uk"], "on": ["ru", "uk"], "or": ["ru", "uk"], "so": ["ru", "uk"], "to": ["ru", "uk"], "up": ["ru", "uk"],
     "us": ["ru"]
   },
+  "sentenceStartWords": {},
+  "notWords": ["kb", "nb", "pf", "wt", "yb", "zr"],
   "sources": [
     {
       "name": "Hunspell en_US (SCOWL)",

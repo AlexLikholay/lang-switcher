@@ -11,7 +11,8 @@ namespace LangPackBuilder;
 /// case, proper names capitalised (ticket 041). A form with a variant letter also gives its folded spelling, every
 /// variant letter replaced by its base letter of the same case (ticket 058: ru <c>ещё</c> gives <c>еще</c>, uk
 /// <c>ґудзик</c> gives <c>гудзик</c>), since the language is written both ways. A form of one letter is kept only where
-/// the manifest lists it as a one-letter word, in either case (ADR-0047: Hunspell lists the letters' names as words).
+/// the manifest lists it as a one-letter word, in either case (ADR-0047: Hunspell lists the letters' names as words). A form the manifest names as no word is dropped in
+/// every case (ADR-0056: <c>Zr</c>, <c>pf</c> in en).
 /// </summary>
 public sealed class LexiconNormalization
 {
@@ -19,13 +20,16 @@ public sealed class LexiconNormalization
     private readonly HashSet<char> _inWord;
     private readonly Dictionary<char, char> _variants = [];
     private readonly HashSet<char> _oneLetterWords = [];
+    private readonly IReadOnlySet<string> _notWords;
 
     /// <param name="alphabet">The manifest's alphabet.</param>
     /// <param name="inWordChars">The manifest's in-word characters.</param>
     /// <param name="spellingVariants">The manifest's spelling variants, in lower case; capital letters follow them.</param>
     /// <param name="oneLetterWords">The manifest's one-letter words, in lower case; capital letters follow them.</param>
-    public LexiconNormalization(string alphabet, string inWordChars, IReadOnlyDictionary<char, char> spellingVariants, string oneLetterWords)
+    /// <param name="notWords">The manifest's forms that are no words, in lower case; their other cases follow them. None by default.</param>
+    public LexiconNormalization(string alphabet, string inWordChars, IReadOnlyDictionary<char, char> spellingVariants, string oneLetterWords, IReadOnlySet<string>? notWords = null)
     {
+        _notWords = notWords ?? new HashSet<string>();
         ArgumentNullException.ThrowIfNull(oneLetterWords);
         ArgumentNullException.ThrowIfNull(alphabet);
         ArgumentNullException.ThrowIfNull(inWordChars);
@@ -51,7 +55,8 @@ public sealed class LexiconNormalization
         ArgumentNullException.ThrowIfNull(form);
         string canonical = LexiconForms.Canonicalize(form);
         if (canonical.Length == 0 || !_letters.Contains(canonical[0]) || !_letters.Contains(canonical[^1])
-            || (canonical.Length == 1 && !_oneLetterWords.Contains(canonical[0])))
+            || (canonical.Length == 1 && !_oneLetterWords.Contains(canonical[0]))
+            || _notWords.Contains(canonical.ToLowerInvariant()))
         {
             return null;
         }

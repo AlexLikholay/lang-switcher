@@ -42,6 +42,20 @@ public sealed class ListedShortWordMetricsTests
     }
 
     [Fact]
+    public void CleanText_CountsASentenceStartWordsConversionToo_AndTheReplayDecidesItAsTheEngineDid()
+    {
+        // ADR-0056: `vs` first in an English document is a false positive of the short words, gated with them; the second stays.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello", "vs"]), ("ru", ["мы", "привет"])).WithClass("ru", "мы", 20).WithSentenceStartWord("ru", "мы", "en");
+        CorpusDocument[] documents = [new("en", "vs hello vs"), new("ru", "мы привет")];
+
+        CorpusResult result = Evaluation.Run(documents, new EvalSetup([Layouts.Us, Layouts.Russian], lexicons, Recording.Thresholds));
+
+        CleanMetrics en = result.Clean.Single(clean => clean.Language == "en");
+        Assert.Equal((1, 1), (en.ShortWordConversions, en.FalsePositives));
+        Assert.Equal(0, Replay.Mismatches(Recording.Record(documents, [], [Layouts.Us, Layouts.Russian], lexicons), Recording.Thresholds));
+    }
+
+    [Fact]
     public void TheReport_GivesTheShortWordConversions_AndTheListedWordsRecall()
     {
         CorpusResult result = Evaluation.Run(_documents, new EvalSetup([Layouts.Us, Layouts.Russian], Lexicons(), Recording.Thresholds));

@@ -35,6 +35,58 @@ internal sealed record ShortWordRendering(
     internal bool IsCandidate => WordOf.Count == 0 && Clean.Count == 0;
 }
 
+/// <summary>Where a token stands in its document (ticket 112).</summary>
+internal enum ShortWordPosition
+{
+    /// <summary>The document's first token: the first word of a field, no known sentence start (ADR-0035).</summary>
+    First,
+
+    /// <summary>After a token that ends in <c>.</c>, <c>!</c>, <c>?</c> or <c>…</c>: a known sentence start (ADR-0035).</summary>
+    AfterSentenceEnd,
+
+    /// <summary>Anywhere else.</summary>
+    Elsewhere,
+}
+
+/// <summary>The case a short word is written in (ticket 112).</summary>
+internal enum ShortWordCase
+{
+    /// <summary>No capital first letter: <c>vs</c>.</summary>
+    Lower,
+
+    /// <summary>A capital first letter, the second lower case or none: <c>Vs</c>, <c>I</c>.</summary>
+    Title,
+
+    /// <summary>Two capitals: <c>VS</c>.</summary>
+    Upper,
+}
+
+/// <summary>How many tokens stand in one position and case (ticket 112).</summary>
+/// <param name="Position">Their position.</param>
+/// <param name="Case">Their case.</param>
+/// <param name="Count">How many.</param>
+internal sealed record ShortWordUse(ShortWordPosition Position, ShortWordCase Case, int Count);
+
+/// <summary>
+/// A blocked short word (CONTEXT; ticket 112): a short-word rendering that is a word of the current layout's language, so
+/// that the veto keeps it as typed.
+/// </summary>
+/// <param name="Language">The word's language.</param>
+/// <param name="Word">The word, in lower case.</param>
+/// <param name="Layout">The language of the layout current while it is typed.</param>
+/// <param name="Rendering">What that layout types for the word's keys, in lower case.</param>
+/// <param name="BlockedIn">The cases the veto keeps the rendering in: by its exact form or its lower-cased one.</param>
+/// <param name="Clean">The rendering's tokens in every clean corpus and authored set, by position and case.</param>
+/// <param name="WinsBack">The word's tokens in its own corpus, by position and case.</param>
+internal sealed record BlockedShortWord(
+    string Language,
+    string Word,
+    string Layout,
+    string Rendering,
+    IReadOnlyList<ShortWordCase> BlockedIn,
+    IReadOnlyList<ShortWordUse> Clean,
+    IReadOnlyList<ShortWordUse> WinsBack);
+
 /// <summary>
 /// Short words measured for conversion on their own (ticket 038), from the packs and the corpora alone, without the engine.
 /// A word is any string of 1–2 lower-case letters of its pack's alphabet that the lexicon holds in lower case, capitalised
@@ -118,6 +170,99 @@ internal static class ShortWords
 
         return rows;
     }
+
+    /// <summary>Measures each blocked short word of the installed layouts' packs by position and case (ticket 112).</summary>
+    /// <param name="installed">The installed layouts, one per language with a pack.</param>
+    /// <param name="packs">The packs.</param>
+    /// <param name="corpus">The corpus documents of one split: clean text, and broken text in broken mode.</param>
+    /// <param name="authored">The authored documents of the same split: clean text only.</param>
+    /// <returns>The blocked short words, by language, layout and word.</returns>
+    internal static IReadOnlyList<BlockedShortWord> MeasureBlocked(
+        IReadOnlyList<LayoutInfo> installed,
+        ILexiconProvider packs,
+        IReadOnlyList<CorpusDocument> corpus,
+        IReadOnlyList<CorpusDocument> authored)
+    {
+        ArgumentNullException.ThrowIfNull(corpus);
+        ArgumentNullException.ThrowIfNull(authored);
+        var clean = new Dictionary<(string Text, ShortWordPosition Position, ShortWordCase Case), int>();
+        var typed = new Dictionary<(string Language, string Text, ShortWordPosition Position, ShortWordCase Case), int>();
+        foreach ((CorpusDocument document, bool own) in corpus.Select(document => (document, true)).Concat(authored.Select(document => (document, false))))
+        {
+            LayoutInfo? layout = own ? installed.FirstOrDefault(layout => layout.Language == document.Language) : null;
+            string? previous = null;
+            foreach (string token in Corpus.Tokens(document.Text))
+            {
+                ShortWordPosition position = previous is null ? ShortWordPosition.First
+                    : TypoClassifier.IsSentenceStart(previous) ? ShortWordPosition.AfterSentenceEnd
+                    : ShortWordPosition.Elsewhere;
+                previous = token;
+                foreach (string text in StandsFor(token.ToLowerInvariant()))
+                {
+                    Add(clean, (text, position, CaseOf(token)));
+                }
+
+                if (layout is not null && Core(token) is { Length: > 0 and <= Longest } core && Evaluation.KeysOf(token, layout) is not null)
+                {
+                    Add(typed, (document.Language, core.ToLowerInvariant(), position, CaseOf(core)));
+                }
+            }
+        }
+
+        List<BlockedShortWord> rows = [];
+        foreach (ShortWordRendering row in Measure(installed, packs, [], []))
+        {
+            ILexicon lexicon = packs.LexiconFor(row.Layout)!;
+            byte minimum = packs.LanguageInfoFor(row.Layout)!.MinVetoFreq;
+            ShortWordCase[] blockedIn = [.. Enum.GetValues<ShortWordCase>()
+                .Where(shape => (shape != ShortWordCase.Upper || row.Rendering.Length > 1)
+                    && (Holds(lexicon, InCase(row.Rendering, shape), minimum) || Holds(lexicon, row.Rendering, minimum)))];
+            if (blockedIn.Length == 0)
+            {
+                continue;
+            }
+
+            string word = row.Word.ToLowerInvariant();
+            rows.Add(new BlockedShortWord(
+                row.Language,
+                word,
+                row.Layout,
+                row.Rendering,
+                blockedIn,
+                Uses((position, shape) => clean.GetValueOrDefault((row.Rendering, position, shape))),
+                Uses((position, shape) => typed.GetValueOrDefault((row.Language, word, position, shape)))));
+        }
+
+        return rows;
+    }
+
+    /// <summary>The counts that are not zero, by position, then case.</summary>
+    private static ShortWordUse[] Uses(Func<ShortWordPosition, ShortWordCase, int> count) =>
+        [.. from position in Enum.GetValues<ShortWordPosition>()
+            from shape in Enum.GetValues<ShortWordCase>()
+            let use = new ShortWordUse(position, shape, count(position, shape))
+            where use.Count > 0
+            select use];
+
+    /// <summary>The case of a token's letters.</summary>
+    private static ShortWordCase CaseOf(string token)
+    {
+        char[] letters = [.. token.Where(char.IsLetter)];
+        return letters.Length == 0 || !char.IsUpper(letters[0]) ? ShortWordCase.Lower
+            : letters.Length > 1 && Array.TrueForAll(letters, char.IsUpper) ? ShortWordCase.Upper
+            : ShortWordCase.Title;
+    }
+
+    /// <summary>A lower-case text in a case.</summary>
+    internal static string InCase(string text, ShortWordCase shape) => shape switch
+    {
+        ShortWordCase.Lower => text,
+        ShortWordCase.Title => string.Concat(char.ToUpperInvariant(text[0]).ToString(), text[1..]),
+        _ => text.ToUpperInvariant(),
+    };
+
+    private static bool Holds(ILexicon lexicon, string form, byte minimum) =>
+        lexicon.TryGetFrequency(form, out byte frequencyClass) && frequencyClass >= minimum;
 
     /// <summary>Counts each token once for each text of 1–2 characters it stands for, by corpus: the language with a prefix.</summary>
     private static void CountClean(Dictionary<(string Corpus, string Text), int> counts, IReadOnlyList<CorpusDocument> documents, string prefix)
@@ -257,6 +402,37 @@ internal static class ShortWordsWriter
 
         return tsv.ToString();
     }
+
+    /// <summary>The blocked short words that win something back, by what they win back (ticket 112).</summary>
+    /// <param name="rows">The blocked short words.</param>
+    internal static string BlockedMarkdown(IReadOnlyList<BlockedShortWord> rows)
+    {
+        ArgumentNullException.ThrowIfNull(rows);
+        BlockedShortWord[] winning = [.. rows.Where(row => row.WinsBack.Count > 0)
+            .OrderByDescending(row => row.WinsBack.Sum(use => use.Count))
+            .ThenBy(row => $"{row.Layout}→{row.Language} {row.Word}", StringComparer.Ordinal)];
+        int rest = rows.Count - winning.Length;
+        var md = new StringBuilder();
+        Line(md, "# Short words the current layout's lexicon blocks, by position and case");
+        Line(md);
+        Line(md, "Each short word whose rendering is a word of the current layout's language (ticket 112). *Blocked in*: the cases the veto keeps. *Clean*: the rendering's tokens in every clean corpus and authored set. *Wins back*: the word's tokens in its own corpus. *First*: the document's first token; *after an end*: after a token ending in `.`, `!`, `?` or `…`. Each cell is lower case / capitalised; ALL CAPS, which the token filter keeps, is left out.");
+        Line(md);
+        Line(md, $"{N(rest)} more that {(rest == 1 ? "wins nothing back is" : "win nothing back are")} left out.");
+        Line(md);
+        Line(md, "| Direction | Word | Rendering | Blocked in | Clean, first | Clean, after an end | Clean, elsewhere | Wins back, first | Wins back, after an end | Wins back, elsewhere |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|");
+        foreach (BlockedShortWord row in winning)
+        {
+            string counts = string.Join(" | ", new[] { row.Clean, row.WinsBack }.SelectMany(uses => Enum.GetValues<ShortWordPosition>()
+                .Select(position => $"{N(Count(uses, position, ShortWordCase.Lower))} / {N(Count(uses, position, ShortWordCase.Title))}")));
+            Line(md, $"| {row.Layout}→{row.Language} | {row.Word} | {Cell(row.Rendering)} | {string.Join(", ", row.BlockedIn.Select(shape => Cell(ShortWords.InCase(row.Rendering, shape))))} | {counts} |");
+        }
+
+        return md.ToString();
+    }
+
+    private static int Count(IReadOnlyList<ShortWordUse> uses, ShortWordPosition position, ShortWordCase shape) =>
+        uses.Where(use => use.Position == position && use.Case == shape).Sum(use => use.Count);
 
     private static string Direction(ShortWordRendering row) => $"{row.Layout}→{row.Language}";
 

@@ -59,6 +59,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `userword` | User-lexicon words, `<language>:<word>,…`. | none |
 | `exception` | Exceptions, `<layout>:<text>:<from>><to>,…`: the keys of the text in that layout. | none |
 | `short` | Listed short words (ADR-0049), `<language>:<word>:<from>+<from>,…`: ru `на` typed from en is `ru:на:en`. EvalHarness's real packs carry their own lists and ignore it. | none |
+| `start` | Sentence-start words (ADR-0056), in the form of `short`: ru `мы` typed from en is `ru:мы:en`. EvalHarness ignores it too. | none |
 | `retro` | `on`: the retroactive pair correction. | off |
 | `undos` | The rule of undos (ADR-0043): how many undos of one correction record its exceptions. | off: an undo records nothing |
 | `undone` | `correct`: a token an undo put back may be corrected again (ADR-0050). | off: it stays as typed |

@@ -40,6 +40,10 @@ Words after a corrected one are no such case: the layout is switched by then, un
 
 **Out:** short words alone, with no long word after them (ADR-0006, 0049); a short word typed after a deletion (114).
 
+- **From 112 (ADR-0056):** `ns` was never an en word (only `NS`); `ты` lost the pair's Margin to `ті`, and `ns yt pyftim` needs only the
+  longer run now. A short word that is an English word (`vs`, `db`) gives way only at a sentence start (`Token.SentenceStart`), so of a run
+  only its first word can. For the first word of a field `Convert.Otherwise` holds the conversion without it: a run needs the same.
+
 ## To ask the user before code
 - The longest run (proposed: 3 short words).
 - A short word of one language against the context: after a Russian word, `s vfvf␣` gives `s мама␣`, not `і мама␣`, since the history

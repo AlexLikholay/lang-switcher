@@ -329,14 +329,15 @@ public sealed class RetroactivePairTests
     }
 
     [Fact]
-    public void AShortWordWithAnotherTextOfAnotherLanguageBelowThePairsTMargin_IsKept()
+    public void AShortWordWithAnotherTextOfAnotherLanguage_IsCorrected_WhereTheLongWordNamesItsLanguage()
     {
-        // ds types вы in Russian and ві in Ukrainian, both words of one class: a Margin of 0. буду is no Ukrainian word.
+        // ds types вы in Russian and ві in Ukrainian, both words of one class. буду is no Ukrainian word, so it names Russian and
+        // ві is no rival (ADR-0056, decision 5; before it the Margin of 0 kept ds).
         FakePlatform platform = OnTextField(new KeystrokeScript().Type("ds ,ele ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
 
         Run(platform, new TestLexicons(("ru", ["вы", "буду"]), ("uk", ["ві"]), ("en", ["hello"])));
 
-        Assert.Equal("ds буду ", platform.Surface.Text);
+        Assert.Equal("вы буду ", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
     }
 

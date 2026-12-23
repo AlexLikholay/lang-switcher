@@ -537,7 +537,7 @@ internal static class Evaluation
             {
                 Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),
                 Decision.Convert { Kind: CorrectionKind.Typo } => new TokenDecision(TokenChange.Typo),
-                Decision.Convert { ThresholdSet: ThresholdSetId.ShortVerified } => new TokenDecision(TokenChange.ShortWord),
+                Decision.Convert { ThresholdSet: ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart } => new TokenDecision(TokenChange.ShortWord),
                 Decision.Convert => new TokenDecision(TokenChange.Layout),
                 Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion),
                 _ => new TokenDecision(TokenChange.None),

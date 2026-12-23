@@ -27,6 +27,8 @@ public sealed partial class SourceManifest
         IReadOnlyDictionary<char, char> spellingVariants,
         string oneLetterWords,
         IReadOnlyDictionary<string, IReadOnlyList<string>> shortWords,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> sentenceStartWords,
+        IReadOnlySet<string> notWords,
         IReadOnlyList<SourceEntry> sources)
     {
         Language = language;
@@ -38,6 +40,8 @@ public sealed partial class SourceManifest
         SpellingVariants = spellingVariants;
         OneLetterWords = oneLetterWords;
         ShortWords = shortWords;
+        SentenceStartWords = sentenceStartWords;
+        NotWords = notWords;
         Sources = sources;
     }
 
@@ -76,6 +80,18 @@ public sealed partial class SourceManifest
     /// alphabet, to the other languages from whose layouts it may be typed, in the file's order. May be empty.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ShortWords { get; }
+
+    /// <summary>
+    /// The manifest's <c>sentenceStartWords</c> (ADR-0056, ticket 112), in the form of <see cref="ShortWords"/>: the words that
+    /// may convert on their own at a sentence start. No word is in both. May be empty.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> SentenceStartWords { get; }
+
+    /// <summary>
+    /// The manifest's <c>notWords</c> (ADR-0056, ticket 112): symbols and units the sources hold as words, each two lower-case
+    /// letters of the alphabet; the lexicon keeps them in no case. May be empty.
+    /// </summary>
+    public IReadOnlySet<string> NotWords { get; }
 
     /// <summary>The sources, in the order the file lists them: the order of the licence ledger.</summary>
     public IReadOnlyList<SourceEntry> Sources { get; }
@@ -159,6 +175,34 @@ public sealed partial class SourceManifest
             problems.AddRange(ShortWordProblemsOf(file.ShortWords, file.Alphabet, file.Language, shortWords).Select(problem => $"{origin}: 'shortWords': {problem}."));
         }
 
+        Dictionary<string, IReadOnlyList<string>> sentenceStartWords = new(StringComparer.Ordinal);
+        if (file.SentenceStartWords is null)
+        {
+            problems.Add($"{origin}: 'sentenceStartWords' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            problems.AddRange(ShortWordProblemsOf(file.SentenceStartWords, file.Alphabet, file.Language, sentenceStartWords)
+                .Concat(sentenceStartWords.Keys.Where(shortWords.ContainsKey).Select(word => $"'{word}' is in 'shortWords' too"))
+                .Select(problem => $"{origin}: 'sentenceStartWords': {problem}."));
+        }
+
+        HashSet<string> notWords = new(StringComparer.Ordinal);
+        if (file.NotWords is null)
+        {
+            problems.Add($"{origin}: 'notWords' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            problems.AddRange(file.NotWords
+                .Select(word => !IsTwoLetters(word, file.Alphabet) ? $"'{word}' is not two lower-case letters of the alphabet"
+                    : shortWords.ContainsKey(word!) || sentenceStartWords.ContainsKey(word!) ? $"'{word}' is in 'shortWords' or 'sentenceStartWords' too"
+                    : !notWords.Add(word!) ? $"'{word}' is listed twice"
+                    : null)
+                .OfType<string>()
+                .Select(problem => $"{origin}: 'notWords': {problem}."));
+        }
+
         List<SourceEntry> sources = [];
         if (file.Sources is null or { Count: 0 })
         {
@@ -198,7 +242,7 @@ public sealed partial class SourceManifest
         }
 
         return new SourceManifest(
-            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sources);
+            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sentenceStartWords, notWords, sources);
     }
 
     /// <summary>The problems of the spelling variants; the pairs that have none go into <paramref name="variants"/>.</summary>
@@ -241,7 +285,7 @@ public sealed partial class SourceManifest
     }
 
     /// <summary>
-    /// The problems of the short words (ADR-0049): each two lower-case letters of the alphabet, listed for at least one
+    /// The problems of the short words (ADR-0049) or the sentence-start words (ADR-0056): each two lower-case letters of the alphabet, listed for at least one
     /// language, none blank, none twice, never the pack's own; the words that have none go into <paramref name="words"/>.
     /// </summary>
     private static IEnumerable<string> ShortWordProblemsOf(
@@ -249,7 +293,7 @@ public sealed partial class SourceManifest
     {
         foreach ((string word, List<string?>? languages) in listed)
         {
-            if (word.Length != 2 || word.Any(letter => LetterProblemOf(letter.ToString(), alphabet) is not null))
+            if (!IsTwoLetters(word, alphabet))
             {
                 yield return $"'{word}' is not two lower-case letters of the alphabet";
                 continue;
@@ -274,6 +318,9 @@ public sealed partial class SourceManifest
             words.Add(word, [.. languages.Select(source => source!)]);
         }
     }
+
+    private static bool IsTwoLetters(string? word, string alphabet) =>
+        word?.Length == 2 && word.All(letter => LetterProblemOf(letter.ToString(), alphabet) is null);
 
     private static string? LetterProblemOf(string? letter, string alphabet) =>
         letter?.Length != 1 ? $"'{letter}' is not one letter"
@@ -364,6 +411,10 @@ public sealed partial class SourceManifest
         public List<string?>? OneLetterWords { get; set; }
 
         public Dictionary<string, List<string?>?>? ShortWords { get; set; }
+
+        public Dictionary<string, List<string?>?>? SentenceStartWords { get; set; }
+
+        public List<string?>? NotWords { get; set; }
 
         public List<SourceJson?>? Sources { get; set; }
     }

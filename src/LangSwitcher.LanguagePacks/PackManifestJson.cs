@@ -31,19 +31,8 @@ internal static class PackManifestJson
             }
 
             writer.WriteEndObject();
-            writer.WriteStartObject("shortWords");
-            foreach ((string word, IReadOnlyList<string> languages) in manifest.ShortWords.OrderBy(pair => pair.Key, StringComparer.Ordinal))
-            {
-                writer.WriteStartArray(word);
-                foreach (string language in languages)
-                {
-                    writer.WriteStringValue(language);
-                }
-
-                writer.WriteEndArray();
-            }
-
-            writer.WriteEndObject();
+            WriteList(writer, "shortWords", manifest.ShortWords);
+            WriteList(writer, "sentenceStartWords", manifest.SentenceStartWords);
             writer.WriteStartArray("sources");
             foreach (PackSource source in manifest.Sources)
             {
@@ -67,6 +56,23 @@ internal static class PackManifestJson
         }
 
         return stream.ToArray();
+    }
+
+    private static void WriteList(Utf8JsonWriter writer, string name, IReadOnlyDictionary<string, IReadOnlyList<string>> list)
+    {
+        writer.WriteStartObject(name);
+        foreach ((string word, IReadOnlyList<string> languages) in list.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            writer.WriteStartArray(word);
+            foreach (string language in languages)
+            {
+                writer.WriteStringValue(language);
+            }
+
+            writer.WriteEndArray();
+        }
+
+        writer.WriteEndObject();
     }
 
     /// <summary>Reads a manifest section of a pack whose header names <paramref name="language"/>.</summary>
@@ -101,7 +107,13 @@ internal static class PackManifestJson
                 SpellingVariants: SpellingVariants(root, alphabet),
                 Sources: [.. Array(root, "sources").Select(Source)],
                 Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))],
-                ShortWords: ShortWords(root, alphabet, language));
+                ShortWords: WordList(root, "shortWords", alphabet, language),
+                SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language));
+            if (manifest.SentenceStartWords.Keys.Any(manifest.ShortWords.ContainsKey))
+            {
+                throw new PackFormatException(PackRejection.ManifestInvalid);
+            }
+
             return manifest.Language == language ? manifest : throw new PackFormatException(PackRejection.LanguageMismatch);
         }
     }
@@ -162,13 +174,13 @@ internal static class PackManifestJson
     }
 
     /// <summary>
-    /// The <c>shortWords</c> object (ADR-0049), none where a pack lacks it: each name two lower-case letters of the alphabet,
+    /// The <c>shortWords</c> (ADR-0049) or <c>sentenceStartWords</c> (ADR-0056) object, none where a pack lacks it: each name two lower-case letters of the alphabet,
     /// once; each value an array of at least one language, not empty, none twice, never the pack's own.
     /// </summary>
-    private static Dictionary<string, IReadOnlyList<string>> ShortWords(JsonElement root, string alphabet, string language)
+    private static Dictionary<string, IReadOnlyList<string>> WordList(JsonElement root, string name, string alphabet, string language)
     {
         Dictionary<string, IReadOnlyList<string>> words = new(StringComparer.Ordinal);
-        if (!root.TryGetProperty("shortWords", out JsonElement value))
+        if (!root.TryGetProperty(name, out JsonElement value))
         {
             return words;
         }

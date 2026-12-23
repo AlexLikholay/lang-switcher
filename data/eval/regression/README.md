@@ -18,3 +18,5 @@ lists each case that ends otherwise than it expects in its report.
   (`z ljvf␣` → `я дома␣` with the pair on), and the one-letter words that must stay as typed beside them.
 - `pair-three-layouts.tsv` (ticket 108, ADR-0055): the same with US, Russian and Ukrainian installed, where the long word is
   a word of both languages; a short word of one language tells which.
+- `sentence-start.tsv` (ticket 112, ADR-0056): short words the en lexicon blocks (`Zr`, `vs`, `vb`, `db`), at a sentence start and in the middle
+  of one, and English words that start a sentence before a corrected word.

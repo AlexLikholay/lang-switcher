@@ -17,7 +17,8 @@ internal static class SamplePacks
         SpellingVariants: new Dictionary<char, char> { ['ґ'] = 'г' },
         Sources: [new PackSource("Hunspell uk_UA", "6.5.3", "MPL-1.1", "dict_uk authors"), new PackSource("Frequencies", "2018", "CC-BY-SA-4.0", "OpenSubtitles")],
         Licenses: ["MPL-1.1", "CC-BY-SA-4.0"],
-        ShortWords: new Dictionary<string, IReadOnlyList<string>> { ["чи"] = ["en"], ["ні"] = ["en", "pl"] });
+        ShortWords: new Dictionary<string, IReadOnlyList<string>> { ["чи"] = ["en"], ["ні"] = ["en", "pl"] },
+        SentenceStartWords: new Dictionary<string, IReadOnlyList<string>> { ["ми"] = ["en"] });
 
     public static Dictionary<PackSectionType, ReadOnlyMemory<byte>> Sections() => new()
     {

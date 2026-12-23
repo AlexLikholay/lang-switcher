@@ -32,6 +32,18 @@ public sealed class FakeTextVerifierTests
         Assert.Equal(expected, await verifier.WordBeforeCaretIsAsync("ghbdtn", _timeout));
     }
 
+    [Theory]
+    [InlineData("ghbdtn", VerifyResult.Ok)]
+    [InlineData(" ghbdtn", VerifyResult.Mismatch)]
+    [InlineData("hello ghbdtn", VerifyResult.Mismatch)]
+    [InlineData("ghbdtm", VerifyResult.Mismatch)]
+    public async Task AWordIsAllTheText_OnlyWithNothingBeforeIt(string text, VerifyResult expected)
+    {
+        var verifier = new FakeTextVerifier(new FakeTextSurface(text), _time);
+
+        Assert.Equal(expected, await verifier.TextBeforeCaretIsAsync("ghbdtn", _timeout));
+    }
+
     [Fact]
     public async Task WhetherAWordStandsAlone_IsUnavailable_WithoutTextAccess()
     {

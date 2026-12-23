@@ -36,6 +36,8 @@ public sealed class PackRoundTripTests : IDisposable
         Assert.Equal(written.SpellingVariants, read.SpellingVariants);
         Assert.Equal(written.ShortWords.Keys.Order(StringComparer.Ordinal), read.ShortWords.Keys.Order(StringComparer.Ordinal));
         Assert.All(written.ShortWords, word => Assert.Equal(word.Value, read.ShortWords[word.Key]));
+        Assert.Equal(written.SentenceStartWords.Keys.Order(StringComparer.Ordinal), read.SentenceStartWords.Keys.Order(StringComparer.Ordinal));
+        Assert.All(written.SentenceStartWords, word => Assert.Equal(word.Value, read.SentenceStartWords[word.Key]));
         Assert.Equal(written.Sources, read.Sources);
         Assert.Equal(written.Licenses, read.Licenses);
     }

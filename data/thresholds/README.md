@@ -18,6 +18,7 @@ The members of format 3 below, with `short`:
 }
 ```
 
+- A *sentence-start word* converted on its own (ADR-0056) decides with `normal.verified`; it has no set of its own.
 - `short.verified` (ADR-0049): the set of a *listed short word* converted on its own (ARCHITECTURE §5.4 step 2), only where
   the text can be read. Required; each threshold at least `normal.verified`'s. Calibrated on its own by
   `EvalHarness calibrate-short` (every other value kept) or after `pair` by `EvalHarness calibrate`.

@@ -19,9 +19,10 @@ internal readonly ref struct Token
     /// <param name="isUnproved">Whether nothing the buffer saw tells what stands right before it (ADR-0045).</param>
     /// <param name="isConverted">Whether it was converted automatically (ADR-0006 (a), ADR-0049).</param>
     /// <param name="isUndone">Whether the user undid a correction of it and it stays as typed (ADR-0050).</param>
+    /// <param name="sentenceStart">Whether it is at a sentence start (ADR-0056).</param>
     internal Token(
         ReadOnlySpan<Keystroke> keys, BoundaryKind boundary, bool isIncomplete, bool isManual = false, bool isLabelled = false, bool followsDeletion = false,
-        bool isUnproved = false, bool isConverted = false, bool isUndone = false)
+        bool isUnproved = false, bool isConverted = false, bool isUndone = false, SentenceStart sentenceStart = SentenceStart.No)
     {
         Keys = keys;
         Boundary = boundary;
@@ -32,7 +33,11 @@ internal readonly ref struct Token
         IsUnproved = isUnproved;
         IsConverted = isConverted;
         IsUndone = isUndone;
+        SentenceStart = sentenceStart;
     }
+
+    /// <summary>Whether the token is at a sentence start (CONTEXT; ADR-0056).</summary>
+    internal SentenceStart SentenceStart { get; }
 
     /// <summary>
     /// Whether the user undid a correction of the token, or of the keys it began with, and the setting that corrects it again
@@ -69,7 +74,7 @@ internal readonly ref struct Token
     internal bool IsUnproved { get; }
 
     /// <summary>The token as a complete one, to decide on it before the text proves that it stands alone (ADR-0043).</summary>
-    internal Token AsComplete() => new(Keys, Boundary, isIncomplete: false, IsManual, IsLabelled, isUndone: IsUndone);
+    internal Token AsComplete() => new(Keys, Boundary, isIncomplete: false, IsManual, IsLabelled, isUndone: IsUndone, sentenceStart: SentenceStart);
 
     /// <summary>
     /// Whether the user converted the token manually (CONTEXT: manual conversion, ticket 028): the text is the user's

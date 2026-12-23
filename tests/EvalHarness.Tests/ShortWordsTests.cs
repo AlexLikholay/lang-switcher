@@ -116,6 +116,66 @@ public sealed class ShortWordsTests : IDisposable
     }
 
     [Fact]
+    public void ABlockedShortWord_IsOneWhoseRenderingIsAWordOfTheCurrentLayoutsLanguage_InTheCasesItsLexiconHolds()
+    {
+        var lexicons = new TestLexicons(("en", ["vs", "Zr", "YT", "ok"]), ("ru", ["мы", "не", "он"]), ("uk", ["як", "ок"]));
+
+        IReadOnlyList<BlockedShortWord> rows = ShortWords.MeasureBlocked([Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, [], []);
+
+        // `vs` keeps `Vs` and `VS` too (the lower-cased lookup form); `Zr` and `YT` keep only their own case.
+        Assert.Equal(["en→ru мы vs Lower+Title+Upper", "en→ru не yt Upper", "en→uk як zr Title"],
+            rows.Where(row => row.Layout == "en").Select(row => $"{row.Layout}→{row.Language} {row.Word} {row.Rendering} {string.Join("+", row.BlockedIn)}").Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
+    public void ABlockedShortWordsTokens_AreCountedByPositionAndCase_InCleanTextAndInItsOwnCorpus()
+    {
+        CorpusDocument[] corpus =
+        [
+            new("en", "Vs them. VS us… vs you, (vs) me"),
+            new("ru", "Мы тут. Мы там, мы здесь! мы"),
+        ];
+
+        BlockedShortWord my = Assert.Single(
+            ShortWords.MeasureBlocked([Layouts.Us, Layouts.Russian], _lexicons, corpus, [new("en", "a vs b")]), row => row.Word == "мы");
+
+        Assert.Equal(
+            [
+                new ShortWordUse(ShortWordPosition.First, ShortWordCase.Title, 1),
+                new ShortWordUse(ShortWordPosition.AfterSentenceEnd, ShortWordCase.Lower, 1),
+                new ShortWordUse(ShortWordPosition.AfterSentenceEnd, ShortWordCase.Upper, 1),
+                new ShortWordUse(ShortWordPosition.Elsewhere, ShortWordCase.Lower, 2),
+            ],
+            my.Clean);
+        Assert.Equal(
+            [
+                new ShortWordUse(ShortWordPosition.First, ShortWordCase.Title, 1),
+                new ShortWordUse(ShortWordPosition.AfterSentenceEnd, ShortWordCase.Lower, 1),
+                new ShortWordUse(ShortWordPosition.AfterSentenceEnd, ShortWordCase.Title, 1),
+                new ShortWordUse(ShortWordPosition.Elsewhere, ShortWordCase.Lower, 1),
+            ],
+            my.WinsBack);
+    }
+
+    [Fact]
+    public void TheBlockedReport_ListsThoseThatWinSomethingBack_WithTheirCountsByPositionAndCase()
+    {
+        BlockedShortWord[] rows =
+        [
+            new("ru", "мы", "en", "vs", [ShortWordCase.Lower, ShortWordCase.Title, ShortWordCase.Upper],
+                [new(ShortWordPosition.Elsewhere, ShortWordCase.Lower, 4)],
+                [new(ShortWordPosition.First, ShortWordCase.Title, 3), new(ShortWordPosition.AfterSentenceEnd, ShortWordCase.Lower, 1), new(ShortWordPosition.Elsewhere, ShortWordCase.Lower, 5)]),
+            new("ru", "ил", "en", "bk", [ShortWordCase.Title], [], []),
+        ];
+
+        string md = ShortWordsWriter.BlockedMarkdown(rows);
+
+        Assert.Contains("| en→ru | мы | vs | vs, Vs, VS | 0 / 0 | 0 / 0 | 4 / 0 | 0 / 3 | 1 / 0 | 5 / 0 |", md, StringComparison.Ordinal);
+        Assert.DoesNotContain("| ил |", md, StringComparison.Ordinal);
+        Assert.Contains("1 more that wins nothing back is left out", md, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TheReport_ListsTheCandidatesByWhatTheyWinBack_AndTheOthersWithTheirReasons_ThoseWinningNothingBackAside()
     {
         ShortWordRendering[] rows =
@@ -174,7 +234,7 @@ public sealed class ShortWordsTests : IDisposable
         Assert.Equal(0, Cli.Run(Args("calibration", "two"), TextWriter.Null, TextWriter.Null));
         Assert.Equal(2, Cli.Run(Args("both", "three"), TextWriter.Null, TextWriter.Null));
 
-        foreach (string file in new[] { "short-words.md", "short-words.tsv" })
+        foreach (string file in new[] { "short-words.md", "short-words.tsv", "blocked-short-words.md" })
         {
             Assert.Equal(File.ReadAllText(Path.Combine(_directory, "one", file)), File.ReadAllText(Path.Combine(_directory, "two", file)));
         }

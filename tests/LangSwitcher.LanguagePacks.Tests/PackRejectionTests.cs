@@ -166,6 +166,17 @@ public sealed class PackRejectionTests : IDisposable
         Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
     }
 
+    [Theory]
+    [InlineData("\"sentenceStartWords\":{\"бв\": []}")]
+    [InlineData("\"sentenceStartWords\":{\"б\": [\"en\"]}")]
+    [InlineData("\"shortWords\":{\"бв\": [\"en\"]},\"sentenceStartWords\":{\"бв\": [\"ru\"]}")] // In both lists.
+    public void AManifestWithInvalidSentenceStartWords_IsRejected(string fields)
+    {
+        string json = SamplePacks.ManifestJson().ToJsonString().TrimEnd('}') + "," + fields + "}";
+
+        Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
+    }
+
     [Fact]
     public void AManifestThatIsNoJson_IsRejected()
     {

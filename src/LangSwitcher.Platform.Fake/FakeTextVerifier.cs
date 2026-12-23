@@ -57,6 +57,15 @@ public sealed class FakeTextVerifier(FakeTextSurface surface, FakeTimeProvider t
             timeout);
     }
 
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentException"><paramref name="expected"/> is null or empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is negative.</exception>
+    public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(expected);
+        return Answer(before => before == expected, timeout);
+    }
+
     private Task<VerifyResult> Answer(Func<string, bool> matches, TimeSpan timeout)
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);

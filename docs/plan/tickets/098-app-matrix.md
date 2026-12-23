@@ -48,6 +48,9 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - **From 035 (2026-12-20):** every automatic conversion now needs white space or the start of the text right before the word (ADR-0045). Per app, check that the first word of an empty field, after a line break, after an emoji or a mention and in a list item is still corrected; a `VerifyMismatch` there means the application shows a character of its own before the word.
 - **From 092 (2026-12-20):** per application, open the correction journal from the tray after a correction: the caret stays in the text, **Undo** gets enabled where the text can be read and restores the word, and a click on the window takes no focus.
 
+- **From 112 (ADR-0056):** type `vs␣` first in an empty field of each application: `мы␣` is expected. Where it stays, the application reports
+  text before the caret (a placeholder, a hidden character).
+
 ## References
 ARCHITECTURE §5.5, §6, §10; ADR-0008, ADR-0010, ADR-0024, ADR-0025.
 
