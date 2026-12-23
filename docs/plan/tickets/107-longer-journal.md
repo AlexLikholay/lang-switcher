@@ -82,5 +82,11 @@ Core tests; `App.Tests` headless; an E2E test for Clear; repeated runs per `docs
   - *Leave the session as found:* each window is closed, each session stops its app.
   - *Failures name their cause:* the waits print the journal's and the session's state.
   - The others do not apply: the Core tests run on fake time, and no test holds a time budget.
-- **Repeated runs** (§2): the changed classes of Core.Tests, UserData.Tests and App.Tests 10 of 10 each locally, beside each other.
+- **Repeated runs** (§2): the changed classes of Core.Tests, UserData.Tests and App.Tests 10 of 10 each locally, beside each other;
+  at `cbb380f`, 50 `windows-latest` runs each, 0 failures: `JournalTests` ([51264071684](https://github.com/AlexLikholay/lang-switcher/actions/runs/51264071684)); App.Tests' journal,
+  settings, configuration and text classes ([51264077262](https://github.com/AlexLikholay/lang-switcher/actions/runs/51264077262)).
+- **EvalHarness gates:** in CI, all five quality gates and the perf gate pass; thresholds unchanged.
+- **CI:** [run 51264054827](https://github.com/AlexLikholay/lang-switcher/actions/runs/51264054827) (push) on `cbb380f`: all 9 jobs green; on `windows-latest` 4901 tests in 11
+  projects, on `ubuntu-latest` 3850 in 8, none failed or skipped.
+- **Open for later tickets:** none.
 - **Noticed:** a row shows the time without the date, and 500 corrections can span days; not in this ticket's scope.
