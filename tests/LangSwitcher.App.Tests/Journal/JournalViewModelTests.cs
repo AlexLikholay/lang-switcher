@@ -32,6 +32,7 @@ public sealed class JournalViewModelTests : IDisposable
     [Fact]
     public void ARow_ShowsTheTextsTheLanguagesAndTheUsersOwnTime()
     {
+        _time.SetUtcNow(Start);
         _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("two", TimeSpan.FromHours(2), "two", "two"));
         _host.Publish(
             Item(Entry(0)),
@@ -46,6 +47,31 @@ public sealed class JournalViewModelTests : IDisposable
         Assert.Equal("RU", Assert.Single(viewModel.Typos).Details);
         Assert.Equal("ghbdtn → привет", viewModel.Layout[0].Change);
         Assert.Equal(Start.AddHours(2).ToString("T", CultureInfo.GetCultureInfo("en")), viewModel.Layout[0].Time);
+    }
+
+    [Theory]
+    [InlineData(UiLanguage.English, "December 20, ")]
+    [InlineData(UiLanguage.Russian, "20 декабря, ")]
+    [InlineData(UiLanguage.Ukrainian, "20 грудня, ")]
+    public void ARowOfAnotherDay_ShowsItsDateToo_FromTheUsersOwnMidnightOn(UiLanguage language, string date)
+    {
+        // 11:05:07 on 20 December where the user is; their midnight is 22:00 UTC.
+        _time.SetUtcNow(new DateTimeOffset(2026, 12, 20, 21, 59, 59, TimeSpan.Zero));
+        _time.SetLocalTimeZone(TimeZoneInfo.CreateCustomTimeZone("two", TimeSpan.FromHours(2), "two", "two"));
+        _host.Save(_host.Settings with { UiLanguage = language });
+        CorrectionJournalEntry entry = Entry(0);
+        _host.Publish(Item(entry));
+        JournalRow row = Assert.Single(Create().Layout);
+        List<string?> changed = [];
+        row.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+        string time = Start.AddHours(2).ToString("T", UiTexts.For(language, CultureInfo.InvariantCulture).Culture);
+        Assert.Equal(time, row.Time);
+
+        _time.Advance(TimeSpan.FromSeconds(1));
+        Publish(Item(entry));
+
+        Assert.Equal(date + time, row.Time);
+        Assert.Contains(nameof(JournalRow.Time), changed);
     }
 
     [Fact]

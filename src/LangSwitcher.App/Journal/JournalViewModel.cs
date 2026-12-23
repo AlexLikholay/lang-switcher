@@ -128,7 +128,7 @@ internal sealed class JournalViewModel : ObservableObject, IDisposable
             }
             else
             {
-                rows.Insert(i, new JournalRow(items[i], _host, Texts, _time.LocalTimeZone));
+                rows.Insert(i, new JournalRow(items[i], _host, Texts, _time));
             }
         }
     }

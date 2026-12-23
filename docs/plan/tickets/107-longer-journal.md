@@ -89,4 +89,6 @@ Core tests; `App.Tests` headless; an E2E test for Clear; repeated runs per `docs
 - **CI:** [run 51264054827](https://github.com/AlexLikholay/lang-switcher/actions/runs/51264054827) (push) on `cbb380f`: all 9 jobs green; on `windows-latest` 4901 tests in 11
   projects, on `ubuntu-latest` 3850 in 8, none failed or skipped.
 - **Open for later tickets:** none.
-- **Noticed:** a row shows the time without the date, and 500 corrections can span days; not in this ticket's scope.
+- **Dates (decision of the user, 2026-12-23):** a row of another day shows its date before the time (`20 December, …` in the UI's
+  language), as 500 corrections can span days. It is read anew whenever the journal is published, so a window left open past midnight
+  shows it from the journal's next change on. `JournalViewModelTests.ARowOfAnotherDay_…` (3 cases, failed first); App.Tests 313.
