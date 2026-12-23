@@ -38,6 +38,16 @@ public sealed class WindowsTextVerifier(WindowsFocusContextProvider provider) : 
     {
         ArgumentException.ThrowIfNullOrEmpty(expected);
         ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
-        return _provider.VerifyTextBeforeCaretAsync(expected, timeout, standsAlone: true);
+        return _provider.VerifyTextBeforeCaretAsync(expected, timeout, CaretTextRule.StandsAlone);
+    }
+
+    /// <inheritdoc/>
+    /// <exception cref="ArgumentException"><paramref name="expected"/> is null or empty.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is negative.</exception>
+    public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(expected);
+        ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
+        return _provider.VerifyTextBeforeCaretAsync(expected, timeout, CaretTextRule.IsAllTheText);
     }
 }

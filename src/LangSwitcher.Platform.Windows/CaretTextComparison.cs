@@ -16,21 +16,38 @@ internal enum CaretTextMatch
     Differs,
 }
 
+/// <summary>What must be right before the token the text before the caret ends with.</summary>
+internal enum CaretTextRule
+{
+    /// <summary>Anything.</summary>
+    EndsWith,
+
+    /// <summary>White space or the text's start (ADR-0043).</summary>
+    StandsAlone,
+
+    /// <summary>The text's start alone (ADR-0056).</summary>
+    IsAllTheText,
+}
+
 /// <summary>Compares the text read before the caret with the expected text, ordinally (ticket 071).</summary>
 internal static class CaretTextComparison
 {
     /// <summary>Compares the text before the caret with the token.</summary>
     /// <param name="textBeforeCaret">The text read; one character more than the token, fewer at the text's start.</param>
     /// <param name="expected">The token.</param>
-    /// <param name="standsAlone">Whether white space or the text's start must be right before the token (ADR-0043).</param>
+    /// <param name="rule">What must be right before the token.</param>
     /// <returns>How they compare.</returns>
-    internal static CaretTextMatch Compare(string textBeforeCaret, string expected, bool standsAlone = false)
+    internal static CaretTextMatch Compare(string textBeforeCaret, string expected, CaretTextRule rule = CaretTextRule.EndsWith)
     {
         if (textBeforeCaret.EndsWith(expected, StringComparison.Ordinal))
         {
-            return standsAlone && textBeforeCaret.Length > expected.Length && !char.IsWhiteSpace(textBeforeCaret[^(expected.Length + 1)])
-                ? CaretTextMatch.Differs
-                : CaretTextMatch.EndsWithToken;
+            bool allowed = textBeforeCaret.Length == expected.Length || rule switch
+            {
+                CaretTextRule.StandsAlone => char.IsWhiteSpace(textBeforeCaret[^(expected.Length + 1)]),
+                CaretTextRule.IsAllTheText => false,
+                _ => true,
+            };
+            return allowed ? CaretTextMatch.EndsWithToken : CaretTextMatch.Differs;
         }
 
         for (int shown = expected.Length - 1; shown > 0; shown--)

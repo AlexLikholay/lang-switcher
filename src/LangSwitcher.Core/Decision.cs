@@ -65,6 +65,11 @@ internal abstract record Decision
     /// Of a combined correction (ticket 083), the layout exceptions its undo records: the core keys of each layout of its
     /// text other than the current one, from the current language to that layout's; <see langword="null"/> otherwise.
     /// </param>
+    /// <param name="Otherwise">
+    /// The decision that holds where the plan's expected text is not all the text before the caret (ADR-0056): the conversion is
+    /// right only at a sentence start, and only reading the text tells that it is one. <see langword="null"/> for a conversion
+    /// that does not depend on it.
+    /// </param>
     internal sealed record Convert(
         string? TargetLanguage,
         ReplacementPlan Plan,
@@ -72,12 +77,13 @@ internal abstract record Decision
         RetroactivePair? Pair = null,
         CorrectionKind Kind = CorrectionKind.Layout,
         IReadOnlyList<UndoException>? CombinedExceptions = null,
-        TypoWord? TypoException = null) : Decision
+        TypoWord? TypoException = null,
+        Decision? Otherwise = null) : Decision
     {
         /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short word and Space (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>
-        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.ShortVerified or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified or ThresholdSetId.CombinedAutoVerified;
+        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified or ThresholdSetId.CombinedAutoVerified;
     }
 }

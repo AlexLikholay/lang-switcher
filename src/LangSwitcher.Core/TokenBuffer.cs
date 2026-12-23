@@ -33,6 +33,10 @@ internal sealed class TokenBuffer
     private bool _previousUnproved;
     private bool _previousConverted;
     private bool _previousUndone;
+    private SentenceStart _previousSentenceStart;
+
+    /// <summary>Whether the previous token's text on screen ends a sentence (ADR-0056).</summary>
+    private bool _previousEndsSentence;
 
     /// <summary>How many Backspaces delete the previous token's text as it stands on screen; <see cref="Unknown"/> where that is not known.</summary>
     private int _previousShown = Unknown;
@@ -62,15 +66,24 @@ internal sealed class TokenBuffer
     /// <summary>Whether text the buffer cannot tell may be right before the current token's keys (ADR-0043).</summary>
     private bool MayJoinText => _leftBefore is not (null or 0);
 
+    /// <summary>
+    /// Whether the current token is at a sentence start (ADR-0056): after a previous token that Enter ended or whose text ends a
+    /// sentence. Without a previous token, only reading the text tells.
+    /// </summary>
+    private SentenceStart SentenceStartOfCurrent =>
+        _previousBoundary == BoundaryKind.None ? SentenceStart.WhereNothingIsBefore
+        : _previousBoundary == BoundaryKind.Enter || _previousEndsSentence ? SentenceStart.Yes
+        : SentenceStart.No;
+
     /// <summary>The token being typed; its boundary is <see cref="BoundaryKind.None"/>.</summary>
-    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null, _unproved, isUndone: _undone);
+    internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null, _unproved, isUndone: _undone, sentenceStart: SentenceStartOfCurrent);
 
     /// <summary>
     /// The previous token: the one the last word boundary ended, with that boundary's kind, while only keys of the current
     /// token came after it (CONTEXT). Without one, its boundary is <see cref="BoundaryKind.None"/> and it has no keys.
     /// </summary>
     internal Token Previous =>
-        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved, _previousConverted, _previousUndone);
+        new(_previousKeys.AsSpan(0, _previousCount), _previousBoundary, _previousIncomplete, _previousManual, _previousLabelled, _previousFollowsDeletion, _previousUnproved, _previousConverted, _previousUndone, _previousSentenceStart);
 
     /// <summary>Follows an input event of the keyboard source.</summary>
     /// <param name="inputEvent">The event.</param>
@@ -168,6 +181,8 @@ internal sealed class TokenBuffer
         PreviousConverted = _previousConverted,
         PreviousUndone = _previousUndone,
         PreviousShown = _previousShown,
+        PreviousSentenceStart = _previousSentenceStart,
+        PreviousEndsSentence = _previousEndsSentence,
     };
 
     /// <summary>
@@ -184,6 +199,7 @@ internal sealed class TokenBuffer
         (_previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (saved.PreviousBoundary, saved.PreviousIncomplete, saved.PreviousManual, saved.PreviousLabelled);
         (_previousFollowsDeletion, _previousUnproved) = (saved.PreviousFollowsDeletion, saved.PreviousUnproved);
         (_previousConverted, _previousUndone, _previousShown) = (saved.PreviousConverted, saved.PreviousUndone, saved.PreviousShown);
+        (_previousSentenceStart, _previousEndsSentence) = (saved.PreviousSentenceStart, saved.PreviousEndsSentence);
 
         static void Fill(ref Keystroke[] memory, out int count, Keystroke[] keys)
         {
@@ -253,11 +269,15 @@ internal sealed class TokenBuffer
 
     /// <summary>
     /// The text that stands on screen for the previous token (ADR-0043): as typed, or what a correction, an undo or a manual
-    /// conversion put in its place. Only its length is kept, so that Backspaces tell when the whole of it is gone.
+    /// conversion put in its place. Only its length is kept, so that Backspaces tell when the whole of it is gone, and whether it
+    /// ends a sentence (ADR-0056).
     /// </summary>
     /// <param name="text">The text, without its boundary; null where it is not known.</param>
-    internal void ShowPrevious(string? text) =>
+    internal void ShowPrevious(string? text)
+    {
         _previousShown = text is null || text.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF') ? Unknown : text.Length;
+        _previousEndsSentence = text is [.., '.' or '!' or '?' or '…'];
+    }
 
     /// <summary>The text right before the previous token was read: it stands alone (ADR-0043, ADR-0045).</summary>
     internal void MarkPreviousComplete() => (_previousIncomplete, _previousFollowsDeletion, _previousUnproved) = (false, false, false);
@@ -363,6 +383,7 @@ internal sealed class TokenBuffer
     /// <summary>A word boundary ends the token, which becomes the previous token; the next one starts complete and proved.</summary>
     private void End(BoundaryKind boundary)
     {
+        (_previousSentenceStart, _previousEndsSentence) = (SentenceStartOfCurrent, false);
         (_keys, _previousKeys) = (_previousKeys, _keys);
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (_incomplete || MayJoinText, !_incomplete && _leftBefore is not null, Unknown);
@@ -382,6 +403,7 @@ internal sealed class TokenBuffer
     {
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved, _previousConverted, _previousUndone) = (false, false, Unknown, false, false, false);
+        (_previousSentenceStart, _previousEndsSentence) = (SentenceStart.No, false);
     }
 
     /// <summary>What <see cref="Save"/> kept. Holds typed content: in memory only.</summary>
@@ -409,8 +431,12 @@ internal sealed class TokenBuffer
 
         internal required int PreviousShown { get; init; }
 
+        internal required SentenceStart PreviousSentenceStart { get; init; }
+
+        internal required bool PreviousEndsSentence { get; init; }
+
         /// <summary>The previous token, a view of this copy.</summary>
         internal Token Previous =>
-            new(PreviousKeys, PreviousBoundary, PreviousIncomplete, PreviousManual, PreviousLabelled, PreviousFollowsDeletion, PreviousUnproved, PreviousConverted, PreviousUndone);
+            new(PreviousKeys, PreviousBoundary, PreviousIncomplete, PreviousManual, PreviousLabelled, PreviousFollowsDeletion, PreviousUnproved, PreviousConverted, PreviousUndone, PreviousSentenceStart);
     }
 }

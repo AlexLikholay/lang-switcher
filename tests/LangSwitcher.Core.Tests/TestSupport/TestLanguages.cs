@@ -42,9 +42,11 @@ internal static class TestLanguages
     /// <param name="language">A BCP-47 language.</param>
     /// <param name="minVetoFreq">The minimum veto frequency.</param>
     /// <param name="shortWords">Each listed short word to the languages from whose layouts it may be typed.</param>
+    /// <param name="sentenceStartWords">Each sentence-start word (ADR-0056) to the languages from whose layouts it may be typed.</param>
     /// <returns>The facts of en, ru, uk or be; <see langword="null"/> for any other language.</returns>
-    internal static ILanguageInfo? For(string language, byte minVetoFreq, IReadOnlyDictionary<string, IReadOnlySet<string>> shortWords) =>
-        For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq, ShortWords = shortWords } : null;
+    internal static ILanguageInfo? For(
+        string language, byte minVetoFreq, IReadOnlyDictionary<string, IReadOnlySet<string>> shortWords, IReadOnlyDictionary<string, IReadOnlySet<string>> sentenceStartWords) =>
+        For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq, ShortWords = shortWords, SentenceStartWords = sentenceStartWords } : null;
 
     private sealed record Facts(
         string Language,
@@ -62,6 +64,8 @@ internal static class TestLanguages
         public byte MinVetoFreq { get; init; } = 1;
 
         public IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
 
         private static Dictionary<char, char> BothCases(string variants)
         {

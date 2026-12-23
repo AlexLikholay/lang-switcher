@@ -192,7 +192,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Done |
 | [106](tickets/106-undo-window-setting.md) | The undo window's settings: its length, undone words corrected again | M7 | win | S | 093, 105, 109 | Done |
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Done |
-| [112](tickets/112-short-words-the-english-lexicon-blocks.md) | Short words an English abbreviation blocks, at a sentence start | M7 | cloud | M | 037, 039, 108 | In progress |
+| [112](tickets/112-short-words-the-english-lexicon-blocks.md) | Short words an English abbreviation blocks, at a sentence start | M7 | cloud | M | 037, 039, 108 | Done |
 | [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | Todo |
 | [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Todo |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
@@ -263,6 +263,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0053 The user sets the length of the undo window | 106 |
 | 0054 The journal keeps up to 500 corrections, and the user clears it | 107 |
 | 0055 The pair where the long word's language is open; the short word may tell it | 108, 113 |
+| 0056 Symbols leave the en lexicon; real words give way at a sentence start; the pair's rivals | 112, 113 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

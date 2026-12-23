@@ -27,6 +27,7 @@ public sealed class PackLexiconProviderTests : IDisposable
         Assert.Equal(["ні", "чи"], facts.ShortWords.Keys.Order(StringComparer.Ordinal));
         Assert.Equal(new HashSet<string> { "en", "pl" }, facts.ShortWords["ні"]);
         Assert.Equal(new HashSet<string> { "en" }, facts.ShortWords["чи"]);
+        Assert.Equal(new HashSet<string> { "en" }, Assert.Single(facts.SentenceStartWords, word => word.Key == "ми").Value);
 
         FakeSectionReaders.SectionLexicon lexicon = Assert.IsType<FakeSectionReaders.SectionLexicon>(provider.LexiconFor("uk"));
         Assert.Equal(SamplePacks.Sections()[PackSectionType.Lexicon].ToArray(), lexicon.Section.ToArray());
@@ -51,6 +52,7 @@ public sealed class PackLexiconProviderTests : IDisposable
         using PackLexiconProvider provider = Load(("uk", SamplePacks.WriteRaw(SamplePacks.ManifestJson())));
 
         Assert.Empty(Assert.IsAssignableFrom<ILanguageInfo>(provider.LanguageInfoFor("uk")).ShortWords);
+        Assert.Empty(provider.LanguageInfoFor("uk")!.SentenceStartWords);
     }
 
     [Fact]

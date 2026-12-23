@@ -55,6 +55,19 @@ public sealed class TextVerificationTests(ITestOutputHelper output)
         Assert.Equal(Token.Length + 1, Assert.Single(test.Reader.CaretReads).Length);
     }
 
+    [Theory]
+    [InlineData(Token, VerifyResult.Ok)]
+    [InlineData(" " + Token, VerifyResult.Mismatch)]
+    [InlineData("x" + Token, VerifyResult.Mismatch)]
+    public async Task ATokenAskedToBeAllTheText_IsOkOnlyAtTheTextsStart(string read, VerifyResult expected)
+    {
+        using var test = FocusProviderHarness.Started(_a, _field);
+        test.Reader.Caret.Answer(read);
+
+        Assert.Equal(expected, await new WindowsTextVerifier(test.Provider).TextBeforeCaretIsAsync(Token, _deadline));
+        Assert.Equal(Token.Length + 1, Assert.Single(test.Reader.CaretReads).Length);
+    }
+
     [Fact]
     public async Task TextThatDoesNotEndWithTheToken_IsAMismatch_AtOnce()
     {

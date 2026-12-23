@@ -17,6 +17,7 @@ internal sealed class TestLexicons : ILexiconProvider
     private readonly Dictionary<(string Language, string Word), double> _logProbs = [];
     private readonly HashSet<string> _withoutCharModel = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, IReadOnlySet<string>>> _shortWords = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, IReadOnlySet<string>>> _sentenceStartWords = new(StringComparer.Ordinal);
 
     /// <summary>Creates the provider.</summary>
     /// <param name="lexicons">The words of each language that has a pack, e.g. <c>("ru", ["привет"])</c>.</param>
@@ -74,11 +75,20 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <param name="word">The word, 2 lower-case letters.</param>
     /// <param name="from">The languages from whose layouts it may be typed.</param>
     /// <returns>This provider.</returns>
-    internal TestLexicons WithShortWord(string language, string word, params string[] from)
+    internal TestLexicons WithShortWord(string language, string word, params string[] from) => WithListed(_shortWords, language, word, from);
+
+    /// <summary>Lists a sentence-start word in a language's pack (ADR-0056, ticket 112).</summary>
+    /// <param name="language">A language with words.</param>
+    /// <param name="word">The word, 2 lower-case letters.</param>
+    /// <param name="from">The languages from whose layouts it may be typed.</param>
+    /// <returns>This provider.</returns>
+    internal TestLexicons WithSentenceStartWord(string language, string word, params string[] from) => WithListed(_sentenceStartWords, language, word, from);
+
+    private TestLexicons WithListed(Dictionary<string, Dictionary<string, IReadOnlySet<string>>> lists, string language, string word, string[] from)
     {
-        if (!_shortWords.TryGetValue(language, out Dictionary<string, IReadOnlySet<string>>? words))
+        if (!lists.TryGetValue(language, out Dictionary<string, IReadOnlySet<string>>? words))
         {
-            _shortWords[language] = words = new(StringComparer.Ordinal);
+            lists[language] = words = new(StringComparer.Ordinal);
         }
 
         words[word] = from.ToHashSet(StringComparer.Ordinal);
@@ -103,8 +113,7 @@ internal sealed class TestLexicons : ILexiconProvider
 
     public ILanguageInfo? LanguageInfoFor(string language) =>
         !_lexicons.ContainsKey(language) ? null
-        : _shortWords.TryGetValue(language, out Dictionary<string, IReadOnlySet<string>>? words) ? TestLanguages.For(language, MinVetoFreq, words)
-        : TestLanguages.For(language, MinVetoFreq);
+        : TestLanguages.For(language, MinVetoFreq, _shortWords.GetValueOrDefault(language) ?? [], _sentenceStartWords.GetValueOrDefault(language) ?? []);
 
     public ICharModel? CharModelFor(string language) =>
         _lexicons.ContainsKey(language) && !_withoutCharModel.Contains(language)

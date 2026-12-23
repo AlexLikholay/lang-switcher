@@ -11,6 +11,8 @@
     "зі": ["ru"], "із": ["ru"], "їй": ["ru"], "її": ["ru"], "їм": ["ru"], "їх": ["ru"], "на": ["en"], "ні": ["en", "ru"],
     "ці": ["ru"], "ця": ["en"], "чи": ["en"]
   },
+  "sentenceStartWords": { "ми": ["en"] },
+  "notWords": [],
   "sources": [
     {
       "name": "Hunspell uk_UA",

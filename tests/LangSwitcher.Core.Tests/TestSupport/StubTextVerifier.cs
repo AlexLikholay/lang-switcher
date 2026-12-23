@@ -22,4 +22,6 @@ internal sealed class StubTextVerifier : ITextVerifier
     }
 
     public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout) => TextBeforeCaretEndsWithAsync(expected, timeout);
+
+    public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout) => TextBeforeCaretEndsWithAsync(expected, timeout);
 }

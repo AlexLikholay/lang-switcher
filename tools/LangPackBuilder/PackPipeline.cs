@@ -55,7 +55,7 @@ public sealed class PackPipeline
             paths.Add(await cache.FetchAsync(source, cancellationToken).ConfigureAwait(false));
         }
 
-        LexiconNormalization normalization = new(manifest.Alphabet, manifest.InWordChars, manifest.SpellingVariants, manifest.OneLetterWords);
+        LexiconNormalization normalization = new(manifest.Alphabet, manifest.InWordChars, manifest.SpellingVariants, manifest.OneLetterWords, manifest.NotWords);
         HashSet<string> forms = new(StringComparer.Ordinal);
         HashSet<string> dropped = new(StringComparer.Ordinal);
         Dictionary<string, long> counts = new(StringComparer.Ordinal);
@@ -90,7 +90,8 @@ public sealed class PackPipeline
         HashSet<string> folded = new(forms.Select(normalization.FoldedSpelling).OfType<string>(), StringComparer.Ordinal);
         long alreadyForms = folded.Count(forms.Contains);
         forms.UnionWith(folded);
-        AddShortWords(manifest, origin, forms);
+        AddListedWords(origin, "shortWords", manifest.ShortWords.Keys, forms);
+        AddListedWords(origin, "sentenceStartWords", manifest.SentenceStartWords.Keys, forms);
 
         string[] sorted = [.. forms];
         Array.Sort(sorted, StringComparer.Ordinal);
@@ -107,14 +108,14 @@ public sealed class PackPipeline
     }
 
     /// <summary>
-    /// The listed short words (ADR-0049) as forms: each must be a form in some case; one the sources hold only in another
+    /// The words of a manifest's list (ADR-0049, ADR-0056) as forms: each must be a form in some case; one the sources hold only in another
     /// case (en <c>OK</c> for <c>ok</c>) is added in lower case, and the frequency join gives it that form's class (one key).
     /// </summary>
     /// <exception cref="BuildException">A listed word is no form in any case.</exception>
-    private static void AddShortWords(SourceManifest manifest, string origin, HashSet<string> forms)
+    private static void AddListedWords(string origin, string list, IEnumerable<string> words, HashSet<string> forms)
     {
         List<string> problems = [];
-        foreach (string word in manifest.ShortWords.Keys.Order(StringComparer.Ordinal))
+        foreach (string word in words.Order(StringComparer.Ordinal))
         {
             if (forms.Contains(word))
             {
@@ -127,7 +128,7 @@ public sealed class PackPipeline
             }
             else
             {
-                problems.Add($"{origin}: 'shortWords': '{word}' is no form of the lexicon in any case.");
+                problems.Add($"{origin}: '{list}': '{word}' is no form of the lexicon in any case.");
             }
         }
 
@@ -177,7 +178,8 @@ public sealed class PackPipeline
         manifest.SpellingVariants,
         [.. manifest.Sources.Select(s => new PackSource(s.Name, s.Version, s.License, s.Attribution))],
         [.. manifest.Sources.Select(s => s.License).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
-        manifest.ShortWords);
+        manifest.ShortWords,
+        manifest.SentenceStartWords);
 
     private static void Write(
         string outputPath,

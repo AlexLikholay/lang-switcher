@@ -2,7 +2,7 @@ namespace LangSwitcher.LanguagePacks;
 
 /// <summary>
 /// The manifest of a pack (section <see cref="PackSectionType.Manifest"/>, UTF-8 JSON with these fields in camelCase;
-/// ARCHITECTURE §7.1). Every field is required but <c>spellingVariants</c> and <c>shortWords</c>; fields a reader does not know are ignored.
+/// ARCHITECTURE §7.1). Every field is required but <c>spellingVariants</c>, <c>shortWords</c> and <c>sentenceStartWords</c>; fields a reader does not know are ignored.
 /// </summary>
 /// <param name="Language">The BCP-47 language; the same as the header's.</param>
 /// <param name="Script">The script of the language, e.g. <c>Latin</c>, <c>Cyrillic</c> (CONTEXT: script); not empty.</param>
@@ -21,6 +21,9 @@ namespace LangSwitcher.LanguagePacks;
 /// from whose layouts it may be typed (at least one, none twice, never the pack's own). Optional in the JSON: a pack
 /// without it lists none; <see langword="null"/> here is none.
 /// </param>
+/// <param name="SentenceStartWords">
+/// The sentence-start words (ADR-0056, ticket 112), as <paramref name="ShortWords"/> in every respect; no word is in both.
+/// </param>
 public sealed record PackManifest(
     string Language,
     string Script,
@@ -30,8 +33,12 @@ public sealed record PackManifest(
     IReadOnlyDictionary<char, char> SpellingVariants,
     IReadOnlyList<PackSource> Sources,
     IReadOnlyList<string> Licenses,
-    IReadOnlyDictionary<string, IReadOnlyList<string>>? ShortWords = null)
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? ShortWords = null,
+    IReadOnlyDictionary<string, IReadOnlyList<string>>? SentenceStartWords = null)
 {
     /// <summary>The listed short words; empty where the pack lists none.</summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ShortWords { get; init; } = ShortWords ?? new Dictionary<string, IReadOnlyList<string>>();
+
+    /// <summary>The sentence-start words; empty where the pack lists none.</summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> SentenceStartWords { get; init; } = SentenceStartWords ?? new Dictionary<string, IReadOnlyList<string>>();
 }

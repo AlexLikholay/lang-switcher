@@ -107,6 +107,19 @@ public sealed class RepositorySourcesTests
             ShortWordsOf("uk"));
     }
 
+    [Fact]
+    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056()
+    {
+        Assert.Empty(ManifestOf("en").SentenceStartWords);
+        Assert.Equal(["en"], Assert.Single(ManifestOf("ru").SentenceStartWords, word => word.Key == "мы").Value);
+        Assert.Equal(["en"], Assert.Single(ManifestOf("uk").SentenceStartWords, word => word.Key == "ми").Value);
+        Assert.Single(ManifestOf("ru").SentenceStartWords);
+        Assert.Single(ManifestOf("uk").SentenceStartWords);
+        Assert.Equal(new HashSet<string> { "kb", "nb", "pf", "wt", "yb", "zr" }, ManifestOf("en").NotWords);
+        Assert.Empty(ManifestOf("ru").NotWords);
+        Assert.Empty(ManifestOf("uk").NotWords);
+    }
+
     private static Dictionary<string, string[]> ShortWordsOf(string language) =>
         ManifestOf(language).ShortWords.ToDictionary(word => word.Key, word => word.Value.ToArray(), StringComparer.Ordinal);
 

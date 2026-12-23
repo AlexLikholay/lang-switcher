@@ -1084,17 +1084,28 @@ public sealed class Engine
 
         // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027), with the
         // short word's of a retroactive pair (ticket 030); a combined correction names its layout exceptions (ticket 083).
-        IReadOnlyList<UndoException> undoExceptions = decision is Decision.Convert conversion
-            ? conversion.CombinedExceptions
-                ?? [.. _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
-            : [];
+        IReadOnlyList<UndoException> undoExceptions = UndoExceptionsOf(decision, current, installed);
+        bool unproved = ended.IsUnproved;
+        bool beforeUnproved = before.IsUnproved;
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
+
+        // A conversion that is right only where nothing is before the text in its field (ADR-0056): reading the text tells.
+        bool isAllTheText = false;
+        if (decision is Decision.Convert { Otherwise: { } otherwise } first)
+        {
+            IReadOnlyList<UndoException> otherwiseExceptions = UndoExceptionsOf(otherwise, current, installed);
+            isAllTheText = focus.CanReadText && await VerifyAsync(first.Plan.ExpectedText, CaretQuestion.IsAllTheText) == VerifyResult.Ok;
+            if (!isAllTheText)
+            {
+                (decision, undoExceptions) = (incomplete && otherwise is not Decision.Convert ? new Decision.NoAction(NoActionReason.Incomplete) : otherwise, otherwiseExceptions);
+            }
+        }
 
         switch (decision)
         {
             case Decision.Convert convert:
-                bool unproved = ended.IsUnproved || (convert.Pair is not null && before.IsUnproved);
-                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, saved);
+                unproved |= convert.Pair is not null && beforeUnproved;
+                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, isAllTheText, saved);
                 return;
 
             case Decision.Hint hint:
@@ -1126,6 +1137,13 @@ public sealed class Engine
         }
     }
 
+    /// <summary>What an undo of a conversion would forbid, read off the token while it is the buffer's previous one; none for any other decision.</summary>
+    private IReadOnlyList<UndoException> UndoExceptionsOf(Decision decision, LayoutId current, IReadOnlyList<LayoutInfo> installed) =>
+        decision is Decision.Convert conversion
+            ? conversion.CombinedExceptions
+                ?? [.. _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
+            : [];
+
     /// <summary>
     /// Applies a conversion (ARCHITECTURE §5.5): verifies that the text it replaces stands alone before the caret (ADR-0045),
     /// where the focus lets it be read; injects
@@ -1138,13 +1156,15 @@ public sealed class Engine
     /// are timed, each over its own span. A correction whose boundary was Space opens the undo window before the gate
     /// opens (ADR-0025, ticket 027), with the buffer as it was before that Space (<paramref name="saved"/>, ADR-0050). A token that is
     /// <paramref name="unproved"/>, or <paramref name="incomplete"/> until it is read (ADR-0043), converts only once the text
-    /// was read.
+    /// was read. Text read as all there is before the caret (<paramref name="isAllTheText"/>, ADR-0056) stands alone: it is not read again.
     /// </summary>
     private async Task ConvertAsync(
-        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete, TokenBuffer.Saved saved)
+        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete, bool isAllTheText, TokenBuffer.Saved saved)
     {
         ReplacementPlan plan = conversion.Plan;
-        VerifyResult verification = focus.CanReadText ? await VerifyAsync(plan.ExpectedText, standsAlone: true) : VerifyResult.Unavailable;
+        VerifyResult verification = isAllTheText ? VerifyResult.Ok
+            : focus.CanReadText ? await VerifyAsync(plan.ExpectedText, CaretQuestion.StandsAlone)
+            : VerifyResult.Unavailable;
         if (incomplete && verification != VerifyResult.Ok)
         {
             NoAction(NoActionReason.Incomplete, epoch);
@@ -1573,16 +1593,32 @@ public sealed class Engine
 
     /// <summary>
     /// Verifies that the text before the caret ends with the text expected (a plan's), and, where asked, that it stands alone
-    /// there (ADR-0043), within 30 ms, and times it.
+    /// there (ADR-0043) or is all of it (ADR-0056), within 30 ms, and times it.
     /// </summary>
-    private async Task<VerifyResult> VerifyAsync(string expected, bool standsAlone = false)
+    private async Task<VerifyResult> VerifyAsync(string expected, CaretQuestion question = CaretQuestion.EndsWith)
     {
         long start = _time.GetTimestamp();
-        VerifyResult result = await (standsAlone
-            ? _verifier.WordBeforeCaretIsAsync(expected, _verificationTimeout)
-            : _verifier.TextBeforeCaretEndsWithAsync(expected, _verificationTimeout));
+        VerifyResult result = await (question switch
+        {
+            CaretQuestion.StandsAlone => _verifier.WordBeforeCaretIsAsync(expected, _verificationTimeout),
+            CaretQuestion.IsAllTheText => _verifier.TextBeforeCaretIsAsync(expected, _verificationTimeout),
+            _ => _verifier.TextBeforeCaretEndsWithAsync(expected, _verificationTimeout),
+        });
         _diagnostics.RecordDuration(EngineMetric.Verification, _time.GetElapsedTime(start));
         return result;
+    }
+
+    /// <summary>What the engine asks of the text before the caret, besides that it ends with the text expected.</summary>
+    private enum CaretQuestion
+    {
+        /// <summary>Nothing more.</summary>
+        EndsWith,
+
+        /// <summary>That white space or the text's start is right before it (ADR-0043, ADR-0045).</summary>
+        StandsAlone,
+
+        /// <summary>That nothing is before it (ADR-0056).</summary>
+        IsAllTheText,
     }
 
     /// <summary>No action: the reason is counted and the gate opened with the closing key.</summary>
@@ -2311,7 +2347,7 @@ public sealed class Engine
         CorrectionJournalEntry? found = null;
         if (UndoableHere() is { } entry)
         {
-            VerifyResult result = await VerifyAsync(TextLeftBy(entry), standsAlone: true);
+            VerifyResult result = await VerifyAsync(TextLeftBy(entry), CaretQuestion.StandsAlone);
             if (result == VerifyResult.Unavailable)
             {
                 ReadForTheJournalIn(_journalReadsAgain);
@@ -2348,7 +2384,7 @@ public sealed class Engine
         LayoutId? restored = entry.TargetLayout is null ? null : entry.SourceLayout;
         string shown = TextLeftBy(entry);
         var plan = new ReplacementPlan(shown.Length, entry.AsTyped, entry.Boundary, restored, expectedText: shown);
-        VerifyResult verification = await VerifyAsync(shown, standsAlone: true);
+        VerifyResult verification = await VerifyAsync(shown, CaretQuestion.StandsAlone);
         if (verification != VerifyResult.Ok)
         {
             _diagnostics.Count(verification == VerifyResult.Mismatch ? NoActionReason.VerifyMismatch : NoActionReason.VerifyUnavailable);

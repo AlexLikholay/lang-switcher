@@ -75,6 +75,35 @@ public sealed class PackPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task ANotWord_IsInTheLexiconInNoCase_AndASentenceStartWordIsCarriedByThePackManifest()
+    {
+        byte[] words = "ми\nкг\nКг\nКГ\nдякую\n"u8.ToArray();
+        JsonObject json = WithWords(Fixture.Manifest(), words);
+        json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
+        json["notWords"] = new JsonArray("кг");
+
+        string path = await BuildAsync(json, Fixture.Handler().Serve(Fixture.MoreWordsUrl, words), "a");
+
+        using PackReader reader = PackReader.Open(path);
+        Assert.Equal(["en"], Assert.Single(reader.Manifest.SentenceStartWords, word => word.Key == "ми").Value);
+        Assert.True(reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> section));
+        ILexicon lexicon = LexiconSection.Read(section);
+        Assert.True(lexicon.TryGetFrequency("ми", out _));
+        Assert.All(["кг", "Кг", "КГ"], (string form) => Assert.False(lexicon.TryGetFrequency(form, out _)));
+    }
+
+    [Fact]
+    public async Task ASentenceStartWordTheSourcesLack_StopsTheBuild()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
+
+        BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, Fixture.Handler(), "a"));
+
+        Assert.Equal("uk.json: 'sentenceStartWords': 'ми' is no form of the lexicon in any case.", Assert.Single(exception.Problems));
+    }
+
+    [Fact]
     public async Task AListedShortWordTheSourcesLack_StopsTheBuildAndWritesNoPack()
     {
         JsonObject json = Fixture.Manifest();
@@ -217,6 +246,8 @@ public sealed class PackPipelineTests : IDisposable
             ["spellingVariants"] = new JsonObject { ["ё"] = "е" },
             ["oneLetterWords"] = new JsonArray("а", "в", "и", "к", "о", "с", "у", "я"),
             ["shortWords"] = new JsonObject(),
+            ["sentenceStartWords"] = new JsonObject(),
+            ["notWords"] = new JsonArray(),
             ["sources"] = new JsonArray(
                 Fixture.Source("Words", "word-list", "1", "https://example.org/ru/words.txt", Fixture.Sha256(words), "BSD-3-Clause", "Words"),
                 Fixture.Source("Frequency", "frequency-list", "1", "https://example.org/ru/frequency.txt", Fixture.Sha256(frequency), "CC-BY-SA-4.0", "Frequency")),
