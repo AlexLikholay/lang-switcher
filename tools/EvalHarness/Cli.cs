@@ -212,7 +212,7 @@ internal static class Cli
     /// <summary>
     /// <c>short-words</c> (ticket 038): measures each word of 1–2 letters of each pack in each other installed layout
     /// (<see cref="ShortWords"/>) on the split's documents of the corpus and of the authored sets (clean text only), and writes
-    /// <c>short-words.md</c> and <c>short-words.tsv</c>. The report holds corpus words of 1–2 letters: it goes only into the
+    /// <c>short-words.md</c>, <c>short-words.tsv</c> and <c>blocked-short-words.md</c> (ticket 112). The report holds corpus words of 1–2 letters: it goes only into the
     /// output directory (ADR-0011).
     /// </summary>
     private static int ListShortWords(Dictionary<string, string?> options, TextWriter output, TextWriter error)
@@ -226,6 +226,7 @@ internal static class Cli
             IReadOnlyList<CorpusDocument> documents = Corpus.Read(options["--corpus"]!, corpusSplit);
             IReadOnlyList<CorpusDocument> authored = options.GetValueOrDefault("--authored") is { } authoredDirectory ? Corpus.Read(authoredDirectory, corpusSplit) : [];
             IReadOnlyList<ShortWordRendering> rows;
+            IReadOnlyList<BlockedShortWord> blocked;
             using (PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), new NoDiagnostics()))
             {
                 if (packs.LoadFailures.Count > 0)
@@ -237,6 +238,7 @@ internal static class Cli
                 LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
                 output.WriteLine($"{documents.Count} corpus and {authored.Count} authored documents of the {split} split.");
                 rows = ShortWords.Measure(installed, packs, documents, authored);
+                blocked = ShortWords.MeasureBlocked(installed, packs, documents, authored);
             }
 
             (string, string)[] shas = [.. packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => (pack.Key, Sha256(pack.Value)))];
@@ -244,6 +246,7 @@ internal static class Cli
             Directory.CreateDirectory(outDirectory);
             File.WriteAllText(Path.Combine(outDirectory, "short-words.md"), ShortWordsWriter.Markdown(rows, split, shas, documents.Count, authored.Count));
             File.WriteAllText(Path.Combine(outDirectory, "short-words.tsv"), ShortWordsWriter.Tsv(rows));
+            File.WriteAllText(Path.Combine(outDirectory, "blocked-short-words.md"), ShortWordsWriter.BlockedMarkdown(blocked));
             output.WriteLine($"{rows.Count} short-word renderings written to {outDirectory}.");
             return 0;
         }

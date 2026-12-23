@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | In progress (ADR-0056 proposed, awaiting the user's decision) |
 | Blocked by | 037, 039, 108 |
 | Blocks | 113, 104 |
 
@@ -58,6 +58,11 @@ ADR-0006, 0035 (sentence start), 0036, 0045, 0047, 0049; ARCHITECTURE §5.4 step
 
 ## Test plan
 Core and golden tests on the fake platform; regression cases on the real packs; EvalHarness gate split.
+
+## Implementation notes
+- **Measured (2026-12-23):** `docs/eval/SHORT-WORDS.md`, *Blocked by position and case*; prototypes on the gate split in ADR-0056.
+- **Found:** `ns` is not blocked by the en lexicon (it holds only `NS`): with the three layouts `ты` misses the `pair` Margin over `ті`, though the
+  long word has named Russian. `ye` misses the `pair` Evidence.
 
 ## Definition of Done (CLAUDE.md)
 - [ ] Acceptance criteria restated, tests listed, task list created

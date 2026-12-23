@@ -73,7 +73,8 @@ dotnet run --project tools/EvalHarness -c Release -- short-words \
   case (`(vs)` and `VS` are `vs`; `,s` is `,s` and `s` is not). *Wins back*: the word's tokens in its own corpus that its
   layout types, each typed in the wrong layout in broken mode. A *candidate* is no word of any language and in no clean text.
 - `short-words.md`: totals per direction, then the candidates and the others whose word wins something back, by what they
-  win back; `short-words.tsv`: every rendering. It holds corpus words, so it is written only into the output directory
+  win back; `short-words.tsv`: every rendering; `blocked-short-words.md` (ticket 112): the blocked short words (CONTEXT) by position
+  and case, in clean text and in what they win back. They hold corpus words, so they are written only into the output directory
   (ADR-0011); `docs/eval/SHORT-WORDS.md` is the reviewed copy.
 
 The evaluation corpora (ticket 051; sources, licences, normalisation and stats in `docs/eval/CORPORA.md`):
