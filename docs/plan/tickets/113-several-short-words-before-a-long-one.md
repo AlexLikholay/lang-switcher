@@ -111,6 +111,9 @@ Core tests and golden streams on the fake platform; regression cases on the real
   thread, timer, wall clock or session state of their own: no check applies. **Repeated runs** (§2): Core.Tests `ShortWordRunTests`,
   `TokenBufferTests`, `GoldenSuiteTests`, `ScoredTokenTests` (446 tests) and EvalHarness.Tests `CalibrationTests`, `ShortWordChangesTests` (35) 10
   of 10 each, with Platform.Fake.Tests running beside them.
+- **CI:** [run 51400468353](https://github.com/AlexLikholay/lang-switcher/actions/runs/51400468353) (push) on `7331bec`: all 9 jobs green (both
+  test jobs, packs, the five quality gates, perf gate); on `windows-latest` 5095 tests in 11 projects, on `ubuntu-latest` 4030 in 8, none
+  failed or skipped.
 - **Known limitation:** a run whose first word joins other text converts nothing, the long word included, as a pair does today (ADR-0045).
 - **Not checked:** no manual round in a real application on Windows. 098 has the note on Notepad's autocorrect, which plans with Spaces inside
   meet more often now.
