@@ -47,7 +47,7 @@ Core tests and golden pairs on the fake platform; regression cases on the real p
 
 ## Definition of Done (CLAUDE.md)
 - [x] Acceptance criteria restated, tests listed, task list created
-- [x] Tests written first and observed failing for the right reason (16: 9 unit and 4 golden cases on the missing rule, 3
+- [x] Tests written first and observed failing for the right reason (16: 8 unit and 5 golden cases on the missing rule, 3
       replay cases on the pair that was not judged; the cases that expect nothing of the pair passed, as they should)
 - [x] Smallest change that makes them pass
 - [x] `dotnet build -warnaserror` and `dotnet test` fully green: 3,883 tests on Linux in 8 projects (3,850 before)
