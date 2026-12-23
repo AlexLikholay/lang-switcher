@@ -96,6 +96,12 @@ Core and golden tests on the fake platform; regression cases on the real packs; 
   no check applies. The new `WindowsTextVerifierTests` case follows its neighbours (first read warmed, failures describe the provider).
   **Repeated runs** (§2): the new and changed classes of Core, EvalHarness, LangPackBuilder, LanguagePacks and Platform.Fake tests 10 of
   10 each, `Architecture.Tests` running beside them.
+- **Repeated runs on Windows** (§2): [flake-rate run 51377154271](https://github.com/AlexLikholay/lang-switcher/actions/runs/51377154271) on
+  `ff8d089`, `tests/LangSwitcher.Platform.Windows.Tests` with the verifier and caret-text tests: 50 `windows-latest` runs, 64 tests each, 0
+  failures.
+- **CI:** [run 51377151367](https://github.com/AlexLikholay/lang-switcher/actions/runs/51377151367) (push) on `ff8d089`: all 9 jobs green (both test
+  jobs, packs, the five quality gates, perf gate); on `windows-latest` 5023 tests in 11 projects, on `ubuntu-latest` 3958 in 8, none failed or
+  skipped.
 - **Seen, not changed:** `cd ghbdtn␣` gives `св привет␣` with the pair on, on `master` too: the en lexicon holds `Cd` and `CD`, not `cd`.
 - **Not checked:** no manual round in a real application on Windows. 098 should see whether a field's placeholder text counts as text
   before the caret there (then a first `vs` stays).
