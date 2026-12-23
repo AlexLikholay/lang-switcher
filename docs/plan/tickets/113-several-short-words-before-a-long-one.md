@@ -28,10 +28,6 @@ The buffer keeps one previous token, so the words before it are out of reach:
 
 Words after a corrected one are no such case: the layout is switched by then, unless the language was left open and US kept.
 
-A neighbour found on the way: a short word typed again where a corrected text was undone and deleted does not pair
-(`zr cghfdb␣`, undo, all deleted, the same again → `zr справи␣`; on a new line it pairs). Probably ADR-0043's count of a deleted
-word covers the long word only; confirm the cause.
-
 ## Scope
 **In**
 - Collect such phrases in ru, uk and en (short-word runs of the corpora by frequency), and measure how many short words each length of
@@ -42,7 +38,7 @@ word covers the long word only; confirm the cause.
 - The buffer keeps the run (same focus, single Spaces, no reset); the plan replaces it whole; undo and the third Backspace restore or
   delete it whole; the journal shows it as one entry.
 
-**Out:** short words alone, with no long word after them (ADR-0006, 0049).
+**Out:** short words alone, with no long word after them (ADR-0006, 0049); a short word typed after a deletion (114).
 
 ## To ask the user before code
 - The longest run (proposed: 3 short words).
@@ -63,7 +59,6 @@ longer runs have more of them.
 - [ ] The table's rows convert as meant with the pair on and the real packs (`ns` as 112 decides); nothing changes with the pair off.
 - [ ] Two Backspaces restore the whole run, a third deletes it whole where the option is on.
 - [ ] A click, another boundary or a focus change inside the run ends it; an English short word in it stays (`I`, `a`, `to`).
-- [ ] The cause of the retyped `zr` is named; it is fixed, or a ticket is opened.
 - [ ] EvalHarness: `pair` false positives and wrong short words within ADR-0023's targets, before and after per direction.
 
 ## Test plan
