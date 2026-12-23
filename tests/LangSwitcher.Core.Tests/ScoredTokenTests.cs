@@ -297,8 +297,7 @@ public sealed class ScoredTokenTests
                 _noManual,
                 new Token(Typing.Keys(Layouts.Us, "yt"), BoundaryKind.Space, isIncomplete: false));
 
-            (_, _, ScoredPair? pair) = Assert.Single(observer.Decisions);
-            Assert.NotNull(pair);
+            ScoredPair pair = Assert.Single(Assert.Single(observer.Decisions).Pairs);
             Assert.Equal(("en", "ru"), (pair.SourceLanguage, pair.TargetLanguage));
             Assert.Equal([Layouts.Russian.Id], pair.PairLayouts);
             Assert.Equal(((Decision.Convert)decision).Pair is not null, pair.Passes(thresholds.Weights, thresholds.Pair, []));
@@ -345,14 +344,14 @@ public sealed class ScoredTokenTests
 
     private sealed class RecordingObserver : IDecisionObserver
     {
-        internal List<(Decision Decision, ScoredToken? Scored, ScoredPair? Pair)> Decisions { get; } = [];
+        internal List<(Decision Decision, ScoredToken? Scored, IReadOnlyList<ScoredPair> Pairs)> Decisions { get; } = [];
 
         internal List<IReadOnlyList<string>> Histories { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
         {
-            Decisions.Add((decision, scored, pair));
+            Decisions.Add((decision, scored, pairs));
             Histories.Add(contextHistory);
         }
     }

@@ -104,8 +104,71 @@ public sealed class CalibrationTests
 
         Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
         RecordedRun fromUs = corpus.Runs.Single(run => !run.Clean && corpus.Directions[run.Group].From == "en");
-        Assert.True(fromUs.Decisions.Single(decision => decision.Pair is not null).PairOwn);
+        Assert.Equal(1U, fromUs.Decisions.Single(decision => decision.Pairs.Count > 0).OwnPairs);
         Assert.Equal(text.StartsWith('я') ? null : language, fromUs.Decisions[^1].Recorded.TargetLanguage);
+    }
+
+    /// <summary>
+    /// ADR-0057: the short words of a run typed on US, from the farthest: в of class 2, и and я of class 9, before дома of class 9.
+    /// Each has the Evidence of its class (the character models weigh no word against another).
+    /// </summary>
+    private static RecordedCorpus RecordedRunOf(Thresholds recordedWith)
+    {
+        TestLexicons lexicons = new TestLexicons(("ru", ["я", "и", "в", "дома"]), ("en", ["hello"])) { FrequencyClass = 9 }.WithClass("ru", "в", 2);
+        return Recording.Record([new("ru", "в и я дома")], [], [Layouts.Us, Layouts.Russian], lexicons, recordedWith);
+    }
+
+    [Theory]
+    [InlineData(1, 3)]
+    [InlineData(5, 2)]
+    [InlineData(20, 0)]
+    public void TheReplay_JudgesARunOfShortWords_AsTheEngine_UpToTheFirstThatDoesNotConvert(double pairAct, int converted)
+    {
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        Thresholds thresholds = WithPair(new ThresholdSet(pairAct, double.Epsilon));
+
+        RecordedCorpus corpus = RecordedRunOf(thresholds);
+        ReplayMetrics fromLowest = Replay.Run(RecordedRunOf(Recording.Thresholds), new ReplayParams(thresholds.Weights, lowest, lowest, thresholds.Pair));
+
+        Assert.Equal(0, Replay.Mismatches(corpus, thresholds));
+        Assert.Equal(converted, Assert.Single(corpus.Runs, run => !run.Clean).Decisions[^1].Recorded.PairWords);
+        Assert.Equal([(long)converted], fromLowest.PairCorrected);
+        Assert.Equal([0L], fromLowest.PairWrong);
+    }
+
+    [Fact]
+    public void ARunsShortWordsThatHaveAnotherText_AreCountedWrong_EachByItself()
+    {
+        // ы is no word here, but its key types the Ukrainian word і on the US layout: the farther word of the run becomes another
+        // text than its own, the nearer one, я, its own.
+        var lexicons = new TestLexicons(("ru", ["я", "дома"]), ("uk", ["і", "я", "дома"]), ("en", ["hello"])) { FrequencyClass = 9 };
+        RecordedCorpus corpus = Recording.Record([new("ru", "ы я дома")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons);
+        int fromUs = Array.IndexOf(corpus.Directions, ("en", "ru"));
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+
+        ReplayMetrics metrics = Replay.Run(corpus, new ReplayParams(Recording.Thresholds.Weights, lowest, lowest, lowest));
+
+        Assert.Equal(0b01U, corpus.Runs.Single(run => !run.Clean && run.Group == fromUs).Decisions[^1].OwnPairs);
+        Assert.Equal((1L, 1L), (metrics.PairCorrected[fromUs], metrics.PairWrong[fromUs]));
+    }
+
+    [Fact]
+    public void ThePairsSearch_CountsAShortWord_OnlyWhereEveryNearerOneOfItsRunConverts()
+    {
+        // The nearest is the weakest here: в (class 2) before дома; и and я (class 9) before it convert only where it does.
+        TestLexicons lexicons = new TestLexicons(("ru", ["я", "и", "в", "дома"]), ("en", ["hello"])) { FrequencyClass = 9 }.WithClass("ru", "в", 2);
+        RecordedCorpus corpus = Recording.Record([new("ru", "и я в дома")], [], [Layouts.Us, Layouts.Russian], lexicons);
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        var parameters = new ReplayParams(Recording.Thresholds.Weights, lowest, lowest, lowest);
+        var grid = new ThresholdGrid(1, 12, 1, 3);
+        var probe = new Calibrator.PairProbe(corpus, grid, parameters.Weights);
+
+        _ = Replay.Run(corpus, parameters, probe);
+
+        const int corrected = 1; // After the false positives of the one clean language.
+        long[] replayed = [.. Enumerable.Range(0, grid.ActCount).Select(i => Replay.Run(corpus, parameters with { Pair = grid.SetOf(i, 0) }).PairCorrected[0])];
+        Assert.Equal(replayed, Enumerable.Range(0, grid.ActCount).Select(i => probe.Counts.At(corrected, i, 0)));
+        Assert.Equal([0L, 3L], replayed.Distinct().Order());
     }
 
     [Fact]
@@ -270,6 +333,14 @@ public sealed class CalibrationTests
     private static RecordedCorpus Record(Thresholds thresholds) =>
         Recording.Record(Fixture.Documents, [], Fixture.Setup().Installed, Fixture.Lexicons(), thresholds);
 
+    /// <summary>The recording's thresholds with the pair set given.</summary>
+    private static Thresholds WithPair(ThresholdSet pair)
+    {
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        var typo = new TypoThresholdSets(lowest, lowest, lowest);
+        return new Thresholds(Recording.Thresholds.Weights, lowest, lowest, lowest, lowest, pair, typo, typo);
+    }
+
     private static Thresholds Uniform(ThresholdSet set) => new(new ScoringWeights(1, 1, 1, 1, 1), set, set, set, set, set, new TypoThresholdSets(set, set, set), new TypoThresholdSets(set, set, set));
 
     private static ThresholdsProvenance Provenance()
@@ -307,7 +378,7 @@ public sealed class CalibrationTests
     }
 
     private static RecordedDecision Veto(string language) =>
-        new(language, null, null, false, 0, false, new Dictionary<string, LayoutId>(), new RecordedChoice(false, NoActionReason.Veto, null, null, false));
+        new(language, null, [], false, 0, 0, new Dictionary<string, LayoutId>(), new RecordedChoice(false, NoActionReason.Veto, null, null, 0));
 
     private static RecordedDecision Decision(byte frequencyClass, LayoutId layout, bool correctable, bool? own = null)
     {
@@ -318,6 +389,6 @@ public sealed class CalibrationTests
             [new ScoreTerms(0, -4, false)],
             [[new ScoredLayout(layout, language, script, new ScoreTerms(frequencyClass, -2, false))]],
             ThresholdSetId.NormalVerified);
-        return new RecordedDecision(null, scored, null, correctable, OwnTexts: own ?? layout == _us ? 1UL : 0, PairOwn: false, new Dictionary<string, LayoutId>(), default);
+        return new RecordedDecision(null, scored, [], correctable, OwnTexts: own ?? layout == _us ? 1UL : 0, OwnPairs: 0, new Dictionary<string, LayoutId>(), default);
     }
 }

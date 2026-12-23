@@ -4,9 +4,9 @@ namespace LangSwitcher.Core;
 
 /// <summary>
 /// The token buffer (CONTEXT, tickets 014 and 021), in memory only, never logged or persisted: the key sequence of the
-/// token being typed, and the previous token, the one the last word boundary ended, with that boundary's kind. Printable
-/// keys append, Backspace takes the last key back, a word boundary ends the token; every buffer reset trigger empties
-/// both, while modifier-only presses and key-ups change nothing (ADR-0021). It buffers only for a classified focus that
+/// token being typed, and the previous token, the one the last word boundary ended, with that boundary's kind, and the few
+/// tokens before that one, for the short-word run (ADR-0057). Printable keys append, Backspace takes the
+/// last key back, a word boundary ends the token; every buffer reset trigger empties all of them, while modifier-only presses and key-ups change nothing (ADR-0021). It buffers only for a classified focus that
 /// is no password field (ADR-0010), and marks a token it did not see whole incomplete, or one in which the user switched
 /// the layout (ticket 073). It gives the count of the hook's
 /// spec table (tests/Shared/PrintableKeyCountSpec.cs, ticket 012).
@@ -34,6 +34,12 @@ internal sealed class TokenBuffer
     private bool _previousConverted;
     private bool _previousUndone;
     private SentenceStart _previousSentenceStart;
+
+    /// <summary>
+    /// The tokens right before the previous one, the nearest first (ADR-0057): each has keys and was ended by the one Space
+    /// between it and the next. At most as many as a short-word run has besides the previous token.
+    /// </summary>
+    private EndedToken[] _earlier = [];
 
     /// <summary>Whether the previous token's text on screen ends a sentence (ADR-0056).</summary>
     private bool _previousEndsSentence;
@@ -165,7 +171,7 @@ internal sealed class TokenBuffer
     internal void ResetAfterFault() => Reset(incomplete: true);
 
     /// <summary>
-    /// A copy of the current token's keys and of the previous token, taken before a boundary ends the current one, so that an
+    /// A copy of the current token's keys and of the tokens before it, taken before a boundary ends the current one, so that an
     /// undo can put both back (ADR-0050).
     /// </summary>
     internal Saved Save() => new()
@@ -183,11 +189,12 @@ internal sealed class TokenBuffer
         PreviousShown = _previousShown,
         PreviousSentenceStart = _previousSentenceStart,
         PreviousEndsSentence = _previousEndsSentence,
+        Earlier = _earlier,
     };
 
     /// <summary>
     /// An undo put a corrected token's as-typed text back, without the Space that ended it (ADR-0050): the token is the current
-    /// one again, with the token before it. It was corrected, so it stands alone; the correction's label is gone.
+    /// one again, with the tokens before it. It was corrected, so it stands alone; the correction's label is gone.
     /// </summary>
     /// <param name="saved">The buffer before the token's boundary.</param>
     /// <param name="undone">Whether the token stays as typed from now on, whatever keys join it.</param>
@@ -200,6 +207,7 @@ internal sealed class TokenBuffer
         (_previousFollowsDeletion, _previousUnproved) = (saved.PreviousFollowsDeletion, saved.PreviousUnproved);
         (_previousConverted, _previousUndone, _previousShown) = (saved.PreviousConverted, saved.PreviousUndone, saved.PreviousShown);
         (_previousSentenceStart, _previousEndsSentence) = (saved.PreviousSentenceStart, saved.PreviousEndsSentence);
+        _earlier = saved.Earlier;
 
         static void Fill(ref Keystroke[] memory, out int count, Keystroke[] keys)
         {
@@ -217,7 +225,7 @@ internal sealed class TokenBuffer
     /// The current token's text was deleted whole (ADR-0051), as if its keys had been taken back one by one: the token typed
     /// next stands where it began.
     /// </summary>
-    /// <param name="withPrevious">Whether the previous token's text and Space were deleted with it, an undone pair's.</param>
+    /// <param name="withPrevious">Whether the text and Space of the previous token, or of more tokens, were deleted with it, an undone pair's.</param>
     internal void DeleteCurrent(bool withPrevious)
     {
         (_count, _manual, _labelled, _undone) = (0, false, false, false);
@@ -383,6 +391,9 @@ internal sealed class TokenBuffer
     /// <summary>A word boundary ends the token, which becomes the previous token; the next one starts complete and proved.</summary>
     private void End(BoundaryKind boundary)
     {
+        _earlier = _previousBoundary == BoundaryKind.Space && _previousCount > 0 && _count > 0
+            ? [new EndedToken(Previous), .. _earlier.Take(RetroactivePair.MaxShortWords - 2)]
+            : [];
         (_previousSentenceStart, _previousEndsSentence) = (SentenceStartOfCurrent, false);
         (_keys, _previousKeys) = (_previousKeys, _keys);
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
@@ -401,6 +412,7 @@ internal sealed class TokenBuffer
 
     private void ClearPrevious()
     {
+        _earlier = [];
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved, _previousConverted, _previousUndone) = (false, false, Unknown, false, false, false);
         (_previousSentenceStart, _previousEndsSentence) = (SentenceStart.No, false);
@@ -434,6 +446,9 @@ internal sealed class TokenBuffer
         internal required SentenceStart PreviousSentenceStart { get; init; }
 
         internal required bool PreviousEndsSentence { get; init; }
+
+        /// <summary>The tokens before the previous one, the nearest first (ADR-0057).</summary>
+        internal required EndedToken[] Earlier { get; init; }
 
         /// <summary>The previous token, a view of this copy.</summary>
         internal Token Previous =>

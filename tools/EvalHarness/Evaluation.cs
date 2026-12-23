@@ -473,10 +473,10 @@ internal static class Evaluation
             SettingsFor(setup.Set, log, typoMode));
         engine.Run();
 
-        // The retroactive pair's conversions are counted where no observer of the caller's sees the decisions (ticket 052).
-        if (observer is null && log.Pairs > 0)
+        // The short words the retroactive pair converted are counted where no observer of the caller's sees the decisions (ticket 052).
+        if (observer is null && log.PairWords > 0)
         {
-            sink.Counters.Add("Pair.Converted", log.Pairs);
+            sink.Counters.Add("Pair.Converted", log.PairWords);
         }
 
         string text = platform.Surface.Text;
@@ -520,19 +520,19 @@ internal static class Evaluation
     };
 
     /// <summary>
-    /// Keeps what the engine decided of each token, in order (ticket 084), and counts the conversions the retroactive pair
-    /// extended (ticket 052: every one in clean text is a false positive); passes each decision on to the caller's observer.
+    /// Keeps what the engine decided of each token, in order (ticket 084), and counts the short words the
+    /// retroactive pair converted (tickets 052, 113: every one in clean text is a false positive); passes each decision on to the caller's observer.
     /// </summary>
     private sealed class DecisionLog(IDecisionObserver? inner) : IDecisionObserver
     {
         internal List<TokenDecision> Decisions { get; } = [];
 
-        internal int Pairs { get; private set; }
+        internal int PairWords { get; private set; }
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
         {
-            Pairs += decision is Decision.Convert { Pair: not null } ? 1 : 0;
+            PairWords += decision is Decision.Convert { Pair: { } pair } ? pair.ShortWords : 0;
             Decisions.Add(decision switch
             {
                 Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),
@@ -542,7 +542,7 @@ internal static class Evaluation
                 Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion),
                 _ => new TokenDecision(TokenChange.None),
             });
-            inner?.Decided(decision, scored, pair, typo, contextHistory, lastManualLayouts);
+            inner?.Decided(decision, scored, pairs, typo, contextHistory, lastManualLayouts);
         }
     }
 

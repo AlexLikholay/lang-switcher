@@ -246,7 +246,7 @@ public sealed class DecisionPolicyTypoScoringTests
         public void Decided(
             Decision decision,
             ScoredToken? scored,
-            ScoredPair? pair,
+            IReadOnlyList<ScoredPair> pairs,
             TypoStage? typo,
             IReadOnlyList<string> contextHistory,
             IReadOnlyDictionary<string, LayoutId> lastManualLayouts) => Scored.Add(scored);

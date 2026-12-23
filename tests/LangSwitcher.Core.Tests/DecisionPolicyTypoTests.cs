@@ -369,7 +369,7 @@ public sealed class DecisionPolicyTypoTests
         public void Decided(
             Decision decision,
             ScoredToken? scored,
-            ScoredPair? pair,
+            IReadOnlyList<ScoredPair> pairs,
             TypoStage? typo,
             IReadOnlyList<string> contextHistory,
             IReadOnlyDictionary<string, LayoutId> lastManualLayouts) => Typos.Add(typo);

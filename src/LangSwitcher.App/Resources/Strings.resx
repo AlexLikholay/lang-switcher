@@ -178,10 +178,10 @@
     <value>The tray's tooltip then says only that the last word may have a typo.</value>
   </data>
   <data name="SettingsRetroactivePair" xml:space="preserve">
-    <value>Convert a short word with the next one</value>
+    <value>Convert short words with the next one</value>
   </data>
   <data name="SettingsRetroactivePairNote" xml:space="preserve">
-    <value>When a word is converted, the one- or two-letter word typed right before it is converted too, if it is a word of the same language.</value>
+    <value>When a word is converted, up to four one- or two-letter words typed right before it are converted too, if they are words of the same language.</value>
   </data>
   <data name="SettingsUndo" xml:space="preserve">
     <value>Undo with Backspace</value>

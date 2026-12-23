@@ -27,7 +27,7 @@ internal sealed class ReplayMetrics(RecordedCorpus corpus)
     /// <summary>The conversions in the clean text of each language: false positives.</summary>
     internal long[] FalsePositives { get; } = new long[corpus.Languages.Length];
 
-    /// <summary>The conversions the retroactive pair extended in the clean text of each language: false positives of <c>pair</c>.</summary>
+    /// <summary>The short words the retroactive pair converted in the clean text of each language: false positives of <c>pair</c>.</summary>
     internal long[] PairFalsePositives { get; } = new long[corpus.Languages.Length];
 
     /// <summary>The correctable tokens of each direction converted to their own text.</summary>
@@ -71,20 +71,23 @@ internal interface IReplayProbe
     /// <param name="history">The context history it is decided in.</param>
     void Scored(RecordedRun run, in RecordedDecision decision, bool caps, IReadOnlyList<string> history);
 
-    /// <summary>A retroactive pair judged after a conversion of the replay.</summary>
+    /// <summary>
+    /// A short word the retroactive pair judged after a conversion of the replay (ADR-0057): the nearest first, each other one only
+    /// after the one before it converted.
+    /// </summary>
     /// <param name="run">Its run.</param>
     /// <param name="decision">The recorded decision of the token it was judged after.</param>
-    /// <param name="pair">The pair.</param>
+    /// <param name="word">Its index among the decision's <see cref="RecordedDecision.Pairs"/>.</param>
     /// <param name="history">The context history it is judged in.</param>
-    void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history);
+    void Pair(RecordedRun run, in RecordedDecision decision, int word, IReadOnlyList<string> history);
 }
 
 /// <summary>
 /// Decides a recorded corpus again under other weights and thresholds (ticket 052), as the engine would: each run from
 /// session start, its context history rebuilt as the engine builds it (a veto labels it with the language typed in, a
 /// conversion that names its language with that language; the last <see cref="ContextHistories.Capacity"/> labels), each
-/// scored token decided by <see cref="ScoredToken.Choose"/>, and the retroactive pair judged after each conversion to the
-/// language it was recorded for. Exact for the scores, thresholds and tie-break: the engine runs the same code.
+/// scored token decided by <see cref="ScoredToken.Choose"/>, and the retroactive pair's short words judged after each conversion to the
+/// language they were recorded for, the nearest first, up to the first that does not convert (ADR-0057). Exact for the scores, thresholds and tie-break: the engine runs the same code.
 /// </summary>
 internal static class Replay
 {
@@ -146,7 +149,7 @@ internal static class Replay
             ScoreChoice choice = listed && parameters.Short is null
                 ? new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence)
                 : scored.Choose(parameters.Weights, listed ? parameters.Short!.Value : caps ? parameters.Caps : parameters.Main, history, decision.LastManualLayouts);
-            bool pairConverted = false;
+            int pairWords = 0;
             if (choice is ScoreChoice.Convert convert)
             {
                 bool own = ((decision.OwnTexts >> convert.Text) & 1) != 0;
@@ -156,15 +159,18 @@ internal static class Replay
                     CountShort(metrics, run, own);
                 }
 
-                if (parameters.Pair is { } pairSet && decision.Pair is { } pair && pair.TargetLanguage == convert.TargetLanguage)
+                while (parameters.Pair is { } pairSet && pairWords < decision.Pairs.Count
+                    && decision.Pairs[pairWords] is var pair && pair.TargetLanguage == convert.TargetLanguage)
                 {
-                    probe?.Pair(run, decision, pair, history);
-                    if (pair.Passes(parameters.Weights, pairSet, history))
+                    probe?.Pair(run, decision, pairWords, history);
+                    if (!pair.Passes(parameters.Weights, pairSet, history))
                     {
-                        pairConverted = true;
-                        choice = convert = pair.Narrow(convert);
-                        CountPair(metrics, run, decision.PairOwn);
+                        break;
                     }
+
+                    choice = convert = pair.Narrow(convert);
+                    CountPair(metrics, run, ((decision.OwnPairs >> pairWords) & 1) != 0);
+                    pairWords++;
                 }
 
                 if (convert.TargetLanguage is { } target)
@@ -173,7 +179,7 @@ internal static class Replay
                 }
             }
 
-            if (mismatches is not null && !Matches(decision.Recorded, choice, pairConverted))
+            if (mismatches is not null && !Matches(decision.Recorded, choice, pairWords))
             {
                 mismatches[0]++;
             }
@@ -228,12 +234,12 @@ internal static class Replay
         }
     }
 
-    private static bool Matches(RecordedChoice recorded, ScoreChoice choice, bool pairConverted) => choice switch
+    private static bool Matches(RecordedChoice recorded, ScoreChoice choice, int pairWords) => choice switch
     {
         ScoreChoice.Convert convert => recorded.Converted
             && recorded.TargetLanguage == convert.TargetLanguage
             && recorded.TargetLayout == (convert.Layouts is [var only] ? only.Layout : null)
-            && recorded.PairConverted == pairConverted,
+            && recorded.PairWords == pairWords,
         ScoreChoice.NoAction noAction => !recorded.Converted && recorded.Reason == noAction.Reason,
         _ => false,
     };

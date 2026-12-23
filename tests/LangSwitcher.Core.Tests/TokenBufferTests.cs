@@ -203,6 +203,81 @@ public sealed class TokenBufferTests
     }
 
     [Fact]
+    public void TheTokensBeforeThePreviousOne_AreKept_TheNearestThreeFirst()
+    {
+        // ADR-0057: the previous token and three more make a short-word run of four.
+        TokenBuffer buffer = Focused();
+        foreach (string token in new[] { "a", "bc", "d", "ef", "g" })
+        {
+            Apply(buffer, Typing.Stream(Layouts.Us, token));
+            Apply(buffer, Typing.Tap(KeyKind.Space));
+        }
+
+        AssertPreviousToken(buffer, "g", BoundaryKind.Space);
+        Assert.Equal(["ef", "d", "bc"], Earlier(buffer));
+    }
+
+    [Theory]
+    [InlineData(KeyKind.Enter)]
+    [InlineData(KeyKind.Tab)]
+    [InlineData(KeyKind.Space)]
+    public void AnotherBoundaryThanOneSpace_DropsTheTokensBeforeIt(KeyKind between)
+    {
+        // a, then Enter, Tab or a second Space, b and c: only b is before c, the previous token.
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "a"));
+        if (between == KeyKind.Space)
+        {
+            Apply(buffer, Typing.Tap(KeyKind.Space));
+        }
+
+        Apply(buffer, Typing.Tap(between));
+        Apply(buffer, Typing.Stream(Layouts.Us, "b"));
+        Apply(buffer, Typing.Tap(KeyKind.Space));
+        Apply(buffer, Typing.Stream(Layouts.Us, "c"));
+        Apply(buffer, Typing.Tap(KeyKind.Space));
+
+        Assert.Equal(["b"], Earlier(buffer));
+    }
+
+    [Theory]
+    [InlineData(KeyKind.Navigation)]
+    [InlineData(KeyKind.Backspace)]
+    public void WhatDropsThePreviousToken_DropsTheTokensBeforeItToo(KeyKind key)
+    {
+        TokenBuffer buffer = Focused();
+        foreach (string token in new[] { "a", "b", "c" })
+        {
+            Apply(buffer, Typing.Stream(Layouts.Us, token));
+            Apply(buffer, Typing.Tap(KeyKind.Space));
+        }
+
+        Apply(buffer, Typing.Tap(key));
+
+        AssertNoPreviousToken(buffer);
+        Assert.Empty(Earlier(buffer));
+    }
+
+    [Fact]
+    public void ARestoredBuffer_HasTheTokensBeforeThePreviousOneAgain()
+    {
+        TokenBuffer buffer = Focused();
+        Apply(buffer, Typing.Stream(Layouts.Us, "a"));
+        Apply(buffer, Typing.Tap(KeyKind.Space));
+        Apply(buffer, Typing.Stream(Layouts.Us, "b"));
+        Apply(buffer, Typing.Tap(KeyKind.Space));
+        Apply(buffer, Typing.Stream(Layouts.Us, "c"));
+        TokenBuffer.Saved saved = buffer.Save();
+        Apply(buffer, Typing.Tap(KeyKind.Space));
+        Apply(buffer, Typing.Tap(KeyKind.Navigation));
+
+        buffer.Restore(saved, undone: false);
+
+        AssertPreviousToken(buffer, "b", BoundaryKind.Space);
+        Assert.Equal(["a"], Earlier(buffer));
+    }
+
+    [Fact]
     public void TwoBoundariesInARow_LeaveAnEmptyPreviousToken()
     {
         // Only a single boundary may separate a short word from the next one (ADR-0006).
@@ -211,6 +286,7 @@ public sealed class TokenBufferTests
         Apply(buffer, [.. Typing.Stream(Layouts.Us, "ab"), .. Typing.Tap(KeyKind.Space), .. Typing.Tap(KeyKind.Space)]);
 
         AssertPreviousToken(buffer, string.Empty, BoundaryKind.Space);
+        Assert.Empty(Earlier(buffer));
     }
 
     [Fact]
@@ -658,6 +734,10 @@ public sealed class TokenBufferTests
         Assert.Equal(BoundaryKind.None, buffer.Previous.Boundary);
         Assert.False(buffer.Previous.IsIncomplete);
     }
+
+    /// <summary>The tokens before the previous one, the nearest first, as US types them.</summary>
+    private static IEnumerable<string?> Earlier(TokenBuffer buffer) =>
+        buffer.Save().Earlier.Select(token => Rendering.Render(token.Token.Keys, Layouts.Us.Map));
 
     private static (ScanCode Code, ModifierState Modifiers) KeyOf(Keystroke keystroke) => (keystroke.Code, keystroke.Modifiers);
 }

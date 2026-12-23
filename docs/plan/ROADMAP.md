@@ -193,7 +193,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [106](tickets/106-undo-window-setting.md) | The undo window's settings: its length, undone words corrected again | M7 | win | S | 093, 105, 109 | Done |
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Done |
 | [112](tickets/112-short-words-the-english-lexicon-blocks.md) | Short words an English abbreviation blocks, at a sentence start | M7 | cloud | M | 037, 039, 108 | Done |
-| [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | In progress |
+| [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | Done |
 | [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Todo |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
@@ -264,6 +264,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0054 The journal keeps up to 500 corrections, and the user clears it | 107 |
 | 0055 The pair where the long word's language is open; the short word may tell it | 108, 113 |
 | 0056 Symbols leave the en lexicon; real words give way at a sentence start; the pair's rivals | 112, 113 |
+| 0057 The retroactive pair takes up to four short words | 113, 116 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -277,7 +278,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 5.1 | Capture, buffering, markers, arming | 011, 012, 021 |
 | 5.2 | Layout maps | 010, 073 |
 | 5.3 | Decision trigger | 012, 014, 026 |
-| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039, 108 |
+| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039, 108, 113 |
 | 5.5 | Applying a correction | 013, 015, 017, 026, 071, 073, 098 |
 | 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097, 105, 106, 109 |
 | 5.7 | Typo correction | 080–087 |

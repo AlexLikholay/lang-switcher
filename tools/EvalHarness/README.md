@@ -25,7 +25,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   `normal.verified` and `strict.verified` a field whose text can be read, `normal.unverified` and `strict.unverified` one
   whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
   profile's unverified set wherever it is typed); `pair` is `normal.verified` with the retroactive pair correction on, and
-  the counter `Pair.Converted` counts the conversions it extended (in clean text, each a false positive of `pair`).
+  the counter `Pair.Converted` counts the short words it converted (in clean text, each a false positive of `pair`).
   ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which the pair and the
   listed short words change: per clean language and direction their count, how many became their own text (right) and how
   many another, then each run's ten most frequent changes (`word → became`); `report.json` has all of them
@@ -109,7 +109,7 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   the clean text of their language) is typed as `run` types it (`normal.verified`'s field, the retroactive pair on), and an
   observer of the decision policy (`EngineSettings.Observer`) keeps every decision, content-free: a veto's label, or the
   token as the scores see it (`ScoredToken`: the frequency class, log-probability per symbol and user-lexicon membership of
-  the as-typed readings and of each text candidate's layouts) and the retroactive pair as its thresholds see it
+  the as-typed readings and of each text candidate's layouts) and the retroactive pair's short words as its thresholds see them
   (`ScoredPair`), with which texts are the token's own and whether it is correctable.
 - **Replay.** What the scores, thresholds and tie-break decide of a recorded token is `ScoredToken.Choose`, the code the
   engine runs, given the weights, a set and the context history, which the replay rebuilds as the engine does (a veto's
