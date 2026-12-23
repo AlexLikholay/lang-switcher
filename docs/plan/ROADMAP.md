@@ -184,7 +184,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [037](tickets/037-single-letter-words-in-the-pair.md) | One-letter words in the retroactive pair | M7 | cloud | M | 030, 035, 052 | Done |
 | [038](tickets/038-short-word-candidates.md) | Short words measured for conversion on their own | M7 | cloud | S | 052 | Done |
 | [039](tickets/039-safe-short-words.md) | Safe short words converted on their own | M7 | cloud | M | 037, 038 | Done |
-| [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | In progress |
+| [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Done |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
 | [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Done |
 | [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Done |

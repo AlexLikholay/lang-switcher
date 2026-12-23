@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 037 |
 | Blocks | 104 |
 
@@ -54,7 +54,7 @@ Core tests and golden pairs on the fake platform; regression cases on the real p
 - [x] EvalHarness gates (below; CI's quality gates)
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [x] Docs updated; commit message references `#108`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Report: what was done, test counts, deferred items, open questions
 
 ## Implementation notes (2026-12-23)
 - **Reproduced** on the real packs (the SHA-256s of `docs/packs/README.md`), EvalHarness regression run with the pair on and US,
@@ -85,3 +85,7 @@ Core tests and golden pairs on the fake platform; regression cases on the real p
   thread, timer, wall clock or session state of their own: no check applies. **Repeated runs** (§2): Core.Tests
   `RetroactivePairTests`, `GoldenSuiteTests`, `ScoredTokenTests` (324 tests) and EvalHarness.Tests `CalibrationTests` 10 of 10
   each, with Platform.Fake.Tests running beside them.
+- **CI:** [run 51277552370](https://github.com/AlexLikholay/lang-switcher/actions/runs/51277552370) (push) on `86bca5e`: all 9 jobs
+  green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 4937 tests in 11 projects, on
+  `ubuntu-latest` 3883 in 8, none failed or skipped.
+- **Not checked:** no manual round in a real application on Windows.
