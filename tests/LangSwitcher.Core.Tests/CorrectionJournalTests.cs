@@ -5,30 +5,35 @@ using LangSwitcher.Platform.Abstractions;
 namespace LangSwitcher.Core.Tests;
 
 /// <summary>
-/// The correction journal (ticket 026): the last 20 corrections, oldest first, in memory only; its entries never show their
+/// The correction journal (tickets 026, 107): the last corrections, as many as its size, oldest first, in memory only; its entries never show their
 /// texts.
 /// </summary>
 public sealed class CorrectionJournalTests
 {
     private static readonly DateTimeOffset _start = new(2026, 12, 4, 9, 0, 0, TimeSpan.Zero);
 
-    [Fact]
-    public void TheJournal_KeepsTheLast20Entries_OldestFirst()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(20)]
+    [InlineData(100)]
+    [InlineData(500)]
+    public void TheJournal_KeepsTheLastEntriesOfItsSize_OldestFirst(int size)
     {
-        var journal = new CorrectionJournal();
+        var journal = new CorrectionJournal(size);
 
-        for (int i = 0; i < 25; i++)
+        for (int i = 0; i < size + 5; i++)
         {
             journal.Record(Entry(i));
         }
 
-        Assert.Equal(Enumerable.Range(5, 20).Select(Entry), journal.Entries);
+        Assert.Equal(size, journal.Capacity);
+        Assert.Equal(Enumerable.Range(5, size).Select(Entry), journal.Entries);
     }
 
     [Fact]
     public void AJournalThatIsNotFull_KeepsEveryEntry()
     {
-        var journal = new CorrectionJournal();
+        var journal = new CorrectionJournal(20);
 
         journal.Record(Entry(0));
         journal.Record(Entry(1));
@@ -39,7 +44,7 @@ public sealed class CorrectionJournalTests
     [Fact]
     public void TheEntries_AreACopy()
     {
-        var journal = new CorrectionJournal();
+        var journal = new CorrectionJournal(20);
         journal.Record(Entry(0));
         IReadOnlyList<CorrectionJournalEntry> before = journal.Entries;
 
@@ -49,7 +54,7 @@ public sealed class CorrectionJournalTests
     }
 
     [Fact]
-    public void ANullEntry_IsRefused() => Assert.Throws<ArgumentNullException>(() => new CorrectionJournal().Record(null!));
+    public void ANullEntry_IsRefused() => Assert.Throws<ArgumentNullException>(() => new CorrectionJournal(20).Record(null!));
 
     [Fact]
     public void AnEntry_ShowsNoTextWhenItIsPrinted()

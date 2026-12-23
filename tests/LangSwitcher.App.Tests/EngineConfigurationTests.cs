@@ -23,7 +23,12 @@ public sealed class EngineConfigurationTests
         Assert.False(settings.CorrectsUndoneTokens);
         Assert.False(settings.DeletesUndoneText);
         Assert.Equal(EngineSettings.Default.DeletionWindow, settings.DeletionWindow);
+        Assert.Equal(EngineSettings.Default.JournalSize, settings.JournalSize);
     }
+
+    [Fact]
+    public void TheJournalsSize_IsTheSettings() =>
+        Assert.Equal(20, EngineConfiguration.For(UserSettings.Default with { JournalSize = 20 }, _diagnostics).JournalSize);
 
     [Theory]
     [InlineData(TypoCorrectionMode.Off, TypoMode.Off)]
@@ -130,6 +135,7 @@ public sealed class EngineConfigurationTests
         UserSettings.Default with { Undo = new UndoSettings { WindowSeconds = 5 } },
         UserSettings.Default with { Undo = new UndoSettings { CorrectsUndone = true } },
         UserSettings.Default with { Undo = new UndoSettings { DeletesUndone = true } },
+        UserSettings.Default with { JournalSize = 20 },
     ];
 
     public static TheoryData<UserSettings> OtherChanges =>

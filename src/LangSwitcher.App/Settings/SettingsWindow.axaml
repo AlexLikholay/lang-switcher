@@ -37,6 +37,11 @@
         <CheckBox x:Name="Autostart" IsChecked="{Binding Autostart}" Content="{Binding AutostartText}" Margin="0,8,0,0" />
         <CheckBox x:Name="UpdateCheck" IsChecked="{Binding UpdateCheck}" Content="{Binding UpdateCheckText}" />
         <TextBlock Classes="note" Text="{Binding UpdateCheckNote}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+          <TextBlock Text="{Binding JournalSizeText}" VerticalAlignment="Center" />
+          <ComboBox x:Name="JournalSize" ItemsSource="{Binding JournalSizes}" SelectedItem="{Binding JournalSize}" MinWidth="88" />
+        </StackPanel>
+        <TextBlock Classes="note" Text="{Binding JournalSizeNote}" />
       </StackPanel>
     </DataTemplate>
 

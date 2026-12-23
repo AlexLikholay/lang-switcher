@@ -53,6 +53,15 @@ public sealed record UserSettings
     /// <summary>Undo with Backspace (ADR-0050, ADR-0051, ADR-0053).</summary>
     public UndoSettings Undo { get; init; } = UndoSettings.Default;
 
+    /// <summary>
+    /// How many corrections the correction journal keeps, in memory only (ADR-0054): one of <see cref="JournalSizes"/>, the
+    /// largest by default.
+    /// </summary>
+    public int JournalSize { get; init; } = 500;
+
+    /// <summary>The sizes of the journal the settings accept, in order.</summary>
+    public static IReadOnlyList<int> JournalSizes { get; } = [20, 100, 500];
+
     /// <summary>Whether two settings hold the same values; the enabled languages compare in order.</summary>
     /// <param name="other">The other settings.</param>
     /// <returns><see langword="true"/> when every field is equal.</returns>
@@ -69,7 +78,8 @@ public sealed record UserSettings
         && TypoCorrection == other.TypoCorrection
         && HideHintText == other.HideHintText
         && ExceptionRules == other.ExceptionRules
-        && Undo == other.Undo;
+        && Undo == other.Undo
+        && JournalSize == other.JournalSize;
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -91,6 +101,7 @@ public sealed record UserSettings
         hash.Add(HideHintText);
         hash.Add(ExceptionRules);
         hash.Add(Undo);
+        hash.Add(JournalSize);
         return hash.ToHashCode();
     }
 }

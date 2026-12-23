@@ -81,6 +81,31 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
     }
 
     [Fact]
+    public async Task TheGeneralPage_SavesTheJournalsSize()
+    {
+        var host = new FakeSettingsHost();
+
+        object?[] offered = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                ComboBox size = Combo(window, "JournalSize");
+                size.SelectedItem = 100;
+                Dispatcher.UIThread.RunJobs();
+                return size.Items.ToArray();
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal([20, 100, 500], offered.Cast<int>());
+        Assert.Equal(100, host.Settings.JournalSize);
+    }
+
+    [Fact]
     public async Task TheLanguagesPage_LetsOnlyAvailableLanguagesBeTurnedOn()
     {
         var host = new FakeSettingsHost { PackLanguages = ["en", "ru"] };

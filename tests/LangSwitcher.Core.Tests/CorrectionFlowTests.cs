@@ -266,11 +266,10 @@ public sealed class CorrectionFlowTests
 
         FakePlatform platform = OnTextField(script, Layouts.Us);
 
-        Engine engine = Run(platform, BothWays);
+        Engine engine = Run(platform, BothWays, settings: new EngineSettings { JournalSize = 20 });
 
         Assert.Equal(21, _diagnostics.CountOf(CorrectionOutcome.Applied));
-        Assert.Equal(CorrectionJournal.Capacity, engine.Journal.Entries.Count);
-        Assert.Equal(20, CorrectionJournal.Capacity);
+        Assert.Equal(20, engine.Journal.Entries.Count);
 
         // The first correction (ghbdtn) is gone; the journal starts with the second, руддщ, and ends with the last, ghbdtn.
         Assert.Equal(["руддщ", "ghbdtn"], [engine.Journal.Entries[0].AsTyped, engine.Journal.Entries[1].AsTyped]);
@@ -366,7 +365,7 @@ public sealed class CorrectionFlowTests
     /// no user data, en, ru and uk enabled, the thresholds given (the lowest by default) and the keyboard given (the
     /// platform's by default); it reports to the test's sink.
     /// </summary>
-    private Engine Run(FakePlatform platform, TestLexicons? lexicons = null, Thresholds? thresholds = null, IKeyboardSource? keyboard = null)
+    private Engine Run(FakePlatform platform, TestLexicons? lexicons = null, Thresholds? thresholds = null, IKeyboardSource? keyboard = null, EngineSettings? settings = null)
     {
         var engine = new Engine(
             keyboard ?? platform.Keyboard,
@@ -374,12 +373,15 @@ public sealed class CorrectionFlowTests
             platform.Focus,
             platform.Injector,
             platform.Verifier,
+            platform.Selection,
+            platform.Clipboard,
             lexicons ?? Golden,
             new TestUserData(),
             TestLanguages.Enabled,
             thresholds ?? TestThresholds.Lowest,
             _diagnostics,
-            platform.Time);
+            platform.Time,
+            settings);
         EngineThread.RunUntilStopped(engine);
         return engine;
     }

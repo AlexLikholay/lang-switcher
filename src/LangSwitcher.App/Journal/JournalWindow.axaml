@@ -8,6 +8,13 @@
         ShowActivated="False"
         Topmost="True">
 
+  <!-- Of the up to 500 rows (ADR-0054) only those in view are made. -->
+  <Window.Resources>
+    <ItemsPanelTemplate x:Key="RowsInView">
+      <VirtualizingStackPanel />
+    </ItemsPanelTemplate>
+  </Window.Resources>
+
   <Window.DataTemplates>
     <DataTemplate x:DataType="journal:JournalRow">
       <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="4,6,16,6">
@@ -27,12 +34,15 @@
   </Window.DataTemplates>
 
   <DockPanel Margin="12">
-    <TextBlock DockPanel.Dock="Bottom" Text="{Binding UndoNoteText}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" Margin="4,8,4,0" />
+    <Grid DockPanel.Dock="Bottom" ColumnDefinitions="*,Auto" ColumnSpacing="8" Margin="4,8,16,0">
+      <TextBlock Text="{Binding UndoNoteText}" FontSize="12" Opacity="0.7" TextWrapping="Wrap" VerticalAlignment="Center" />
+      <Button Grid.Column="1" x:Name="Clear" Content="{Binding ClearText}" Command="{Binding ClearCommand}" />
+    </Grid>
     <TabControl Padding="0">
       <TabItem Header="{Binding LayoutText}" FontSize="16">
         <Panel>
           <ScrollViewer>
-            <ItemsControl x:Name="LayoutRows" ItemsSource="{Binding Layout}" />
+            <ItemsControl x:Name="LayoutRows" ItemsSource="{Binding Layout}" ItemsPanel="{StaticResource RowsInView}" />
           </ScrollViewer>
           <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding IsLayoutEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
         </Panel>
@@ -40,7 +50,7 @@
       <TabItem Header="{Binding TyposText}" FontSize="16">
         <Panel>
           <ScrollViewer>
-            <ItemsControl x:Name="TypoRows" ItemsSource="{Binding Typos}" />
+            <ItemsControl x:Name="TypoRows" ItemsSource="{Binding Typos}" ItemsPanel="{StaticResource RowsInView}" />
           </ScrollViewer>
           <TextBlock Text="{Binding EmptyText}" IsVisible="{Binding IsTyposEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Opacity="0.7" />
         </Panel>

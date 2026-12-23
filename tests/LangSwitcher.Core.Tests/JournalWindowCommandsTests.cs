@@ -22,7 +22,7 @@ public sealed class JournalWindowCommandsTests
     private readonly TestUserData _userData = new();
 
     [Fact]
-    public void TheItems_AreTheJournalsEntries_NewestFirst_AndTheLast20()
+    public void TheItems_AreTheJournalsEntries_NewestFirst_AndTheLastOfItsSize()
     {
         var script = new KeystrokeScript();
         for (int i = 0; i < 22; i++)
@@ -30,9 +30,9 @@ public sealed class JournalWindowCommandsTests
             _ = script.Type(i % 2 == 0 ? "ghbdtn " : "rfr ", Layouts.Us).SwitchLayout(Layouts.Us.Id);
         }
 
-        Engine engine = Run(On(script), follow: false);
+        Engine engine = Run(On(script), new EngineSettings { JournalSize = 20 }, follow: false);
 
-        Assert.Equal(CorrectionJournal.Capacity, engine.JournalItems.Count);
+        Assert.Equal(20, engine.JournalItems.Count);
         Assert.Equal(engine.Journal.Entries.Reverse(), engine.JournalItems.Select(item => item.Entry));
         Assert.Equal(("rfr", "как", "en", "ru"), Shown(engine.JournalItems[0]));
         Assert.Equal(("ghbdtn", "привет", "en", "ru"), Shown(engine.JournalItems[1]));
@@ -413,6 +413,91 @@ public sealed class JournalWindowCommandsTests
 
         Assert.DoesNotContain("ghbdtn", printed, StringComparison.Ordinal);
         Assert.DoesNotContain("привет", printed, StringComparison.Ordinal);
+    }
+
+    // Clear (ADR-0054, ticket 107).
+
+    [Fact]
+    public void Clear_EmptiesTheJournal_ForTheWindowToo_AndTheNextCorrectionIsItsFirst()
+    {
+        List<int> counts = [];
+        FakePlatform platform = On(Corrected().Wait(Settled).SwitchLayout(Layouts.Us.Id).Type("rfr ", Layouts.Us));
+
+        Engine engine = Run(platform, follow: false, onChanged: (engine, _) =>
+        {
+            counts.Add(engine.JournalItems.Count);
+            if (counts.Count == 1)
+            {
+                engine.ClearJournal();
+            }
+        });
+
+        Assert.Equal([1, 0, 1], counts);
+        Assert.Equal(("rfr", "как", "en", "ru"), Shown(Assert.Single(engine.JournalItems)));
+        Assert.Single(engine.Journal.Entries);
+        Assert.Equal(EngineSettings.Default.JournalSize, engine.Journal.Capacity);
+    }
+
+    [Fact]
+    public void Clear_LeavesTheUndoWindowOpen_AndTheUndoIsJournalled()
+    {
+        bool cleared = false;
+        FakePlatform platform = On(Corrected().Wait(500).Undo());
+
+        Engine engine = Run(platform, onChanged: (engine, _) =>
+        {
+            if (!cleared && engine.JournalItems.Count == 1)
+            {
+                cleared = true;
+                engine.ClearJournal();
+            }
+        });
+
+        Assert.Equal("ghbdtn", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.True(Assert.Single(engine.JournalItems).IsUndo);
+    }
+
+    [Fact]
+    public void Clear_LeavesTheExceptions()
+    {
+        bool asked = false;
+
+        Engine engine = Run(On(Corrected().Wait(500)), follow: false, onChanged: (engine, _) =>
+        {
+            if (!asked)
+            {
+                asked = true;
+                engine.NeverLikeThis(engine.JournalItems[0]);
+                engine.ClearJournal();
+            }
+        });
+
+        Assert.Empty(engine.JournalItems);
+        Assert.Single(_userData.Exceptions);
+    }
+
+    [Fact]
+    public void APressOnUndo_OfAnEntryClearedMeanwhile_DoesNothing()
+    {
+        FakePlatform platform = On(Corrected().Wait(Settled).Wait(500));
+        bool cleared = false;
+
+        Engine engine = Run(platform, onChanged: (engine, _) =>
+        {
+            if (!cleared && engine.JournalItems[0].CanUndo)
+            {
+                cleared = true;
+                JournalItem shown = engine.JournalItems[0];
+                engine.ClearJournal();
+                engine.UndoFromJournal(shown);
+            }
+        });
+
+        Assert.True(cleared);
+        Assert.Equal("привет ", platform.Surface.Text);
+        Assert.Empty(engine.JournalItems);
+        Assert.Equal(0, _diagnostics.CountOf(CorrectionOutcome.Undone));
     }
 
     /// <summary>ghbdtn and a Space typed on US, which the engine corrects to привет.</summary>

@@ -5,12 +5,13 @@ namespace LangSwitcher.Core;
 /// platform applied, oldest first, in memory only. It offers no way to save or load itself, and the engine thread alone
 /// touches it.
 /// </summary>
-internal sealed class CorrectionJournal
+/// <param name="capacity">How many corrections it keeps (ADR-0054); another size or an empty journal is a new one.</param>
+internal sealed class CorrectionJournal(int capacity)
 {
-    /// <summary>How many corrections the journal keeps (ARCHITECTURE §10).</summary>
-    internal const int Capacity = 20;
+    private readonly Queue<CorrectionJournalEntry> _entries = [];
 
-    private readonly Queue<CorrectionJournalEntry> _entries = new(Capacity);
+    /// <summary>How many corrections the journal keeps.</summary>
+    internal int Capacity { get; } = capacity;
 
     /// <summary>The corrections kept, oldest first.</summary>
     internal IReadOnlyList<CorrectionJournalEntry> Entries => [.. _entries];

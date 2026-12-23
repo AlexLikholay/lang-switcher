@@ -90,6 +90,9 @@
   <data name="JournalUndoNote" xml:space="preserve">
     <value>Скасування працює, поки курсор стоїть одразу після слова.</value>
   </data>
+  <data name="JournalClear" xml:space="preserve">
+    <value>Очистити</value>
+  </data>
   <data name="SettingsTitle" xml:space="preserve">
     <value>Налаштування Lang Switcher</value>
   </data>
@@ -119,6 +122,12 @@
   </data>
   <data name="SettingsUpdateCheckNote" xml:space="preserve">
     <value>Лише дізнається, чи вийшла нова версія; набраний текст нікуди не надсилається.</value>
+  </data>
+  <data name="SettingsJournalSize" xml:space="preserve">
+    <value>Скільки виправлень зберігати в журналі:</value>
+  </data>
+  <data name="SettingsJournalSizeNote" xml:space="preserve">
+    <value>Журнал зберігається лише в пам'яті, до виходу з програми. Менше число одразу видаляє найстаріші записи.</value>
   </data>
   <data name="SettingsLanguagesNote" xml:space="preserve">
     <value>Слова перекладаються між увімкненими тут мовами. Для мови потрібні розкладка клавіатури у Windows і словник.</value>

@@ -90,6 +90,9 @@
   <data name="JournalUndoNote" xml:space="preserve">
     <value>Отмена работает, пока курсор стоит сразу после слова.</value>
   </data>
+  <data name="JournalClear" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
   <data name="SettingsTitle" xml:space="preserve">
     <value>Настройки Lang Switcher</value>
   </data>
@@ -119,6 +122,12 @@
   </data>
   <data name="SettingsUpdateCheckNote" xml:space="preserve">
     <value>Только узнаёт, вышла ли новая версия; набранный текст никуда не отправляется.</value>
+  </data>
+  <data name="SettingsJournalSize" xml:space="preserve">
+    <value>Сколько исправлений хранить в журнале:</value>
+  </data>
+  <data name="SettingsJournalSizeNote" xml:space="preserve">
+    <value>Журнал хранится только в памяти, до выхода из приложения. Меньшее число сразу удаляет самые старые записи.</value>
   </data>
   <data name="SettingsLanguagesNote" xml:space="preserve">
     <value>Слова переводятся между включёнными здесь языками. Для языка нужны раскладка клавиатуры в Windows и словарь.</value>

@@ -66,6 +66,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(defaults.Undo.CorrectsUndone);
         Assert.False(defaults.Undo.DeletesUndone);
         Assert.Equal(3, defaults.Undo.DeletionWindowSeconds);
+        Assert.Equal(500, defaults.JournalSize);
     }
 
     [Fact]
@@ -100,7 +101,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Contains("\n  \"enabledLanguages\"", text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Equal(1, (int)document["format"]!);
         Assert.Equal(
-            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules", "undo"],
+            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules", "undo", "journalSize"],
             document.Select(member => member.Key));
         Assert.Equal(
             ["manualConversion", "doubleTapIntervalMs", "convertSelection", "pause", "addLastWord", "acceptTypoFix"],
@@ -196,6 +197,12 @@ public sealed class SettingsStoreTests : IDisposable
         { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "\"3\"" },
         { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "null" },
         { SettingsField.CorrectsUndone, "undo.correctsUndone", "1" },
+        { SettingsField.JournalSize, "journalSize", "0" },
+        { SettingsField.JournalSize, "journalSize", "50" },
+        { SettingsField.JournalSize, "journalSize", "501" },
+        { SettingsField.JournalSize, "journalSize", "20.5" },
+        { SettingsField.JournalSize, "journalSize", "\"20\"" },
+        { SettingsField.JournalSize, "journalSize", "null" },
         { SettingsField.DeletesUndone, "undo.deletesUndone", "\"on\"" },
     };
 
@@ -207,6 +214,18 @@ public sealed class SettingsStoreTests : IDisposable
         Open().Save(UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = undos } });
 
         Assert.Equal(new ExceptionRuleSettings { AfterUndos = true, Undos = undos }, Open().Current.ExceptionRules);
+    }
+
+    [Fact]
+    public void EachSizeOfTheJournal_IsReadBack()
+    {
+        Assert.Equal([20, 100, 500], UserSettings.JournalSizes);
+        foreach (int size in UserSettings.JournalSizes)
+        {
+            Open().Save(UserSettings.Default with { JournalSize = size });
+
+            Assert.Equal(size, Open().Current.JournalSize);
+        }
     }
 
     [Theory]
@@ -456,6 +475,7 @@ public sealed class SettingsStoreTests : IDisposable
         "enum",
         "undo window",
         "deletion window",
+        "journal size",
     };
 
     [Theory]
@@ -473,6 +493,7 @@ public sealed class SettingsStoreTests : IDisposable
             "overrides" => UserSettings.Default with { ProfileOverrides = """{ "format": 1, "profiles": "no" }""" },
             "undo window" => UserSettings.Default with { Undo = new UndoSettings { WindowSeconds = 11 } },
             "deletion window" => UserSettings.Default with { Undo = new UndoSettings { DeletionWindowSeconds = 0 } },
+            "journal size" => UserSettings.Default with { JournalSize = 50 },
             _ => UserSettings.Default with { TypoCorrection = (TypoCorrectionMode)42 },
         };
 

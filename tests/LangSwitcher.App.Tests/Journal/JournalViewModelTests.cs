@@ -122,6 +122,28 @@ public sealed class JournalViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Clear_IsEnabled_WhileThereAreEntriesInEitherTab_AndAsksTheApp()
+    {
+        JournalViewModel viewModel = Create();
+        int changes = 0;
+        viewModel.ClearCommand.CanExecuteChanged += (_, _) => changes++;
+        Assert.False(viewModel.ClearCommand.CanExecute(null));
+
+        Publish(Item(Entry(0, CorrectionKind.Typo)));
+        Assert.True(viewModel.ClearCommand.CanExecute(null));
+        viewModel.ClearCommand.Execute(null);
+
+        // The rows go once the engine has cleared its journal, not at the press.
+        Assert.Equal(1, _host.Cleared);
+        Assert.Single(viewModel.Typos);
+        Publish();
+        Assert.Empty(viewModel.Typos);
+        Assert.Equal((true, true), (viewModel.IsLayoutEmpty, viewModel.IsTyposEmpty));
+        Assert.False(viewModel.ClearCommand.CanExecute(null));
+        Assert.True(changes >= 2);
+    }
+
+    [Fact]
     public void AnotherUiLanguage_ChangesEveryText()
     {
         _host.Publish(Item(Entry(0, isManual: true)));
@@ -135,8 +157,8 @@ public sealed class JournalViewModelTests : IDisposable
         UiTexts texts = UiTexts.For(UiLanguage.Ukrainian, CultureInfo.InvariantCulture);
         Assert.Contains(string.Empty, changed);
         Assert.Equal(
-            [texts[TextKey.MenuJournal], texts[TextKey.JournalTabLayout], texts[TextKey.JournalTabTypos], texts[TextKey.JournalEmpty], texts[TextKey.JournalUndoNote]],
-            [viewModel.TitleText, viewModel.LayoutText, viewModel.TyposText, viewModel.EmptyText, viewModel.UndoNoteText]);
+            [texts[TextKey.MenuJournal], texts[TextKey.JournalTabLayout], texts[TextKey.JournalTabTypos], texts[TextKey.JournalEmpty], texts[TextKey.JournalUndoNote], texts[TextKey.JournalClear]],
+            [viewModel.TitleText, viewModel.LayoutText, viewModel.TyposText, viewModel.EmptyText, viewModel.UndoNoteText, viewModel.ClearText]);
         JournalRow row = Assert.Single(viewModel.Layout);
         Assert.Equal(texts[TextKey.JournalUndo], row.UndoText);
         Assert.EndsWith(texts[TextKey.JournalManual], row.Details, StringComparison.Ordinal);

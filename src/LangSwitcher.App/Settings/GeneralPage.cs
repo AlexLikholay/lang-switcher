@@ -4,7 +4,10 @@ using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Settings;
 
-/// <summary>The settings window's general page (ticket 093): the UI language, autostart and the update check, off by default (ADR-0017).</summary>
+/// <summary>
+/// The settings window's general page (ticket 093): the UI language, autostart, the update check, off by default (ADR-0017),
+/// and the journal's size (ADR-0054).
+/// </summary>
 internal sealed class GeneralPage(SettingsContext context) : SettingsPage(context)
 {
     /// <summary>The UI languages: the system's, then each language of the UI in its own name.</summary>
@@ -42,6 +45,22 @@ internal sealed class GeneralPage(SettingsContext context) : SettingsPage(contex
         get => Settings.UpdateCheck;
         set => Save(settings => settings with { UpdateCheck = value }, nameof(UpdateCheck));
     }
+
+    /// <summary>How many corrections the journal keeps (ADR-0054).</summary>
+    public int JournalSize
+    {
+        get => Settings.JournalSize;
+        set => Save(settings => settings with { JournalSize = value }, nameof(JournalSize));
+    }
+
+    /// <summary>The sizes of the journal: the list offers no other.</summary>
+    public IReadOnlyList<int> JournalSizes => UserSettings.JournalSizes;
+
+    /// <summary>The label of <see cref="JournalSize"/>.</summary>
+    public string JournalSizeText => Texts[TextKey.SettingsJournalSize];
+
+    /// <summary>Where the journal is kept, and what a smaller size does.</summary>
+    public string JournalSizeNote => Texts[TextKey.SettingsJournalSizeNote];
 
     /// <summary>The label of <see cref="SelectedUiLanguage"/>.</summary>
     public string UiLanguageText => Texts[TextKey.SettingsUiLanguage];

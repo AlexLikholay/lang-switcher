@@ -1,6 +1,6 @@
 # ADR-0029: Opt out of Windows Error Reporting; content-free crash log
 
-Status: Accepted · 2026-11-27 · Amends ADR-0011
+Status: Accepted · 2026-11-27 · Amends ADR-0011 · Amended by ADR-0054
 
 ## Context
 When a process crashes, Windows Error Reporting (WER) may store a memory dump of it and, depending on system settings, upload it to Microsoft. Our process memory can contain recently typed content: the token buffer, the correction journal (20 entries) and, briefly, clipboard text during selection conversion. A dump would therefore put typed text on disk, breaking the promise of ADR-0011/ADR-0027 even though the OS, not our code, writes it. The installer is a separate process holding no typed content and is not affected.

@@ -50,6 +50,75 @@ public sealed class JournalWindowTests(TrayUiFixture ui)
     }
 
     [Fact]
+    public async Task AClickOnClear_AsksTheApp_AndIsDisabledOnceTheJournalIsEmpty()
+    {
+        var host = new FakeJournalHost();
+        host.Publish(Item(Entry(0)));
+
+        (bool before, bool after) = await ui.OnUiThread(() =>
+        {
+            JournalWindow window = Open(host);
+            try
+            {
+                Button clear = window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "Clear");
+                bool before = clear.IsEffectivelyEnabled;
+                Click(window, clear);
+                host.Publish();
+                Dispatcher.UIThread.RunJobs();
+                return (before, clear.IsEffectivelyEnabled);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal(1, host.Cleared);
+        Assert.True(before);
+        Assert.False(after);
+    }
+
+    [Theory]
+    [InlineData(CorrectionKind.Layout, 0, "LayoutRows")]
+    [InlineData(CorrectionKind.Typo, 1, "TypoRows")]
+    public async Task With500Rows_OnlyThoseInViewAreMade_AndTheOldestIsReached(CorrectionKind kind, int tab, string rows)
+    {
+        // What makes the window open and scroll without a delay (ticket 107), told without a clock.
+        var host = new FakeJournalHost();
+        host.Publish([.. Enumerable.Range(0, 500).Reverse().Select(i => Item(Entry(i, kind)))]);
+
+        (int opened, int scrolled, object? last) = await ui.OnUiThread(() =>
+        {
+            JournalWindow window = Open(host);
+            try
+            {
+                window.GetVisualDescendants().OfType<TabControl>().Single().SelectedIndex = tab;
+                Dispatcher.UIThread.RunJobs();
+                ItemsControl list = window.GetVisualDescendants().OfType<ItemsControl>().Single(list => list.Name == rows);
+                int opened = list.GetRealizedContainers().Count();
+                ScrollViewer viewer = list.GetVisualAncestors().OfType<ScrollViewer>().First();
+                for (int i = 0; i < 20; i++)
+                {
+                    // The height of the rows not made yet is an estimate, corrected on the way.
+                    viewer.ScrollToEnd();
+                    Dispatcher.UIThread.RunJobs();
+                }
+
+                Control[] made = [.. list.GetRealizedContainers()];
+                return (opened, made.Length, made.OrderBy(list.IndexFromContainer).Last().DataContext);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.InRange(opened, 1, 40);
+        Assert.InRange(scrolled, 1, 40);
+        Assert.Equal(host.Items[^1], Assert.IsType<JournalRow>(last).Item);
+    }
+
+    [Fact]
     public async Task OpenedAgain_TheWindowIsTheSame()
     {
         var host = new FakeJournalHost();

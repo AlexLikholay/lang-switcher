@@ -29,7 +29,8 @@ internal static class EngineConfiguration
             || previous.ExceptionRules.AfterDeletion != current.ExceptionRules.AfterDeletion
             || previous.Undo.WindowSeconds != current.Undo.WindowSeconds
             || previous.Undo.CorrectsUndone != current.Undo.CorrectsUndone
-            || DeletionWindowOf(previous) != DeletionWindowOf(current);
+            || DeletionWindowOf(previous) != DeletionWindowOf(current)
+            || previous.JournalSize != current.JournalSize;
     }
 
     /// <summary>The engine settings of the user's settings.</summary>
@@ -59,6 +60,7 @@ internal static class EngineConfiguration
             CorrectsUndoneTokens = settings.Undo.CorrectsUndone,
             DeletesUndoneText = settings.Undo.DeletesUndone,
             DeletionWindow = TimeSpan.FromSeconds(settings.Undo.DeletionWindowSeconds),
+            JournalSize = settings.JournalSize,
         };
     }
 

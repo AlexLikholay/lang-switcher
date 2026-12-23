@@ -192,6 +192,58 @@ public sealed class EngineSettingsLiveTests
     private static EngineSettings UndoWindowOf(int seconds) => new() { UndoWindow = TimeSpan.FromSeconds(seconds) };
 
     [Theory]
+    [InlineData(500, 20)]
+    [InlineData(500, 100)]
+    [InlineData(100, 20)]
+    public void TheJournalsSize_ReducedLive_KeepsTheNewestAtOnce_AndIsTheNewLimit(int before, int after)
+    {
+        // One correction more than the new size, the change, and one correction more.
+        KeystrokeScript script = Corrections(new KeystrokeScript(), after + 1);
+        FakePlatform platform = On(Corrections(script.Click().SwitchLayout(Layouts.Us.Id), 1));
+        var published = new List<IReadOnlyList<JournalItem>>();
+
+        Engine engine = Run(
+            platform,
+            _enRu,
+            e =>
+            {
+                e.JournalChanged += (_, _) => published.Add(e.JournalItems);
+                return [() => e.ApplySettings(_enRu, new EngineSettings { JournalSize = after })];
+            },
+            settings: new EngineSettings { JournalSize = before });
+
+        // The change alone published the newest entries, without the first one; the last correction then took the oldest's place.
+        Assert.Equal(after + 3, published.Count);
+        Assert.Equal(after + 1, published[^3].Count);
+        Assert.Equal(published[^3].Take(after), published[^2]);
+        Assert.Equal(published[^2].Take(after - 1), published[^1].Skip(1));
+        Assert.Equal(after, engine.Journal.Entries.Count);
+    }
+
+    [Fact]
+    public void TheJournalsSize_EnlargedLive_KeepsWhatThereIs_AndThenMore()
+    {
+        KeystrokeScript script = Corrections(new KeystrokeScript(), 22).Click().SwitchLayout(Layouts.Us.Id);
+        FakePlatform platform = On(Corrections(script, 5));
+
+        Engine engine = Run(
+            platform, _enRu, e => [() => e.ApplySettings(_enRu, new EngineSettings { JournalSize = 100 })], settings: new EngineSettings { JournalSize = 20 });
+
+        Assert.Equal(25, engine.JournalItems.Count);
+    }
+
+    /// <summary>Words the engine corrects, each typed on US.</summary>
+    private static KeystrokeScript Corrections(KeystrokeScript script, int count)
+    {
+        for (int i = 0; i < count; i++)
+        {
+            script = script.Type("ghbdtn ", Layouts.Us).SwitchLayout(Layouts.Us.Id);
+        }
+
+        return script;
+    }
+
+    [Theory]
     [InlineData(true, "привет ")]
     [InlineData(false, "ghbdtn ")]
     public void CorrectingUndoneTokens_ChangedLive_AppliesToTheNextUndo(bool corrects, string expected)
@@ -246,6 +298,8 @@ public sealed class EngineSettingsLiveTests
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { DoubleTapInterval = TimeSpan.Zero }));
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { UndosBeforeException = 0 }));
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { UndoWindow = TimeSpan.FromSeconds(11) }));
+        _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { JournalSize = 0 }));
+        _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { JournalSize = 501 }));
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { ManualConversionKey = KeyKind.LeftCtrl }));
     }
 

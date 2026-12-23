@@ -182,8 +182,11 @@ public sealed class Engine
     /// <summary>Has the text before the caret read once the user's input has settled; made when the window first opens.</summary>
     private ITimer? _journalUndoDue;
 
-    /// <summary>The correction journal: the last 20 corrections, in memory only; the engine thread alone touches it.</summary>
-    internal CorrectionJournal Journal { get; } = new();
+    /// <summary>
+    /// The correction journal: the last corrections, as many as the user chose (ADR-0054), in memory only; the engine thread
+    /// alone touches it.
+    /// </summary>
+    internal CorrectionJournal Journal { get; private set; }
 
     /// <summary>The context histories of the focus contexts (ticket 025); the engine thread alone touches them.</summary>
     internal ContextHistories ContextHistories => _contextHistories;
@@ -279,7 +282,8 @@ public sealed class Engine
     /// </exception>
     /// <exception cref="ArgumentException">
     /// The settings' manual conversion key is neither Right Ctrl nor Right Shift, their double-tap interval is not positive, or
-    /// their number of undos before an exception is below 1, or their deletion window is not 1 to 10 s.
+    /// their number of undos before an exception is below 1, their undo or deletion window is not 1 to 10 s, or their journal's
+    /// size is not 1 to 500.
     /// </exception>
     public Engine(
         IKeyboardSource keyboard,
@@ -323,6 +327,7 @@ public sealed class Engine
         Validate(settings);
         _thresholds = thresholds;
         _diagnostics = diagnostics;
+        Journal = new CorrectionJournal(settings.JournalSize);
         _undoWindowLength = settings.UndoWindow;
         _correctsUndone = settings.CorrectsUndoneTokens;
         _deletionWindow = settings.DeletesUndoneText ? settings.DeletionWindow : null;
@@ -417,6 +422,13 @@ public sealed class Engine
     public void FollowJournal(bool follow) => _ = _inputs.Writer.TryWrite(new FollowJournalCommand(follow));
 
     /// <summary>
+    /// Empties the correction journal (ADR-0054, ticket 107), which cannot be undone; the undo window of the last correction and
+    /// the exceptions recorded stay. Safe to call from any thread: the command is an engine input, handled in order on the
+    /// engine thread.
+    /// </summary>
+    public void ClearJournal() => _ = _inputs.Writer.TryWrite(new ClearJournalCommand());
+
+    /// <summary>
     /// The correction journal's entries (ARCHITECTURE §10, ticket 092), newest first, as published last; safe to read from any
     /// thread. They hold typed content: never log them.
     /// </summary>
@@ -454,10 +466,10 @@ public sealed class Engine
     /// Applies changed settings to the running engine (ticket 093): the enabled languages and the engine settings, as the
     /// settings window saves them. They hold from the next engine input on, as the decision policy, the app profiles, the
     /// manual conversion hotkey and the exception rules are made anew; whether an enabled language lacks a pack is looked up
-    /// again. The journal, the context histories, the last word and the counters in memory stay; the counters of undos start
-    /// again when their number changes. A typo hint ends where the enabled languages or the typo mode change, and the deletion
-    /// rule stops following its word once it is turned off. Safe to call from any thread: the change is an engine input,
-    /// handled in order on the engine thread.
+    /// again. A smaller journal drops its oldest entries at once (ADR-0054). The journal otherwise, the context histories,
+    /// the last word and the counters in memory stay; the counters of undos start again when their number changes. A typo hint
+    /// ends where the enabled languages or the typo mode change, and the deletion rule stops following its word once it is
+    /// turned off. Safe to call from any thread: the change is an engine input, handled in order on the engine thread.
     /// </summary>
     /// <param name="enabledLanguages">The languages enabled in the settings; the engine keeps a copy of the set.</param>
     /// <param name="settings">The engine settings.</param>
@@ -573,6 +585,11 @@ public sealed class Engine
             throw new ArgumentException("The deletion window is 1 to 10 s.", nameof(settings));
         }
 
+        if (settings.JournalSize is < 1 or > EngineSettings.MaxJournalSize)
+        {
+            throw new ArgumentException("The journal keeps 1 to 500 corrections.", nameof(settings));
+        }
+
         static bool IsOutOfRange(TimeSpan window) => window < TimeSpan.FromSeconds(1) || window > TimeSpan.FromSeconds(10);
     }
 
@@ -621,6 +638,11 @@ public sealed class Engine
         if (!_followsDeletion)
         {
             ForgetCorrectedWord();
+        }
+
+        if (settings.JournalSize != Journal.Capacity)
+        {
+            ResizeTheJournal(settings.JournalSize);
         }
 
         if (languagesChanged)
@@ -786,6 +808,10 @@ public sealed class Engine
 
             case FollowJournalCommand { Follow: var follow }:
                 FollowTheJournal(follow);
+                return Task.CompletedTask;
+
+            case ClearJournalCommand:
+                ClearTheJournal();
                 return Task.CompletedTask;
 
             case JournalUndoDue:
@@ -2173,6 +2199,27 @@ public sealed class Engine
     {
         Journal.Record(entry);
         _undoable = null;
+        PublishJournal();
+    }
+
+    /// <summary>The user clears the journal (ADR-0054, ticket 107): its window learns at once, and nothing else changes.</summary>
+    private void ClearTheJournal()
+    {
+        Journal = new CorrectionJournal(Journal.Capacity);
+        _undoable = null;
+        PublishJournal();
+    }
+
+    /// <summary>The user chose another size (ADR-0054, ticket 107): the newest entries stay, as many as it holds.</summary>
+    private void ResizeTheJournal(int size)
+    {
+        var resized = new CorrectionJournal(size);
+        foreach (CorrectionJournalEntry entry in Journal.Entries)
+        {
+            resized.Record(entry);
+        }
+
+        Journal = resized;
         PublishJournal();
     }
 

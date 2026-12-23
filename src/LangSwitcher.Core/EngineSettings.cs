@@ -78,6 +78,15 @@ public sealed record EngineSettings
     public bool ExceptionAfterDeletion { get; init; }
 
     /// <summary>
+    /// How many corrections the correction journal keeps in memory (ADR-0054, ticket 107): 1 to <see cref="MaxJournalSize"/>,
+    /// which is the default.
+    /// </summary>
+    public int JournalSize { get; init; } = MaxJournalSize;
+
+    /// <summary>The most corrections the journal may keep.</summary>
+    public const int MaxJournalSize = 500;
+
+    /// <summary>
     /// Sees every decision of the policy with the terms of its scores (ticket 052): EvalHarness's calibration, in process;
     /// none by default.
     /// </summary>

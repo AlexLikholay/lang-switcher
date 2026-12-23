@@ -31,6 +31,7 @@ internal static class SettingsFiles
         HideHintText = true,
         ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 5, AfterDeletion = true },
         Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 7 },
+        JournalSize = 100,
     };
 
     /// <summary>The file of <see cref="NonDefault"/>, as a JSON object to change.</summary>
@@ -55,7 +56,8 @@ internal static class SettingsFiles
           "typoCorrection": "auto",
           "hideHintText": true,
           "exceptionRules": { "afterUndos": true, "undos": 5, "afterDeletion": true },
-          "undo": { "windowSeconds": 5, "correctsUndone": true, "deletesUndone": true, "deletionWindowSeconds": 7 }
+          "undo": { "windowSeconds": 5, "correctsUndone": true, "deletesUndone": true, "deletionWindowSeconds": 7 },
+          "journalSize": 100
         }
         """)!.AsObject();
 
@@ -113,6 +115,7 @@ internal static class SettingsFiles
         SettingsField.CorrectsUndone => settings with { Undo = settings.Undo with { CorrectsUndone = false } },
         SettingsField.DeletesUndone => settings with { Undo = settings.Undo with { DeletesUndone = false } },
         SettingsField.DeletionWindow => settings with { Undo = settings.Undo with { DeletionWindowSeconds = 3 } },
+        SettingsField.JournalSize => settings with { JournalSize = 500 },
         _ => throw new ArgumentOutOfRangeException(nameof(field)),
     };
 }

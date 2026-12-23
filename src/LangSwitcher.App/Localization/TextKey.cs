@@ -84,6 +84,9 @@ internal enum TextKey
     /// <summary>When "Undo" works.</summary>
     JournalUndoNote,
 
+    /// <summary>Empties the journal, both tabs.</summary>
+    JournalClear,
+
     /// <summary>The settings window's title.</summary>
     SettingsTitle,
 
@@ -113,6 +116,12 @@ internal enum TextKey
 
     /// <summary>What the update check does and does not.</summary>
     SettingsUpdateCheckNote,
+
+    /// <summary>How many corrections the journal keeps.</summary>
+    SettingsJournalSize,
+
+    /// <summary>Where the journal is kept, and what a smaller size does.</summary>
+    SettingsJournalSizeNote,
 
     /// <summary>What the languages page says above the list.</summary>
     SettingsLanguagesNote,

@@ -23,4 +23,7 @@ internal interface IJournalHost
 
     /// <summary>Forbids an entry's correction for good.</summary>
     void NeverLikeThis(JournalItem item);
+
+    /// <summary>Empties the journal, for good.</summary>
+    void Clear();
 }
