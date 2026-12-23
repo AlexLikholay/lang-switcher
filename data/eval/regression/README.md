@@ -16,3 +16,5 @@ lists each case that ends otherwise than it expects in its report.
   spelling variants (`uelpbr` on US → `гудзик`, whose dictionary form is `ґудзик`).
 - `one-letter-words.tsv` (ticket 037, ADR-0047): one-letter words in the retroactive pair, from 093's manual round
   (`z ljvf␣` → `я дома␣` with the pair on), and the one-letter words that must stay as typed beside them.
+- `pair-three-layouts.tsv` (ticket 108, ADR-0055): the same with US, Russian and Ukrainian installed, where the long word is
+  a word of both languages; a short word of one language tells which.

@@ -162,6 +162,7 @@ internal static class Replay
                     if (pair.Passes(parameters.Weights, pairSet, history))
                     {
                         pairConverted = true;
+                        choice = convert = pair.Narrow(convert);
                         CountPair(metrics, run, decision.PairOwn);
                     }
                 }

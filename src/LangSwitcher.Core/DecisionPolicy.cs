@@ -514,7 +514,7 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
-        return _retroactivePair && !listed ? WithPair(conversion, texts[choice.Text], previous, source, installed, focus, contextHistory) : conversion;
+        return _retroactivePair && !listed ? WithPair(conversion, choice, previous, source, installed, focus, contextHistory) : conversion;
     }
 
     /// <summary>
@@ -554,16 +554,17 @@ internal sealed class DecisionPolicy(
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
     /// language nor of another enabled language (ADR-0036); and (e) that text meets the <c>pair</c> threshold set: its score
     /// in the target language less the as-typed text's (scored as for a token), and less every other eligible text's of the
-    /// short word. The conversion must name its target language, so that the direction is known. One plan then replaces
-    /// the short word, its Space and the token.
+    /// short word. Where the conversion names no target language (ADR-0055), the short word's best text is the one that may
+    /// convert: one that every layout the conversion left types leaves the conversion as it is, one of a single language of
+    /// theirs tells that language, and the conversion is narrowed to it. One plan then replaces the short word, its Space and
+    /// the token.
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
-        Decision.Convert conversion, TextCandidate converted, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
+        Decision.Convert conversion, ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
     {
         ReadOnlySpan<Keystroke> keys = previous.Keys;
-        if (conversion.TargetLanguage is not { } target
-            || previous.Boundary != BoundaryKind.Space
+        if (previous.Boundary != BoundaryKind.Space
             || previous.IsManual
             || previous.IsUndone
             || previous.IsConverted // (a) unconverted: a listed short word converted on its own already (ADR-0049).
@@ -594,11 +595,7 @@ internal sealed class DecisionPolicy(
             }
         }
 
-        // The layouts the conversion left: its target layout, else those of its text of the target language.
-        List<Candidate> layouts = converted.Candidates.FindAll(candidate => conversion.Plan.TargetLayout is LayoutId layout
-            ? candidate.Layout.Id == layout
-            : candidate.Layout.Language == target);
-        if (texts.Find(text => layouts.TrueForAll(layout => text.Candidates.Exists(candidate => candidate.Layout.Id == layout.Layout.Id))) is not { } pair)
+        if (PairTextOf(texts, choice, contextHistory) is not { } pair)
         {
             return conversion;
         }
@@ -606,9 +603,9 @@ internal sealed class DecisionPolicy(
         // Its Evidence and Margin on the scores' terms, which the observer sees too (ticket 052).
         _pair = new ScoredPair(
             source.Layout.Language,
-            target,
+            choice.TargetLanguage,
             AsTypedTermsOf(asTypedCore, source, texts),
-            [.. pair.Candidates.FindAll(candidate => candidate.Layout.Language == target).Select(candidate => TermsOf(candidate.Word, target, candidate.Pack))],
+            Array.FindAll(ScoredLayoutsOf(pair), layout => choice.TargetLanguage is null || layout.Language == choice.TargetLanguage),
             [.. pair.Candidates.Select(candidate => candidate.Layout.Id)],
             [.. texts.Where(other => !ReferenceEquals(other, pair)).Select(ScoredLayoutsOf)]);
         if (!_pair.Passes(_thresholds.Weights, _thresholds.Pair, contextHistory))
@@ -626,12 +623,41 @@ internal sealed class DecisionPolicy(
         }
 
         ReplacementPlan plan = conversion.Plan;
+        ScoreChoice.Convert told = _pair.Narrow(choice);
         return conversion with
         {
+            TargetLanguage = told.TargetLanguage,
             Plan = new ReplacementPlan(
-                asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, plan.TargetLayout, $"{asTyped} {plan.ExpectedText}"),
+                asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(told), $"{asTyped} {plan.ExpectedText}"),
             Pair = new RetroactivePair(plan.Text, exceptions),
         };
+    }
+
+    /// <summary>
+    /// The short word's text that may convert with the token (step 9). Where the conversion names its target language: the one
+    /// every layout it left types. Where it names none (ADR-0055): the short word's best text, if every layout the conversion
+    /// left types it, or if it is of a single language and every layout left of that language, one or more, types it.
+    /// </summary>
+    private TextCandidate? PairTextOf(List<TextCandidate> texts, ScoreChoice.Convert choice, IReadOnlyList<string> contextHistory)
+    {
+        if (choice.TargetLanguage is not null)
+        {
+            return texts.Find(text => Array.TrueForAll(choice.Layouts, layout => Types(text, layout)));
+        }
+
+        var context = new ScoreContext(_thresholds.Weights, contextHistory);
+        if (texts.MaxBy(text => context.ScoreOf(ScoredLayoutsOf(text))) is not { } best)
+        {
+            return null;
+        }
+
+        string language = best.Candidates[0].Layout.Language;
+        ScoredLayout[] left = best.Candidates.TrueForAll(candidate => candidate.Layout.Language == language)
+            ? Array.FindAll(choice.Layouts, layout => layout.Language == language)
+            : choice.Layouts;
+        return left.Length > 0 && Array.TrueForAll(left, layout => Types(best, layout)) ? best : null;
+
+        static bool Types(TextCandidate text, ScoredLayout layout) => text.Candidates.Exists(candidate => candidate.Layout.Id == layout.Layout);
     }
 
     /// <summary>
@@ -1324,8 +1350,11 @@ internal sealed class DecisionPolicy(
     private static Decision.Convert ConvertTo(TextCandidate text, ScoreChoice.Convert choice, string asTyped, BoundaryKind boundary, ThresholdSetId set) =>
         new(
             choice.TargetLanguage,
-            new ReplacementPlan(asTyped.Length, text.Text, boundary, choice.Layouts is [var only] ? only.Layout : null, expectedText: asTyped),
+            new ReplacementPlan(asTyped.Length, text.Text, boundary, TargetLayoutOf(choice), expectedText: asTyped),
             set);
+
+    /// <summary>The layout a choice switches to: the one it left, if it left one.</summary>
+    private static LayoutId? TargetLayoutOf(ScoreChoice.Convert choice) => choice.Layouts is [var only] ? only.Layout : null;
 
     private ScoreTerms TermsOf(string word, string language, Pack pack) => _scorer.Terms(word, language, pack.Lexicon, pack.CharModel);
 

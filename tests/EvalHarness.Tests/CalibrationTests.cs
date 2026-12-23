@@ -90,6 +90,24 @@ public sealed class CalibrationTests
         }
     }
 
+    [Theory]
+    [InlineData("ru", "и мама так")]
+    [InlineData("uk", "і мама так")]
+    [InlineData("ru", "я мама так")]
+    public void TheReplay_DecidesAPairWhoseShortWordTellsTheLanguage_AsTheEngine(string language, string text)
+    {
+        // ADR-0055: мама and так are typed alike in Russian and Ukrainian; the language и or і tells labels the history that так
+        // is decided in, and я, a word of both, leaves it open.
+        var lexicons = new TestLexicons(("ru", ["и", "я", "мама", "так"]), ("uk", ["і", "я", "мама", "так"]), ("en", ["hello"])) { FrequencyClass = 10 };
+
+        RecordedCorpus corpus = Recording.Record([new(language, text)], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons);
+
+        Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
+        RecordedRun fromUs = corpus.Runs.Single(run => !run.Clean && corpus.Directions[run.Group].From == "en");
+        Assert.True(fromUs.Decisions.Single(decision => decision.Pair is not null).PairOwn);
+        Assert.Equal(text.StartsWith('я') ? null : language, fromUs.Decisions[^1].Recorded.TargetLanguage);
+    }
+
     [Fact]
     public void TheReplaysMetrics_AreTheHarnesssOnTheFixture()
     {

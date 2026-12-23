@@ -350,16 +350,161 @@ public sealed class RetroactivePairTests
         Assert.Equal("вы буду ", platform.Surface.Text);
     }
 
-    [Fact]
-    public void WhenTheConversionNamesNoTargetLanguage_NoShortWordIsCorrected()
+    // The long word's language is open (ADR-0055): мама, дома and так are typed alike in Russian and Ukrainian and are words of
+    // both, so at session start the conversion keeps US and names no language (ticket 025).
+
+    private static TestLexicons BothCyrillic =>
+        new(("ru", ["я", "в", "не", "и", "вы", "мама", "дома", "так"]), ("uk", ["я", "в", "не", "і", "ві", "мама", "дома", "так"]), ("en", ["hello", "on"]));
+
+    [Theory]
+    [InlineData("z ljvf ", "я дома ")]
+    [InlineData("d ljvf ", "в дома ")]
+    [InlineData("yt nfr ", "не так ")]
+    public void WhereTheTargetLanguageIsOpen_AShortWordOfEveryLanguageLeft_IsCorrected_AndTheLanguageStaysOpen(string typed, string expected)
     {
-        // nfr types так in Russian and Ukrainian alike: at session start the conversion keeps US and names no language
-        // (ticket 025), so the direction of the pair is unknown.
-        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt nfr ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+        FakePlatform platform = OnTextFieldWithBothCyrillic(typed);
 
-        Run(platform, new TestLexicons(("ru", ["не", "так"]), ("uk", ["не", "так"]), ("en", ["hello"])));
+        Engine engine = Run(platform, BothCyrillic);
 
-        Assert.Equal("yt так ", platform.Surface.Text);
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Null(Assert.Single(engine.Journal.Entries).TargetLanguage);
+        Assert.Empty(engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
+    }
+
+    [Theory]
+    [InlineData("b vfvf ", "и мама ", "ru")]
+    [InlineData("s vfvf ", "і мама ", "uk")]
+    public void WhereTheTargetLanguageIsOpen_AShortWordOfOneLanguageLeft_IsCorrected_AndTellsTheLanguage(string typed, string expected, string language)
+    {
+        FakePlatform platform = OnTextFieldWithBothCyrillic(typed);
+
+        Engine engine = Run(platform, BothCyrillic);
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal((language == "ru" ? Layouts.Russian : Layouts.Ukrainian).Id, platform.Layouts.Current);
+        CorrectionJournalEntry entry = Assert.Single(engine.Journal.Entries);
+        Assert.Equal((language, platform.Layouts.Current), (entry.TargetLanguage, entry.TargetLayout));
+        Assert.Equal([language], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
+    }
+
+    [Theory]
+    [InlineData(9, "вы дома ", "00000419")]
+    [InlineData(1, "ds дома ", "00000409")]
+    public void WhereTheTargetLanguageIsOpen_AShortWordOfTwoTexts_TellsTheLanguageOnlyWithThePairsMargin(byte russianClass, string expected, string layout)
+    {
+        // ds types вы in Russian and ві in Ukrainian, words of both: the class of вы over that of ві (1) is the Margin.
+        FakePlatform platform = OnTextFieldWithBothCyrillic("ds ljvf ");
+
+        Run(platform, BothCyrillic.WithClass("ru", "вы", russianClass), LowestWithPair(new ThresholdSet(double.Epsilon, 8)));
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(new LayoutId(layout), platform.Layouts.Current);
+    }
+
+    [Theory]
+    [InlineData("b vfvf ", "b мама ")]
+    [InlineData("z ljvf ", "z дома ")]
+    public void WhereTheTargetLanguageIsOpen_AShortWordBelowThePairsTAct_IsKept_AndTellsNothing(string typed, string expected)
+    {
+        FakePlatform platform = OnTextFieldWithBothCyrillic(typed);
+
+        Engine engine = Run(platform, BothCyrillic, LowestWithPair(new ThresholdSet(2, double.Epsilon)));
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Empty(engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
+    }
+
+    [Theory]
+    [InlineData("on ljvf ", "on дома ")]
+    [InlineData("x ljvf ", "x дома ")]
+    [InlineData("z\nljvf ", "z\nдома ")]
+    [InlineData("YT ljvf ", "YT дома ")]
+    public void WhereTheTargetLanguageIsOpen_EveryOtherConditionOfThePairHolds(string typed, string expected)
+    {
+        // An English word, no word of Russian or Ukrainian, an Enter between, and what the token filter blocks.
+        FakePlatform platform = OnTextFieldWithBothCyrillic(typed);
+
+        Run(platform, BothCyrillic);
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void AShortWordOfAnotherLanguageThanTheOneNamed_IsKept_AndChangesNothingOfIt()
+    {
+        // мамы is a Russian word only, so the conversion names Russian; і is no Russian word.
+        FakePlatform named = OnTextFieldWithBothCyrillic("s vfvs ");
+        Run(named, new TestLexicons(("ru", ["мамы"]), ("uk", ["і"]), ("en", ["hello"])));
+
+        Assert.Equal("s мамы ", named.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, named.Layouts.Current);
+    }
+
+    [Fact]
+    public void AShortWordThatTellsALanguageWithTwoLayouts_NamesIt_AndSwitchesToNeither()
+    {
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("b vfvf ", Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.RussianTypewriter, Layouts.Ukrainian);
+
+        Engine engine = Run(platform, BothCyrillic);
+
+        Assert.Equal("и мама ", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Equal("ru", Assert.Single(engine.Journal.Entries).TargetLanguage);
+    }
+
+    [Theory]
+    [InlineData("вы", "ві", "")]
+    [InlineData("", "ві", "ві")]
+    public void WhereTheTargetLanguageIsOpen_AShortWordOfALanguageTheLongWordIsNotOf_IsKept(string russian, string belarusian, string ukrainian)
+    {
+        // A fourth layout, of a language of its own, which types as the Ukrainian one: мама is no word of it, and ві is a word
+        // of it alone, scoring over вы, or of it and Ukrainian: neither tells Russian from Ukrainian.
+        var fourth = new LayoutInfo(new LayoutId("test:be"), "be", Layouts.Ukrainian.Map);
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian, fourth];
+        TestLexicons lexicons = new TestLexicons(("ru", ["мама", russian]), ("uk", ["мама", ukrainian]), ("be", [belarusian]), ("en", ["hello"])).WithClass("be", "ві", 9);
+
+        Decision decision = Policy(lexicons, installed).Decide(
+            new Token(Typing.Keys(Layouts.Us, "vfvf"), BoundaryKind.Space, isIncomplete: false),
+            Layouts.Us.Id,
+            installed,
+            FocusSnapshots.TextField,
+            AppProfile.Default,
+            contextHistory: [],
+            ManualLayouts.None,
+            new Token(Typing.Keys(Layouts.Us, "ds"), BoundaryKind.Space, isIncomplete: false));
+
+        Decision.Convert convert = Assert.IsType<Decision.Convert>(decision);
+        Assert.Null(convert.TargetLanguage);
+        Assert.Equal(new ReplacementPlan(4, "мама", BoundaryKind.Space, null, "vfvf"), convert.Plan);
+    }
+
+    [Fact]
+    public void AnUndoOfAPairOfNoNamedLanguage_ForbidsTheShortWordInEveryLanguageLeft()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("z ljvf ", Layouts.Us).Undo(), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Run(platform, BothCyrillic);
+
+        Assert.Equal("z ljvf", platform.Surface.Text);
+        Assert.Equal(
+            [("ljvf", "ru"), ("ljvf", "uk"), ("z", "ru"), ("z", "uk")],
+            _userData.Exceptions.Select(exception => (WithoutTime(exception.Keys).SequenceEqual(KeysOf("z")) ? "z" : "ljvf", exception.To)).Order());
+    }
+
+    [Fact]
+    public void AnUndoOfAPairWhoseShortWordToldTheLanguage_RestoresTheTextTheLayoutAndTheHistory()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("b vfvf ", Layouts.Us).Undo(), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
+
+        Engine engine = Run(platform, BothCyrillic);
+
+        Assert.Equal("b vfvf", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Empty(engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
     }
 
     // Undo.
@@ -463,6 +608,10 @@ public sealed class RetroactivePairTests
         platform.Focus.Publish(FocusSnapshots.TextField);
         return platform;
     }
+
+    /// <summary>US current, US, Russian and Ukrainian installed, a text typed on US, and a text field published.</summary>
+    private static FakePlatform OnTextFieldWithBothCyrillic(string typed) =>
+        OnTextField(new KeystrokeScript().Type(typed, Layouts.Us), Layouts.Us, Layouts.Russian, Layouts.Ukrainian);
 
     /// <summary>Russian current, US and Russian installed, and a text field published.</summary>
     private static FakePlatform OnRussianTextField(KeystrokeScript script)

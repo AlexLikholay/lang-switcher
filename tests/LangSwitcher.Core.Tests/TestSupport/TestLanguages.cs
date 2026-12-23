@@ -17,6 +17,9 @@ internal static class TestLanguages
     /// <summary>Ukrainian: Cyrillic.</summary>
     internal static ILanguageInfo Uk { get; } = new Facts("uk", "Cyrillic", "абвгґдеєжзиіїйклмнопрстуфхцчшщьюя", "'ʼ-", "ґг");
 
+    /// <summary>Belarusian: Cyrillic, a language beside <see cref="All"/> for tests of a third pack of one script (ADR-0055).</summary>
+    internal static ILanguageInfo Be { get; } = new Facts("be", "Cyrillic", "абвгдеёжзійклмнопрстуўфхцчшыьэюя", "'ʼ-", "");
+
     /// <summary>The packs of en, ru and uk.</summary>
     internal static IReadOnlyList<ILanguageInfo> All { get; } = [En, Ru, Uk];
 
@@ -25,13 +28,13 @@ internal static class TestLanguages
 
     /// <summary>The facts of a test language.</summary>
     /// <param name="language">A BCP-47 language.</param>
-    /// <returns>The facts of en, ru or uk; <see langword="null"/> for any other language.</returns>
-    internal static ILanguageInfo? For(string language) => All.FirstOrDefault(facts => facts.Language == language);
+    /// <returns>The facts of en, ru, uk or be; <see langword="null"/> for any other language.</returns>
+    internal static ILanguageInfo? For(string language) => All.Append(Be).FirstOrDefault(facts => facts.Language == language);
 
     /// <summary>The facts of a test language with another minimum veto frequency (ticket 023).</summary>
     /// <param name="language">A BCP-47 language.</param>
     /// <param name="minVetoFreq">The minimum veto frequency.</param>
-    /// <returns>The facts of en, ru or uk; <see langword="null"/> for any other language.</returns>
+    /// <returns>The facts of en, ru, uk or be; <see langword="null"/> for any other language.</returns>
     internal static ILanguageInfo? For(string language, byte minVetoFreq) =>
         For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq } : null;
 
@@ -39,7 +42,7 @@ internal static class TestLanguages
     /// <param name="language">A BCP-47 language.</param>
     /// <param name="minVetoFreq">The minimum veto frequency.</param>
     /// <param name="shortWords">Each listed short word to the languages from whose layouts it may be typed.</param>
-    /// <returns>The facts of en, ru or uk; <see langword="null"/> for any other language.</returns>
+    /// <returns>The facts of en, ru, uk or be; <see langword="null"/> for any other language.</returns>
     internal static ILanguageInfo? For(string language, byte minVetoFreq, IReadOnlyDictionary<string, IReadOnlySet<string>> shortWords) =>
         For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq, ShortWords = shortWords } : null;
 
