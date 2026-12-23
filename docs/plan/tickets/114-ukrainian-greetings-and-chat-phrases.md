@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 039, 071, 108 |
 | Blocks | 104 |
 
@@ -128,4 +128,7 @@ Local packs built on Windows (their bytes differ from CI's Linux ones; the forms
   clock or session state of their own: no check applies. **Repeated runs** (§2): Core.Tests `PairAfterDeletionTests`, `ShortWordRunTests`,
   `ListedShortWordTests`, `GoldenSuiteTests`; EvalHarness.Tests `PhraseModeTests`, `CliTests`, `RepositoryCorporaTests`; LangPackBuilder.Tests
   `SourceManifestTests`, `RepositorySourcesTests`: 10 of 10 each, the three projects running beside each other. No test of Platform.Windows, E2E or App changed.
+- **CI:** [run 51416365386](https://github.com/AlexLikholay/lang-switcher/actions/runs/51416365386) (push) on `73bac82`: all 9 jobs green (both test
+  jobs, packs, the five quality gates, perf gate); on `windows-latest` 5135 tests in 11 projects, on `ubuntu-latest` 4070 in 8, none failed or
+  skipped. The gate's numbers and the phrases are those measured locally; `docs/packs/README.md` is its pack report.
 - **Not checked:** no manual round in a real application. The rules ask the verifier questions it already answered (071, 112).

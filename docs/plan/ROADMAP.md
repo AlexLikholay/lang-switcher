@@ -194,7 +194,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Done |
 | [112](tickets/112-short-words-the-english-lexicon-blocks.md) | Short words an English abbreviation blocks, at a sentence start | M7 | cloud | M | 037, 039, 108 | Done |
 | [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | Done |
-| [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | In progress |
+| [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Done |
 | [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Todo |
 | [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Todo |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
