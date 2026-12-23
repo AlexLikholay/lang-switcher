@@ -94,4 +94,7 @@ public enum SettingsField
 
     /// <summary><c>undo.deletionWindowSeconds</c>.</summary>
     DeletionWindow,
+
+    /// <summary><c>journalSize</c>.</summary>
+    JournalSize,
 }

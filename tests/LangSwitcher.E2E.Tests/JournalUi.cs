@@ -66,11 +66,11 @@ internal static class JournalUi
     /// <summary>The window's handle.</summary>
     internal static nint HandleOf(JournalWindow window) => _dispatcher.Value.Invoke(() => window.TryGetPlatformHandle()!.Handle);
 
-    /// <summary>Whether a button of the newest row can be pressed.</summary>
+    /// <summary>Whether a button can be pressed: a row's of the newest row, or the window's own.</summary>
     internal static bool IsEnabled(JournalWindow window, string button) => _dispatcher.Value.Invoke(() => Find(window, button) is { IsEffectivelyEnabled: true });
 
     /// <summary>
-    /// Clicks a button of the newest row with the mouse, the user's window in the foreground, until the journal's window has the
+    /// Clicks a button, a row's of the newest row, with the mouse, the user's window in the foreground, until the journal's window has the
     /// press. On the CI runner a window of Windows Terminal came to the foreground now and then, and took a click meant for the
     /// journal (seen in 2 of 50 runs).
     /// </summary>

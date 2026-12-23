@@ -30,6 +30,11 @@ internal sealed class FakeJournalHost : IJournalHost
 
     public void NeverLikeThis(JournalItem item) => Asked.Add(("never", item));
 
+    /// <summary>How often the window asked to clear the journal.</summary>
+    internal int Cleared { get; private set; }
+
+    public void Clear() => Cleared++;
+
     /// <summary>Publishes the journal, newest first.</summary>
     internal void Publish(params JournalItem[] items)
     {

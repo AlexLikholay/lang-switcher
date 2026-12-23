@@ -1,6 +1,6 @@
 # ADR-0011: Privacy — offline core, no text persistence
 
-Status: Accepted · 2026-11-26
+Status: Accepted · 2026-11-26 · Amended by ADR-0054
 
 ## Decision
 - Core performs **no network I/O**. No telemetry.

@@ -98,6 +98,35 @@ public sealed class JournalTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AClickOnClear_EmptiesTheJournal_AndTheTextAndTheFocusStay()
+    {
+        await using AppSession session = AppSession.Start();
+        Correct(session);
+        JournalWindow window = JournalUi.Open(session);
+        try
+        {
+            WaitFor(window, () => JournalUi.IsEnabled(window, "Clear"), "Clear was not enabled", session);
+
+            JournalUi.Click(session.Window, window, "Clear");
+
+            WaitFor(window, () => session.App.Engine.JournalItems.Count == 0, "the journal was not cleared", session);
+            WaitFor(window, () => !JournalUi.IsEnabled(window, "Clear"), "the window did not learn of it", session);
+            Assert.Equal("привет ", session.Window.EditText);
+            Assert.Equal(session.Window.Handle, TestInterop.GetForegroundWindow());
+
+            // The journal goes on: the next correction is its only entry.
+            await session.SwitchBackToUsAsync();
+            session.Window.SetEditText(string.Empty);
+            session.TypeUntilCorrected();
+            WaitFor(window, () => session.App.Engine.JournalItems.Count == 1, "the next correction was not journalled", session);
+        }
+        finally
+        {
+            JournalUi.Close(window);
+        }
+    }
+
+    [Fact]
     public async Task TheMenusItem_OpensTheWindow_TheUsersWindowKeepsTheFocus_AndClosedItIsReleased()
     {
         await using AppSession session = AppSession.Start(startApp: false);

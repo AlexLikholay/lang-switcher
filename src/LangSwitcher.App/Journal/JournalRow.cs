@@ -13,20 +13,22 @@ internal sealed class JournalRow : ObservableObject
 {
     private readonly IJournalHost _host;
     private readonly UiTexts _texts;
+    private readonly TimeProvider _time;
 
     /// <summary>Shows an entry.</summary>
     /// <param name="item">The entry.</param>
     /// <param name="host">What its buttons ask.</param>
     /// <param name="texts">The UI's texts.</param>
-    /// <param name="zone">The time zone of its time.</param>
-    internal JournalRow(JournalItem item, IJournalHost host, UiTexts texts, TimeZoneInfo zone)
+    /// <param name="time">The user's clock and time zone.</param>
+    internal JournalRow(JournalItem item, IJournalHost host, UiTexts texts, TimeProvider time)
     {
         _host = host;
         _texts = texts;
+        _time = time;
         Item = item;
         UndoCommand = new RelayCommand(() => _host.Undo(Item), () => Item.CanUndo);
         NeverLikeThisCommand = new RelayCommand(() => _host.NeverLikeThis(Item), () => Item.CanForbid && !Item.IsForbidden);
-        Time = TimeZoneInfo.ConvertTime(item.At, zone).ToString("T", texts.Culture);
+        Time = TimeOf(item);
         string direction = item.FromLanguage == item.ToLanguage ? LabelOf(item.FromLanguage) : $"{LabelOf(item.FromLanguage)} → {LabelOf(item.ToLanguage)}";
         Details = item.IsUndo ? $"{direction} · {texts[TextKey.JournalIsUndo]}"
             : item.IsManual ? $"{direction} · {texts[TextKey.JournalManual]}"
@@ -36,8 +38,8 @@ internal sealed class JournalRow : ObservableObject
     /// <summary>The entry, as published last.</summary>
     internal JournalItem Item { get; private set; }
 
-    /// <summary>When it happened, in the user's time zone.</summary>
-    public string Time { get; }
+    /// <summary>When it happened, in the user's time zone: the time, and the day before it once that is not today.</summary>
+    public string Time { get; private set => SetProperty(ref field, value); }
 
     /// <summary>The text replaced and the text in its place.</summary>
     public string Change => $"{Item.AsTyped} → {Item.Text}";
@@ -67,9 +69,17 @@ internal sealed class JournalRow : ObservableObject
     internal void Update(JournalItem item)
     {
         Item = item;
+        Time = TimeOf(item);
         OnPropertyChanged(nameof(NeverLikeThisText));
         UndoCommand.NotifyCanExecuteChanged();
         NeverLikeThisCommand.NotifyCanExecuteChanged();
+    }
+
+    private string TimeOf(JournalItem item)
+    {
+        DateTimeOffset at = TimeZoneInfo.ConvertTime(item.At, _time.LocalTimeZone);
+        string time = at.ToString("T", _texts.Culture);
+        return at.Date == _time.GetLocalNow().Date ? time : $"{at.ToString("M", _texts.Culture)}, {time}";
     }
 
     /// <summary>A language's code in capitals, as on the tray's icon; <c>?</c> for a text of several languages.</summary>

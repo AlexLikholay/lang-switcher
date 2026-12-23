@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 using LangSwitcher.App.Localization;
 using LangSwitcher.Core;
 
@@ -31,6 +32,7 @@ internal sealed class JournalViewModel : ObservableObject, IDisposable
         _post = post;
         _time = time;
         _systemCulture = systemCulture;
+        ClearCommand = new RelayCommand(_host.Clear, () => !IsLayoutEmpty || !IsTyposEmpty);
         _host.Changed += OnChanged;
         Refresh();
         _host.Follow(true);
@@ -59,6 +61,12 @@ internal sealed class JournalViewModel : ObservableObject, IDisposable
 
     /// <summary>What a tab without rows says.</summary>
     public string EmptyText => Texts[TextKey.JournalEmpty];
+
+    /// <summary>Empties the journal, both tabs, for good and without asking (ADR-0054); disabled while it is empty.</summary>
+    public IRelayCommand ClearCommand { get; }
+
+    /// <summary>The caption of <see cref="ClearCommand"/>.</summary>
+    public string ClearText => Texts[TextKey.JournalClear];
 
     /// <summary>When "Undo" works.</summary>
     public string UndoNoteText => Texts[TextKey.JournalUndoNote];
@@ -97,14 +105,16 @@ internal sealed class JournalViewModel : ObservableObject, IDisposable
         Show(Typos, [.. items.Where(item => item.Kind == CorrectionKind.Typo)]);
         IsLayoutEmpty = Layout.Count == 0;
         IsTyposEmpty = Typos.Count == 0;
+        ClearCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Entries come first and go last, so the rows that stay keep their order: each is updated, never replaced.</summary>
     private void Show(ObservableCollection<JournalRow> rows, List<JournalItem> items)
     {
+        HashSet<JournalItem> stay = [.. items];
         for (int i = rows.Count - 1; i >= 0; i--)
         {
-            if (!items.Contains(rows[i].Item))
+            if (!stay.Contains(rows[i].Item))
             {
                 rows.RemoveAt(i);
             }
@@ -118,7 +128,7 @@ internal sealed class JournalViewModel : ObservableObject, IDisposable
             }
             else
             {
-                rows.Insert(i, new JournalRow(items[i], _host, Texts, _time.LocalTimeZone));
+                rows.Insert(i, new JournalRow(items[i], _host, Texts, _time));
             }
         }
     }

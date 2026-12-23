@@ -60,6 +60,9 @@ internal sealed record UndoFromJournalCommand(CorrectionJournalEntry Entry) : En
 /// <param name="Follow">Whether it is open.</param>
 internal sealed record FollowJournalCommand(bool Follow) : EngineInput;
 
+/// <summary>The user clears the correction journal from its window (ADR-0054, ticket 107).</summary>
+internal sealed record ClearJournalCommand : EngineInput;
+
 /// <summary>
 /// The user's input has had time to settle while the journal's window is open (ticket 092): the text before the caret may be
 /// read for its "Undo".

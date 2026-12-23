@@ -37,6 +37,9 @@ internal sealed class AppJournalHost : IJournalHost, IDisposable
     /// <inheritdoc/>
     public void NeverLikeThis(JournalItem item) => _app.Engine.NeverLikeThis(item);
 
+    /// <inheritdoc/>
+    public void Clear() => _app.Engine.ClearJournal();
+
     /// <summary>Follows the app no more.</summary>
     public void Dispose()
     {

@@ -189,7 +189,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Done |
 | [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Done |
 | [106](tickets/106-undo-window-setting.md) | The undo window's settings: its length, undone words corrected again | M7 | win | S | 093, 105, 109 | Done |
-| [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Todo |
+| [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Done |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
@@ -255,6 +255,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0051 A third Backspace deletes the undone text | 109, 106 |
 | 0052 The perf gate compares a maximum by its lowest process | 110, 111 |
 | 0053 The user sets the length of the undo window | 106 |
+| 0054 The journal keeps up to 500 corrections, and the user clears it | 107 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

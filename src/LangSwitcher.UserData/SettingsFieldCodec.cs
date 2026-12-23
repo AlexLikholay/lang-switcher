@@ -98,6 +98,9 @@ internal sealed record SettingsFieldCodec(
         new(SettingsField.DeletionWindow, "undo", "deletionWindowSeconds",
             (node, s) => ReadWindow(node) is { } seconds ? s with { Undo = s.Undo with { DeletionWindowSeconds = seconds } } : null,
             s => JsonValue.Create(s.Undo.DeletionWindowSeconds)),
+        new(SettingsField.JournalSize, null, "journalSize",
+            (node, s) => ReadWholeNumber(node, 1, int.MaxValue) is { } size && UserSettings.JournalSizes.Contains(size) ? s with { JournalSize = size } : null,
+            s => JsonValue.Create(s.JournalSize)),
     ];
 
     private static SettingsFieldCodec Chord(SettingsField field, string name, Func<HotkeySettings, string?> get, Func<HotkeySettings, string?, HotkeySettings> set) =>

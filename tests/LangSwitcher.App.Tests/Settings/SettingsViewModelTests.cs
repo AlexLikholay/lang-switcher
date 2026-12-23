@@ -90,6 +90,19 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void General_TheJournalsSize_IsReadAndSaved_AndOnlyTheSizesAreOffered()
+    {
+        GeneralPage page = Page<GeneralPage>(Create());
+        Assert.Equal((500, 3), (page.JournalSize, page.JournalSizes.Count));
+        Assert.Equal([20, 100, 500], page.JournalSizes);
+
+        page.JournalSize = 20;
+
+        Assert.Equal(20, Saved.JournalSize);
+        Assert.Equal(20, page.JournalSize);
+    }
+
+    [Fact]
     public void General_TheUpdateCheck_IsOffByDefault()
     {
         _host.Set(UserSettings.Default);
