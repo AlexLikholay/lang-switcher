@@ -157,6 +157,41 @@ public sealed class EngineSettingsLiveTests
     }
 
     [Theory]
+    [InlineData(3, 5, 4000, "ghbdtn")]
+    [InlineData(5, 3, 4000, "приве")]
+    public void TheUndoWindow_ChangedLive_HasItsNewLengthAtTheNextCorrection(int before, int after, int waitMs, string expected)
+    {
+        FakePlatform platform = On(new KeystrokeScript().Click().Type("ghbdtn ", Layouts.Us).Wait(waitMs).Undo());
+
+        Run(platform, _enRu, e => [() => e.ApplySettings(_enRu, UndoWindowOf(after))], settings: UndoWindowOf(before));
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void TheUndoWindow_ChangedLive_LeavesAnOpenOneItsLength()
+    {
+        // The settings change as the correction is published, its window open already (ADR-0053).
+        FakePlatform platform = On(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Wait(2000).Undo());
+        int corrected = 0;
+
+        Run(platform, _enRu, e =>
+        {
+            e.Corrected += (_, _) =>
+            {
+                corrected++;
+                e.ApplySettings(_enRu, UndoWindowOf(1));
+            };
+            return [];
+        });
+
+        Assert.Equal(1, corrected);
+        Assert.Equal("ghbdtn", platform.Surface.Text);
+    }
+
+    private static EngineSettings UndoWindowOf(int seconds) => new() { UndoWindow = TimeSpan.FromSeconds(seconds) };
+
+    [Theory]
     [InlineData(true, "привет ")]
     [InlineData(false, "ghbdtn ")]
     public void CorrectingUndoneTokens_ChangedLive_AppliesToTheNextUndo(bool corrects, string expected)
@@ -210,6 +245,7 @@ public sealed class EngineSettingsLiveTests
         _ = Assert.Throws<ArgumentNullException>(() => engine.ApplySettings(_enRu, null!));
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { DoubleTapInterval = TimeSpan.Zero }));
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { UndosBeforeException = 0 }));
+        _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { UndoWindow = TimeSpan.FromSeconds(11) }));
         _ = Assert.Throws<ArgumentException>(() => engine.ApplySettings(_enRu, new EngineSettings { ManualConversionKey = KeyKind.LeftCtrl }));
     }
 

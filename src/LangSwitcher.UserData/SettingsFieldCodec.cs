@@ -86,6 +86,18 @@ internal sealed record SettingsFieldCodec(
         new(SettingsField.ExceptionsAfterDeletion, "exceptionRules", "afterDeletion",
             (node, s) => ReadBoolean(node) is { } on ? s with { ExceptionRules = s.ExceptionRules with { AfterDeletion = on } } : null,
             s => JsonValue.Create(s.ExceptionRules.AfterDeletion)),
+        new(SettingsField.UndoWindow, "undo", "windowSeconds",
+            (node, s) => ReadWindow(node) is { } seconds ? s with { Undo = s.Undo with { WindowSeconds = seconds } } : null,
+            s => JsonValue.Create(s.Undo.WindowSeconds)),
+        new(SettingsField.CorrectsUndone, "undo", "correctsUndone",
+            (node, s) => ReadBoolean(node) is { } on ? s with { Undo = s.Undo with { CorrectsUndone = on } } : null,
+            s => JsonValue.Create(s.Undo.CorrectsUndone)),
+        new(SettingsField.DeletesUndone, "undo", "deletesUndone",
+            (node, s) => ReadBoolean(node) is { } on ? s with { Undo = s.Undo with { DeletesUndone = on } } : null,
+            s => JsonValue.Create(s.Undo.DeletesUndone)),
+        new(SettingsField.DeletionWindow, "undo", "deletionWindowSeconds",
+            (node, s) => ReadWindow(node) is { } seconds ? s with { Undo = s.Undo with { DeletionWindowSeconds = seconds } } : null,
+            s => JsonValue.Create(s.Undo.DeletionWindowSeconds)),
     ];
 
     private static SettingsFieldCodec Chord(SettingsField field, string name, Func<HotkeySettings, string?> get, Func<HotkeySettings, string?, HotkeySettings> set) =>
@@ -137,10 +149,15 @@ internal sealed record SettingsFieldCodec(
         return JsonValue.Create(Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture));
     }
 
-    private static int? ReadUndos(JsonNode? node) =>
-        node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out int undos)
-        && undos is >= 1 and <= ExceptionRuleSettings.MaxUndos
-            ? undos
+    private static int? ReadUndos(JsonNode? node) => ReadWholeNumber(node, 1, ExceptionRuleSettings.MaxUndos);
+
+    /// <summary>The length of an undo or a deletion window, in whole seconds.</summary>
+    private static int? ReadWindow(JsonNode? node) => ReadWholeNumber(node, UndoSettings.MinSeconds, UndoSettings.MaxSeconds);
+
+    private static int? ReadWholeNumber(JsonNode? node, int min, int max) =>
+        node is JsonValue value && value.GetValueKind() == JsonValueKind.Number && value.TryGetValue(out int number)
+        && number >= min && number <= max
+            ? number
             : null;
 
     private static TimeSpan? ReadInterval(JsonNode? node)

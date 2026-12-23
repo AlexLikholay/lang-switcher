@@ -19,6 +19,10 @@ public sealed class EngineConfigurationTests
         Assert.Equal(KeyKind.RightCtrl, settings.ManualConversionKey);
         Assert.Equal(TimeSpan.FromMilliseconds(300), settings.DoubleTapInterval);
         Assert.Equal(TypoMode.Hint, settings.TypoMode);
+        Assert.Equal(EngineSettings.Default.UndoWindow, settings.UndoWindow);
+        Assert.False(settings.CorrectsUndoneTokens);
+        Assert.False(settings.DeletesUndoneText);
+        Assert.Equal(EngineSettings.Default.DeletionWindow, settings.DeletionWindow);
     }
 
     [Theory]
@@ -65,6 +69,22 @@ public sealed class EngineConfigurationTests
     }
 
     [Fact]
+    public void Undo_IsTheSettings()
+    {
+        var user = UserSettings.Default with
+        {
+            Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 7 },
+        };
+
+        EngineSettings settings = EngineConfiguration.For(user, _diagnostics);
+
+        Assert.Equal(TimeSpan.FromSeconds(5), settings.UndoWindow);
+        Assert.True(settings.CorrectsUndoneTokens);
+        Assert.True(settings.DeletesUndoneText);
+        Assert.Equal(TimeSpan.FromSeconds(7), settings.DeletionWindow);
+    }
+
+    [Fact]
     public void ValidProfileOverrides_AreMergedOnTheBuiltInProfiles()
     {
         var user = UserSettings.Default with
@@ -107,6 +127,9 @@ public sealed class EngineConfigurationTests
         UserSettings.Default with { Hotkeys = HotkeySettings.Default with { DoubleTapInterval = TimeSpan.FromMilliseconds(400) } },
         UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = true } },
         UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterDeletion = true } },
+        UserSettings.Default with { Undo = new UndoSettings { WindowSeconds = 5 } },
+        UserSettings.Default with { Undo = new UndoSettings { CorrectsUndone = true } },
+        UserSettings.Default with { Undo = new UndoSettings { DeletesUndone = true } },
     ];
 
     public static TheoryData<UserSettings> OtherChanges =>
@@ -122,6 +145,9 @@ public sealed class EngineConfigurationTests
 
         // The number of undos is the engine's only while the rule is on.
         UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { Undos = 5 } },
+
+        // As is the deletion window's length.
+        UserSettings.Default with { Undo = new UndoSettings { DeletionWindowSeconds = 5 } },
     ];
 
     [Theory]
@@ -133,6 +159,14 @@ public sealed class EngineConfigurationTests
     [MemberData(nameof(OtherChanges))]
     public void AnyOtherChange_LeavesTheEngineAlone(UserSettings changed) =>
         Assert.False(EngineConfiguration.Changed(UserSettings.Default, changed));
+
+    [Fact]
+    public void TheDeletionWindowsLength_ChangesTheEngine_WhileTheOptionIsOn()
+    {
+        var on = UserSettings.Default with { Undo = new UndoSettings { DeletesUndone = true } };
+
+        Assert.True(EngineConfiguration.Changed(on, on with { Undo = on.Undo with { DeletionWindowSeconds = 5 } }));
+    }
 
     [Fact]
     public void TheNumberOfUndos_ChangesTheEngine_WhileTheRuleIsOn()

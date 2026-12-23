@@ -50,6 +50,9 @@ public sealed record UserSettings
     /// <summary>The rules that record exceptions by themselves (ADR-0043); off by default.</summary>
     public ExceptionRuleSettings ExceptionRules { get; init; } = ExceptionRuleSettings.Default;
 
+    /// <summary>Undo with Backspace (ADR-0050, ADR-0051, ADR-0053).</summary>
+    public UndoSettings Undo { get; init; } = UndoSettings.Default;
+
     /// <summary>Whether two settings hold the same values; the enabled languages compare in order.</summary>
     /// <param name="other">The other settings.</param>
     /// <returns><see langword="true"/> when every field is equal.</returns>
@@ -65,7 +68,8 @@ public sealed record UserSettings
         && UpdateCheck == other.UpdateCheck
         && TypoCorrection == other.TypoCorrection
         && HideHintText == other.HideHintText
-        && ExceptionRules == other.ExceptionRules;
+        && ExceptionRules == other.ExceptionRules
+        && Undo == other.Undo;
 
     /// <inheritdoc/>
     public override int GetHashCode()
@@ -86,6 +90,7 @@ public sealed record UserSettings
         hash.Add(TypoCorrection);
         hash.Add(HideHintText);
         hash.Add(ExceptionRules);
+        hash.Add(Undo);
         return hash.ToHashCode();
     }
 }
@@ -163,6 +168,37 @@ public sealed record ExceptionRuleSettings
 
     /// <summary>The most undos the settings accept.</summary>
     public const int MaxUndos = 10;
+}
+
+/// <summary>Undo with Backspace (ticket 106): its window, and what may follow an undo, off until the user turns it on.</summary>
+public sealed record UndoSettings
+{
+    /// <summary>The defaults: windows of 3 s; an undone word stays as typed and is deleted letter by letter.</summary>
+    public static UndoSettings Default { get; } = new();
+
+    /// <summary>
+    /// How long after a correction two Backspaces undo it (ADR-0053), in seconds: 3 by default, <see cref="MinSeconds"/> to
+    /// <see cref="MaxSeconds"/>.
+    /// </summary>
+    public int WindowSeconds { get; init; } = 3;
+
+    /// <summary>Whether an undone word may be corrected automatically again (ADR-0050); off by default.</summary>
+    public bool CorrectsUndone { get; init; }
+
+    /// <summary>Whether the next Backspace after an undo deletes the whole undone text (ADR-0051); off by default.</summary>
+    public bool DeletesUndone { get; init; }
+
+    /// <summary>
+    /// How long after an undo <see cref="DeletesUndone"/> holds (ADR-0051), in seconds: 3 by default, <see cref="MinSeconds"/>
+    /// to <see cref="MaxSeconds"/>.
+    /// </summary>
+    public int DeletionWindowSeconds { get; init; } = 3;
+
+    /// <summary>The shortest window the settings accept, in seconds.</summary>
+    public const int MinSeconds = 1;
+
+    /// <summary>The longest window the settings accept, in seconds.</summary>
+    public const int MaxSeconds = 10;
 }
 
 /// <summary>What triggers manual conversion (ADR-0014): double Right Ctrl, or an alternative for keyboards without it.</summary>

@@ -168,6 +168,30 @@ internal enum TextKey
     /// <summary>What the retroactive pair rule does.</summary>
     SettingsRetroactivePairNote,
 
+    /// <summary>The header of undo with Backspace.</summary>
+    SettingsUndo,
+
+    /// <summary>The label of the undo window's length.</summary>
+    SettingsUndoWindow,
+
+    /// <summary>What the undo window is.</summary>
+    SettingsUndoWindowNote,
+
+    /// <summary>Whether an undone word may be corrected again.</summary>
+    SettingsCorrectsUndone,
+
+    /// <summary>What correcting an undone word again does.</summary>
+    SettingsCorrectsUndoneNote,
+
+    /// <summary>Whether a third Backspace deletes the undone word.</summary>
+    SettingsDeletesUndone,
+
+    /// <summary>The label of the deletion window's length.</summary>
+    SettingsDeletionWindow,
+
+    /// <summary>What a third Backspace does.</summary>
+    SettingsDeletesUndoneNote,
+
     /// <summary>The header of the rules that record exceptions by themselves.</summary>
     SettingsExceptionRules,
 

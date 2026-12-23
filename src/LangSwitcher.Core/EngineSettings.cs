@@ -49,6 +49,11 @@ public sealed record EngineSettings
     public int? UndosBeforeException { get; init; }
 
     /// <summary>
+    /// How long an undo window stays open after its correction (ADR-0053, ticket 106): 1 to 10 s, 3 s by default.
+    /// </summary>
+    public TimeSpan UndoWindow { get; init; } = TimeSpan.FromSeconds(3);
+
+    /// <summary>
     /// Whether a token an undo put back may be corrected automatically again, at its next boundary (ADR-0050, ticket 105). Off
     /// by default: the user rejected the correction, so the token stays as typed, also where more keys join it.
     /// </summary>

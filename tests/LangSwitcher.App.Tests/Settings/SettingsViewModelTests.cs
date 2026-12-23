@@ -199,6 +199,7 @@ public sealed class SettingsViewModelTests : IDisposable
             HideHintText = true,
             RetroactivePairCorrection = true,
             ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 7, AfterDeletion = true },
+            Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 8 },
         });
 
         CorrectionPage page = Page<CorrectionPage>(Create());
@@ -209,6 +210,10 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.True(page.AfterUndos);
         Assert.Equal(7, page.Undos);
         Assert.True(page.AfterDeletion);
+        Assert.Equal(5, page.UndoWindow);
+        Assert.True(page.CorrectsUndone);
+        Assert.True(page.DeletesUndone);
+        Assert.Equal(8, page.DeletionWindow);
     }
 
     [Fact]
@@ -219,8 +224,10 @@ public sealed class SettingsViewModelTests : IDisposable
         CorrectionPage page = Page<CorrectionPage>(Create());
 
         Assert.Equal([false, false, true, false], page.TypoModes.Select(mode => mode.IsSelected));
-        Assert.False(page.HideHintText || page.RetroactivePair || page.AfterUndos || page.AfterDeletion);
+        Assert.False(page.HideHintText || page.RetroactivePair || page.AfterUndos || page.AfterDeletion || page.CorrectsUndone || page.DeletesUndone);
         Assert.Equal(3, page.Undos);
+        Assert.Equal(3, page.UndoWindow);
+        Assert.Equal(3, page.DeletionWindow);
     }
 
     [Fact]
@@ -250,6 +257,30 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(5, Saved.ExceptionRules.Undos);
         page.AfterDeletion = true;
         Assert.True(Saved.ExceptionRules.AfterDeletion);
+        page.UndoWindow = 5;
+        Assert.Equal(5, Saved.Undo.WindowSeconds);
+        page.CorrectsUndone = true;
+        Assert.True(Saved.Undo.CorrectsUndone);
+        page.DeletesUndone = true;
+        Assert.True(Saved.Undo.DeletesUndone);
+        page.DeletionWindow = 8;
+        Assert.Equal(new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 8 }, Saved.Undo);
+    }
+
+    [Theory]
+    [InlineData(0, 1)]
+    [InlineData(11, 10)]
+    [InlineData(10, 10)]
+    public void Correction_TheUndoWindows_StayFromOneToTenSeconds(int asked, int saved)
+    {
+        CorrectionPage page = Page<CorrectionPage>(Create());
+
+        page.UndoWindow = asked;
+        page.DeletionWindow = asked;
+
+        Assert.Equal((saved, saved), (Saved.Undo.WindowSeconds, Saved.Undo.DeletionWindowSeconds));
+        Assert.Equal((saved, saved), (page.UndoWindow, page.DeletionWindow));
+        Assert.Equal(Enumerable.Range(1, 10), page.WindowChoices);
     }
 
     [Fact]

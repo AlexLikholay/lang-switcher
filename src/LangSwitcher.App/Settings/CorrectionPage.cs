@@ -6,7 +6,8 @@ namespace LangSwitcher.App.Settings;
 
 /// <summary>
 /// The settings window's correction page (ticket 093): the typo-correction mode with one line explaining each (ADR-0035),
-/// hide hint text, the retroactive pair rule (ADR-0006) and the two rules that record exceptions by themselves (ADR-0043),
+/// hide hint text, the retroactive pair rule (ADR-0006), undo with Backspace (ticket 106: ADR-0050, ADR-0051, ADR-0053)
+/// and the two rules that record exceptions by themselves (ADR-0043),
 /// all off by default but the mode, <c>hint</c>. The engine applies each change from its next input on.
 /// </summary>
 internal sealed class CorrectionPage : SettingsPage
@@ -63,6 +64,46 @@ internal sealed class CorrectionPage : SettingsPage
         set => Save(settings => settings with { ExceptionRules = settings.ExceptionRules with { AfterDeletion = value } }, nameof(AfterDeletion));
     }
 
+    /// <summary>How long after a correction two Backspaces undo it, in seconds; a number out of range is taken to the nearest.</summary>
+    public int UndoWindow
+    {
+        get => Settings.Undo.WindowSeconds;
+        set
+        {
+            int seconds = Math.Clamp(value, UndoSettings.MinSeconds, UndoSettings.MaxSeconds);
+            Save(settings => settings with { Undo = settings.Undo with { WindowSeconds = seconds } }, nameof(UndoWindow));
+        }
+    }
+
+    /// <summary>Whether an undone word may be corrected again.</summary>
+    public bool CorrectsUndone
+    {
+        get => Settings.Undo.CorrectsUndone;
+        set => Save(settings => settings with { Undo = settings.Undo with { CorrectsUndone = value } }, nameof(CorrectsUndone));
+    }
+
+    /// <summary>Whether a third Backspace deletes the undone word.</summary>
+    public bool DeletesUndone
+    {
+        get => Settings.Undo.DeletesUndone;
+        set => Save(settings => settings with { Undo = settings.Undo with { DeletesUndone = value } }, nameof(DeletesUndone));
+    }
+
+    /// <summary>How long after an undo a third Backspace deletes the word, in seconds; a number out of range is taken to the nearest.</summary>
+    public int DeletionWindow
+    {
+        get => Settings.Undo.DeletionWindowSeconds;
+        set
+        {
+            int seconds = Math.Clamp(value, UndoSettings.MinSeconds, UndoSettings.MaxSeconds);
+            Save(settings => settings with { Undo = settings.Undo with { DeletionWindowSeconds = seconds } }, nameof(DeletionWindow));
+        }
+    }
+
+    /// <summary>The lengths of both windows, in seconds: the lists offer no other.</summary>
+    public IReadOnlyList<int> WindowChoices { get; } =
+        [.. Enumerable.Range(UndoSettings.MinSeconds, UndoSettings.MaxSeconds - UndoSettings.MinSeconds + 1)];
+
     /// <summary>The numbers of undos the rule may ask for, 1 to <see cref="MaxUndos"/>: the list offers no other.</summary>
     public IReadOnlyList<int> UndoChoices { get; } = [.. Enumerable.Range(MinUndos, MaxUndos)];
 
@@ -86,6 +127,30 @@ internal sealed class CorrectionPage : SettingsPage
 
     /// <summary>What <see cref="RetroactivePair"/> does.</summary>
     public string RetroactivePairNote => Texts[TextKey.SettingsRetroactivePairNote];
+
+    /// <summary>The header of undo with Backspace.</summary>
+    public string UndoText => Texts[TextKey.SettingsUndo];
+
+    /// <summary>The label of <see cref="UndoWindow"/>.</summary>
+    public string UndoWindowText => Texts[TextKey.SettingsUndoWindow];
+
+    /// <summary>What <see cref="UndoWindow"/> is.</summary>
+    public string UndoWindowNote => Texts[TextKey.SettingsUndoWindowNote];
+
+    /// <summary>The label of <see cref="CorrectsUndone"/>.</summary>
+    public string CorrectsUndoneText => Texts[TextKey.SettingsCorrectsUndone];
+
+    /// <summary>What <see cref="CorrectsUndone"/> does.</summary>
+    public string CorrectsUndoneNote => Texts[TextKey.SettingsCorrectsUndoneNote];
+
+    /// <summary>The label of <see cref="DeletesUndone"/>.</summary>
+    public string DeletesUndoneText => Texts[TextKey.SettingsDeletesUndone];
+
+    /// <summary>The label of <see cref="DeletionWindow"/>.</summary>
+    public string DeletionWindowText => Texts[TextKey.SettingsDeletionWindow];
+
+    /// <summary>What <see cref="DeletesUndone"/> does.</summary>
+    public string DeletesUndoneNote => Texts[TextKey.SettingsDeletesUndoneNote];
 
     /// <summary>The header of the exception rules.</summary>
     public string ExceptionRulesText => Texts[TextKey.SettingsExceptionRules];

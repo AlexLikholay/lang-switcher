@@ -174,6 +174,30 @@
   <data name="SettingsRetroactivePairNote" xml:space="preserve">
     <value>Когда слово переводится, стоящее прямо перед ним слово из одной-двух букв тоже переводится, если это слово того же языка.</value>
   </data>
+  <data name="SettingsUndo" xml:space="preserve">
+    <value>Отмена клавишей Backspace</value>
+  </data>
+  <data name="SettingsUndoWindow" xml:space="preserve">
+    <value>Время на отмену, секунд:</value>
+  </data>
+  <data name="SettingsUndoWindowNote" xml:space="preserve">
+    <value>Два нажатия Backspace за это время после исправления отменяют его; первое только удаляет пробел.</value>
+  </data>
+  <data name="SettingsCorrectsUndone" xml:space="preserve">
+    <value>Исправлять слово снова после того, как я отменил исправление</value>
+  </data>
+  <data name="SettingsCorrectsUndoneNote" xml:space="preserve">
+    <value>Выключено: слово остаётся таким, как вы его напечатали. Включено: следующий пробел исправит его снова.</value>
+  </data>
+  <data name="SettingsDeletesUndone" xml:space="preserve">
+    <value>Удалять слово целиком третьим нажатием Backspace</value>
+  </data>
+  <data name="SettingsDeletionWindow" xml:space="preserve">
+    <value>Время на удаление, секунд:</value>
+  </data>
+  <data name="SettingsDeletesUndoneNote" xml:space="preserve">
+    <value>Сразу после отмены следующее нажатие Backspace удаляет слово целиком. После любой другой клавиши или когда это время вышло, оно удаляет одну букву.</value>
+  </data>
   <data name="SettingsExceptionRules" xml:space="preserve">
     <value>Запоминать, что я отменяю</value>
   </data>

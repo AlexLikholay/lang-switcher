@@ -62,6 +62,10 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(defaults.ExceptionRules.AfterUndos);
         Assert.Equal(3, defaults.ExceptionRules.Undos);
         Assert.False(defaults.ExceptionRules.AfterDeletion);
+        Assert.Equal(3, defaults.Undo.WindowSeconds);
+        Assert.False(defaults.Undo.CorrectsUndone);
+        Assert.False(defaults.Undo.DeletesUndone);
+        Assert.Equal(3, defaults.Undo.DeletionWindowSeconds);
     }
 
     [Fact]
@@ -96,7 +100,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Contains("\n  \"enabledLanguages\"", text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Equal(1, (int)document["format"]!);
         Assert.Equal(
-            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules"],
+            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules", "undo"],
             document.Select(member => member.Key));
         Assert.Equal(
             ["manualConversion", "doubleTapIntervalMs", "convertSelection", "pause", "addLastWord", "acceptTypoFix"],
@@ -181,6 +185,18 @@ public sealed class SettingsStoreTests : IDisposable
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "\"3\"" },
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "null" },
         { SettingsField.ExceptionsAfterDeletion, "exceptionRules.afterDeletion", "1" },
+        { SettingsField.UndoWindow, "undo.windowSeconds", "0" },
+        { SettingsField.UndoWindow, "undo.windowSeconds", "11" },
+        { SettingsField.UndoWindow, "undo.windowSeconds", "2.5" },
+        { SettingsField.UndoWindow, "undo.windowSeconds", "\"3\"" },
+        { SettingsField.UndoWindow, "undo.windowSeconds", "null" },
+        { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "0" },
+        { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "11" },
+        { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "2.5" },
+        { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "\"3\"" },
+        { SettingsField.DeletionWindow, "undo.deletionWindowSeconds", "null" },
+        { SettingsField.CorrectsUndone, "undo.correctsUndone", "1" },
+        { SettingsField.DeletesUndone, "undo.deletesUndone", "\"on\"" },
     };
 
     [Theory]
@@ -191,6 +207,17 @@ public sealed class SettingsStoreTests : IDisposable
         Open().Save(UserSettings.Default with { ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = undos } });
 
         Assert.Equal(new ExceptionRuleSettings { AfterUndos = true, Undos = undos }, Open().Current.ExceptionRules);
+    }
+
+    [Theory]
+    [InlineData(1, 10)]
+    [InlineData(10, 1)]
+    public void TheUndoWindows_AreReadBack_AtTheirLimits(int window, int deletionWindow)
+    {
+        var undo = new UndoSettings { WindowSeconds = window, DeletionWindowSeconds = deletionWindow };
+        Open().Save(UserSettings.Default with { Undo = undo });
+
+        Assert.Equal(undo, Open().Current.Undo);
     }
 
     [Theory]
@@ -427,6 +454,8 @@ public sealed class SettingsStoreTests : IDisposable
         "chord",
         "overrides",
         "enum",
+        "undo window",
+        "deletion window",
     };
 
     [Theory]
@@ -442,6 +471,8 @@ public sealed class SettingsStoreTests : IDisposable
             "interval" => UserSettings.Default with { Hotkeys = HotkeySettings.Default with { DoubleTapInterval = TimeSpan.FromMilliseconds(1000) } },
             "chord" => UserSettings.Default with { Hotkeys = HotkeySettings.Default with { ConvertSelection = "K" } },
             "overrides" => UserSettings.Default with { ProfileOverrides = """{ "format": 1, "profiles": "no" }""" },
+            "undo window" => UserSettings.Default with { Undo = new UndoSettings { WindowSeconds = 11 } },
+            "deletion window" => UserSettings.Default with { Undo = new UndoSettings { DeletionWindowSeconds = 0 } },
             _ => UserSettings.Default with { TypoCorrection = (TypoCorrectionMode)42 },
         };
 

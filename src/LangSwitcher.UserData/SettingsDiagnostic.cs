@@ -82,4 +82,16 @@ public enum SettingsField
 
     /// <summary><c>exceptionRules.afterDeletion</c>.</summary>
     ExceptionsAfterDeletion,
+
+    /// <summary><c>undo.windowSeconds</c>.</summary>
+    UndoWindow,
+
+    /// <summary><c>undo.correctsUndone</c>.</summary>
+    CorrectsUndone,
+
+    /// <summary><c>undo.deletesUndone</c>.</summary>
+    DeletesUndone,
+
+    /// <summary><c>undo.deletionWindowSeconds</c>.</summary>
+    DeletionWindow,
 }

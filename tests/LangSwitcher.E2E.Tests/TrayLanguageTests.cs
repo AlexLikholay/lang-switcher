@@ -28,7 +28,7 @@ public sealed class TrayLanguageTests
         try
         {
             // As Alt+Tab does: a click does not activate this window.
-            session.Window.EnsureForeground();
+            HaveTheLastInput(session);
             JournalUi.OnUiThread(() =>
             {
                 window.Activate();
@@ -61,7 +61,7 @@ public sealed class TrayLanguageTests
         await using AppSession session = AppSession.Start();
         List<Window> opened = [];
         using var tray = new AppTrayHost(session.App, () => TrayUi.UserWindows(opened));
-        session.Window.EnsureForeground();
+        HaveTheLastInput(session);
         Assert.False(JournalUi.OnUiThread(() => tray.IsTrayInForeground));
 
         // The app's lifetime lists its windows by this event, and so the menu among them.
@@ -90,5 +90,17 @@ public sealed class TrayLanguageTests
                 return true;
             });
         }
+    }
+
+    /// <summary>
+    /// Puts the test window in front and has it receive a key, as a person's Alt+Tab or right click would be input of the app's.
+    /// Windows lets a process bring its other windows to the front only shortly after its start or once it had the last input:
+    /// where these tests are the process's first and it waited for other projects before them, both failed (ticket 106).
+    /// </summary>
+    private static void HaveTheLastInput(AppSession session)
+    {
+        session.Window.EnsureForeground();
+        session.Type("x");
+        Assert.True(session.Window.WaitForEditText("x", _timeout) == "x", $"The test window did not get the key. {session.Describe()}");
     }
 }

@@ -123,6 +123,91 @@ public sealed class AppHostTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AfterACorrection_ABackspaceAndAFullStop_KeepIt()
+    {
+        // ADR-0050 (ticket 105): the first Backspace only deletes the Space. The full stop is on the US slash key in Russian.
+        await using AppSession session = AppSession.Start();
+        session.TypeUntilCorrected();
+        session.WaitForTheCorrection();
+        Assert.Equal(session.Russian.Id, session.WaitForCurrentLayout(session.Russian.Id));
+
+        TestInput.Send(session.Window, TestKey.Tap(_backspace));
+        session.Type("/");
+
+        Assert.True(session.Window.WaitForEditText("привет.", _timeout) == "привет.", session.Describe());
+        Assert.Equal(session.Russian.Id, session.Layouts.Current);
+    }
+
+    [Fact]
+    public async Task AfterACorrection_TwoBackspacesUndoIt()
+    {
+        await using AppSession session = AppSession.Start();
+        session.TypeUntilCorrected();
+        session.WaitForTheCorrection();
+
+        session.Undo(_backspace);
+
+        Assert.True(session.Window.WaitForEditText("ghbdtn", _timeout) == "ghbdtn", session.Describe());
+        Assert.Equal(session.Us.Id, session.WaitForCurrentLayout(session.Us.Id));
+    }
+
+    [Fact]
+    public async Task ALongerUndoWindowSavedInTheSettings_HoldsForTheNextCorrection()
+    {
+        // Ticket 106: without the setting the window would have closed 3 s after the correction.
+        await using AppSession session = AppSession.Start();
+        SaveUndo(session, new UndoSettings { WindowSeconds = 10 });
+        session.TypeUntilCorrected();
+        session.WaitForTheCorrection();
+        await Task.Delay(TimeSpan.FromSeconds(3.5), TestContext.Current.CancellationToken);
+
+        session.Undo(_backspace);
+
+        Assert.True(session.Window.WaitForEditText("ghbdtn", _timeout) == "ghbdtn", session.Describe());
+    }
+
+    [Theory]
+    [InlineData(false, "ghbdtn ")]
+    [InlineData(true, "привет ")]
+    public async Task ASpaceAfterAnUndo_CorrectsTheWordAgain_OnlyWhereTheSettingsSaySo(bool corrects, string expected)
+    {
+        await using AppSession session = AppSession.Start();
+        SaveUndo(session, new UndoSettings { CorrectsUndone = corrects });
+        session.TypeUntilCorrected();
+        session.WaitForTheCorrection();
+        session.Undo(_backspace);
+        Assert.True(session.Window.WaitForEditText("ghbdtn", _timeout) == "ghbdtn", session.Describe());
+        Assert.Equal(session.Us.Id, session.WaitForCurrentLayout(session.Us.Id));
+
+        session.Type(" ");
+
+        Assert.True(session.Window.WaitForEditText(expected, _timeout) == expected, session.Describe());
+    }
+
+    [Fact]
+    public async Task AThirdBackspace_DeletesTheUndoneWord_WithinTheWindowOfTheSettings()
+    {
+        // ADR-0051: past the deletion window's default of 3 s, within the 10 s saved.
+        await using AppSession session = AppSession.Start();
+        SaveUndo(session, new UndoSettings { DeletesUndone = true, DeletionWindowSeconds = 10 });
+        session.TypeUntilCorrected();
+        session.WaitForTheCorrection();
+        session.Undo(_backspace);
+        Assert.True(session.Window.WaitForEditText("ghbdtn", _timeout) == "ghbdtn", session.Describe());
+        await Task.Delay(TimeSpan.FromSeconds(3.5), TestContext.Current.CancellationToken);
+        Assert.True(SpinWait.SpinUntil(() => session.App.Keyboard.Arming.IsUndoPending, _timeout), $"The deletion is not pending. {session.Describe()}");
+
+        TestInput.Send(session.Window, TestKey.Tap(_backspace));
+
+        Assert.True(session.Window.WaitForEditText(string.Empty, _timeout).Length == 0, session.Describe());
+        Assert.Equal(session.Us.Id, session.Layouts.Current);
+    }
+
+    /// <summary>Saves the settings of undo in the running app, as the settings window does.</summary>
+    private static void SaveUndo(AppSession session, UndoSettings undo) =>
+        session.App.Settings.Save(session.App.Settings.Current with { Undo = undo });
+
+    [Fact]
     public async Task AClickInTheMiddleOfAWord_LeavesItAsTyped()
     {
         await using AppSession session = AppSession.Start();

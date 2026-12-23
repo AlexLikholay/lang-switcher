@@ -113,6 +113,38 @@ public sealed class UndoWindowTests
     }
 
     [Theory]
+    [InlineData(1, 999, true)]
+    [InlineData(1, 1000, false)]
+    [InlineData(5, 4999, true)]
+    [InlineData(5, 5000, false)]
+    [InlineData(10, 9999, true)]
+    [InlineData(10, 10000, false)]
+    public void TheWindow_LastsTheLengthOfTheSettings_FromTheCorrection(int seconds, int waitMs, bool undone)
+    {
+        // ADR-0053: the length holds for both Backspaces together, the first of them half-way.
+        FakePlatform platform = OnTextField(
+            new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Wait(waitMs / 2).Press(KeyKind.Backspace).Wait(waitMs - (waitMs / 2)).Press(KeyKind.Backspace),
+            Layouts.Us);
+
+        Run(platform, undoWindow: TimeSpan.FromSeconds(seconds));
+
+        Assert.Equal(undone ? "ghbdtn" : "приве", platform.Surface.Text);
+        Assert.Equal(undone ? Layouts.Us.Id : Layouts.Russian.Id, platform.Layouts.Current);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(999)]
+    [InlineData(10_001)]
+    public void ALengthOutOfRange_IsRefused(int milliseconds)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript(), Layouts.Us);
+
+        _ = Assert.Throws<ArgumentException>(() => Run(platform, undoWindow: TimeSpan.FromMilliseconds(milliseconds)));
+        Assert.Equal(TimeSpan.FromSeconds(3), EngineSettings.Default.UndoWindow);
+    }
+
+    [Theory]
     [InlineData(2999, 0, true)]
     [InlineData(0, 2999, true)]
     [InlineData(1500, 1499, true)]
@@ -722,7 +754,8 @@ public sealed class UndoWindowTests
         ITextInjector? injector = null,
         int? undosBeforeException = 1,
         bool correctsUndoneTokens = false,
-        bool pairs = false)
+        bool pairs = false,
+        TimeSpan? undoWindow = null)
     {
         var engine = new Engine(
             keyboard ?? platform.Keyboard,
@@ -738,7 +771,13 @@ public sealed class UndoWindowTests
             thresholds ?? TestThresholds.Lowest,
             _diagnostics,
             platform.Time,
-            new EngineSettings { UndosBeforeException = undosBeforeException, CorrectsUndoneTokens = correctsUndoneTokens, RetroactivePairCorrection = pairs });
+            new EngineSettings
+            {
+                UndosBeforeException = undosBeforeException,
+                CorrectsUndoneTokens = correctsUndoneTokens,
+                RetroactivePairCorrection = pairs,
+                UndoWindow = undoWindow ?? EngineSettings.Default.UndoWindow,
+            });
         EngineThread.RunUntilStopped(engine);
         return engine;
     }
