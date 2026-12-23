@@ -514,13 +514,13 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
 /// eligible text of it.
 /// </summary>
 /// <param name="SourceLanguage">The current layout's language.</param>
-/// <param name="TargetLanguage">The language the token was converted to.</param>
+/// <param name="TargetLanguage">The language the token was converted to; <see langword="null"/> where its conversion names none (ADR-0055).</param>
 /// <param name="AsTyped">The terms of each reading of the short word's as-typed text in the current language.</param>
-/// <param name="Pair">The terms of the short word's text in each of its layouts of the target language.</param>
+/// <param name="Pair">The short word's text: its layouts of the target language, every one of them where none is named.</param>
 /// <param name="PairLayouts">Every layout of the short word's text.</param>
 /// <param name="Others">The short word's other eligible texts.</param>
 internal sealed record ScoredPair(
-    string SourceLanguage, string TargetLanguage, ScoreTerms[] AsTyped, ScoreTerms[] Pair, LayoutId[] PairLayouts, ScoredLayout[][] Others)
+    string SourceLanguage, string? TargetLanguage, ScoreTerms[] AsTyped, ScoredLayout[] Pair, LayoutId[] PairLayouts, ScoredLayout[][] Others)
 {
     /// <summary>Whether the short word's text meets the <c>pair</c> set: its Evidence and its Margin, under the weights and the context given.</summary>
     /// <param name="weights">The weights.</param>
@@ -543,11 +543,7 @@ internal sealed record ScoredPair(
     internal (double Evidence, double Margin) Analyse(ScoringWeights weights, IReadOnlyList<string> history)
     {
         var context = new ScoreContext(weights, history);
-        double score = double.NegativeInfinity;
-        foreach (ScoreTerms terms in Pair)
-        {
-            score = Math.Max(score, context.ScoreOf(terms, TargetLanguage));
-        }
+        double score = context.ScoreOf(Pair);
 
         // As the Margin of a token: +∞ with no other text, and Math.Min keeps a NaN.
         double margin = double.PositiveInfinity;
@@ -557,6 +553,20 @@ internal sealed record ScoredPair(
         }
 
         return (score - context.ScoreOfAsTyped(AsTyped, SourceLanguage), margin);
+    }
+
+    /// <summary>
+    /// The token's conversion once the pair converts (ADR-0055): where it names no language and the short word's text is of a
+    /// single one, narrowed to the layouts of that language; else as it was.
+    /// </summary>
+    /// <param name="choice">The token's conversion.</param>
+    /// <returns>The conversion, with the language the short word tells.</returns>
+    internal ScoreChoice.Convert Narrow(ScoreChoice.Convert choice)
+    {
+        string language = Pair[0].Language;
+        return choice.TargetLanguage is null && Array.TrueForAll(Pair, layout => layout.Language == language)
+            ? choice with { Layouts = Array.FindAll(choice.Layouts, layout => layout.Language == language), TargetLanguage = language }
+            : choice;
     }
 }
 

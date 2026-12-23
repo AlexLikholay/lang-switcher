@@ -184,7 +184,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [037](tickets/037-single-letter-words-in-the-pair.md) | One-letter words in the retroactive pair | M7 | cloud | M | 030, 035, 052 | Done |
 | [038](tickets/038-short-word-candidates.md) | Short words measured for conversion on their own | M7 | cloud | S | 052 | Done |
 | [039](tickets/039-safe-short-words.md) | Safe short words converted on their own | M7 | cloud | M | 037, 038 | Done |
-| [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | Todo |
+| [108](tickets/108-pair-with-russian-and-ukrainian.md) | The retroactive pair with Russian and Ukrainian both installed | M7 | cloud | M | 037 | In progress |
 | [099](tickets/099-typo-hint-popup.md) | The typo hint shown by the tray without hovering | M7 | win | M | 036, 087, 093 | Todo |
 | [105](tickets/105-undo-on-the-second-backspace.md) | Undo on the second Backspace | M7 | cloud | M | 027, 033, 034 | Done |
 | [109](tickets/109-third-backspace-deletes-the-undone-word.md) | A third Backspace deletes the undone word | M7 | cloud | M | 105 | Done |
@@ -229,7 +229,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0023 Metrics, thresholds, corpora | 024, 050–054 |
 | 0024 Unknown password status | 031, 070 |
 | 0025 Undo window, manual conversion | 027, 028, 029, 105, 106 |
-| 0026 Same-script candidates | 023, 025 |
+| 0026 Same-script candidates | 023, 025, 108 |
 | 0027 Persistence boundaries | 028, 060, 090, 104 |
 | 0030 Replay by scan code only for text | 012 |
 | 0031 Layout of the thread with the keyboard focus | 015, 017, 070, 073 |
@@ -256,6 +256,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0052 The perf gate compares a maximum by its lowest process | 110, 111 |
 | 0053 The user sets the length of the undo window | 106 |
 | 0054 The journal keeps up to 500 corrections, and the user clears it | 107 |
+| 0055 The pair where the long word's language is open; the short word may tell it | 108 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -269,7 +270,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 5.1 | Capture, buffering, markers, arming | 011, 012, 021 |
 | 5.2 | Layout maps | 010, 073 |
 | 5.3 | Decision trigger | 012, 014, 026 |
-| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039 |
+| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039, 108 |
 | 5.5 | Applying a correction | 013, 015, 017, 026, 071, 073, 098 |
 | 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097, 105, 106, 109 |
 | 5.7 | Typo correction | 080–087 |

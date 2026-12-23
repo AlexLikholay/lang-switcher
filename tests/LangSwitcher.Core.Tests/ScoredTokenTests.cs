@@ -204,7 +204,7 @@ public sealed class ScoredTokenTests
     public void ThePair_PassesWhenItsEvidenceAndMarginReachTheSet(double act, double margin, bool passes)
     {
         // не scores 5 − 1 = 4 in ru, the as-typed yt −2; another text scores 1: Evidence 6, Margin 3.
-        var pair = new ScoredPair("en", "ru", [Terms(0, -2)], [Terms(5, -1)], [_ru], [[Layout(_uk, "uk", "Cyrillic", Terms(2, -1))]]);
+        var pair = new ScoredPair("en", "ru", [Terms(0, -2)], [Layout(_ru, "ru", "Cyrillic", Terms(5, -1))], [_ru], [[Layout(_uk, "uk", "Cyrillic", Terms(2, -1))]]);
 
         Assert.Equal(passes, pair.Passes(_ones, new ThresholdSet(act, margin), []));
     }
@@ -212,7 +212,7 @@ public sealed class ScoredTokenTests
     [Fact]
     public void ThePairsScores_TakeTheContextPrior()
     {
-        var pair = new ScoredPair("en", "ru", [Terms(0, -2)], [Terms(5, -1)], [_ru], []);
+        var pair = new ScoredPair("en", "ru", [Terms(0, -2)], [Layout(_ru, "ru", "Cyrillic", Terms(5, -1))], [_ru], []);
 
         // Evidence 6 at session start; a history of one Russian label adds 1 to it, of one English label takes 1.
         Assert.True(pair.Passes(_ones, new ThresholdSet(7, 1), ["ru"]));

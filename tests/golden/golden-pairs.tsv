@@ -52,7 +52,12 @@ pair/click-between	yt␣{click},ele	00000409	retro=on	space	yt␣буду␣	000
 pair/incomplete-short-word	x␣⌫yt␣,ele	00000409	retro=on	space	xyt␣буду␣	00000419	Applied
 pair/source-word-on	on␣,ele	00000409	retro=on	space	on␣буду␣	00000419	Applied
 pair/all-caps-yt	YT␣,ele	00000409	retro=on	space	YT␣буду␣	00000419	Applied
-pair/no-target-language	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on	space	yt␣так␣	00000409	Applied
+pair/no-target-language	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:не	space	не␣так␣	00000409	Applied
+pair/no-target-language-short-word-tells-russian	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on	space	не␣так␣	00000419	Applied
+pair/no-target-language-short-word-tells-ukrainian	s␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:і	space	і␣так␣	00000422	Applied
+pair/no-target-language-two-short-texts	ds␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:ві	space	ds␣так␣	00000409	Applied
+pair/z-ljvf-with-ukrainian	z␣ljvf	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:я,ru:дома,uk:я,uk:дома	space	я␣дома␣	00000409	Applied
+pair/d-gfhrt-with-ukrainian	d␣gfhrt	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:в,ru:парке,uk:в,uk:парке	space	в␣парке␣	00000409	Applied
 pair/z-ljvf	z␣ljvf	00000409	retro=on;word=ru:я,ru:дома	space	я␣дома␣	00000419	Applied
 pair/d-gfhrt	d␣gfhrt	00000409	retro=on;word=ru:в,ru:парке	space	в␣парке␣	00000419	Applied
 pair/z-ljvf-off	z␣ljvf	00000409	word=ru:я,ru:дома	space	z␣дома␣	00000419	Applied
@@ -216,3 +221,10 @@ forbidden/pair-lone-z	z	00000409	retro=on	space	z␣	00000409	-
 forbidden/pair-v-russian-word	в␣руддщ	00000419	retro=on;word=ru:в	space	в␣hello␣	00000409	Applied
 forbidden/pair-i-russian-word	и␣руддщ	00000419	retro=on;word=ru:и	space	и␣hello␣	00000409	Applied
 forbidden/pair-ya-russian-word	я␣руддщ	00000419	retro=on;word=ru:я	space	я␣hello␣	00000409	Applied
+forbidden/pair-i-am-with-ukrainian	I␣am	00000409	installed=00000409,00000419,00000422;retro=on;word=en:i,en:am	space	I␣am␣	00000409	NoAction(ShortWord)
+forbidden/pair-a-dog-with-ukrainian	a␣dog	00000409	installed=00000409,00000419,00000422;retro=on;word=en:a,en:dog	space	a␣dog␣	00000409	NoAction(Veto)
+forbidden/pair-a-before-an-open-word-with-ukrainian	a␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=en:a,ru:ф,uk:ф	space	a␣так␣	00000409	Applied
+forbidden/pair-lone-z-with-ukrainian	z	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:я,uk:я	space	z␣	00000409	-
+forbidden/pair-v-russian-word-with-ukrainian	в␣руддщ	00000419	installed=00000409,00000419,00000422;retro=on;word=ru:в,uk:в	space	в␣hello␣	00000409	Applied
+forbidden/pair-i-russian-word-with-ukrainian	и␣руддщ	00000419	installed=00000409,00000419,00000422;retro=on;word=ru:и	space	и␣hello␣	00000409	Applied
+forbidden/pair-ya-russian-word-with-ukrainian	я␣руддщ	00000419	installed=00000409,00000419,00000422;retro=on;word=ru:я,uk:я	space	я␣hello␣	00000409	Applied
