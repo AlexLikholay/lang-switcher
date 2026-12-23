@@ -20,5 +20,7 @@ lists each case that ends otherwise than it expects in its report.
   a word of both languages; a short word of one language tells which.
 - `sentence-start.tsv` (ticket 112, ADR-0056): short words the en lexicon blocks (`Zr`, `vs`, `vb`, `db`), at a sentence start and in the middle
   of one, and English words that start a sentence before a corrected word.
+- `chat-phrases.tsv` (ticket 114, ADR-0058, ADR-0059, ADR-0060): greetings at the start of a message, a short word typed right after a deletion
+  (`⌫zr cghfdb␣` → `як справи␣`), short words before a listed one (`z yf␣` → `я на␣`), and `где`, which `ult` blocked.
 - `short-word-runs.tsv` (ticket 113, ADR-0057): two to five short words before a corrected word (`z d vfufpbyt␣` → `я в магазине␣`), and what ends such a
   run: an English word, another boundary than one Space, a click, another focus.

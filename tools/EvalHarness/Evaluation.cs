@@ -42,10 +42,11 @@ internal enum TokenChange
     ShortWord,
 }
 
-/// <summary>What the engine decided of a played token (ticket 084): the change, and a hint's suggestion.</summary>
+/// <summary>What the engine decided of a played token (ticket 084): the change, a hint's suggestion, and why nothing converted.</summary>
 /// <param name="Change">The change.</param>
 /// <param name="Suggestion">A hint's suggestion; none otherwise.</param>
-internal readonly record struct TokenDecision(TokenChange Change, string? Suggestion = null);
+/// <param name="Reason">The policy's reason where it converted nothing (ticket 114); none for a conversion.</param>
+internal readonly record struct TokenDecision(TokenChange Change, string? Suggestion = null, NoActionReason? Reason = null);
 
 /// <summary>
 /// The threshold set a run measures (ticket 052), by the field the documents are typed in: one whose text can be read
@@ -102,15 +103,16 @@ internal sealed record TypedToken(string Text, Keystroke[] Keys, LayoutInfo Layo
 /// </summary>
 internal static class Evaluation
 {
-    /// <summary>Runs the documents, and the documents of a real-typo corpus in real-typo mode (ticket 088).</summary>
+    /// <summary>Runs the documents, the documents of a real-typo corpus in real-typo mode (ticket 088), and the chat phrases (ticket 114).</summary>
     /// <param name="documents">The documents.</param>
     /// <param name="setup">The layouts, packs and thresholds.</param>
     /// <param name="realTypos">The real-typo documents; none by default.</param>
+    /// <param name="phrases">The chat phrases; none by default.</param>
     /// <returns>The metrics and the timing.</returns>
     /// <exception cref="InvalidOperationException">
     /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
     /// </exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null)
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -207,7 +209,7 @@ internal static class Evaluation
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values] };
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup) };
     }
 
     /// <summary>
@@ -539,7 +541,8 @@ internal static class Evaluation
                 Decision.Convert { Kind: CorrectionKind.Typo } => new TokenDecision(TokenChange.Typo),
                 Decision.Convert { ThresholdSet: ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart } => new TokenDecision(TokenChange.ShortWord),
                 Decision.Convert => new TokenDecision(TokenChange.Layout),
-                Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion),
+                Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion, hint.Reason),
+                Decision.NoAction noAction => new TokenDecision(TokenChange.None, Reason: noAction.Reason),
                 _ => new TokenDecision(TokenChange.None),
             });
             inner?.Decided(decision, scored, pairs, typo, contextHistory, lastManualLayouts);

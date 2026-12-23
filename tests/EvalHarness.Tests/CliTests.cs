@@ -240,6 +240,24 @@ public sealed class CliTests : IDisposable
         Assert.Contains("| ru real typo |", File.ReadAllText(Path.Combine(_directory, "with", "report.md")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void Run_TypesEveryChatPhrase_WhateverItsSplit_WhereTheyAreGiven()
+    {
+        string[] lines = [.. Enumerable.Range(0, 64).Select(i => $"привет мир {i}")];
+        string phrases = Path.Combine(_directory, "phrases");
+        Directory.CreateDirectory(Path.Combine(phrases, "ru"));
+        File.WriteAllLines(Path.Combine(phrases, "ru", "greetings.txt"), lines);
+
+        Assert.Equal(0, Run("without").Code);
+        Assert.Equal(0, Run("with", "--phrases", phrases).Code);
+
+        using JsonDocument without = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "without", "report.json")));
+        using JsonDocument with = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "with", "report.json")));
+        Assert.Equal(0, without.RootElement.GetProperty("phrases").GetArrayLength());
+        Assert.All(with.RootElement.GetProperty("phrases").EnumerateArray(), run => Assert.Equal(("ru", 64), (run.GetProperty("to").GetString(), run.GetProperty("phrases").GetInt32())));
+        Assert.NotEqual(0, with.RootElement.GetProperty("phrases").GetArrayLength());
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private (int Code, string Output, string Error) Run(string outDirectory, params string[] more)

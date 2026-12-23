@@ -164,7 +164,7 @@ public sealed class ListedShortWordTests
     }
 
     [Fact]
-    public void AListedWordsConversion_TakesNoShortWordBeforeIt_WithThePairOn()
+    public void AListedWordsConversion_TakesTheShortWordBeforeIt_WithThePairOn()
     {
         TestLexicons lexicons = Fixture.WithShortWord("ru", "он", "en");
         var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, NoDiagnostics.Instance, retroactivePair: true);
@@ -181,8 +181,9 @@ public sealed class ListedShortWordTests
             previous);
 
         Decision.Convert conversion = Assert.IsType<Decision.Convert>(decision);
-        Assert.Equal("на", conversion.Plan.Text);
-        Assert.Null(conversion.Pair);
+        // ADR-0059 (decision of the user, 2026-12-23), which changed ADR-0049 here.
+        Assert.Equal(("он на", ThresholdSetId.ShortVerified), (conversion.Plan.Text, conversion.ThresholdSet));
+        Assert.Equal(1, conversion.Pair?.ShortWords);
     }
 
     private static Decision Decide(

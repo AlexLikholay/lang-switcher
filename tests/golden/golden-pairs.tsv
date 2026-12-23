@@ -50,6 +50,11 @@ pair/enter-between	yt⏎,ele	00000409	retro=on	space	yt⏎буду␣	00000419	A
 pair/two-spaces-between	yt␣␣,ele	00000409	retro=on	space	yt␣␣буду␣	00000419	Applied
 pair/click-between	yt␣{click},ele	00000409	retro=on	space	yt␣буду␣	00000419	Applied
 pair/incomplete-short-word	x␣⌫yt␣,ele	00000409	retro=on	space	xyt␣буду␣	00000419	Applied
+pair/after-a-deletion	⌫yt␣,ele	00000409	retro=on;surface=x	space	не␣буду␣	00000419	Applied
+pair/after-a-deletion-behind-a-word	config␣x⏎⌫⌫yt␣,ele	00000409	retro=on	space	config␣не␣буду␣	00000419	Applied
+pair/after-a-deletion-unreadable	⌫yt␣,ele	00000409	retro=on;surface=x;focus=unreadable	space	yt␣буду␣	00000419	Applied
+pair/before-a-listed-word	yt␣yf	00000409	retro=on;short=ru:на:en;word=ru:на	space	не␣на␣	00000419	Applied
+pair/before-a-listed-word-pair-off	yt␣yf	00000409	short=ru:на:en;word=ru:на	space	yt␣на␣	00000419	Applied
 pair/source-word-on	on␣,ele	00000409	retro=on	space	on␣буду␣	00000419	Applied
 pair/all-caps-yt	YT␣,ele	00000409	retro=on	space	YT␣буду␣	00000419	Applied
 pair/no-target-language	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:не	space	не␣так␣	00000409	Applied

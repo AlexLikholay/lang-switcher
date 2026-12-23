@@ -194,7 +194,9 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [107](tickets/107-longer-journal.md) | A longer correction journal, its size and Clear | M7 | win | M | 092, 093 | Done |
 | [112](tickets/112-short-words-the-english-lexicon-blocks.md) | Short words an English abbreviation blocks, at a sentence start | M7 | cloud | M | 037, 039, 108 | Done |
 | [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | Done |
-| [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Todo |
+| [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | In progress |
+| [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Todo |
+| [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Todo |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
@@ -202,7 +204,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109, 112, 113, 114, 115, 116, 117 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-104 tickets: 65 cloud, 39 win (116, 117 on 2026-12-23, typos in the same round; 112–115 on 2026-12-23, from the manual round after 108, wishes of the user; 111 on 2026-12-22, a background collection in the perf timing, found in 110, decision of the user; 110 on 2026-12-22, `Perf gate` failing on a maximum of one sample, seen in 109, decision of the user; 109 on 2026-12-22, deleting the undone word with a third Backspace, wish of the user; 108 on 2026-12-21, found in 037: the pair with Russian and Ukrainian both installed, decision of the user; 036–039, 099, 105–107 on 2026-12-21, from 093's manual round, decisions of the user; 035 on 2026-12-20, the join after a click that ADR-0043 left open, decision of the user; 033 and 034 on 2026-12-20, from 091's manual round, decision of the user; 019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+106 tickets: 67 cloud, 39 win (118, 119 on 2026-12-23, found by the chat phrases of 114; 116, 117 on 2026-12-23, typos in the same round; 112–115 on 2026-12-23, from the manual round after 108, wishes of the user; 111 on 2026-12-22, a background collection in the perf timing, found in 110, decision of the user; 110 on 2026-12-22, `Perf gate` failing on a maximum of one sample, seen in 109, decision of the user; 109 on 2026-12-22, deleting the undone word with a third Backspace, wish of the user; 108 on 2026-12-21, found in 037: the pair with Russian and Ukrainian both installed, decision of the user; 036–039, 099, 105–107 on 2026-12-21, from 093's manual round, decisions of the user; 035 on 2026-12-20, the join after a click that ADR-0043 left open, decision of the user; 033 and 034 on 2026-12-20, from 091's manual round, decision of the user; 019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -213,7 +215,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0003 Key-sequence buffer, runtime layout maps | 010, 021, 073 |
 | 0004 Decide only at boundaries | 012, 014, 026 |
 | 0005 Layered scoring, veto, dictionary targets | 022, 023, 024 |
-| 0006 Short words | 021, 023, 030, 037, 038, 039, 108, 112, 113, 116 |
+| 0006 Short words | 021, 023, 030, 037, 038, 039, 108, 112, 113, 116, 119 |
 | 0007 Candidates, tie-break, focus context | 023, 025, 070 |
 | 0008 Gate, verification, profiles | 012, 026, 031, 071, 095 |
 | 0009 Layout switching | 013, 017, 073, 077 |
@@ -244,27 +246,30 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0034 No hotkey-emulation fallback for layout switching | 017, 073, 077 |
 | 0035 Typo correction | 058, 080–089, 061, 074, 092–098, 104, 116, 117 |
 | 0036 Word of another enabled language | 055 |
-| 0037 wordfreq frequencies for ru and uk | 056 |
+| 0037 wordfreq frequencies for ru and uk | 056, 118 |
 | 0038 Shared words, unseen twins, calibration headroom | 059, 054 |
 | 0039 Perf gate against a reference measured in the same job | 054, 018, 110, 111 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
 | 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
 | 0042 No typo candidate for a word whose apostrophe was left out | 089 |
-| 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093 |
+| 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093, 114 |
 | 0044 The deletion rule ignores the case of the word's first letter | 034 |
 | 0045 A token is converted only where it is known to stand alone | 035, 098, 114 |
 | 0046 Typed text in the tray tooltip only where Windows does not keep it | 087, 104, 099 |
 | 0047 One-letter words: a list per pack, and none converted into Latin text by the pair | 037, 039, 108 |
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
-| 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104, 112 |
+| 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104, 112, 114 |
 | 0050 The second Backspace undoes a correction | 105, 106, 109 |
 | 0051 A third Backspace deletes the undone text | 109, 106 |
 | 0052 The perf gate compares a maximum by its lowest process | 110, 111 |
 | 0053 The user sets the length of the undo window | 106 |
 | 0054 The journal keeps up to 500 corrections, and the user clears it | 107 |
 | 0055 The pair where the long word's language is open; the short word may tell it | 108, 113 |
-| 0056 Symbols leave the en lexicon; real words give way at a sentence start; the pair's rivals | 112, 113 |
-| 0057 The retroactive pair takes up to four short words | 113, 116 |
+| 0056 Symbols leave the en lexicon; real words give way at a sentence start; the pair's rivals | 112, 113, 114 |
+| 0057 The retroactive pair takes up to four short words | 113, 114, 116 |
+| 0058 A short word after a deletion joins the pair where the text read proves its place | 114 |
+| 0059 A listed short word takes the short words before it | 114 |
+| 0060 `ult` leaves the en lexicon; not-words of three letters | 114 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

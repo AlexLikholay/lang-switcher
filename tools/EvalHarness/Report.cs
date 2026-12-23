@@ -164,6 +164,7 @@ internal static class ReportWriter
             Typos(json, "typo", report.Corpus.Typo);
             Typos(json, "combined", report.Corpus.Combined);
             Typos(json, "realTypo", report.Corpus.RealTypo, real: true);
+            Phrases(json, report.Corpus.Phrases);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -287,6 +288,7 @@ internal static class ReportWriter
         md.Append(ShortWords(report.Corpus.Clean, report.Corpus.Broken));
         Typos(md, report.Corpus);
         RealTypos(md, report.Corpus);
+        Phrases(md, report.Corpus.Phrases);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -367,6 +369,93 @@ internal static class ReportWriter
         }
 
         json.WriteEndArray();
+    }
+
+    /// <summary>The chat phrases as JSON (ticket 114); an empty array where none were given.</summary>
+    private static void Phrases(Utf8JsonWriter json, IReadOnlyList<PhraseMetrics> runs)
+    {
+        json.WriteStartArray("phrases");
+        foreach (PhraseMetrics phrases in runs)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", phrases.From);
+            json.WriteString("to", phrases.To);
+            json.WriteNumber("phrases", phrases.Phrases);
+            json.WriteNumber("phrasesBroken", phrases.PhrasesBroken);
+            json.WriteNumber("phrasesCorrected", phrases.PhrasesCorrected);
+            json.WriteNumber("words", phrases.Words);
+            json.WriteNumber("wrong", phrases.Wrong);
+            Words(json, "first", phrases.First);
+            Words(json, "later", phrases.Later);
+            json.WriteStartArray("misses");
+            foreach ((PhraseMiss miss, int count) in phrases.Misses)
+            {
+                json.WriteStartObject();
+                json.WriteString("text", miss.Text);
+                json.WriteBoolean("first", miss.IsFirst);
+                json.WriteString("became", miss.Became);
+                json.WriteString("cause", miss.Cause);
+                json.WriteNumber("count", count);
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+
+        static void Words(Utf8JsonWriter json, string name, PhraseWords words)
+        {
+            json.WriteStartObject(name);
+            json.WriteNumber("broken", words.Broken);
+            json.WriteNumber("corrected", words.Corrected);
+            Rate(json, "rawRecallPercent", Percent(words.Corrected, words.Broken));
+            json.WriteNumber("correctable", words.Correctable);
+            json.WriteNumber("correctableCorrected", words.CorrectableCorrected);
+            Rate(json, "recallPercent", Percent(words.CorrectableCorrected, words.Correctable));
+            json.WriteEndObject();
+        }
+    }
+
+    /// <summary>The chat phrases of the Markdown report (ticket 114); no section where none were given.</summary>
+    private static void Phrases(StringBuilder md, IReadOnlyList<PhraseMetrics> runs)
+    {
+        if (runs.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "## Chat phrases");
+        Line(md);
+        Line(md, "Everyday phrases written for the project, each typed in a field of its own, the first word of a phrase counted apart. Raw recall over the words whose keys type other text, short words included; recall over the correctable ones (ADR-0023). Reported, not gated.");
+        Line(md);
+        Line(md, "| Direction | Phrases | Broken | Whole phrase corrected | First words: raw recall % | First words: recall % | Later words: raw recall % | Later words: recall % | Wrong |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|");
+        foreach (PhraseMetrics phrases in runs.Where(run => run.From != run.To))
+        {
+            Line(md, $"| {phrases.From}→{phrases.To} | {N(phrases.Phrases)} | {N(phrases.PhrasesBroken)} | {N(phrases.PhrasesCorrected)} ({Share(phrases.PhrasesCorrected, phrases.PhrasesBroken)}) | {Raw(phrases.First)} | {Recall(phrases.First)} | {Raw(phrases.Later)} | {Recall(phrases.Later)} | {N(phrases.Wrong)} |");
+        }
+
+        Line(md);
+        Line(md, $"Typed in their own layout, words changed: {string.Join(", ", runs.Where(run => run.From == run.To).Select(run => $"{run.To} {N(run.Wrong)} of {N(run.Words)}"))}.");
+        Line(md);
+        Line(md, "### Words that did not end as their own text");
+        Line(md);
+        Line(md, "| Direction | Place | Word | Became | Cause | Count |");
+        Line(md, "|---|---|---|---|---|---|");
+        foreach (PhraseMetrics phrases in runs)
+        {
+            foreach ((PhraseMiss miss, int count) in phrases.Misses)
+            {
+                Line(md, $"| {phrases.From}→{phrases.To} | {(miss.IsFirst ? "first" : "later")} | {Cell(miss.Text)} | {Cell(miss.Became)} | {miss.Cause} | {N(count)} |");
+            }
+        }
+
+        static string Raw(PhraseWords words) => $"{R(Percent(words.Corrected, words.Broken))} ({N(words.Corrected)}/{N(words.Broken)})";
+
+        static string Recall(PhraseWords words) => $"{R(Percent(words.CorrectableCorrected, words.Correctable))} ({N(words.CorrectableCorrected)}/{N(words.Correctable)})";
     }
 
     /// <summary>The typo sections of the Markdown report (ticket 080).</summary>

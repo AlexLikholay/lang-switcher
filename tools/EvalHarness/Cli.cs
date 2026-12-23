@@ -9,9 +9,9 @@ namespace EvalHarness;
 /// <summary>
 /// The command line (ticket 050):
 /// <c>eval run --corpus &lt;dir&gt; --packs &lt;dir&gt; --thresholds &lt;file&gt; --split calibration|gate --out &lt;dir&gt;
-/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;] [--corpus-typos &lt;dir&gt;] [--real-typos &lt;dir&gt;]</c> (the corpus typo list of
+/// [--golden &lt;file&gt;] [--regression &lt;dir&gt;] [--corpus-typos &lt;dir&gt;] [--real-typos &lt;dir&gt;] [--phrases &lt;dir&gt;]</c> (the corpus typo list of
 /// ADR-0041, ticket 084, for <c>run</c> and <c>misses</c>; a real-typo corpus of ticket 088, typed in real-typo mode, its
-/// documents of the split read); and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
+/// documents of the split read; the chat phrases of ticket 114, all of them); and the corpus commands of ticket 051 (<see cref="CorpusCommands"/>):
 /// <c>check --manifests &lt;dir&gt;</c>, <c>fetch --manifests &lt;dir&gt; --out &lt;dir&gt; [--cache &lt;dir&gt;] [--offline]</c>,
 /// <c>stats --corpus &lt;dir&gt; --out &lt;file.md&gt;</c>; and the perf commands of ticket 053 (<see cref="PerfCommand"/>); and
 /// <c>misses</c> (ticket 059), <c>run</c>'s corpus options without the golden cases, which lists the tokens behind each
@@ -27,7 +27,7 @@ internal static class Cli
 {
     internal const string Usage =
         """
-        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>] [--corpus-typos <dir>] [--real-typos <dir>]
+        Usage: eval run --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--golden <file>] [--regression <dir>] [--corpus-typos <dir>] [--real-typos <dir>] [--phrases <dir>]
                eval misses --corpus <dir> --packs <dir> --thresholds <file> --split calibration|gate --out <dir> [--set <set>] [--corpus-typos <dir>]
                eval calibrate --corpus <dir> --authored <dir> --packs <dir> --out <dir> [--corpus-typos <dir>]
                eval calibrate-short --corpus <dir> --authored <dir> --packs <dir> --thresholds <file> --out <dir>
@@ -42,7 +42,7 @@ internal static class Cli
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
 
-    private static readonly string[] _optional = ["--golden", "--regression", "--set", "--corpus-typos", "--real-typos"];
+    private static readonly string[] _optional = ["--golden", "--regression", "--set", "--corpus-typos", "--real-typos", "--phrases"];
 
     /// <summary>The sets <c>--set</c> names, as the thresholds file writes them (ticket 052).</summary>
     private static readonly Dictionary<string, EvalSet> _sets = Enum.GetValues<EvalSet>().ToDictionary(ReportWriter.SetName, StringComparer.Ordinal);
@@ -134,7 +134,8 @@ internal static class Cli
                     output.WriteLine($"{realTypos.Count} real-typo documents of the {options["--split"]} split.");
                 }
 
-                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds, set) { CorpusTypos = corpusTypos ?? CorpusTypoList.Empty }, realTypos);
+                IReadOnlyList<CorpusDocument>? phrases = options.TryGetValue("--phrases", out string? phrasesDirectory) ? Corpus.ReadAll(phrasesDirectory) : null;
+                CorpusResult corpus = Evaluation.Run(documents, new EvalSetup(installed, packs, thresholds, set) { CorpusTypos = corpusTypos ?? CorpusTypoList.Empty }, realTypos, phrases);
                 GoldenResult? golden = options.TryGetValue("--golden", out string? goldenFile)
                     ? GoldenRegression.Run(GoldenRegression.ReadFile(goldenFile), GoldenRegression.OnPacks(packs, thresholds))
                     : null;

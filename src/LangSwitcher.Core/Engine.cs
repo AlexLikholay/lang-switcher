@@ -1089,13 +1089,15 @@ public sealed class Engine
         bool unproved = ended.IsUnproved;
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
-        // A conversion that is right only where nothing is before the text in its field (ADR-0056): reading the text tells.
-        bool isAllTheText = false;
+        // A conversion that is right only where nothing is before the text in its field (ADR-0056), or where the text stands alone
+        // (ADR-0058), and that another decision replaces otherwise: reading the text tells.
+        bool isRead = false;
         if (decision is Decision.Convert { Otherwise: { } otherwise } first)
         {
             IReadOnlyList<UndoException> otherwiseExceptions = UndoExceptionsOf(otherwise, current, installed);
-            isAllTheText = focus.CanReadText && await VerifyAsync(first.Plan.ExpectedText, CaretQuestion.IsAllTheText) == VerifyResult.Ok;
-            if (!isAllTheText)
+            CaretQuestion question = first.Place == RequiredPlace.StandsAlone ? CaretQuestion.StandsAlone : CaretQuestion.IsAllTheText;
+            isRead = focus.CanReadText && await VerifyAsync(first.Plan.ExpectedText, question) == VerifyResult.Ok;
+            if (!isRead)
             {
                 (decision, undoExceptions) = (incomplete && otherwise is not Decision.Convert ? new Decision.NoAction(NoActionReason.Incomplete) : otherwise, otherwiseExceptions);
             }
@@ -1105,7 +1107,7 @@ public sealed class Engine
         {
             case Decision.Convert convert:
                 unproved |= convert.Pair is { IsUnproved: true };
-                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, isAllTheText, saved);
+                await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, isRead, saved);
                 return;
 
             case Decision.Hint hint:
@@ -1156,13 +1158,13 @@ public sealed class Engine
     /// are timed, each over its own span. A correction whose boundary was Space opens the undo window before the gate
     /// opens (ADR-0025, ticket 027), with the buffer as it was before that Space (<paramref name="saved"/>, ADR-0050). A token that is
     /// <paramref name="unproved"/>, or <paramref name="incomplete"/> until it is read (ADR-0043), converts only once the text
-    /// was read. Text read as all there is before the caret (<paramref name="isAllTheText"/>, ADR-0056) stands alone: it is not read again.
+    /// was read. Text already read, as standing alone or as all there is before the caret (<paramref name="isRead"/>, ADR-0056, ADR-0058), is not read again.
     /// </summary>
     private async Task ConvertAsync(
-        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete, bool isAllTheText, TokenBuffer.Saved saved)
+        Decision.Convert conversion, GateEpoch epoch, FocusSnapshot focus, LayoutInfo current, IReadOnlyList<UndoException> undoExceptions, bool unproved, bool incomplete, bool isRead, TokenBuffer.Saved saved)
     {
         ReplacementPlan plan = conversion.Plan;
-        VerifyResult verification = isAllTheText ? VerifyResult.Ok
+        VerifyResult verification = isRead ? VerifyResult.Ok
             : focus.CanReadText ? await VerifyAsync(plan.ExpectedText, CaretQuestion.StandsAlone)
             : VerifyResult.Unavailable;
         if (incomplete && verification != VerifyResult.Ok)

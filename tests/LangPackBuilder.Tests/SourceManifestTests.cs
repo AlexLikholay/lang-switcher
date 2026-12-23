@@ -334,12 +334,12 @@ public sealed class SourceManifestTests
     {
         JsonObject json = Fixture.Manifest();
         json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("en") };
-        json["notWords"] = new JsonArray("кг", "см");
+        json["notWords"] = new JsonArray("кг", "см", "грн");
 
         SourceManifest manifest = SourceManifest.Parse(json.Text(), "uk.json");
 
         Assert.Equal(["en"], Assert.Single(manifest.SentenceStartWords, word => word.Key == "ми").Value);
-        Assert.Equal(new HashSet<string> { "кг", "см" }, manifest.NotWords);
+        Assert.Equal(new HashSet<string> { "кг", "см", "грн" }, manifest.NotWords);
     }
 
     [Fact]
@@ -362,9 +362,11 @@ public sealed class SourceManifestTests
     }
 
     [Theory]
-    [InlineData("к", "'к' is not two lower-case letters of the alphabet")]
-    [InlineData("Кг", "'Кг' is not two lower-case letters of the alphabet")]
-    [InlineData("kg", "'kg' is not two lower-case letters of the alphabet")]
+    [InlineData("к", "'к' is not two or three lower-case letters of the alphabet")]
+    [InlineData("Кг", "'Кг' is not two or three lower-case letters of the alphabet")]
+    [InlineData("kg", "'kg' is not two or three lower-case letters of the alphabet")]
+    [InlineData("кгсм", "'кгсм' is not two or three lower-case letters of the alphabet")]
+    [InlineData("смT", "'смT' is not two or three lower-case letters of the alphabet")]
     [InlineData("см", "'см' is listed twice")]
     [InlineData("чи", "'чи' is in 'shortWords' or 'sentenceStartWords' too")]
     [InlineData("ми", "'ми' is in 'shortWords' or 'sentenceStartWords' too")]

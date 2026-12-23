@@ -1,11 +1,13 @@
 using LangPackBuilder;
+using LangSwitcher.Core.Tests.TestSupport;
+using LangSwitcher.Platform.Abstractions;
 
 namespace EvalHarness.Tests;
 
 /// <summary>
 /// The committed evaluation data of ticket 051, copied next to the tests: the corpus manifests of en, ru and uk, which pass
-/// the licence policy, and the real-typo manifests of ticket 088; the ledger <c>docs/eval/CORPORA.md</c>, which names each source and host; the authored sets; and
-/// the regression set made from their forbidden cases.
+/// the licence policy, and the real-typo manifests of ticket 088; the ledger <c>docs/eval/CORPORA.md</c>, which names each source and host; the authored sets;
+/// the regression set made from their forbidden cases; and the chat phrases of ticket 114.
 /// </summary>
 public sealed class RepositoryCorporaTests
 {
@@ -86,6 +88,27 @@ public sealed class RepositoryCorporaTests
             Directory.GetFiles(_authored, "*.txt", SearchOption.AllDirectories)
                 .Select(path => Path.GetRelativePath(_authored, path).Replace('\\', '/'))
                 .Order(StringComparer.Ordinal));
+
+    [Fact]
+    public void TheChatPhrases_AreOfTheSameKindsInEachLanguage_DistinctAndTypedByTheirOwnLayout()
+    {
+        // Ticket 114: a phrase its own layout cannot type would fail the run.
+        string directory = Path.Combine(AppContext.BaseDirectory, "phrases");
+        LayoutInfo[] layouts = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        Assert.Equal(
+            from language in (string[])["en", "ru", "uk"] from kind in (string[])["greetings", "questions", "replies", "thanks"] select $"{language}/{kind}.txt",
+            Directory.GetFiles(directory, "*.txt", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(directory, path).Replace('\\', '/')).Order(StringComparer.Ordinal));
+        foreach (IGrouping<string, CorpusDocument> language in Corpus.ReadAll(directory).GroupBy(phrase => phrase.Language))
+        {
+            string[] phrases = [.. language.Select(phrase => phrase.Text)];
+            LayoutInfo own = layouts.Single(layout => layout.Language == language.Key);
+            Assert.True(phrases.Length >= 150, $"{language.Key} has {phrases.Length} phrases.");
+            Assert.Equal(phrases.Length, phrases.Distinct(StringComparer.Ordinal).Count());
+            Assert.All(phrases, phrase => Assert.Equal(CorpusText.Normalize(phrase), phrase));
+            Assert.All(phrases, phrase => Assert.All(Corpus.Tokens(phrase), token => Assert.NotNull(Evaluation.KeysOf(token, own))));
+        }
+    }
 
     [Fact]
     public void TheRegressionSet_HoldsTheForbiddenCasesOfTheAuthoredSets()

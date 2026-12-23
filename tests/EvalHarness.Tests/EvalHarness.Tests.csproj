@@ -28,6 +28,7 @@
     <None Include="..\..\data\eval\real-typos\*.json" LinkBase="real-typos" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\docs\eval\CORPORA.md" Link="CORPORA.md" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\eval\authored\**\*.txt" LinkBase="authored" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\eval\phrases\**\*.txt" LinkBase="phrases" CopyToOutputDirectory="PreserveNewest" />
     <None Include="..\..\data\eval\regression\*.tsv" LinkBase="regression" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

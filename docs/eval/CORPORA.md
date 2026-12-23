@@ -148,6 +148,14 @@ uk 94), each of 5 letters or more and found in no pack's lexicon in its lookup f
 `data/sources`). Each line puts one word into a hand-written frame of ordinary words (2 frames per word, 3 in uk; 250,
 238 and 282 lines). Twelve words of each language are forbidden cases of `authored.tsv` (`authored/oov-<language>-<word>`).
 
+## Chat phrases (ticket 114)
+
+`data/eval/phrases/<language>/<kind>.txt`, written for this project (Apache-2.0 like the code): everyday phrases as people type them in a
+chat, in lower case, one per line: `greetings`, `thanks`, `questions`, `replies` in en, ru and uk (170, 204 and 208 phrases). Chosen for
+being common, before any run, and kept whatever the engine makes of them. The corpora above are encyclopaedia, treebank and Tatoeba text, where such words
+hardly begin a document. `eval run --phrases` reports them (`tools/EvalHarness/README.md`); they are no part of the clean words, the
+calibration or the gates. A word with an apostrophe is left out in uk: the Ukrainian layout has no key for it.
+
 ## Real-typo data (ticket 080, RISKS R28)
 
 Synthetic typos model real ones only roughly (ADR-0035). Searched on 2026-12-13 for real misspellings with their
