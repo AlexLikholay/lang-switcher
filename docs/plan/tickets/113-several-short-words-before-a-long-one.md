@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 108, 112 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 With the retroactive pair on, every short word right before the corrected word converts with it: `z d vfufpbyt␣` → `я в магазине␣`.

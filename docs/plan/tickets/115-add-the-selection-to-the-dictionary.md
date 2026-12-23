@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 033, 072, 093 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 The user selects a word in any application and adds it to the user lexicon, not only the last word typed (the user's wish, 2026-12-23).

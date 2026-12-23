@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 039, 071, 108 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 Common phrases convert at the start of a message, in Ukrainian first: `lj,hbq ltym␣` → `добрий день␣`, `zr cghfdb␣` → `як справи␣`.
@@ -23,16 +23,14 @@ of spoken or chat phrases.
   `zr справи␣`; on a new line it is `як справи␣`. Trying phrases on one line does this every time. Probably ADR-0043's stricter rule
   for a token after a Backspace; confirm it in the code. It is no matter of Ukrainian.
 - `Zr cghfdb␣` with a capital keeps `Zr` in any field (112); `zr` keeps where the pair is off (its default).
-- **`lj,hbq день␣`, not reproduced in a field that can be read,** deletions before it included. It comes out where the word is the first
-  one of a field that cannot be read (ADR-0045 §3), or joins other text. The round's log speaks against the first: no
-  `NoActionReason.VerifyUnavailable` in the whole round. It has `NoActionReason.Incomplete` in most periods.
-- **Not known:** the application, what stood before the word, and whether the pair was on.
+- **`lj,hbq день␣` was most likely a typo in the first word** (the user, 2026-12-23: typing fast, not repeatable when typed cleanly).
+  Replayed: `lj,hqb ltym␣` → `lj,hqb день␣`. That is ticket 116. The round's log has no `NoActionReason.VerifyUnavailable`, so a field
+  that could not be read (ADR-0045 §3), which gives the same text, was not the cause.
 - Phrases that do fail elsewhere: `,elm kfcrf␣` → `,elm ласка␣` (`будь`), `djyf d itwtyne␣` → `вона d itwtyne␣` (a mistyped form, no
   dictionary word: check the phrase before using it).
 
 ## Scope
 **In**
-- Reproduce `lj,hbq` with the user: the application, what stood before the word, and the content-free counters after it.
 - A short word typed after a deletion: ask the user whether the verifier's `Ok` for the pair as a whole is proof enough for it, as it is for
   a long word; this amends ADR-0043 or ADR-0045 with a new ADR.
 - If the field could not be read or was read too late: which applications, how often at a first word, and whether an empty field can
@@ -43,7 +41,7 @@ of spoken or chat phrases.
   noted that chat words win back little there. Authored phrases, or a source without NC or ND terms (ADR-0018, ADR-0023).
 - From its misses decide on data: words or frequencies the packs lack (`data/sources`), or rules.
 
-**Out:** capitals and English abbreviations (112), several short words (113).
+**Out:** capitals and English abbreviations (112), several short words (113), a typo in either word (116).
 
 ## References
 ADR-0018, 0023, 0032, 0037, 0043, 0045, 0049; ARCHITECTURE §5.5, §11.1; `docs/eval/CORPORA.md`; tickets 035, 051, 056, 071, 098.
@@ -52,7 +50,6 @@ ADR-0018, 0023, 0032, 0037, 0043, 0045, 0049; ARCHITECTURE §5.5, §11.1; `docs/
 `EvalHarness`, `data/eval/`, possibly `Core`, `Platform.Windows` (`WindowsTextVerifier`) and the packs.
 
 ## Acceptance criteria
-- [ ] The cause of `lj,hbq` is named with its reproduction, or the notes say what was tried.
 - [ ] `zr cghfdb␣` typed again after a deletion converts as the user decides, and stays where the keys may join other text.
 - [ ] The phrase set exists for en, ru and uk with its licence, and the report shows recall per direction, first words apart.
 - [ ] Every miss of the set has a cause; those fixed here have a regression case, the others a ticket or a reason.

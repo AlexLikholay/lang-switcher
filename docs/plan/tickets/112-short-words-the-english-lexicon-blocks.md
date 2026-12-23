@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 037, 039, 108 |
-| Blocks | 113 |
+| Blocks | 113, 104 |
 
 ## Goal
 At the start of a sentence `vs` typed on US becomes `мы` and `vb` becomes `ми`; in the middle `vs` stays. The user's reasoning

@@ -6,7 +6,7 @@
 | Environment | `windows-local` (manual checks in real applications) |
 | Size | S |
 | Status | Todo |
-| Blocked by | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109 |
+| Blocked by | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109, 112, 113, 114, 115 |
 | Blocks | 103 |
 
 ## Goal
@@ -26,6 +26,8 @@ A final, evidence-based go/no-go for the first public release.
 - **From 086 (2026-12-16):** the user database is at schema 2 (`typo_exceptions`). A build of an earlier schema sets a newer
 - **From 090:** the privacy sentinel is `PrivacySentinelTests` (E2E); the forced crash is `AppProcessTests.AForcedCrash_…` (`--test`, stdin `crash <text>`). WER's `LocalDumps`, which an administrator may set under HKLM, are configured apart from the rest of WER (Windows' documentation): the exclusion cannot stop them; say so in the release notes or the privacy statement.
 - **From 093's manual round (2026-12-21, decision of the user):** 036–039, 099 and 105–107 must be done before v1: the journal window and the tray icon, one-letter words in the pair, safe short words, the typo hint popup, undo on the second Backspace and its window's length, the longer journal.
+- **From the manual round after 108 (2026-12-23, decision of the user):** 112–115 must be done before v1: short words an English
+  abbreviation blocks, several short words in a row, Ukrainian greetings and chat phrases, the selected word into the dictionary.
 - **From 039 (ADR-0049):** the input gate now holds the boundary after 2 printable keys (it was 3), so the Space after every
   2-letter word waits for the decision; check in the manual round that typing short words feels no slower, and that listed
   short words (`щл␣` → `ok␣`, `yf␣` → `на␣`) convert in real applications, the first word of a chat message included. The
