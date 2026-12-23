@@ -237,3 +237,20 @@ forbidden/vs-after-a-click-in-text	{click}vs	00000409	word=ru:мы;start=ru:мы
 forbidden/vs-unreadable	vs	00000409	word=ru:мы;start=ru:мы:en;thresholds=lowest;focus=unreadable	space	vs␣	00000409	NoAction(ShortWord)
 forbidden/pair-vs-in-the-middle	hello␣vs␣ghbdtn	00000409	retro=on;word=ru:мы	space	hello␣vs␣привет␣	00000419	Applied
 forbidden/pair-is-first-in-a-field	is␣ghbdtn	00000409	retro=on;word=en:is,ru:шы	space	is␣привет␣	00000419	Applied
+# The short-word run (ticket 113, ADR-0057): up to four short words before the corrected one, up to the first that stays.
+pair/run-of-two	z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	я␣не␣буду␣	00000419	Applied
+pair/run-of-three	nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	то␣я␣не␣буду␣	00000419	Applied
+pair/run-of-four	b␣nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	и␣то␣я␣не␣буду␣	00000419	Applied
+pair/run-of-five-takes-four	d␣b␣nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	d␣и␣то␣я␣не␣буду␣	00000419	Applied
+pair/run-off	z␣yt␣,ele	00000409	word=ru:я	space	z␣yt␣буду␣	00000419	Applied
+pair/run-open-language	z␣d␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:я,ru:в,uk:я,uk:в	space	я␣в␣так␣	00000409	Applied
+pair/run-tells-ukrainian	s␣z␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:я,uk:я,uk:і	space	і␣я␣так␣	00000422	Applied
+pair/run-starts-a-sentence	vs␣yt␣,ele	00000409	retro=on;word=ru:мы	space	мы␣не␣буду␣	00000419	Applied
+undo/run	nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	undo	nj␣z␣yt␣,ele	00000409	Undone
+undo/third-backspace-run	hello␣nj␣z␣yt␣,ele␣⌫⌫⌫	00000409	third=deletes;retro=on;word=ru:я,ru:в,ru:то,ru:и	none	hello␣	00000409	UndoneTextDeleted
+forbidden/run-english-word-farthest	on␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	on␣я␣не␣буду␣	00000419	Applied
+forbidden/run-english-word-between	z␣on␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	z␣on␣не␣буду␣	00000419	Applied
+forbidden/run-enter-between	z⏎yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	z⏎не␣буду␣	00000419	Applied
+forbidden/run-click-between	z␣{click}yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	z␣не␣буду␣	00000419	Applied
+forbidden/run-focus-between	z␣{focus other}yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	z␣не␣буду␣	00000419	Applied
+forbidden/run-joined-after-a-click	{click}z␣yt␣,ele	00000409	surface=config;retro=on;word=ru:я,ru:в,ru:то,ru:и	space	configz␣yt␣,ele␣	00000409	NoAction(VerifyMismatch)

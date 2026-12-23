@@ -26,6 +26,18 @@ public sealed class ShortWordChangesTests
     }
 
     [Fact]
+    public void EveryShortWordOfARun_IsCounted()
+    {
+        // ADR-0057: `Pair.Converted` counts the short words, not the conversions that took them.
+        var setup = new EvalSetup([Layouts.Us, Layouts.Russian], _lexicons, Recording.Thresholds, EvalSet.Pair);
+
+        BrokenMetrics broken = Assert.Single(Evaluation.Run([new("ru", "я я привет")], setup).Broken);
+
+        Assert.Equal([(new ShortWordChange("я", "я"), 2)], Changes(broken));
+        Assert.Equal(2, broken.Counters.Counts["Pair.Converted"]);
+    }
+
+    [Fact]
     public void WithoutThePair_NoShortWordChanges()
     {
         CorpusDocument[] documents = [new("ru", "я привет"), new("en", "i hello")];

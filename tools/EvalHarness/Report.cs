@@ -59,7 +59,7 @@ internal static class ReportWriter
         EvalSet.NormalUnverified => "A field whose text cannot be read, `normal` profile.",
         EvalSet.StrictVerified => "A field whose text can be read, `strict` profile; an as-typed core in ALL CAPS decides with `strict.unverified`.",
         EvalSet.StrictUnverified => "A field whose text cannot be read, `strict` profile.",
-        _ => "A field whose text can be read, `normal` profile, the retroactive pair correction on: `Pair.Converted` counts the conversions it extended to the short word before (in clean text, each is a false positive of `pair`).",
+        _ => "A field whose text can be read, `normal` profile, the retroactive pair correction on: `Pair.Converted` counts the short words it converted (in clean text, each is a false positive of `pair`).",
     };
 
     /// <summary>The report as JSON.</summary>

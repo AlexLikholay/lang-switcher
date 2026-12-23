@@ -8,32 +8,32 @@ namespace EvalHarness;
 /// <param name="Reason">Its reason where it did not.</param>
 /// <param name="TargetLanguage">The language converted to, where the decision names one.</param>
 /// <param name="TargetLayout">The layout switched to, where the decision switches.</param>
-/// <param name="PairConverted">Whether the retroactive pair extended the conversion.</param>
-internal readonly record struct RecordedChoice(bool Converted, NoActionReason? Reason, string? TargetLanguage, LayoutId? TargetLayout, bool PairConverted);
+/// <param name="PairWords">How many short words the retroactive pair converted with it.</param>
+internal readonly record struct RecordedChoice(bool Converted, NoActionReason? Reason, string? TargetLanguage, LayoutId? TargetLayout, int PairWords);
 
 /// <summary>
 /// One decision of a recorded run, in order (ticket 052), content-free: what the context history records whatever the
-/// thresholds (a veto's label), or the token as the scores saw it and the retroactive pair as its thresholds saw it, with
+/// thresholds (a veto's label), or the token as the scores saw it and the retroactive pair's short words as its thresholds saw them, with
 /// what the replay needs to score it.
 /// </summary>
 /// <param name="VetoLanguage">The language a veto labels the context history with; none for any other decision.</param>
 /// <param name="Scored">The token as the scores saw it; none where a rule before them decided.</param>
-/// <param name="Pair">The retroactive pair as its thresholds saw it, where the engine judged one.</param>
+/// <param name="Pairs">The short words the retroactive pair judged, the nearest first, as its thresholds saw them (ADR-0057); empty where it judged none.</param>
 /// <param name="Correctable">Whether the token is a correctable token (broken runs only).</param>
 /// <param name="OwnTexts">
 /// Which of the scored token's texts are its own text, bit <c>i</c> for text <c>i</c> (broken runs only): a conversion to
 /// one corrects it, whatever its layout (a text another layout types alike is the same text, ticket 050).
 /// </param>
-/// <param name="PairOwn">Whether the retroactive pair's text is the short word's own (broken runs only).</param>
+/// <param name="OwnPairs">Which of <paramref name="Pairs"/> have the short word's own text, bit <c>i</c> for word <c>i</c> (broken runs only).</param>
 /// <param name="LastManualLayouts">The last manual layout of each script the decision read.</param>
 /// <param name="Recorded">What the engine decided.</param>
 internal readonly record struct RecordedDecision(
     string? VetoLanguage,
     ScoredToken? Scored,
-    ScoredPair? Pair,
+    IReadOnlyList<ScoredPair> Pairs,
     bool Correctable,
     ulong OwnTexts,
-    bool PairOwn,
+    uint OwnPairs,
     IReadOnlyDictionary<string, LayoutId> LastManualLayouts,
     RecordedChoice Recorded);
 
@@ -159,7 +159,7 @@ internal static class Recording
                 VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? (clean ? tokens[token].Layout : current).Language : null,
                 Correctable = correctable?[token] ?? false,
                 OwnTexts = !clean && decision.Scored is { } scored ? OwnTextsOf(scored, tokens[token], setup.Installed) : 0,
-                PairOwn = !clean && decision.Pair is { } pair && token > 0 && TypesItsText(tokens[token - 1], pair.PairLayouts, setup.Installed),
+                OwnPairs = clean ? 0 : OwnPairsOf(decision.Pairs, tokens, token, setup.Installed),
             };
         }
 
@@ -186,6 +186,21 @@ internal static class Recording
         return own;
     }
 
+    /// <summary>Which of the short words judged before a token have their own text: the nearest is the token before it.</summary>
+    private static uint OwnPairsOf(IReadOnlyList<ScoredPair> pairs, List<TypedToken> tokens, int token, IReadOnlyList<LayoutInfo> installed)
+    {
+        uint own = 0;
+        for (int i = 0; i < pairs.Count; i++)
+        {
+            if (TypesItsText(tokens[token - 1 - i], pairs[i].PairLayouts, installed))
+            {
+                own |= 1U << i;
+            }
+        }
+
+        return own;
+    }
+
     /// <summary>Whether one of the layouts given types a token's keys as its text.</summary>
     private static bool TypesItsText(TypedToken token, LayoutId[] layouts, IReadOnlyList<LayoutInfo> installed) =>
         installed.Any(layout => Array.IndexOf(layouts, layout.Id) >= 0 && Evaluation.AsTyped(token.Keys, layout.Map) == token.Text);
@@ -204,13 +219,13 @@ internal static class Recording
         internal List<RecordedDecision> Decisions { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
         {
             RecordedChoice recorded = decision switch
             {
-                Decision.Convert convert => new RecordedChoice(true, null, convert.TargetLanguage, convert.Plan.TargetLayout, convert.Pair is not null),
-                Decision.NoAction noAction => new RecordedChoice(false, noAction.Reason, null, null, false),
-                Decision.Hint hint => new RecordedChoice(false, hint.Reason, null, null, false),
+                Decision.Convert convert => new RecordedChoice(true, null, convert.TargetLanguage, convert.Plan.TargetLayout, convert.Pair?.ShortWords ?? 0),
+                Decision.NoAction noAction => new RecordedChoice(false, noAction.Reason, null, null, 0),
+                Decision.Hint hint => new RecordedChoice(false, hint.Reason, null, null, 0),
                 _ => throw new InvalidOperationException("An unknown decision."),
             };
 
@@ -219,7 +234,7 @@ internal static class Recording
             // The calibration of the layout sets replays the tokens with text candidates; one scored for its typo candidates alone
             // (ticket 082) is decided as recorded until ticket 084 calibrates the typo sets.
             ScoredToken? layoutScored = scored is { Texts.Length: > 0 } ? scored : null;
-            Decisions.Add(new RecordedDecision(VetoLanguage: null, layoutScored, pair, Correctable: false, OwnTexts: 0, PairOwn: false, manual, recorded));
+            Decisions.Add(new RecordedDecision(VetoLanguage: null, layoutScored, pairs, Correctable: false, OwnTexts: 0, OwnPairs: 0, manual, recorded));
         }
     }
 }

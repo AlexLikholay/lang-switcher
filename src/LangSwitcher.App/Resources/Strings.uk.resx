@@ -178,10 +178,10 @@
     <value>Підказка значка в треї скаже лише, що в останньому слові може бути помилка.</value>
   </data>
   <data name="SettingsRetroactivePair" xml:space="preserve">
-    <value>Перекладати коротке слово разом із наступним</value>
+    <value>Перекладати короткі слова разом із наступним</value>
   </data>
   <data name="SettingsRetroactivePairNote" xml:space="preserve">
-    <value>Коли слово перекладається, слово з однієї-двох літер прямо перед ним теж перекладається, якщо це слово тієї ж мови.</value>
+    <value>Коли слово перекладається, до чотирьох слів з однієї-двох літер прямо перед ним теж перекладаються, якщо це слова тієї ж мови.</value>
   </data>
   <data name="SettingsUndo" xml:space="preserve">
     <value>Скасування клавішею Backspace</value>

@@ -20,3 +20,5 @@ lists each case that ends otherwise than it expects in its report.
   a word of both languages; a short word of one language tells which.
 - `sentence-start.tsv` (ticket 112, ADR-0056): short words the en lexicon blocks (`Zr`, `vs`, `vb`, `db`), at a sentence start and in the middle
   of one, and English words that start a sentence before a corrected word.
+- `short-word-runs.tsv` (ticket 113, ADR-0057): two to five short words before a corrected word (`z d vfufpbyt␣` → `я в магазине␣`), and what ends such a
+  run: an English word, another boundary than one Space, a click, another focus.

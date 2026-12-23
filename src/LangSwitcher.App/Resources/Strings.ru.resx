@@ -178,10 +178,10 @@
     <value>Подсказка значка в трее скажет только, что в последнем слове может быть опечатка.</value>
   </data>
   <data name="SettingsRetroactivePair" xml:space="preserve">
-    <value>Переводить короткое слово вместе со следующим</value>
+    <value>Переводить короткие слова вместе со следующим</value>
   </data>
   <data name="SettingsRetroactivePairNote" xml:space="preserve">
-    <value>Когда слово переводится, стоящее прямо перед ним слово из одной-двух букв тоже переводится, если это слово того же языка.</value>
+    <value>Когда слово переводится, до четырёх слов из одной-двух букв прямо перед ним тоже переводятся, если это слова того же языка.</value>
   </data>
   <data name="SettingsUndo" xml:space="preserve">
     <value>Отмена клавишей Backspace</value>

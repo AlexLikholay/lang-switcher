@@ -53,8 +53,8 @@ internal abstract record Decision
     /// conversion goes on (§5.5 step 2, ticket 026).
     /// </param>
     /// <param name="Pair">
-    /// Where the retroactive pair correction extended the plan to the short word before the token, what the plan does not
-    /// tell (ticket 030); <see langword="null"/> otherwise.
+    /// Where the retroactive pair correction extended the plan to the short words before the token, what the plan does not
+    /// tell (tickets 030, 113); <see langword="null"/> otherwise.
     /// </param>
     /// <param name="Kind">A layout conversion or a typo correction (ticket 082), which the journal keeps.</param>
     /// <param name="TypoException">
@@ -80,7 +80,7 @@ internal abstract record Decision
         TypoWord? TypoException = null,
         Decision? Otherwise = null) : Decision
     {
-        /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short word and Space (ticket 030).</summary>
+        /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short words and Spaces (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>

@@ -303,7 +303,7 @@ internal static class Calibrator
             }
         }
 
-        public void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history)
+        public void Pair(RecordedRun run, in RecordedDecision decision, int word, IReadOnlyList<string> history)
         {
         }
 
@@ -341,7 +341,7 @@ internal static class Calibrator
             }
         }
 
-        public void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history)
+        public void Pair(RecordedRun run, in RecordedDecision decision, int word, IReadOnlyList<string> history)
         {
         }
 
@@ -352,11 +352,15 @@ internal static class Calibrator
             : _languages + _directions + run.Group;
     }
 
-    /// <summary>Reads what every cell of the grid would decide of each retroactive pair judged.</summary>
-    private sealed class PairProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights) : IReplayProbe
+    /// <summary>Reads what every cell of the grid would decide of each short word the retroactive pair judged.</summary>
+    internal sealed class PairProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights) : IReplayProbe
     {
         private readonly int _languages = corpus.Languages.Length;
         private readonly int _directions = corpus.Directions.Length;
+
+        /// <summary>The lowest Evidence and Margin of the run's short words so far.</summary>
+        private double _evidence;
+        private double _margin;
 
         internal GridCounts Counts { get; } = new(grid, corpus.Languages.Length + (2 * corpus.Directions.Length));
 
@@ -364,13 +368,15 @@ internal static class Calibrator
         {
         }
 
-        public void Pair(RecordedRun run, in RecordedDecision decision, ScoredPair pair, IReadOnlyList<string> history)
+        public void Pair(RecordedRun run, in RecordedDecision decision, int word, IReadOnlyList<string> history)
         {
-            (double evidence, double margin) = pair.Analyse(weights, history);
+            // A short word converts only in the cells where every nearer one of its run does (ADR-0057).
+            (double evidence, double margin) = decision.Pairs[word].Analyse(weights, history);
+            (_evidence, _margin) = word == 0 ? (evidence, margin) : (Math.Min(_evidence, evidence), Math.Min(_margin, margin));
             int metric = run.Clean ? run.Group
-                : decision.PairOwn ? _languages + run.Group
+                : ((decision.OwnPairs >> word) & 1) != 0 ? _languages + run.Group
                 : _languages + _directions + run.Group;
-            Counts.Add(metric, grid.ActIndex(evidence), grid.MarginIndex(margin));
+            Counts.Add(metric, grid.ActIndex(_evidence), grid.MarginIndex(_margin));
         }
     }
 }

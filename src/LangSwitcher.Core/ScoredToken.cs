@@ -509,12 +509,12 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
 }
 
 /// <summary>
-/// The retroactive pair (step 9, ticket 030) as its thresholds see it, content-free (ticket 052): the terms of the short
+/// A short word of the retroactive pair (step 9, ticket 030) as its thresholds see it, content-free (ticket 052): the terms of the short
 /// word's as-typed readings in the current language, of its text's layouts of the target language, and of every other
 /// eligible text of it.
 /// </summary>
 /// <param name="SourceLanguage">The current layout's language.</param>
-/// <param name="TargetLanguage">The language the token was converted to; <see langword="null"/> where its conversion names none (ADR-0055).</param>
+/// <param name="TargetLanguage">The language the token was converted to, or a short word nearer to it told; <see langword="null"/> where its conversion names none (ADR-0055).</param>
 /// <param name="AsTyped">The terms of each reading of the short word's as-typed text in the current language.</param>
 /// <param name="Pair">The short word's text: its layouts of the target language, every one of them where none is named.</param>
 /// <param name="PairLayouts">Every layout of the short word's text.</param>
@@ -620,7 +620,10 @@ internal interface IDecisionObserver
     /// <summary>A decision.</summary>
     /// <param name="decision">What was decided.</param>
     /// <param name="scored">The token as the scores saw it; none when a rule before them decided.</param>
-    /// <param name="pair">The retroactive pair as its thresholds saw it; none when none was judged.</param>
+    /// <param name="pairs">
+    /// The short words the retroactive pair judged, the nearest first, as its thresholds saw them (ADR-0057): the last may be the
+    /// one they stopped at; empty when none was judged.
+    /// </param>
     /// <param name="typo">
     /// What the typo stage found (ticket 081): its candidates or why it has none; none where the stage did not run (a
     /// conversion, or a precondition of §5.4 that failed).
@@ -628,5 +631,5 @@ internal interface IDecisionObserver
     /// <param name="contextHistory">The languages of the context history's labels the decision read, oldest first.</param>
     /// <param name="lastManualLayouts">The last manual layout of each script the decision read.</param>
     void Decided(
-        Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts);
+        Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts);
 }

@@ -272,7 +272,7 @@ internal static class TypoRecording
         internal List<Observed> Decisions { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, ScoredPair? pair, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
             Decisions.Add(scored is { Typos.Length: > 0 }
                 ? new Observed(scored, typo, [.. contextHistory], decision is Decision.Hint)
                 : default);

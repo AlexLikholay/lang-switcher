@@ -38,6 +38,9 @@ round of 2026-12-23): `lj,hbq` and `zr` stayed because the word itself, or the o
 - The plan replaces the whole phrase; undo and the third Backspace act on all of it; one journal entry of kind typo.
 - EvalHarness: a mode that puts one typo into phrases typed in the wrong layout. Today every typo token is measured apart.
 
+- **From 113 (ADR-0057):** the pair takes up to four short words: `DecisionPolicy.WithPair` over `TakesShortWord`, the words before the previous
+  token from `TokenBuffer.Saved.Earlier`. The run stops at the first word that stays, so a mistyped word before the converted one ends it.
+
 **Out:** which typos are found at all (117).
 
 ## To ask the user before code

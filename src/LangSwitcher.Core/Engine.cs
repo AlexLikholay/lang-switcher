@@ -1052,7 +1052,8 @@ public sealed class Engine
         long decisionStart = _time.GetTimestamp();
 
         // The token before this one is the buffer's previous token until the boundary ends this one: the retroactive pair's
-        // short word (ticket 030) and the typo stage's sentence start (ticket 081). A copy, since the buffer reuses its memory;
+        // short word (ticket 030), with the tokens before it (ADR-0057), and the typo stage's sentence start (ticket
+        // 081). A copy, since the buffer reuses its memory;
         // an undo of the correction puts it back (ADR-0050).
         TokenBuffer.Saved saved = _buffer.Save();
         Token before = saved.Previous;
@@ -1076,17 +1077,16 @@ public sealed class Engine
         bool incomplete = ended.IsIncomplete && ended.FollowsDeletion && focus.CanReadText;
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before);
+            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before, saved.Earlier);
         if (incomplete && decision is not Decision.Convert)
         {
             decision = new Decision.NoAction(NoActionReason.Incomplete);
         }
 
         // What an undo of a conversion would forbid is read off the token while it is the buffer's (ticket 027), with the
-        // short word's of a retroactive pair (ticket 030); a combined correction names its layout exceptions (ticket 083).
+        // short words' of a retroactive pair (ticket 030); a combined correction names its layout exceptions (ticket 083).
         IReadOnlyList<UndoException> undoExceptions = UndoExceptionsOf(decision, current, installed);
         bool unproved = ended.IsUnproved;
-        bool beforeUnproved = before.IsUnproved;
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
         // A conversion that is right only where nothing is before the text in its field (ADR-0056): reading the text tells.
@@ -1104,7 +1104,7 @@ public sealed class Engine
         switch (decision)
         {
             case Decision.Convert convert:
-                unproved |= convert.Pair is not null && beforeUnproved;
+                unproved |= convert.Pair is { IsUnproved: true };
                 await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, isAllTheText, saved);
                 return;
 
@@ -1327,7 +1327,7 @@ public sealed class Engine
 
     /// <summary>
     /// Deletes the undone text (ADR-0051, ticket 109): the next Backspace after an undo, which the gate held, takes back the
-    /// whole as-typed text the undo put back, both words of a retroactive pair, and types nothing; the layout stays. The token
+    /// whole as-typed text the undo put back, every word of a retroactive pair, and types nothing; the layout stays. The token
     /// typed there is decided as the first time. It counts for no rule and is not journalled. Verified as an undo is.
     /// </summary>
     private async Task DeleteUndoneTextAsync(UndoWindow window, UndoRequested request)

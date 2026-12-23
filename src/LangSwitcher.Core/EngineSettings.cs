@@ -12,8 +12,8 @@ public sealed record EngineSettings
     public static EngineSettings Default { get; } = new();
 
     /// <summary>
-    /// Whether the retroactive pair correction is on (ADR-0006, ARCHITECTURE §5.4 step 9): when a token is converted, the
-    /// short word right before it may be converted with it. Off by default.
+    /// Whether the retroactive pair correction is on (ADR-0006, ADR-0057, ARCHITECTURE §5.4 step 9): when a token is converted, the
+    /// short words right before it, up to four, may be converted with it. Off by default.
     /// </summary>
     public bool RetroactivePairCorrection { get; init; }
 

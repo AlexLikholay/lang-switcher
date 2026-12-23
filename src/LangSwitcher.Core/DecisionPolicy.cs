@@ -55,7 +55,8 @@ namespace LangSwitcher.Core;
 /// <item>
 /// The retroactive pair correction (step 9, ticket 030), where the setting is on: a conversion extends to the short word
 /// right before the token, one Space away, when its rendering in the target language is a word, its as-typed text is
-/// none of the current language, and it meets the <c>pair</c> threshold set.
+/// none of the current language, and it meets the <c>pair</c> threshold set; then to the one before that, up to four
+/// (ADR-0057, ticket 113).
 /// </item>
 /// <item>
 /// The typo stage (ARCHITECTURE §5.7 steps 1–2, ticket 081), where the rules above left the token alone after the
@@ -120,8 +121,8 @@ internal sealed class DecisionPolicy(
     /// <summary>The token of the decision being made as the scores saw it, for the observer; the policy decides on one thread.</summary>
     private ScoredToken? _scored;
 
-    /// <summary>The retroactive pair of the decision being made as its thresholds saw it, for the observer.</summary>
-    private ScoredPair? _pair;
+    /// <summary>The short words the retroactive pair judged for the decision being made, the nearest first, as its thresholds saw them, for the observer.</summary>
+    private List<ScoredPair> _pairs = [];
 
     /// <summary>What the typo stage found for the decision being made, for the observer (ticket 081).</summary>
     private TypoStage? _typo;
@@ -159,6 +160,7 @@ internal sealed class DecisionPolicy(
     /// <param name="previous">
     /// The token before it, the buffer's previous token before the boundary ended this one (ticket 030); none by default.
     /// </param>
+    /// <param name="earlier">The tokens before that one, the nearest first, each one Space from the next (ADR-0057); none by default.</param>
     /// <returns>The decision.</returns>
     internal Decision Decide(
         Token token,
@@ -168,19 +170,20 @@ internal sealed class DecisionPolicy(
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
-        Token previous = default)
+        Token previous = default,
+        IReadOnlyList<EndedToken>? earlier = null)
     {
         _scored = null;
-        _pair = null;
+        _pairs = [];
         _typo = null;
-        Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous);
-        _observer?.Decided(decision, _scored, _pair, _typo, contextHistory, lastManualLayouts);
+        Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier ?? []);
+        _observer?.Decided(decision, _scored, _pairs, _typo, contextHistory, lastManualLayouts);
         return decision;
     }
 
     /// <summary>
     /// <see cref="Decide"/>, but for the observer: it leaves the token as the scores saw it in <see cref="_scored"/>, and the
-    /// retroactive pair as its thresholds saw it in <see cref="_pair"/>, where they were reached.
+    /// retroactive pair's short words as its thresholds saw them in <see cref="_pairs"/>, where they were reached.
     /// </summary>
     private Decision DecideOnce(
         Token token,
@@ -190,7 +193,8 @@ internal sealed class DecisionPolicy(
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
-        Token previous)
+        Token previous,
+        IReadOnlyList<EndedToken> earlier)
     {
         ReadOnlySpan<Keystroke> keys = token.Keys;
 
@@ -246,7 +250,7 @@ internal sealed class DecisionPolicy(
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
         List<Candidate> candidates = [];
         Decision decision = DecideRendered(
-            token, asTypedCore, source, filter, installed, focus, profile, contextHistory, lastManualLayouts, previous, candidates, out bool word, out bool exactCandidate);
+            token, asTypedCore, source, filter, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier, candidates, out bool word, out bool exactCandidate);
 
         // Typo correction (ARCHITECTURE §5.7, tickets 081 and 083) where §5.4 left the token alone.
         if (decision is Decision.NoAction noAction)
@@ -411,6 +415,7 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
         Token previous,
+        IReadOnlyList<EndedToken> earlier,
         List<Candidate> candidates,
         out bool word,
         out bool exactCandidate)
@@ -523,7 +528,7 @@ internal sealed class DecisionPolicy(
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
         if (list is null)
         {
-            return _retroactivePair ? WithPair(conversion, choice, previous, source, installed, focus, contextHistory) : conversion;
+            return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, contextHistory) : conversion;
         }
 
         return atSentenceStart && token.SentenceStart == SentenceStart.WhereNothingIsBefore
@@ -583,9 +588,34 @@ internal sealed class DecisionPolicy(
         (list == ShortWordList.Short ? candidate.Pack.Facts.ShortWords : candidate.Pack.Facts.SentenceStartWords).TryGetValue(candidate.Word.ToLowerInvariant(), out IReadOnlySet<string>? from) && from.Contains(source.Layout.Language);
 
     /// <summary>
-    /// Step 9, the retroactive pair correction (ADR-0006, ticket 030), where the setting is on: extends a conversion to the
-    /// token before, the previous token before the boundary ended this one, when it is a short word that (a) is complete,
-    /// was not converted manually nor put back by an undo (ADR-0050) and, where the text cannot be read, is not unproved (ADR-0045), (b) ended at a Space, the buffer having kept it while only keys of this token
+    /// Step 9, the retroactive pair correction, where the setting is on: extends a conversion to the short-word run before the
+    /// token (ADR-0057, ticket 113), the nearest word first, up to the first that <see cref="TakesShortWord"/> does not take.
+    /// </summary>
+    /// <returns>The conversion extended, or as it was.</returns>
+    private Decision.Convert WithPair(
+        Decision.Convert conversion,
+        ScoreChoice.Convert choice,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        Source source,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        IReadOnlyList<string> contextHistory)
+    {
+        bool taken = TakesShortWord(ref conversion, ref choice, previous, source, installed, focus, contextHistory);
+        for (int i = 0; taken && i < earlier.Count; i++)
+        {
+            taken = TakesShortWord(ref conversion, ref choice, earlier[i].Token, source, installed, focus, contextHistory);
+        }
+
+        return conversion;
+    }
+
+    /// <summary>
+    /// Extends a conversion to the token right before what it replaces (ADR-0006, ticket 030): at first the previous token before
+    /// the boundary ended this one, then each one before that. It is taken when it is a short word that (a) is complete, was not
+    /// converted manually nor put back by an undo (ADR-0050) and, where the text cannot be read, is not unproved (ADR-0045), (b)
+    /// ended at a Space, the buffer having kept it while only keys of the next token
     /// followed (no edit or reset between them), (c) renders, in each layout the conversion left, as one text that is a
     /// word of the target language's lexicon or user lexicon and that no exception forbids, which the token filter passes,
     /// and (d) whose as-typed core, and that text's core keys rendered in the current layout, are no word of the current
@@ -593,13 +623,14 @@ internal sealed class DecisionPolicy(
     /// in the target language less the as-typed text's (scored as for a token), and less every other eligible text's of the
     /// short word. Where the conversion names no target language (ADR-0055), the short word's best text is the one that may
     /// convert: one that every layout the conversion left types leaves the conversion as it is, one of a single language of
-    /// theirs tells that language, and the conversion is narrowed to it. One plan then replaces the short word, its Space and
-    /// the token. At a sentence start (ADR-0056) the short word may be a word of the current language; where only reading the
-    /// text tells that it is one, the conversion without the pair is what holds otherwise.
+    /// theirs tells that language, and the conversion is narrowed to it, for the short words before it too. One plan then
+    /// replaces the short word, its Space and what the conversion replaced. At a sentence start (ADR-0056) the short word may be a word of
+    /// the current language; where only reading the
+    /// text tells that it is one, the conversion without it is what holds otherwise.
     /// </summary>
-    /// <returns>The conversion extended, or as it was.</returns>
-    private Decision.Convert WithPair(
-        Decision.Convert conversion, ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
+    /// <returns>Whether the word was taken: the conversion and the choice are then the extended ones, and as they were otherwise.</returns>
+    private bool TakesShortWord(
+        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
     {
         ReadOnlySpan<Keystroke> keys = previous.Keys;
         if (previous.Boundary != BoundaryKind.Space
@@ -611,20 +642,20 @@ internal sealed class DecisionPolicy(
             || !previous.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.
             || Segmentation.Interpret(keys, source.Layout.Map) is not { } own)
         {
-            return conversion;
+            return false;
         }
 
         string asTypedCore = Rendering.Render(keys[own.Core], source.Layout.Map)!;
         if (!IsShort(asTypedCore) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore))
         {
-            return conversion;
+            return false;
         }
 
         // (d) no word of the current language, but at a sentence start (ADR-0056).
         bool word = IsWordOf(source, asTypedCore);
         if (word && previous.SentenceStart == SentenceStart.No)
         {
-            return conversion;
+            return false;
         }
 
         string asTyped = Rendering.Render(keys, source.Layout.Map)!;
@@ -644,25 +675,27 @@ internal sealed class DecisionPolicy(
 
         if (PairTextOf(texts, choice, contextHistory) is not { } pair)
         {
-            return conversion;
+            return false;
         }
 
         // Its Evidence and Margin on the scores' terms, which the observer sees too (ticket 052). Where the conversion names its
         // language, a text of another language only is no rival (ADR-0056).
-        _pair = new ScoredPair(
+        string? language = choice.TargetLanguage;
+        var scored = new ScoredPair(
             source.Layout.Language,
-            choice.TargetLanguage,
+            language,
             AsTypedTermsOf(asTypedCore, source, texts),
-            Array.FindAll(ScoredLayoutsOf(pair), layout => choice.TargetLanguage is null || layout.Language == choice.TargetLanguage),
+            Array.FindAll(ScoredLayoutsOf(pair), layout => language is null || layout.Language == language),
             [.. pair.Candidates.Select(candidate => candidate.Layout.Id)],
             [.. texts.Where(other => !ReferenceEquals(other, pair)
-                && (choice.TargetLanguage is not { } named || other.Candidates.Exists(candidate => candidate.Layout.Language == named))).Select(ScoredLayoutsOf)]);
-        if (!_pair.Passes(_thresholds.Weights, _thresholds.Pair, contextHistory))
+                && (language is null || other.Candidates.Exists(candidate => candidate.Layout.Language == language))).Select(ScoredLayoutsOf)]);
+        _pairs.Add(scored);
+        if (!scored.Passes(_thresholds.Weights, _thresholds.Pair, contextHistory))
         {
-            return conversion;
+            return false;
         }
 
-        List<UndoException> exceptions = [];
+        List<UndoException> exceptions = [.. conversion.Pair?.UndoExceptions ?? []];
         foreach (Candidate candidate in pair.Candidates)
         {
             if (!Holds(exceptions, keys[candidate.Reading.Core], candidate.Layout.Language))
@@ -672,15 +705,16 @@ internal sealed class DecisionPolicy(
         }
 
         ReplacementPlan plan = conversion.Plan;
-        ScoreChoice.Convert told = _pair.Narrow(choice);
-        return conversion with
+        choice = scored.Narrow(choice);
+        conversion = conversion with
         {
-            TargetLanguage = told.TargetLanguage,
+            TargetLanguage = choice.TargetLanguage,
             Plan = new ReplacementPlan(
-                asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(told), $"{asTyped} {plan.ExpectedText}"),
-            Pair = new RetroactivePair(plan.Text, exceptions),
+                asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(choice), $"{asTyped} {plan.ExpectedText}"),
+            Pair = new RetroactivePair(conversion.TokenText, exceptions, (conversion.Pair?.ShortWords ?? 0) + 1, previous.IsUnproved),
             Otherwise = word && previous.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion : null,
         };
+        return true;
     }
 
     /// <summary>
@@ -1069,7 +1103,7 @@ internal sealed class DecisionPolicy(
         var filter = new TokenFilter(keys, shown.Map, PacksOf(installed));
         List<Candidate> candidates = [];
         _ = DecideRendered(
-            token, asTypedCore, source, filter, installed, focus, profile, contextHistory, _noManualLayouts, previous: default, candidates, out bool word, out bool exactCandidate);
+            token, asTypedCore, source, filter, installed, focus, profile, contextHistory, _noManualLayouts, previous: default, earlier: [], candidates, out bool word, out bool exactCandidate);
         List<Candidate> combinedLayouts = [];
         TypoStage stage = TypoStageOf(keys, asTypedCore, source, filter, focus, word, exactCandidate, previous: default, candidates, combinedLayouts, caseRule: false);
         if (stage.Reason is not null)

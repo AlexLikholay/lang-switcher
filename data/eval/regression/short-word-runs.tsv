@@ -1,0 +1,33 @@
+# Several short words before a corrected one (ticket 113, ADR-0057), from the manual round of 2026-12-23, with US, Russian and Ukrainian
+# installed. `знаю` is a word of Russian and Ukrainian typed alike, so at session start it names no language and US is kept (ADR-0055).
+# The run stops at an English word, at anything but one Space, and after four words.
+id	typed	layout	setup	action	expected	expected_layout	reason
+short-word-runs/z-d-vfufpbyt	z␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	я␣в␣магазине␣	00000419	Applied
+short-word-runs/z-yt-gjqle	z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	я␣не␣пойду␣	00000419	Applied
+short-word-runs/z-yt-pyf	z␣yt␣pyf.	00000409	installed=00000409,00000419,00000422;retro=on	space	я␣не␣знаю␣	00000409	Applied
+short-word-runs/yt-d-rehct	yt␣d␣rehct	00000409	installed=00000409,00000419,00000422;retro=on	space	не␣в␣курсе␣	00000419	Applied
+short-word-runs/nj-z-yt-pyf	nj␣z␣yt␣pyf.	00000409	installed=00000409,00000419,00000422;retro=on	space	то␣я␣не␣знаю␣	00000409	Applied
+short-word-runs/zr-nb-cghfdb	zr␣nb␣cghfdb	00000409	installed=00000409,00000419,00000422;retro=on	space	як␣ти␣справи␣	00000422	Applied
+short-word-runs/ns-yt-pyftim	ns␣yt␣pyftim	00000409	installed=00000409,00000419,00000422;retro=on	space	ты␣не␣знаешь␣	00000419	Applied
+short-word-runs/capital	Z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	Я␣не␣пойду␣	00000419	Applied
+short-word-runs/four	b␣nj␣z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	и␣то␣я␣не␣пойду␣	00000419	Applied
+short-word-runs/five-takes-four	b␣b␣nj␣z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	b␣и␣то␣я␣не␣пойду␣	00000419	Applied
+short-word-runs/after-russian	ghbdtn␣{switch 00000409}z␣yt␣pyf.	00000409	installed=00000409,00000419,00000422;retro=on	space	привет␣я␣не␣знаю␣	00000419	Applied
+short-word-runs/open-language-stays-open	z␣d␣ljvf	00000409	installed=00000409,00000419,00000422;retro=on	space	я␣в␣дома␣	00000409	Applied
+short-word-runs/farther-word-tells-ukrainian	s␣z␣ljvf	00000409	installed=00000409,00000419,00000422;retro=on	space	і␣я␣дома␣	00000422	Applied
+short-word-runs/nearer-word-tells-russian	z␣b␣vfvf	00000409	installed=00000409,00000419,00000422;retro=on	space	я␣и␣мама␣	00000419	Applied
+short-word-runs/after-russian-a-ukrainian-word-stays	ghbdtn␣{switch 00000409}s␣vfvf	00000409	installed=00000409,00000419,00000422;retro=on	space	привет␣s␣мама␣	00000419	Applied
+short-word-runs/db-first-in-a-field	db␣yt␣pyf'nt	00000409	installed=00000409,00000419,00000422;retro=on	space	ви␣не␣знаєте␣	00000422	Applied
+short-word-runs/db-in-the-middle	restart␣db␣yt␣pyf'nt	00000409	installed=00000409,00000419,00000422;retro=on	space	restart␣db␣не␣знаєте␣	00000422	Applied
+short-word-runs/pair-off	z␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422	space	z␣d␣магазине␣	00000419	Applied
+short-word-runs/undo	nj␣z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	undo	nj␣z␣yt␣gjqle	00000409	Undone
+short-word-runs/third-backspace	nj␣z␣yt␣gjqle␣⌫⌫⌫	00000409	installed=00000409,00000419,00000422;retro=on;third=deletes	none	-	00000409	UndoneTextDeleted
+short-word-runs/english-i-stays	I␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	I␣не␣пойду␣	00000419	Applied
+short-word-runs/english-i-before-a-run	I␣z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	I␣я␣не␣пойду␣	00000419	Applied
+short-word-runs/english-to-stays	to␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	to␣в␣магазине␣	00000419	Applied
+short-word-runs/english-a-in-the-run	z␣a␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	z␣a␣не␣пойду␣	00000419	Applied
+short-word-runs/english-go-to	go␣to␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	go␣to␣в␣магазине␣	00000419	Applied
+short-word-runs/click	z␣{click}d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	z␣в␣магазине␣	00000419	Applied
+short-word-runs/enter	z⏎d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	z⏎в␣магазине␣	00000419	Applied
+short-word-runs/two-spaces	z␣␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	z␣␣в␣магазине␣	00000419	Applied
+short-word-runs/focus	z␣{focus other}d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=on	space	z␣в␣магазине␣	00000419	Applied
