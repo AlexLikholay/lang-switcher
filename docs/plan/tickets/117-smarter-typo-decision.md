@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 084, 088, 089 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 More real typos are corrected automatically without more wrong fixes. The user (manual round of 2026-12-23): `пирвет` and `gbhdtn` give only

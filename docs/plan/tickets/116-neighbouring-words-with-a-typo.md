@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 083, 085, 113 |
-| Blocks | — |
+| Blocks | 104 |
 
 ## Goal
 A typo in one word of a phrase no longer leaves the other half in the wrong layout. The user types fast and mistypes often (manual
