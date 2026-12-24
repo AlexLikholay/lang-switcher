@@ -177,6 +177,18 @@ public sealed class PackRejectionTests : IDisposable
         Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
     }
 
+    [Theory]
+    [InlineData("{\"абв\": []}")]
+    [InlineData("{\"аб\": [\"en\"]}")] // Two letters are a short word's.
+    [InlineData("{\"абґ\": [\"en\"]}")]
+    [InlineData("{\"абв\": [\"uk\"]}")]
+    public void AManifestWithInvalidPreferredTwins_IsRejected(string twins)
+    {
+        string json = SamplePacks.ManifestJson().ToJsonString().TrimEnd('}') + ",\"preferredTwins\":" + twins + "}";
+
+        Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
+    }
+
     [Fact]
     public void AManifestThatIsNoJson_IsRejected()
     {

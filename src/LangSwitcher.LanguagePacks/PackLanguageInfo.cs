@@ -22,6 +22,8 @@ internal sealed class PackLanguageInfo(PackManifest manifest) : ILanguageInfo
 
     public IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords { get; } = Listed(manifest.SentenceStartWords);
 
+    public IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins { get; } = Listed(manifest.PreferredTwins);
+
     /// <summary>A list of the manifest: each word to the languages from whose layouts it may be typed.</summary>
     private static FrozenDictionary<string, IReadOnlySet<string>> Listed(IReadOnlyDictionary<string, IReadOnlyList<string>> words) => words.ToFrozenDictionary(
         word => word.Key, IReadOnlySet<string> (word) => word.Value.ToFrozenSet(StringComparer.Ordinal), StringComparer.Ordinal);

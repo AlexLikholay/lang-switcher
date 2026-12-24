@@ -242,6 +242,7 @@ public sealed class SourceManifestTests
     [InlineData("oneLetterWords")]
     [InlineData("shortWords")]
     [InlineData("sentenceStartWords")]
+    [InlineData("preferredTwins")]
     [InlineData("notWords")]
     public void AMissingPackField_Fails(string field)
     {
@@ -349,6 +350,37 @@ public sealed class SourceManifestTests
         json["sentenceStartWords"] = new JsonObject { ["ми"] = new JsonArray("uk") };
 
         Assert.Equal("uk.json: 'sentenceStartWords': 'ми' is listed for the pack's own language.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void PreferredTwins_AreRead()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["preferredTwins"] = new JsonObject { ["добрий"] = new JsonArray("en", "ru") };
+
+        Assert.Equal(["en", "ru"], Assert.Single(SourceManifest.Parse(json.Text(), "uk.json").PreferredTwins, word => word.Key == "добрий").Value);
+    }
+
+    [Theory]
+    [InlineData("ми", "en", "'ми' is not three lower-case letters or more of the alphabet")]
+    [InlineData("добрый", "en", "'добрый' is not three lower-case letters or more of the alphabet")]
+    [InlineData("добрий", "uk", "'добрий' is listed for the pack's own language")]
+    public void APreferredTwinThatBreaksARule_Fails(string word, string language, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["preferredTwins"] = new JsonObject { [word] = new JsonArray(language) };
+
+        Assert.Equal($"uk.json: 'preferredTwins': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void ANotWordThatIsAPreferredTwin_Fails()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["preferredTwins"] = new JsonObject { ["грн"] = new JsonArray("en") };
+        json["notWords"] = new JsonArray("грн");
+
+        Assert.Equal("uk.json: 'notWords': 'грн' is in 'preferredTwins' too.", Assert.Single(ProblemsOf(json)));
     }
 
     [Fact]

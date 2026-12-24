@@ -33,6 +33,7 @@ internal static class PackManifestJson
             writer.WriteEndObject();
             WriteList(writer, "shortWords", manifest.ShortWords);
             WriteList(writer, "sentenceStartWords", manifest.SentenceStartWords);
+            WriteList(writer, "preferredTwins", manifest.PreferredTwins);
             writer.WriteStartArray("sources");
             foreach (PackSource source in manifest.Sources)
             {
@@ -107,8 +108,9 @@ internal static class PackManifestJson
                 SpellingVariants: SpellingVariants(root, alphabet),
                 Sources: [.. Array(root, "sources").Select(Source)],
                 Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))],
-                ShortWords: WordList(root, "shortWords", alphabet, language),
-                SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language));
+                ShortWords: WordList(root, "shortWords", alphabet, language, length => length == 2),
+                SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language, length => length == 2),
+                PreferredTwins: WordList(root, "preferredTwins", alphabet, language, length => length >= 3));
             if (manifest.SentenceStartWords.Keys.Any(manifest.ShortWords.ContainsKey))
             {
                 throw new PackFormatException(PackRejection.ManifestInvalid);
@@ -174,10 +176,10 @@ internal static class PackManifestJson
     }
 
     /// <summary>
-    /// The <c>shortWords</c> (ADR-0049) or <c>sentenceStartWords</c> (ADR-0056) object, none where a pack lacks it: each name two lower-case letters of the alphabet,
+    /// The <c>shortWords</c> (ADR-0049), <c>sentenceStartWords</c> (ADR-0056) or <c>preferredTwins</c> (ADR-0063) object, none where a pack lacks it: each name lower-case letters of the alphabet, as many as the list takes,
     /// once; each value an array of at least one language, not empty, none twice, never the pack's own.
     /// </summary>
-    private static Dictionary<string, IReadOnlyList<string>> WordList(JsonElement root, string name, string alphabet, string language)
+    private static Dictionary<string, IReadOnlyList<string>> WordList(JsonElement root, string name, string alphabet, string language, Func<int, bool> takesLength)
     {
         Dictionary<string, IReadOnlyList<string>> words = new(StringComparer.Ordinal);
         if (!root.TryGetProperty(name, out JsonElement value))
@@ -192,8 +194,8 @@ internal static class PackManifestJson
 
         foreach (JsonProperty word in value.EnumerateObject())
         {
-            bool shortWord = word.Name.Length == 2 && word.Name.All(letter => LowerCaseLetter(letter.ToString(), alphabet) == letter);
-            if (!shortWord || word.Value.ValueKind != JsonValueKind.Array)
+            bool isWord = takesLength(word.Name.Length) && word.Name.All(letter => LowerCaseLetter(letter.ToString(), alphabet) == letter);
+            if (!isWord || word.Value.ValueKind != JsonValueKind.Array)
             {
                 throw new PackFormatException(PackRejection.ManifestInvalid);
             }

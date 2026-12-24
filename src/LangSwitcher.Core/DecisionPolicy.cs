@@ -492,7 +492,7 @@ internal sealed class DecisionPolicy(
 
         if (vetoed)
         {
-            return NoAction(VetoOf(source, asTypedCore));
+            return DecideVetoed(token, asTypedCore, asTyped, source, candidates, focus, profile, contextHistory, lastManualLayouts);
         }
 
         if (otherLanguageWord)
@@ -519,7 +519,11 @@ internal sealed class DecisionPolicy(
         }
 
         // Steps 6 to 8 on the scores' terms, which the observer sees too (ticket 052).
-        _scored = ScoredTokenOf(asTypedCore, source, texts, set) with { Twins = TwinsOf(candidateLanguages, texts) };
+        _scored = ScoredTokenOf(asTypedCore, source, texts, set) with
+        {
+            Twins = TwinsOf(candidateLanguages, texts),
+            Preferred = texts.FindIndex(text => text.Candidates.Exists(candidate => IsPreferredTwin(candidate, source))),
+        };
         ScoreChoice scoreChoice = _scored.Choose(_thresholds.Weights, _thresholds[set], contextHistory, lastManualLayouts);
         if (scoreChoice is not ScoreChoice.Convert choice)
         {
@@ -538,6 +542,66 @@ internal sealed class DecisionPolicy(
             : conversion;
     }
 
+    /// <summary>
+    /// The veto on the as-typed core (step 4), but where the word gives way to its preferred twin (ADR-0063): at a sentence start, in the
+    /// normal profile, where the text can be read, not in ALL CAPS and not a word of the user lexicon, to the one text of the same
+    /// keys that a pack of its script lists for the current layout's language, where that leads by the Margin of
+    /// <c>normal.verified</c>. For the first word of a field the veto is what holds otherwise, as for a sentence-start word (ADR-0056).
+    /// The token filter blocks no such twin alone: its shape rules block every candidate, and its character rules no key that types a letter in both.
+    /// </summary>
+    private Decision DecideVetoed(
+        Token token,
+        string asTypedCore,
+        string asTyped,
+        Source source,
+        List<Candidate> candidates,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
+        Decision.NoAction veto = NoAction(VetoOf(source, asTypedCore));
+        if (token.SentenceStart == SentenceStart.No
+            || profile.Mode != ProfileMode.Normal
+            || !focus.CanReadText
+            || TokenFilter.IsAllCaps(asTypedCore)
+            || _userData.ContainsWord(source.Layout.Language, asTypedCore))
+        {
+            return veto;
+        }
+
+        List<TextCandidate> twins = [];
+        foreach (Candidate candidate in candidates)
+        {
+            if (IsPreferredTwin(candidate, source)
+                && candidate.AsTypedCore == asTypedCore
+                && candidate.Pack.Facts.Script == source.Pack.Facts.Script
+                && Judge(candidate, token.Keys, source, mayBeWord: true) is null)
+            {
+                AddTo(twins, candidate);
+            }
+        }
+
+        if (twins is not [var twin])
+        {
+            return veto;
+        }
+
+        const ThresholdSetId Set = ThresholdSetId.NormalVerified;
+        _scored = ScoredTokenOf(asTypedCore, source, twins, Set) with { Vetoed = veto.Reason };
+        if (_scored.Choose(_thresholds.Weights, _thresholds[Set], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
+        {
+            return veto;
+        }
+
+        Decision.Convert conversion = ConvertTo(twin, choice, asTyped, token.Boundary, Set);
+        return token.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion with { Otherwise = veto } : conversion;
+    }
+
+    /// <summary>Whether a candidate's word, in lower case, is a preferred twin its pack lists for the current layout's language (ADR-0063).</summary>
+    private static bool IsPreferredTwin(Candidate candidate, Source source) =>
+        candidate.Pack.Facts.PreferredTwins.TryGetValue(candidate.Word.ToLowerInvariant(), out IReadOnlySet<string>? from) && from.Contains(source.Layout.Language);
+
     /// <summary>The lists of a pack's short words that may convert on their own.</summary>
     private enum ShortWordList
     {
@@ -550,7 +614,7 @@ internal sealed class DecisionPolicy(
 
     /// <summary>
     /// The list that lets a short word take the steps after the length rule (ADR-0049, ADR-0056): in the normal profile, where the text can be
-    /// read, not in ALL CAPS (an unproved token converts on the verifier's Ok, as every token, ADR-0045), and with a candidate whose core rendering is a word its pack lists
+    /// read, not in ALL CAPS, a listed short word not right after a hyphen (ADR-0063; an unproved token converts on the verifier's Ok, as every token, ADR-0045), and with a candidate whose core rendering is a word its pack lists
     /// for the current layout's language, among the short words or, where the token is or may be at a sentence start, the
     /// sentence-start words. Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
     /// </summary>
@@ -563,6 +627,10 @@ internal sealed class DecisionPolicy(
         }
 
         string asTyped = Rendering.Render(token.Keys, source.Layout.Map)!;
+
+        // Right after a hyphen two letters are an option of a command (`-lt`), not a listed word (ADR-0063).
+        int core = asTyped.IndexOf(asTypedCore, StringComparison.Ordinal);
+        bool afterHyphen = core > 0 && asTyped[core - 1] == '-';
         ShortWordList? list = null;
         foreach (LayoutInfo layout in installed)
         {
@@ -571,7 +639,7 @@ internal sealed class DecisionPolicy(
                 continue;
             }
 
-            if (IsListed(candidate, source, ShortWordList.Short))
+            if (!afterHyphen && IsListed(candidate, source, ShortWordList.Short))
             {
                 return ShortWordList.Short;
             }
@@ -985,7 +1053,7 @@ internal sealed class DecisionPolicy(
         var source = new Source(currentLayout, currentPack);
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
 
-        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056).
+        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056); the veto did not keep a preferred twin's either (ADR-0063).
         bool shortWord = Segmentation.Interpret(keys, currentLayout.Map) is { } own && IsShort(Rendering.Render(keys[own.Core], currentLayout.Map)!);
         List<UndoException> exceptions = [];
         foreach (LayoutInfo layout in installed)
@@ -993,7 +1061,7 @@ internal sealed class DecisionPolicy(
             if (CandidateOf(layout, keys, source, asTyped) is { } candidate
                 && candidate.Rendering == text
                 && filter.Judge(layout.Map, candidate.Pack.Facts) is null
-                && Judge(candidate, keys, source, shortWord, mayBeWord: shortWord) is null
+                && Judge(candidate, keys, source, shortWord, mayBeWord: shortWord || IsPreferredTwin(candidate, source)) is null
                 && !Holds(exceptions, keys[candidate.Reading.Core], layout.Language))
             {
                 exceptions.Add(new UndoException(keys[candidate.Reading.Core].ToArray(), currentLayout.Language, layout.Language));

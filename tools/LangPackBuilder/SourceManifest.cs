@@ -28,6 +28,7 @@ public sealed partial class SourceManifest
         string oneLetterWords,
         IReadOnlyDictionary<string, IReadOnlyList<string>> shortWords,
         IReadOnlyDictionary<string, IReadOnlyList<string>> sentenceStartWords,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> preferredTwins,
         IReadOnlySet<string> notWords,
         IReadOnlyList<SourceEntry> sources)
     {
@@ -41,6 +42,7 @@ public sealed partial class SourceManifest
         OneLetterWords = oneLetterWords;
         ShortWords = shortWords;
         SentenceStartWords = sentenceStartWords;
+        PreferredTwins = preferredTwins;
         NotWords = notWords;
         Sources = sources;
     }
@@ -86,6 +88,12 @@ public sealed partial class SourceManifest
     /// may convert on their own at a sentence start. No word is in both. May be empty.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> SentenceStartWords { get; }
+
+    /// <summary>
+    /// The manifest's <c>preferredTwins</c> (ADR-0063, ticket 120), in the form of <see cref="ShortWords"/> but each word of three
+    /// letters or more: the words that win over the text the same keys type in another language of their script. May be empty.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> PreferredTwins { get; }
 
     /// <summary>
     /// The manifest's <c>notWords</c> (ADR-0056, ADR-0060): symbols, units and abbreviations the sources hold as words, each two or
@@ -172,7 +180,7 @@ public sealed partial class SourceManifest
         }
         else if (!string.IsNullOrWhiteSpace(file.Alphabet))
         {
-            problems.AddRange(ShortWordProblemsOf(file.ShortWords, file.Alphabet, file.Language, shortWords).Select(problem => $"{origin}: 'shortWords': {problem}."));
+            problems.AddRange(ListProblemsOf(IsTwoLetters, "two lower-case letters", file.ShortWords, file.Alphabet, file.Language, shortWords).Select(problem => $"{origin}: 'shortWords': {problem}."));
         }
 
         Dictionary<string, IReadOnlyList<string>> sentenceStartWords = new(StringComparer.Ordinal);
@@ -182,9 +190,20 @@ public sealed partial class SourceManifest
         }
         else if (!string.IsNullOrWhiteSpace(file.Alphabet))
         {
-            problems.AddRange(ShortWordProblemsOf(file.SentenceStartWords, file.Alphabet, file.Language, sentenceStartWords)
+            problems.AddRange(ListProblemsOf(IsTwoLetters, "two lower-case letters", file.SentenceStartWords, file.Alphabet, file.Language, sentenceStartWords)
                 .Concat(sentenceStartWords.Keys.Where(shortWords.ContainsKey).Select(word => $"'{word}' is in 'shortWords' too"))
                 .Select(problem => $"{origin}: 'sentenceStartWords': {problem}."));
+        }
+
+        Dictionary<string, IReadOnlyList<string>> preferredTwins = new(StringComparer.Ordinal);
+        if (file.PreferredTwins is null)
+        {
+            problems.Add($"{origin}: 'preferredTwins' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            problems.AddRange(ListProblemsOf(IsThreeLettersOrMore, "three lower-case letters or more", file.PreferredTwins, file.Alphabet, file.Language, preferredTwins)
+                .Select(problem => $"{origin}: 'preferredTwins': {problem}."));
         }
 
         HashSet<string> notWords = new(StringComparer.Ordinal);
@@ -197,6 +216,7 @@ public sealed partial class SourceManifest
             problems.AddRange(file.NotWords
                 .Select(word => word?.Length is not (2 or 3) || !AreLetters(word, file.Alphabet) ? $"'{word}' is not two or three lower-case letters of the alphabet"
                     : shortWords.ContainsKey(word!) || sentenceStartWords.ContainsKey(word!) ? $"'{word}' is in 'shortWords' or 'sentenceStartWords' too"
+                    : preferredTwins.ContainsKey(word!) ? $"'{word}' is in 'preferredTwins' too"
                     : !notWords.Add(word!) ? $"'{word}' is listed twice"
                     : null)
                 .OfType<string>()
@@ -242,7 +262,7 @@ public sealed partial class SourceManifest
         }
 
         return new SourceManifest(
-            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sentenceStartWords, notWords, sources);
+            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sentenceStartWords, preferredTwins, notWords, sources);
     }
 
     /// <summary>The problems of the spelling variants; the pairs that have none go into <paramref name="variants"/>.</summary>
@@ -285,17 +305,17 @@ public sealed partial class SourceManifest
     }
 
     /// <summary>
-    /// The problems of the short words (ADR-0049) or the sentence-start words (ADR-0056): each two lower-case letters of the alphabet, listed for at least one
+    /// The problems of the short words (ADR-0049), the sentence-start words (ADR-0056) or the preferred twins (ADR-0063): each lower-case letters of the alphabet, as many as the list takes, listed for at least one
     /// language, none blank, none twice, never the pack's own; the words that have none go into <paramref name="words"/>.
     /// </summary>
-    private static IEnumerable<string> ShortWordProblemsOf(
-        Dictionary<string, List<string?>?> listed, string alphabet, string? language, Dictionary<string, IReadOnlyList<string>> words)
+    private static IEnumerable<string> ListProblemsOf(
+        Func<string?, string, bool> isWord, string letters, Dictionary<string, List<string?>?> listed, string alphabet, string? language, Dictionary<string, IReadOnlyList<string>> words)
     {
         foreach ((string word, List<string?>? languages) in listed)
         {
-            if (!IsTwoLetters(word, alphabet))
+            if (!isWord(word, alphabet))
             {
-                yield return $"'{word}' is not two lower-case letters of the alphabet";
+                yield return $"'{word}' is not {letters} of the alphabet";
                 continue;
             }
 
@@ -320,6 +340,8 @@ public sealed partial class SourceManifest
     }
 
     private static bool IsTwoLetters(string? word, string alphabet) => word?.Length == 2 && AreLetters(word, alphabet);
+
+    private static bool IsThreeLettersOrMore(string? word, string alphabet) => word?.Length >= 3 && AreLetters(word, alphabet);
 
     private static bool AreLetters(string word, string alphabet) => word.All(letter => LetterProblemOf(letter.ToString(), alphabet) is null);
 
@@ -414,6 +436,8 @@ public sealed partial class SourceManifest
         public Dictionary<string, List<string?>?>? ShortWords { get; set; }
 
         public Dictionary<string, List<string?>?>? SentenceStartWords { get; set; }
+
+        public Dictionary<string, List<string?>?>? PreferredTwins { get; set; }
 
         public List<string?>? NotWords { get; set; }
 

@@ -92,6 +92,7 @@ public sealed class PackPipeline
         forms.UnionWith(folded);
         AddListedWords(origin, "shortWords", manifest.ShortWords.Keys, forms);
         AddListedWords(origin, "sentenceStartWords", manifest.SentenceStartWords.Keys, forms);
+        AddListedWords(origin, "preferredTwins", manifest.PreferredTwins.Keys, forms);
 
         string[] sorted = [.. forms];
         Array.Sort(sorted, StringComparer.Ordinal);
@@ -108,7 +109,7 @@ public sealed class PackPipeline
     }
 
     /// <summary>
-    /// The words of a manifest's list (ADR-0049, ADR-0056) as forms: each must be a form in some case; one the sources hold only in another
+    /// The words of a manifest's list (ADR-0049, ADR-0056, ADR-0063) as forms: each must be a form in some case; one the sources hold only in another
     /// case (en <c>OK</c> for <c>ok</c>) is added in lower case, and the frequency join gives it that form's class (one key).
     /// </summary>
     /// <exception cref="BuildException">A listed word is no form in any case.</exception>
@@ -179,7 +180,8 @@ public sealed class PackPipeline
         [.. manifest.Sources.Select(s => new PackSource(s.Name, s.Version, s.License, s.Attribution))],
         [.. manifest.Sources.Select(s => s.License).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
         manifest.ShortWords,
-        manifest.SentenceStartWords);
+        manifest.SentenceStartWords,
+        manifest.PreferredTwins);
 
     private static void Write(
         string outputPath,

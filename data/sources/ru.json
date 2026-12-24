@@ -11,6 +11,7 @@
     "бы": ["uk"], "вы": ["uk"], "да": ["en"], "ей": ["en"], "на": ["en"], "но": ["en"], "он": ["en"], "от": ["en"]
   },
   "sentenceStartWords": { "мы": ["en"] },
+  "preferredTwins": { "добрый": ["en", "uk"] },
   "notWords": [],
   "sources": [
     {

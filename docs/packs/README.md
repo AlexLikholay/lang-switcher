@@ -5,7 +5,7 @@ it, regenerate it (see "Regenerating" below). CI builds the packs from the pinne
 that a second build gives identical bytes, writes this report and keeps the packs, their attribution texts and the
 report as the `language-packs` artifact of the run.
 
-Measured on: Ubuntu 26.04.1 LTS, .NET 10.0.16, 4 logical processors, Release build. Load time: the median of 5 loads of the pack through the app's provider
+Measured on: Ubuntu 24.04.5 LTS, .NET 10.0.16, 4 logical processors, Release build. Load time: the median of 5 loads of the pack through the app's provider
 (`PackLexiconProvider`: open, map, body checksum, manifest, section checks), after a warm-up load of every pack, the file in
 the OS cache. Mapped memory: the resident pages of the pack's mapping after one load (`Rss` in `/proc/self/smaps`;
 on another OS, how much the process working set grew); the body checksum reads every page, so it is about the
@@ -16,17 +16,17 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,829,502 | 129,371 | 1,302,282 | 1,524,774 | 2.9 ms | 2.83 MB | 16.8 KB |
-| ru | 0.1.0 | 7,682,570 | 1,437,349 | 5,007,040 | 2,673,762 | 7.7 ms | 7.68 MB | 10.4 KB |
-| uk | 0.1.0 | 12,054,670 | 3,530,514 | 7,453,924 | 4,598,950 | 12.0 ms | 12.06 MB | 11.6 KB |
+| en | 0.1.0 | 2,829,526 | 129,371 | 1,302,282 | 1,524,774 | 4.3 ms | 2.83 MB | 16.9 KB |
+| ru | 0.1.0 | 7,682,650 | 1,437,349 | 5,007,040 | 2,673,762 | 10.1 ms | 7.68 MB | 11.0 KB |
+| uk | 0.1.0 | 12,054,726 | 3,530,514 | 7,453,924 | 4,598,950 | 15.5 ms | 12.06 MB | 11.9 KB |
 
 ## SHA-256 of the pack files
 
 | Language | SHA-256 |
 |---|---|
-| en | `a72a5d6d4a3afcfc28c4af30c154a26cee5fa917c5b4e4462464c0882e90dfb3` |
-| ru | `0bfbd77fd3452a6f29b0f29cc2d792d3883865e10e27c8a0fc33aeaf9a479f7c` |
-| uk | `6dc648f1f52ceea5296dfdecf8b127eb50e5c81b8835cad6924eab324faf3646` |
+| en | `8b65fc5a393bceb0bc71f36914516f5f5435741aa6121908246efe443d457d9d` |
+| ru | `5904f310df6d15e5ae4219ee12b06d20db4abe02e49888c99fafeae04bdd4392` |
+| uk | `ba16f97fffe8818b40605bb2ad98678feb02e5234ab3684ede7a6bbee48dfba6` |
 
 ## Section budget
 

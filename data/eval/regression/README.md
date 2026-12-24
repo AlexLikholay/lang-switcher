@@ -24,3 +24,5 @@ lists each case that ends otherwise than it expects in its report.
   (`⌫zr cghfdb␣` → `як справи␣`), short words before a listed one (`z yf␣` → `я на␣`), and `где`, which `ult` blocked.
 - `short-word-runs.tsv` (ticket 113, ADR-0057): two to five short words before a corrected word (`z d vfufpbyt␣` → `я в магазине␣`), and what ends such a
   run: an English word, another boundary than one Space, a click, another focus.
+- `preferred-twin.tsv` (ticket 120, ADR-0063): `добрый` against `добрій` from US and on the Ukrainian layout, Ukrainian text that must stay beside it, and `де`
+  (`lt`) alone, in a phrase and as the shell's `-lt`.

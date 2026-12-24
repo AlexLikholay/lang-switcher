@@ -197,7 +197,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Done |
 | [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Todo |
 | [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Todo |
-| [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Todo |
+| [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Done |
 | [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | Done |
 | [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
@@ -275,6 +275,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0060 `ult` leaves the en lexicon; not-words of three letters | 114 |
 | 0061 The retroactive pair is on by default, and CI gates it | 122 |
 | 0062 The context history ends with the message | 121, 120 |
+| 0063 A preferred twin; `де` as a listed short word; none after a hyphen | 120 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

@@ -37,4 +37,11 @@ public interface ILanguageInfo
     /// may be typed (ru <c>мы</c> from en, typed <c>vs</c>). Empty for a pack that lists none.
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords { get; }
+
+    /// <summary>
+    /// The preferred twins (CONTEXT; ADR-0063, ticket 120): each word of 3 lower-case letters or more that wins over the text the same
+    /// keys type in another language of its script, to the languages from whose layouts it does (ru <c>добрый</c> over uk
+    /// <c>добрій</c>, from en and uk). Empty for a pack that lists none.
+    /// </summary>
+    IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins { get; }
 }

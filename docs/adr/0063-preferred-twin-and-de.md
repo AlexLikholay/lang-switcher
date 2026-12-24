@@ -1,6 +1,6 @@
 # ADR-0063: A preferred twin (`добрый`), and `де` as a listed short word
 
-Status: Proposed · 2026-12-24 (ticket 120) · Amends ADR-0026, ADR-0038, ADR-0049, ADR-0056; ARCHITECTURE §5.4 steps 2, 4, 7, 8, §7.1, §7.3
+Status: Accepted · 2026-12-24 (ticket 120; decision of the user, on the measurement below) · Amends ADR-0026, ADR-0038, ADR-0049, ADR-0056; ARCHITECTURE §5.4 steps 2, 4, 7, 8, §7.1, §7.3
 
 ## Context
 Two wishes of the user from the manual round of 114.
@@ -75,7 +75,8 @@ No weight, threshold or limit of a gate changes.
 - **`lt` alone in technical English converts:** `lt means less` first in a field becomes `де means less`. After English words it stays (`use lt instead`).
 - `Lt nb&␣` with a capital stays: `Lt` is a word of the en lexicon.
 - The list starts with one word and grows only from reports, each word measured.
-- New bytes and SHA-256 of the ru and uk packs.
+- **A twin in the user's dictionary keeps its place** on both paths: a user who adds `добрій` gets it.
+- New bytes and SHA-256 of all three packs: each manifest carries the new list, empty in en and uk.
 
 ## Alternatives
 - **`добрый` from US only.** Nothing correct is ever changed, but `добрій день` on the Ukrainian layout stays.
