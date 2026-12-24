@@ -79,7 +79,7 @@ public sealed class EngineSettingsLiveTests
     // The engine settings.
 
     [Fact]
-    public void TheRetroactivePair_TurnedOnLive_ConvertsTheShortWord()
+    public void TheRetroactivePair_TurnedOffLive_LeavesTheShortWord()
     {
         FakePlatform platform = On(
             new KeystrokeScript().Type("yt ,ele ", Layouts.Us).Click().SwitchLayout(Layouts.Us.Id).Type("yt ,ele ", Layouts.Us));
@@ -87,10 +87,10 @@ public sealed class EngineSettingsLiveTests
         Run(
             platform,
             _enRu,
-            e => [() => e.ApplySettings(_enRu, new EngineSettings { RetroactivePairCorrection = true })],
+            e => [() => e.ApplySettings(_enRu, new EngineSettings { RetroactivePairCorrection = false })],
             new TestLexicons(("ru", ["не", "буду"]), ("en", ["hello"])));
 
-        Assert.Equal("yt буду не буду ", platform.Surface.Text);
+        Assert.Equal("не буду yt буду ", platform.Surface.Text);
     }
 
     [Fact]

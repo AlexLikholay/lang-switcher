@@ -94,7 +94,7 @@ internal static class GoldenRunner
             platform.Time,
             new EngineSettings
             {
-                RetroactivePairCorrection = setup.TryGetValue("retro", out string? retro) && (retro == "on" ? true : throw Unknown("retro", retro)),
+                RetroactivePairCorrection = !setup.TryGetValue("retro", out string? retro) || (retro == "on" || (retro == "off" ? false : throw Unknown("retro", retro))),
                 UndosBeforeException = setup.TryGetValue("undos", out string? undos) ? int.Parse(undos, CultureInfo.InvariantCulture) : null,
                 CorrectsUndoneTokens = setup.TryGetValue("undone", out string? undone) && (undone == "correct" ? true : throw Unknown("undone", undone)),
                 DeletesUndoneText = setup.TryGetValue("third", out string? third) && (third == "deletes" ? true : throw Unknown("third", third)),

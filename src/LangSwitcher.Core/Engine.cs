@@ -26,7 +26,7 @@ namespace LangSwitcher.Core;
 /// correction whose boundary was Space (ARCHITECTURE §5.6, ADR-0025); ticket 028 adds manual conversion on double Right
 /// Ctrl, with its conversion cycle, implicit learning and the "add last word to dictionary" command (ADR-0014, ADR-0027);
 /// ticket 029 converts a selection, read on double Right Ctrl or copied through the clipboard by the "convert selection"
-/// command (ADR-0025); ticket 030 adds the engine settings and the retroactive pair correction (ADR-0006), off by default.
+/// command (ADR-0025); ticket 030 adds the engine settings and the retroactive pair correction (ADR-0006), on by default since ADR-0061.
 /// Ticket 031 adds the engine states (<see cref="State"/>, <see cref="StateChanged"/>, <see cref="Pause"/>), the app
 /// profiles resolved for the focus followed, and the password policy of ADR-0024 (ARCHITECTURE §4.2, §6).
 /// </remarks>

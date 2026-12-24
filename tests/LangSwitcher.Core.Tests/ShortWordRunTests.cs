@@ -14,6 +14,8 @@ public sealed class ShortWordRunTests
 {
     private static readonly EngineSettings _pairOn = new() { RetroactivePairCorrection = true };
 
+    private static readonly EngineSettings _pairOff = new() { RetroactivePairCorrection = false };
+
     private static readonly LayoutInfo[] _three = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
 
     private static TestLexicons Russian =>
@@ -64,7 +66,7 @@ public sealed class ShortWordRunTests
     {
         FakePlatform platform = On("z d vfufpbyt ");
 
-        Run(platform, Russian, EngineSettings.Default);
+        Run(platform, Russian, _pairOff);
 
         Assert.Equal("z d магазине ", platform.Surface.Text);
     }
@@ -159,7 +161,7 @@ public sealed class ShortWordRunTests
     {
         FakePlatform platform = On("z yf ");
 
-        Run(platform, Listed, EngineSettings.Default);
+        Run(platform, Listed, _pairOff);
 
         Assert.Equal("z на ", platform.Surface.Text);
     }

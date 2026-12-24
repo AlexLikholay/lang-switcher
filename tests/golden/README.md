@@ -60,7 +60,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `exception` | Exceptions, `<layout>:<text>:<from>><to>,…`: the keys of the text in that layout. | none |
 | `short` | Listed short words (ADR-0049), `<language>:<word>:<from>+<from>,…`: ru `на` typed from en is `ru:на:en`. EvalHarness's real packs carry their own lists and ignore it. | none |
 | `start` | Sentence-start words (ADR-0056), in the form of `short`: ru `мы` typed from en is `ru:мы:en`. EvalHarness ignores it too. | none |
-| `retro` | `on`: the retroactive pair correction. | off |
+| `retro` | The retroactive pair correction: `on` or `off`. | `on`, the engine's default (ADR-0061) |
 | `undos` | The rule of undos (ADR-0043): how many undos of one correction record its exceptions. | off: an undo records nothing |
 | `undone` | `correct`: a token an undo put back may be corrected again (ADR-0050). | off: it stays as typed |
 | `third` | `deletes`: a third Backspace, right after an undo, deletes the undone text (ADR-0051). | off: it deletes a letter |

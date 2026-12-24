@@ -210,7 +210,7 @@ public sealed class SettingsViewModelTests : IDisposable
         {
             TypoCorrection = TypoCorrectionMode.Auto,
             HideHintText = true,
-            RetroactivePairCorrection = true,
+            RetroactivePairCorrection = false,
             ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 7, AfterDeletion = true },
             Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 8 },
         });
@@ -219,7 +219,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal([false, false, false, true], page.TypoModes.Select(mode => mode.IsSelected));
         Assert.True(page.HideHintText);
-        Assert.True(page.RetroactivePair);
+        Assert.False(page.RetroactivePair);
         Assert.True(page.AfterUndos);
         Assert.Equal(7, page.Undos);
         Assert.True(page.AfterDeletion);
@@ -230,14 +230,15 @@ public sealed class SettingsViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Correction_TheDefaults_AreHint_AndEveryRuleOff()
+    public void Correction_TheDefaults_AreHint_ThePair_AndEveryOtherRuleOff()
     {
         _host.Set(UserSettings.Default);
 
         CorrectionPage page = Page<CorrectionPage>(Create());
 
         Assert.Equal([false, false, true, false], page.TypoModes.Select(mode => mode.IsSelected));
-        Assert.False(page.HideHintText || page.RetroactivePair || page.AfterUndos || page.AfterDeletion || page.CorrectsUndone || page.DeletesUndone);
+        Assert.True(page.RetroactivePair);
+        Assert.False(page.HideHintText || page.AfterUndos || page.AfterDeletion || page.CorrectsUndone || page.DeletesUndone);
         Assert.Equal(3, page.Undos);
         Assert.Equal(3, page.UndoWindow);
         Assert.Equal(3, page.DeletionWindow);
@@ -262,8 +263,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(TypoCorrectionMode.Auto, Saved.TypoCorrection);
         page.HideHintText = true;
         Assert.True(Saved.HideHintText);
-        page.RetroactivePair = true;
-        Assert.True(Saved.RetroactivePairCorrection);
+        page.RetroactivePair = false;
+        Assert.False(Saved.RetroactivePairCorrection);
         page.AfterUndos = true;
         Assert.True(Saved.ExceptionRules.AfterUndos);
         page.Undos = 5;

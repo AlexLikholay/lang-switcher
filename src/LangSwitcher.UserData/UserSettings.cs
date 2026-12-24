@@ -7,7 +7,7 @@ namespace LangSwitcher.UserData;
 /// </summary>
 public sealed record UserSettings
 {
-    /// <summary>The defaults: every language of v1 enabled, every optional rule and opt-in off.</summary>
+    /// <summary>The defaults: every language of v1 enabled, the retroactive pair on, every other optional rule and opt-in off.</summary>
     public static UserSettings Default { get; } = new();
 
     /// <summary>
@@ -29,8 +29,8 @@ public sealed record UserSettings
     /// <summary>The feedback on a correction (ARCHITECTURE §10).</summary>
     public FeedbackSettings Feedback { get; init; } = FeedbackSettings.Default;
 
-    /// <summary>Whether the retroactive pair correction is on (ADR-0006); off by default.</summary>
-    public bool RetroactivePairCorrection { get; init; }
+    /// <summary>Whether the retroactive pair correction is on (ADR-0006); on by default (ADR-0061).</summary>
+    public bool RetroactivePairCorrection { get; init; } = true;
 
     /// <summary>The language of the UI; the system's by default.</summary>
     public UiLanguage UiLanguage { get; init; } = UiLanguage.System;
