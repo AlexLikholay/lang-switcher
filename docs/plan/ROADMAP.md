@@ -198,7 +198,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Todo |
 | [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Todo |
 | [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Todo |
-| [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | Todo |
+| [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | In progress |
 | [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |

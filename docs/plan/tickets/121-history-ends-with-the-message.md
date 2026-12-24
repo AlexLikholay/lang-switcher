@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | In progress |
 | Blocked by | 114 |
 | Blocks | – |
 
