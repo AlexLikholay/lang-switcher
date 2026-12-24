@@ -102,7 +102,8 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed short word, at a sentence start
     /// (ADR-0063): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>. With the set
     /// <see cref="ThresholdSetId.BlockedWord"/> (ADR-0066), or as a word of another enabled language
-    /// (<see cref="NoActionReason.OtherLanguageWord"/>): it may give way anywhere to a text of another script, which has to reach both.
+    /// (<see cref="NoActionReason.OtherLanguageWord"/>): it may give way anywhere to a text of another script, which has to reach both; so with
+    /// <see cref="ThresholdSetId.LeadingLetterKey"/> (ADR-0067), where a short rest after the key stays as a <see cref="NoActionReason.ShortWord"/> too.
     /// <see langword="null"/>, the default, for any other token.
     /// </summary>
     internal NoActionReason? Vetoed { get; init; }
@@ -221,9 +222,9 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
-        if (Vetoed is { } blocked && Set == ThresholdSetId.BlockedWord)
+        if (Vetoed is { } blocked && Set is ThresholdSetId.BlockedWord or ThresholdSetId.LeadingLetterKey)
         {
-            // Whatever keeps the texts from converting, the word stays for the reason it is blocked for (ADR-0066).
+            // Whatever keeps the texts from converting, the token stays for the reason it was kept for (ADR-0066, ADR-0067).
             return ChooseByScores(analysis, weights, set, history, lastManualLayouts) is ScoreChoice.Convert convert ? convert : new ScoreChoice.NoAction(blocked);
         }
 

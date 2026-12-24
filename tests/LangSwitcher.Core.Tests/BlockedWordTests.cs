@@ -150,12 +150,12 @@ public sealed class BlockedWordTests
     [Fact]
     public void ATextOfMoreKeysThanTheWord_IsNoneItGivesWayTo()
     {
-        // The comma key types б: `будь` is a word of other keys than `elm`.
-        FakePlatform platform = On(Layouts.Us, new KeystrokeScript().Type(",elm ", Layouts.Us));
+        // The quote key types э: `этот` is a word of other keys than `njn`. The comma key is another matter (ADR-0067).
+        FakePlatform platform = On(Layouts.Us, new KeystrokeScript().Type("'njn ", Layouts.Us));
 
-        Run(platform, Words(("en", "elm", 1), ("uk", "будь", 40)));
+        Run(platform, Words(("en", "njn", 1), ("ru", "этот", 40)));
 
-        Assert.Equal(",elm ", platform.Surface.Text);
+        Assert.Equal("'njn ", platform.Surface.Text);
     }
 
     [Theory]

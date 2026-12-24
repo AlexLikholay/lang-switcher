@@ -108,7 +108,9 @@ internal readonly ref struct TokenFilter
     /// <c>iPhone</c>), or two uppercase letters right before a lowercase one (<c>HTTPServer</c>). Only characters next to
     /// each other count, so <c>Нью-Йорк</c> and <c>O'Brien</c> are neither.
     /// </summary>
-    private static bool IsCamelOrPascalCase(Rune[] characters)
+    /// <param name="characters">A core's characters.</param>
+    /// <returns>Whether it is in one of them.</returns>
+    internal static bool IsCamelOrPascalCase(Rune[] characters)
     {
         for (int i = 0; i + 1 < characters.Length; i++)
         {

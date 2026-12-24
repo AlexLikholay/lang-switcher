@@ -196,7 +196,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | Done |
 | [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Done |
 | [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Todo |
-| [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Todo |
+| [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Done |
 | [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Done |
 | [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | Done |
 | [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
@@ -281,6 +281,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0064 The start of a line is a sentence start | 120, 124 |
 | 0065 A line break before the field is not the field's | 124 |
 | 0066 A word gives way to one of another script that leads it far enough | 123 |
+| 0067 A comma or semicolon key right before a word may be its first letter | 119 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -294,7 +295,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 5.1 | Capture, buffering, markers, arming | 011, 012, 021 |
 | 5.2 | Layout maps | 010, 073 |
 | 5.3 | Decision trigger | 012, 014, 026 |
-| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039, 108, 113 |
+| 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039, 108, 113, 119 |
 | 5.5 | Applying a correction | 013, 015, 017, 026, 071, 073, 098 |
 | 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097, 105, 106, 109 |
 | 5.7 | Typo correction | 080–087 |

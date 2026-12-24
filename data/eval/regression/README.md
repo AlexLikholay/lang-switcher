@@ -28,3 +28,5 @@ lists each case that ends otherwise than it expects in its report.
   (`lt`) alone, in a phrase and as the shell's `-lt`.
 - `blocked-words.tsv` (ticket 123, ADR-0066): words the lexicons keep that give way to a text of another script (`туче` → `next`, `tot` → `еще` after Russian), technical and
   chat English, Russian and Ukrainian that must stay, and the known cost (`Іру` → `She`).
+- `leading-letter-key.tsv` (ticket 119, ADR-0067): words that start with the comma or the semicolon key on US (`,elm` → `будь`, `;bd` → `жив`), English words after a stray comma and
+  HTML tags that must stay, and the known cost (`:bd` → `Жив`).
