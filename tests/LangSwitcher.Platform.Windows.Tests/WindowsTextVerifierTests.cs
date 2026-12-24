@@ -123,6 +123,62 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
     }
 
     /// <summary>
+    /// ADR-0065: the calls that leave out what lies before a field, on real controls. A test window has no page around its field, so
+    /// the two ranges compared are the field's text and the caret; Slack and Teams are the manual round's.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheFieldsOwnText_IsReadFromItsStart_AndItsStartCompared(bool richEdit)
+    {
+        using TestWindow window = TestWindow.Open(richEdit ? TestEdit.RichEdit : TestEdit.SingleLine);
+        window.SetEditText("x " + Token);
+        UiaReadWarmUp.CaretText(window);
+        string outcome = "the thread did not end";
+        var thread = new Thread(() => outcome = CompareWithTheField()) { IsBackground = true, Name = "UIA ranges" };
+        thread.SetApartmentState(ApartmentState.MTA);
+        thread.Start();
+        Assert.True(thread.Join(_timeout), "The UIA calls did not end within 5 s.");
+
+        Assert.Equal("caret before field: False; field before caret: True; from the field's start: the whole text", outcome);
+    }
+
+    private static string CompareWithTheField()
+    {
+        nint automation = 0;
+        nint element = 0;
+        nint pattern = 0;
+        nint caret = 0;
+        nint field = 0;
+        try
+        {
+            int hr = Uia.Create(out automation);
+            hr = hr < 0 ? hr : Uia.GetFocusedElement(automation, out element);
+            hr = hr < 0 ? hr : Uia.GetTextPattern2(element, out pattern);
+            hr = hr < 0 ? hr : Uia.GetCaretRange(pattern, out caret);
+            hr = hr < 0 ? hr : Uia.GetDocumentRange(pattern, out field);
+            bool caretBefore = false;
+            bool fieldBefore = false;
+            string text = string.Empty;
+            hr = hr < 0 ? hr : Uia.StartsBefore(caret, field, out caretBefore);
+            hr = hr < 0 ? hr : Uia.StartsBefore(field, caret, out fieldBefore);
+            hr = hr < 0 ? hr : Uia.MoveStartToStartOf(caret, field);
+            hr = hr < 0 ? hr : Uia.GetText(caret, 100, out text);
+            return hr < 0
+                ? $"a call failed with 0x{hr:X8} (element {element != 0}, pattern {pattern != 0}, caret {caret != 0}, field {field != 0})"
+                : $"caret before field: {caretBefore}; field before caret: {fieldBefore}; from the field's start: {(text == "x " + Token ? "the whole text" : $"{text.Length} characters")}";
+        }
+        finally
+        {
+            Uia.Release(field);
+            Uia.Release(caret);
+            Uia.Release(pattern);
+            Uia.Release(element);
+            Uia.Release(automation);
+        }
+    }
+
+    /// <summary>
     /// The window's thread hangs after its Edit control was classified: the read through UIA's Win32 proxy gets no
     /// answer, so the verification is <c>Unavailable</c> at the verifier's deadline (30 ms + 5 ms, ticket 071), and the
     /// next one at once while UIA's own 50 ms timeout has not ended the call (ADR-0032).

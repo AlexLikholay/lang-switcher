@@ -74,7 +74,8 @@ internal sealed class UiaFocusReader : IFocusElementReader
     /// element or pattern with the text it had, not the text an application set since (found in ticket 071). Then the
     /// caret range of <c>TextPattern2</c> where the element has it, else the first range of the selection, which is
     /// degenerate at the caret when nothing is selected (spike 016); its start is moved back by
-    /// <paramref name="length"/> characters and the text read.
+    /// <paramref name="length"/> characters and the text read. A line break before the field is not the field's: Chromium's range goes on
+    /// into the page (ADR-0065).
     /// </remarks>
     public CaretText ReadBeforeCaret(FocusedElement element, int length)
     {
@@ -82,6 +83,7 @@ internal sealed class UiaFocusReader : IFocusElementReader
         nint pattern = 0;
         nint ranges = 0;
         nint range = 0;
+        nint field = 0;
         try
         {
             if (Uia.GetFocusedElement(_automation, out focused) < 0 || focused == 0 || Uia.GetRuntimeId(focused, out int[] runtimeId) < 0)
@@ -160,12 +162,23 @@ internal sealed class UiaFocusReader : IFocusElementReader
 
             // A multiline Edit control moves over the two characters of a line break (CR LF) as over one, so the range may hold up to twice as
             // many: cut to the length asked for, its text would lack the token's last keys (ticket 120).
-            return Uia.MoveStartBack(range, length) < 0 || Uia.GetText(range, 2 * length, out string text) < 0
-                ? CaretText.Failed
-                : CaretText.Of(text);
+            if (Uia.MoveStartBack(range, length) < 0 || Uia.GetText(range, 2 * length, out string text) < 0)
+            {
+                return CaretText.Failed;
+            }
+
+            // Chromium, whose ranges leave the field, gives no caret range. Elsewhere the comparison would be the first of the process,
+            // which can take longer than the verification has (ticket 124); here IsDegenerate made it above.
+            return CaretText.Of(element.HasCaretRange ? text : CaretTextComparison.WithinField(
+                text,
+                length,
+                startsBeforeField: () => Uia.GetDocumentRange(pattern, out field) >= 0 && field != 0
+                    && Uia.StartsBefore(range, field, out bool before) >= 0 && before,
+                readFromFieldStart: () => Uia.MoveStartToStartOf(range, field) >= 0 && Uia.GetText(range, 2 * length, out string own) >= 0 ? own : null));
         }
         finally
         {
+            Uia.Release(field);
             Uia.Release(range);
             Uia.Release(ranges);
             Uia.Release(pattern);

@@ -63,4 +63,32 @@ public sealed class CaretTextComparisonTests
     [InlineData("ghbdtm", "Differs")]
     public void ATokenThatMustStartALine_HasALineBreakOrNothingBeforeIt(string read, string match) =>
         Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", CaretTextRule.StartsALine));
+
+    /// <summary>ADR-0065: Slack, Teams and Discord give the page's line break before the first word of an empty field.</summary>
+    [Theory]
+    [InlineData("\nghbdtn", "ghbdtn")]
+    [InlineData("\r\nghbdtn", "ghbdtn")]
+    [InlineData("\u2029ghbdtn", "ghbdtn")]
+    public void ALineBreakBeforeTheField_IsLeftOut(string read, string field) =>
+        Assert.Equal(field, CaretTextComparison.WithinField(read, "ghbdtn".Length + 1, () => true, () => field));
+
+    /// <summary>A new line of the message (Shift+Enter): its line break is the field's own.</summary>
+    [Fact]
+    public void ALineBreakOfTheField_Stays() =>
+        Assert.Equal("\nghbdtn", CaretTextComparison.WithinField("\nghbdtn", 7, () => false, () => throw new InvalidOperationException("Read, though nothing is before the field.")));
+
+    [Fact]
+    public void WhereTheFieldsOwnTextCannotBeRead_TheTextStaysAsRead() =>
+        Assert.Equal("\nghbdtn", CaretTextComparison.WithinField("\nghbdtn", 7, () => true, () => null));
+
+    /// <summary>Only a line break is looked into: leaving out anything else could make a token stand alone that is joined to other text.</summary>
+    [Theory]
+    [InlineData("ghbdtn")]
+    [InlineData("xghbdtn")]
+    [InlineData(" ghbdtn")]
+    [InlineData("\uFFFCghbdtn")]
+    [InlineData("")]
+    public void WithoutALineBreakBeforeTheToken_TheFieldIsNotAskedFor(string read) =>
+        Assert.Equal(read, CaretTextComparison.WithinField(
+            read, 7, () => throw new InvalidOperationException("The field was asked for."), () => throw new InvalidOperationException("The field was read.")));
 }

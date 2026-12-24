@@ -63,6 +63,21 @@ internal static class CaretTextComparison
         return CaretTextMatch.Differs;
     }
 
+    /// <summary>
+    /// The text read before the caret without what lies before the field (ADR-0065): Chromium moves a range past its element's start
+    /// into the page, whose line break before the field would hide that a message starts here. Asked only where a line break is right
+    /// before the token, so that leaving the page out never makes a token stand alone that did not.
+    /// </summary>
+    /// <param name="read">The text read before the caret.</param>
+    /// <param name="length">How many characters were asked for: one more than the token has.</param>
+    /// <param name="startsBeforeField">Whether what was read starts before the field; <see langword="false"/> where that cannot be told.</param>
+    /// <param name="readFromFieldStart">Reads the text from the field's start to the caret; <see langword="null"/> where that failed.</param>
+    /// <returns>The field's own text before the caret, or <paramref name="read"/>.</returns>
+    internal static string WithinField(string read, int length, Func<bool> startsBeforeField, Func<string?> readFromFieldStart) =>
+        read.Length >= length && ITextVerifier.IsLineBreak(read[^length]) && startsBeforeField()
+            ? readFromFieldStart() ?? read
+            : read;
+
     /// <summary>Where a text starts (ADR-0064), by the answer to <see cref="CaretTextRule.StartsALine"/>.</summary>
     /// <param name="answer">The answer.</param>
     /// <param name="isAllTheText">Whether nothing was before the text in the read that answered <see cref="VerifyResult.Ok"/>; asked after it.</param>
