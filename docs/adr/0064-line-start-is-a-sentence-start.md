@@ -24,7 +24,7 @@ The buffer already takes a word right after Enter for a start. Only the reading 
 - `vs␣` → `мы␣`, `vb␣` → `ми␣`, `Lt␣` → `Де␣`, `добрій␣` → `добрый␣`, and the pair of ADR-0056 work first in a line in Slack, and in any field after a click or the user's own switch.
 - **In a code editor or a list** such a word first in a line converts too after a click there. Right after Enter it did already. The words are few: the lists of ADR-0056 and ADR-0063,
   and the pair's.
-- **A message sent in Slack with the mouse is not seen to end** (decision 2 with the same line break): its history judges the next one, as before this ADR. Reproduced by the user; ticket 124.
+- **A message sent in Slack with the mouse, or left for another chat, is not seen to end** (decision 2 with the same line break): its history judges the next one, in the other chat too, as before this ADR. Reproduced by the user; ticket 124.
 - EvalHarness types each document in an empty field, so its numbers do not change.
 
 ## Alternatives
