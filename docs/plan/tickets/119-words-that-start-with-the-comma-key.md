@@ -75,5 +75,7 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
 - **Checked by mutation:** 16 in Core; three survived at first and got tests.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time and memory; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), the two projects beside each other:
   Core.Tests `LeadingLetterKeyTests`, `BlockedWordTests`, `GoldenSuiteTests`; EvalHarness.Tests `CalibrationTests`: 10 of 10 each.
+- **CI:** [run 51682992766](https://github.com/AlexLikholay/lang-switcher/actions/runs/51682992766) (push) on `e254f99`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5421 tests in 11
+  projects on `windows-latest`, 4329 in 8 on `ubuntu-latest`, none failed or skipped.
 - **Not checked:** no manual round in a real application on Windows.
 - **Open for later tickets:** the quote key (`'nj`, `это`) and a punctuation key at the end (`vs;`, `між`; `to``, `ещё`) still keep their words (`docs/eval/BLOCKED-WORDS.md`).
