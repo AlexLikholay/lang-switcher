@@ -1,6 +1,6 @@
 # Short words the English lexicon blocks (ticket 112, ADR-0056), from the manual round of 2026-12-23. Symbols and units (`Zr`, `Nb`,
 # `pf`, `wt`) are no words of the en pack; `vs`, `vb` and `db` are, and give way at a sentence start: before a corrected word, and `vs`
-# and `vb` on their own. In the middle of a sentence they stay, and English words that start a sentence stay everywhere. `vs` converts on
+# and `vb` on their own. In the middle of a sentence they stay, and English words that start a sentence stay everywhere, but `Lt` (ticket 120, decision of the user: `Де`). `vs` converts on
 # its own first, so the word after it is typed in Russian already.
 id	typed	layout	setup	action	expected	expected_layout	reason
 sentence-start/zr-spravy-capital	Zr␣cghfdb	00000409	installed=00000409,00000419,00000422;retro=on	space	Як␣справи␣	00000422	Applied
@@ -33,7 +33,7 @@ sentence-start/english-ps-first-before-a-corrected-word	ps␣ghbdtn	00000409	ins
 sentence-start/english-ls-first-before-a-corrected-word	ls␣ghbdtn	00000409	installed=00000409,00000419,00000422;retro=on	space	ls␣привет␣	00000419	Applied
 sentence-start/english-i-first-before-a-corrected-word	I␣ghbdtn	00000409	installed=00000409,00000419,00000422;retro=on	space	I␣привет␣	00000419	Applied
 sentence-start/english-a-first-before-a-corrected-word	A␣ghbdtn	00000409	installed=00000409,00000419,00000422;retro=on	space	A␣привет␣	00000419	Applied
-sentence-start/english-lt-first-before-a-corrected-word	Lt␣ghbdtn	00000409	installed=00000409,00000419,00000422;retro=on	space	Lt␣привет␣	00000419	Applied
+sentence-start/lt-first-gives-way-to-de	Lt␣ghbdsn	00000409	installed=00000409,00000419,00000422;retro=on	space	Де␣привіт␣	00000422	NoAction(Veto)
 sentence-start/english-ed-first-before-a-corrected-word	Ed␣ghbdtn	00000409	installed=00000409,00000419,00000422;retro=on	space	Ed␣привет␣	00000419	Applied
 sentence-start/english-in-first	In␣hello	00000409	installed=00000409,00000419,00000422;retro=on	space	In␣hello␣	00000409	NoAction(Veto)
 sentence-start/english-is-first	Is␣hello	00000409	installed=00000409,00000419,00000422;retro=on	space	Is␣hello␣	00000409	NoAction(Veto)
@@ -47,3 +47,4 @@ sentence-start/english-ye-first	Ye␣hello	00000409	installed=00000409,00000419,
 sentence-start/pf-in-the-middle	привет␣{switch 00000409}pf␣ljv	00000419	installed=00000409,00000419,00000422;retro=on	space	привет␣за␣дом␣	00000419	Applied
 sentence-start/vs-alone-after-enter	nfr⏎vs	00000409	installed=00000409,00000419,00000422	space	так⏎мы␣	00000419	Applied
 sentence-start/vs-alone-after-a-sentence	nfr/␣vs	00000409	installed=00000409,00000419,00000422	space	так.␣мы␣	00000419	Applied
+sentence-start/vs-after-a-line-break-shown	{click}vs	00000409	installed=00000409,00000419,00000422;surface=⏎	space	⏎мы␣	00000419	Applied

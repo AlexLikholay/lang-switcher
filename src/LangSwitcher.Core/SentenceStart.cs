@@ -9,6 +9,6 @@ internal enum SentenceStart
     /// <summary>It is: the token before it was ended by Enter, or its text on screen ends in <c>.</c>, <c>!</c>, <c>?</c> or <c>…</c>.</summary>
     Yes,
 
-    /// <summary>The buffer has no token before it: it is only where nothing is before it in its field, which reading the text tells.</summary>
+    /// <summary>The buffer has no token before it: it is only where nothing is before it in its line (ADR-0064), which reading the text tells.</summary>
     WhereNothingIsBefore,
 }

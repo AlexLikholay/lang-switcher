@@ -290,8 +290,11 @@ internal static class Calibrator
             }
 
             ScoreAnalysis analysis = scored.Analyse(weights, history, decision.LastManualLayouts);
-            int bestAct = grid.ActIndex(analysis.BestEvidence);
-            int bestMargin = grid.MarginIndex(analysis.BestMargin);
+
+            // A word that gives way to its preferred twin or a listed short word (ADR-0063) does so by the Margin alone, whatever the act.
+            bool vetoed = scored.Vetoed is not null;
+            int bestAct = grid.ActIndex(vetoed ? double.PositiveInfinity : analysis.BestEvidence);
+            int bestMargin = grid.MarginIndex(vetoed ? analysis.BestEvidence : analysis.BestMargin);
             if (MetricOf(run, decision, scored, analysis.Best) is int best)
             {
                 Counts.Add(best, bestAct, bestMargin);

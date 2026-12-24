@@ -1,0 +1,24 @@
+# Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` (ADR-0063, ticket 120), from the manual round of 114 (2026-12-24), with US, Russian and
+# Ukrainian installed. `добрый` is a preferred twin: from US until the message is strongly Ukrainian, on the Ukrainian layout at a sentence start only, where one
+# Ukrainian word before it keeps `добрій`. `де` is a listed short word from US, but not right after a hyphen (`-lt`); at a sentence start `Де` wins over the English `Lt`
+# (lieutenant) too, unless English text is before it in the message.
+id	typed	layout	setup	action	expected	expected_layout	reason
+preferred-twin/dobryi-den-first	lj,hsq␣ltym	00000409	installed=00000409,00000419,00000422	space	добрый␣день␣	00000419	NoAction(SharedWord)
+preferred-twin/dobryi-den-after-one-ukrainian-word	привіт␣{switch 00000409}lj,hsq␣ltym	00000422	installed=00000409,00000419,00000422	space	привіт␣добрый␣день␣	00000419	NoAction(SharedWord)
+preferred-twin/dobryi-den-after-three-ukrainian-words	привіт␣дякую␣хочу␣{switch 00000409}lj,hsq␣ltym	00000422	installed=00000409,00000419,00000422	space	привіт␣дякую␣хочу␣добрый␣день␣	00000419	NoAction(SharedWord)
+preferred-twin/dobryi-day-ukrainian	lj,hbq␣ltym	00000409	installed=00000409,00000419,00000422	space	добрий␣день␣	00000422	NoAction(SharedWord)
+preferred-twin/uk-layout-first	добрій␣день	00000422	installed=00000409,00000419,00000422	space	добрый␣день␣	00000419	NoAction(SharedWord)
+preferred-twin/uk-layout-first-capital	Добрій␣день	00000422	installed=00000409,00000419,00000422	space	Добрый␣день␣	00000419	NoAction(SharedWord)
+preferred-twin/uk-layout-in-the-middle	моїй␣добрій	00000422	installed=00000409,00000419,00000422	space	моїй␣добрій␣	00000422	NoAction(Veto)
+preferred-twin/uk-layout-after-a-ukrainian-sentence	Привіт.␣Добрій␣людині	00000422	installed=00000409,00000419,00000422	space	Привіт.␣Добрій␣людині␣	00000422	NoAction(Veto)
+preferred-twin/uk-layout-other-dative-adjectives	Милій␣мамі	00000422	installed=00000409,00000419,00000422	space	Милій␣мамі␣	00000422	NoAction(Veto)
+preferred-twin/uk-layout-white-cat	Біла␣кішка	00000422	installed=00000409,00000419,00000422	space	Біла␣кішка␣	00000422	NoAction(Veto)
+preferred-twin/ty-de	nb␣lt&	00000409	installed=00000409,00000419,00000422	space	ти␣де?␣	00000422	Applied
+preferred-twin/de-ty	lt␣nb&	00000409	installed=00000409,00000419,00000422	space	де␣ти?␣	00000422	NoAction(ShortWord)
+preferred-twin/de-ty-capital	Lt␣nb&	00000409	installed=00000409,00000419,00000422	space	Де␣ти?␣	00000422	NoAction(ShortWord)
+preferred-twin/lieutenant-with-a-full-stop	Lt.␣Smith	00000409	installed=00000409,00000419,00000422	space	Lt.␣Smith␣	00000409	NoAction(Veto)
+preferred-twin/lieutenant-after-an-english-sentence	Hello.␣Lt␣Smith	00000409	installed=00000409,00000419,00000422	space	Hello.␣Lt␣Smith␣	00000409	NoAction(Veto)
+preferred-twin/lieutenant-in-the-middle	We␣met␣Lt␣Smith	00000409	installed=00000409,00000419,00000422	space	We␣met␣Lt␣Smith␣	00000409	NoAction(Veto)
+preferred-twin/lt-in-a-shell-test	if␣[␣$a␣-lt␣5	00000409	installed=00000409,00000419,00000422	space	if␣[␣$a␣-lt␣5␣	00000409	NoAction(ShortWord)
+preferred-twin/lt-in-english	use␣lt␣instead	00000409	installed=00000409,00000419,00000422	space	use␣lt␣instead␣	00000409	NoAction(Veto)
+preferred-twin/de-ty-on-the-next-line-after-an-own-switch	Lt␣nb&␣⏎{switch 00000409}Lt␣nb&	00000409	installed=00000409,00000419,00000422	space	Де␣ти?␣⏎Де␣ти?␣	00000422	NoAction(ShortWord)

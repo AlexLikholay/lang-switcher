@@ -43,14 +43,24 @@ public sealed class CaretTextComparisonTests
     public void ATokenThatMustStandAlone_HasWhiteSpaceOrTheStartBeforeIt(string read, string match) =>
         Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", CaretTextRule.StandsAlone));
 
-    /// <summary>The first word of a field (ADR-0056): nothing is before it, not even white space.</summary>
+    /// <summary>The first word of a line (ADR-0064): a line break or the text's start is right before it, no other white space.</summary>
     [Theory]
     [InlineData("ghbdtn", "EndsWithToken")]
+    [InlineData("\nghbdtn", "EndsWithToken")]
+    [InlineData("\r\nghbdtn", "EndsWithToken")]
+    [InlineData("\rghbdtn", "EndsWithToken")]
+    [InlineData("\vghbdtn", "EndsWithToken")]
+    [InlineData("\fghbdtn", "EndsWithToken")]
+    [InlineData("\u0085ghbdtn", "EndsWithToken")]
+    [InlineData("\u2028ghbdtn", "EndsWithToken")]
+    [InlineData("\u2029ghbdtn", "EndsWithToken")]
     [InlineData(" ghbdtn", "Differs")]
-    [InlineData("\rghbdtn", "Differs")]
+    [InlineData("\tghbdtn", "Differs")]
+    [InlineData("\u00A0ghbdtn", "Differs")]
+    [InlineData("\uFFFCghbdtn", "Differs")]
     [InlineData("xghbdtn", "Differs")]
-    [InlineData("ghbdt", "LastKeysMissing")]
+    [InlineData("\nghbdt", "LastKeysMissing")]
     [InlineData("ghbdtm", "Differs")]
-    public void ATokenThatMustBeAllTheText_HasNothingBeforeIt(string read, string match) =>
-        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", CaretTextRule.IsAllTheText));
+    public void ATokenThatMustStartALine_HasALineBreakOrNothingBeforeIt(string read, string match) =>
+        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", CaretTextRule.StartsALine));
 }

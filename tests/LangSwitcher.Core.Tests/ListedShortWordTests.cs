@@ -84,6 +84,23 @@ public sealed class ListedShortWordTests
 
     // Stays as typed.
 
+    [Theory]
+    [InlineData("-yf")] // An option of a command, as `-lt` is.
+    [InlineData("(-yf")]
+    [InlineData("--yf")]
+    public void AListedWordRightAfterAHyphen_StaysAsTyped(string typed)
+    {
+        Assert.Equal(new Decision.NoAction(NoActionReason.ShortWord), Decide(Fixture, typed, Layouts.Us, _usRussian));
+    }
+
+    [Theory]
+    [InlineData("(yf", "(на")]
+    [InlineData("yf-", "на-")]
+    public void AListedWordWithAnotherSymbolBeforeIt_OrAHyphenAfterIt_Converts(string typed, string text)
+    {
+        Assert.Equal(text, Assert.IsType<Decision.Convert>(Decide(Fixture, typed, Layouts.Us, _usRussian)).Plan.Text);
+    }
+
     [Fact]
     public void AnUnlistedShortWord_StaysAsTyped()
     {

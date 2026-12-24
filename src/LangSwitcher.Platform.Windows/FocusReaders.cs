@@ -22,7 +22,8 @@ internal interface IFocusElementReader : IDisposable
     /// <summary>
     /// Reads at most <paramref name="length"/> characters before the caret of the focused element, found anew, when it is
     /// <paramref name="element"/> (the same runtime id), through its text pattern (ticket 071): the caret range where it
-    /// has one, else the first range of the selection. A kept element or pattern can answer with text the application has
+    /// has one, else the first range of the selection. A line break of two characters may count as one, so the text may be longer.
+    /// A kept element or pattern can answer with text the application has
     /// since changed (UIA's proxy of a Win32 Edit control), so nothing is kept between reads. The text is for an
     /// in-memory comparison only (ADR-0011).
     /// </summary>

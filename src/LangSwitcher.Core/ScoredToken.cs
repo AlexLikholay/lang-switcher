@@ -80,6 +80,21 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoredTwin[] Twins { get; init; } = [];
 
     /// <summary>
+    /// The index of the text that is a preferred twin listed for the current layout's language (ADR-0063, ticket 120): a text of its
+    /// script in other languages is no rival of it, unless the history is strongly that text's language or the user lexicon has it.
+    /// −1, the default, where there is none.
+    /// </summary>
+    internal int Preferred { get; init; } = -1;
+
+    /// <summary>
+    /// Why the as-typed text would stay as a word of the current language (<see cref="NoActionReason.Veto"/> or
+    /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed short word, at a sentence start
+    /// (ADR-0063): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>.
+    /// <see langword="null"/>, the default, for any other token.
+    /// </summary>
+    internal NoActionReason? Vetoed { get; init; }
+
+    /// <summary>
     /// The token's typo texts as the scores see them (ARCHITECTURE §5.7 step 3, tickets 082 and 083), in the order of the typo
     /// stage: each the typo candidates that type one text, the whole token with its edges, in their layouts (ADR-0026); none
     /// by default. A token with typo texts has no text candidates (§5.4 left none), and its <see cref="Set"/> is the auto set
@@ -193,6 +208,12 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
+        if (Vetoed is { } veto)
+        {
+            // A word of the current language against its preferred twin or a listed short word (ADR-0063): two texts, told apart by the Margin.
+            return analysis.BestEvidence >= set.Margin ? ConvertTo(analysis.Best, weights, history, lastManualLayouts) : new ScoreChoice.NoAction(veto);
+        }
+
         if (!HasEvidence(analysis.Best, analysis.BestEvidence, set))
         {
             return new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence);
@@ -242,6 +263,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         var context = new ScoreContext(weights, history);
         double asTypedScore = context.ScoreOfAsTyped(AsTyped, CurrentLanguage);
         double[] scores = [.. Texts.Select(context.ScoreOf)];
+        LeaveOutTwins(scores, context);
         int best = IndexOfBest(scores);
         double margin = MarginOf(scores, best, besides: best);
 
@@ -283,15 +305,43 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         {
             if (twin.Script == script
                 && context.PreferredAmong([.. text.Select(layout => layout.Language), twin.Language]) == twin.Language
-                && context.LabelsOf(twin.Language) is int labels
-                && labels >= TwinLabels
-                && labels >= TwinShare * context.History.Count)
+                && IsStrong(twin.Language, context))
             {
                 return true;
             }
         }
 
         return false;
+    }
+
+    /// <summary>Whether the history is strongly a language's (ADR-0038): at least <see cref="TwinLabels"/> of its labels and <see cref="TwinShare"/> of them.</summary>
+    private static bool IsStrong(string language, ScoreContext context) =>
+        context.LabelsOf(language) is int labels && labels >= TwinLabels && labels >= TwinShare * context.History.Count;
+
+    /// <summary>
+    /// Scores the twins of the preferred text (ADR-0063) −∞, so that none is its rival: the texts whose layouts are all of its script and
+    /// of other languages than its own, none with a strong history and none a word of the user lexicon.
+    /// </summary>
+    private void LeaveOutTwins(double[] scores, ScoreContext context)
+    {
+        if (Preferred < 0)
+        {
+            return;
+        }
+
+        ScoredLayout[] preferred = Texts[Preferred];
+        for (int i = 0; i < Texts.Length; i++)
+        {
+            if (i != Preferred && Array.TrueForAll(Texts[i], layout => IsLeftOut(layout)))
+            {
+                scores[i] = double.NegativeInfinity;
+            }
+        }
+
+        bool IsLeftOut(ScoredLayout twin) =>
+            Array.TrueForAll(preferred, layout => layout.Script == twin.Script && layout.Language != twin.Language)
+            && !twin.Terms.InUserLexicon
+            && !IsStrong(twin.Language, context);
     }
 
     /// <summary>

@@ -53,7 +53,7 @@ internal static class GoldenRunner
         string focusKind = setup.GetValueOrDefault("focus", "text");
 
         bool selection = IsSelection(golden.Action);
-        string surface = selection ? GoldenText.Decode(golden.Typed) : setup.GetValueOrDefault("surface", string.Empty);
+        string surface = selection ? GoldenText.Decode(golden.Typed) : GoldenText.Decode(setup.GetValueOrDefault("surface", string.Empty));
         KeystrokeScript script = selection
             ? WithAction(new KeystrokeScript().Select(0, surface.Length), golden.Action)
             : WithAction(Typed(golden.Typed, golden.Layout, Focus(focusKind, process, "other field")), golden.Action);

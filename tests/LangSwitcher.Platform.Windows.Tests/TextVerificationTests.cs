@@ -56,16 +56,27 @@ public sealed class TextVerificationTests(ITestOutputHelper output)
     }
 
     [Theory]
-    [InlineData(Token, VerifyResult.Ok)]
-    [InlineData(" " + Token, VerifyResult.Mismatch)]
-    [InlineData("x" + Token, VerifyResult.Mismatch)]
-    public async Task ATokenAskedToBeAllTheText_IsOkOnlyAtTheTextsStart(string read, VerifyResult expected)
+    [InlineData(Token, TextPlace.TextStart)]
+    [InlineData("\n" + Token, TextPlace.LineStart)]
+    [InlineData("\r" + Token, TextPlace.LineStart)]
+    [InlineData(" " + Token, TextPlace.Elsewhere)]
+    [InlineData("x" + Token, TextPlace.Elsewhere)]
+    public async Task ThePlaceOfAToken_IsToldByOneRead(string read, TextPlace expected)
     {
         using var test = FocusProviderHarness.Started(_a, _field);
         test.Reader.Caret.Answer(read);
 
-        Assert.Equal(expected, await new WindowsTextVerifier(test.Provider).TextBeforeCaretIsAsync(Token, _deadline));
+        Assert.Equal(expected, await new WindowsTextVerifier(test.Provider).PlaceBeforeCaretAsync(Token, _deadline));
         Assert.Equal(Token.Length + 1, Assert.Single(test.Reader.CaretReads).Length);
+    }
+
+    [Fact]
+    public async Task ThePlaceOfAToken_WithNoTime_IsUnknown_AndNothingIsRead()
+    {
+        using var test = FocusProviderHarness.Started(_a, _field);
+
+        Assert.Equal(TextPlace.Unknown, await new WindowsTextVerifier(test.Provider).PlaceBeforeCaretAsync(Token, TimeSpan.Zero));
+        Assert.Empty(test.Reader.CaretReads);
     }
 
     [Fact]

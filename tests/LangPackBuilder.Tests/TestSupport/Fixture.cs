@@ -38,6 +38,7 @@ internal static class Fixture
         ["oneLetterWords"] = new JsonArray("а", "б", "в", "є", "ж", "з", "і", "й", "о", "у", "я"),
         ["shortWords"] = new JsonObject(),
         ["sentenceStartWords"] = new JsonObject(),
+        ["preferredTwins"] = new JsonObject(),
         ["notWords"] = new JsonArray(),
         ["sources"] = new JsonArray(
             Source("Fixture words", "word-list", "1.0", WordsUrl, Sha256(Words), "MPL-1.1", "Fixture words © Example authors"),

@@ -78,6 +78,8 @@ document's first token. *After an end*: after a token that ends in `.`, `!`, `?`
   `Nb` does once.
 - **Blocked in ALL CAPS only** (`yt`, `oj`, `nf`, `bp`, `ns`, `nj`, `dj`, `nt`, `ps`): the lexicon does not stop the pair on their other cases.
 - Most documents are one sentence, so the first token weighs more here than in long texts.
+- **`де`** (`lt`) is listed from en since ticket 120 (ADR-0063), though `Lt` is a word of the en pack: its keys in lower case are none, and its clean tokens are
+  all `Lt.`. The corpora have no shell text; right after a hyphen (`-lt`) no listed word converts.
 
 ## What the measurement cannot tell
 

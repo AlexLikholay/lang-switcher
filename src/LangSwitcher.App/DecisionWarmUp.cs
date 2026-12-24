@@ -160,7 +160,7 @@ internal static class DecisionWarmUp
 
         public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout) => Task.FromResult(VerifyResult.Unavailable);
 
-        public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout) => Task.FromResult(VerifyResult.Unavailable);
+        public Task<TextPlace> PlaceBeforeCaretAsync(string expected, TimeSpan timeout) => Task.FromResult(TextPlace.Unknown);
     }
 
     private sealed class WarmUpSelection : ISelectionReader, IClipboardBridge

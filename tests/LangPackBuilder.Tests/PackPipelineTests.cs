@@ -93,6 +93,23 @@ public sealed class PackPipelineTests : IDisposable
     }
 
     [Fact]
+    public async Task APreferredTwin_IsCarriedByThePackManifest_AndOneTheSourcesLackStopsTheBuild()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["preferredTwins"] = new JsonObject { ["дякую"] = new JsonArray("en", "ru") };
+
+        using (PackReader reader = PackReader.Open(await BuildAsync(json, Fixture.Handler(), "a")))
+        {
+            Assert.Equal(["en", "ru"], Assert.Single(reader.Manifest.PreferredTwins, word => word.Key == "дякую").Value);
+        }
+
+        json["preferredTwins"] = new JsonObject { ["добрий"] = new JsonArray("en") };
+        BuildException exception = await Assert.ThrowsAsync<BuildException>(() => BuildAsync(json, Fixture.Handler(), "b"));
+
+        Assert.Equal("uk.json: 'preferredTwins': 'добрий' is no form of the lexicon in any case.", Assert.Single(exception.Problems));
+    }
+
+    [Fact]
     public async Task ASentenceStartWordTheSourcesLack_StopsTheBuild()
     {
         JsonObject json = Fixture.Manifest();
@@ -247,6 +264,7 @@ public sealed class PackPipelineTests : IDisposable
             ["oneLetterWords"] = new JsonArray("а", "в", "и", "к", "о", "с", "у", "я"),
             ["shortWords"] = new JsonObject(),
             ["sentenceStartWords"] = new JsonObject(),
+            ["preferredTwins"] = new JsonObject(),
             ["notWords"] = new JsonArray(),
             ["sources"] = new JsonArray(
                 Fixture.Source("Words", "word-list", "1", "https://example.org/ru/words.txt", Fixture.Sha256(words), "BSD-3-Clause", "Words"),

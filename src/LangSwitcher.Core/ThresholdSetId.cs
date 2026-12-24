@@ -35,6 +35,6 @@ internal enum ThresholdSetId
     /// <summary><c>short.verified</c>: a listed short word converted on its own, where the text can be read (ADR-0049).</summary>
     ShortVerified,
 
-    /// <summary><c>normal.verified</c>, for a sentence-start word converted on its own, where the text can be read (ADR-0056).</summary>
+    /// <summary><c>normal.verified</c>, for a sentence-start word converted on its own, where the text can be read (ADR-0056), and a listed short word that wins over a word of the current language there (ADR-0063).</summary>
     ShortAtSentenceStart,
 }

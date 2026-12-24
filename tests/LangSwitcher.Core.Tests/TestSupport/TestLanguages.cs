@@ -43,10 +43,15 @@ internal static class TestLanguages
     /// <param name="minVetoFreq">The minimum veto frequency.</param>
     /// <param name="shortWords">Each listed short word to the languages from whose layouts it may be typed.</param>
     /// <param name="sentenceStartWords">Each sentence-start word (ADR-0056) to the languages from whose layouts it may be typed.</param>
+    /// <param name="preferredTwins">Each preferred twin (ADR-0063) to the languages from whose layouts it is preferred.</param>
     /// <returns>The facts of en, ru, uk or be; <see langword="null"/> for any other language.</returns>
     internal static ILanguageInfo? For(
-        string language, byte minVetoFreq, IReadOnlyDictionary<string, IReadOnlySet<string>> shortWords, IReadOnlyDictionary<string, IReadOnlySet<string>> sentenceStartWords) =>
-        For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq, ShortWords = shortWords, SentenceStartWords = sentenceStartWords } : null;
+        string language,
+        byte minVetoFreq,
+        IReadOnlyDictionary<string, IReadOnlySet<string>> shortWords,
+        IReadOnlyDictionary<string, IReadOnlySet<string>> sentenceStartWords,
+        IReadOnlyDictionary<string, IReadOnlySet<string>> preferredTwins) =>
+        For(language) is Facts facts ? facts with { MinVetoFreq = minVetoFreq, ShortWords = shortWords, SentenceStartWords = sentenceStartWords, PreferredTwins = preferredTwins } : null;
 
     private sealed record Facts(
         string Language,
@@ -66,6 +71,8 @@ internal static class TestLanguages
         public IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
 
         public IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins { get; init; } = new Dictionary<string, IReadOnlySet<string>>();
 
         private static Dictionary<char, char> BothCases(string variants)
         {

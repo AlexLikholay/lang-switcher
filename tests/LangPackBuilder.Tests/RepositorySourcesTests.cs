@@ -80,7 +80,7 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedShortWords_AreThoseOfAdr0049()
+    public void TheCommittedShortWords_AreThoseOfAdr0049AndAdr0063()
     {
         Assert.Equal(
             new Dictionary<string, string[]>
@@ -101,7 +101,7 @@ public sealed class RepositorySourcesTests
         Assert.Equal(
             new Dictionary<string, string[]>
             {
-                ["зі"] = ["ru"], ["із"] = ["ru"], ["їй"] = ["ru"], ["її"] = ["ru"], ["їм"] = ["ru"], ["їх"] = ["ru"], ["на"] = ["en"],
+                ["де"] = ["en"], ["зі"] = ["ru"], ["із"] = ["ru"], ["їй"] = ["ru"], ["її"] = ["ru"], ["їм"] = ["ru"], ["їх"] = ["ru"], ["на"] = ["en"],
                 ["ні"] = ["en", "ru"], ["ці"] = ["ru"], ["ця"] = ["en"], ["чи"] = ["en"],
             },
             ShortWordsOf("uk"));
@@ -118,6 +118,15 @@ public sealed class RepositorySourcesTests
         Assert.Equal(new HashSet<string> { "kb", "nb", "pf", "ult", "wt", "yb", "zr" }, ManifestOf("en").NotWords);
         Assert.Empty(ManifestOf("ru").NotWords);
         Assert.Empty(ManifestOf("uk").NotWords);
+    }
+
+    [Fact]
+    public void TheCommittedPreferredTwins_AreThoseOfAdr0063()
+    {
+        Assert.Empty(ManifestOf("en").PreferredTwins);
+        Assert.Equal(["en", "uk"], Assert.Single(ManifestOf("ru").PreferredTwins, word => word.Key == "добрый").Value);
+        Assert.Single(ManifestOf("ru").PreferredTwins);
+        Assert.Empty(ManifestOf("uk").PreferredTwins);
     }
 
     private static Dictionary<string, string[]> ShortWordsOf(string language) =>

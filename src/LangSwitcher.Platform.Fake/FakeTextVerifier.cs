@@ -60,22 +60,27 @@ public sealed class FakeTextVerifier(FakeTextSurface surface, FakeTimeProvider t
     /// <inheritdoc/>
     /// <exception cref="ArgumentException"><paramref name="expected"/> is null or empty.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="timeout"/> is negative.</exception>
-    public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout)
+    public Task<TextPlace> PlaceBeforeCaretAsync(string expected, TimeSpan timeout)
     {
         ArgumentException.ThrowIfNullOrEmpty(expected);
-        return Answer(before => before == expected, timeout);
+        return Answer(
+            before => !before.EndsWith(expected, StringComparison.Ordinal) ? TextPlace.Elsewhere
+                : before.Length == expected.Length ? TextPlace.TextStart
+                : ITextVerifier.IsLineBreak(before[^(expected.Length + 1)]) ? TextPlace.LineStart
+                : TextPlace.Elsewhere,
+            timeout);
     }
 
-    private Task<VerifyResult> Answer(Func<string, bool> matches, TimeSpan timeout)
+    private Task<VerifyResult> Answer(Func<string, bool> matches, TimeSpan timeout) =>
+        Answer(before => matches(before) ? VerifyResult.Ok : VerifyResult.Mismatch, timeout);
+
+    /// <summary>The answer read off the surface after the delay; the default, for "cannot tell", past the timeout or without text access.</summary>
+    private Task<TAnswer> Answer<TAnswer>(Func<string, TAnswer> read, TimeSpan timeout)
+        where TAnswer : struct, Enum
     {
         ArgumentOutOfRangeException.ThrowIfLessThan(timeout, TimeSpan.Zero);
         return _delay > timeout
-            ? FakeOperations.After(_time, timeout, () => VerifyResult.Unavailable)
-            : FakeOperations.After(_time, _delay, () => Read(matches));
+            ? FakeOperations.After(_time, timeout, () => default(TAnswer))
+            : FakeOperations.After(_time, _delay, () => CanReadText ? read(_surface.TextBeforeCaret) : default);
     }
-
-    private VerifyResult Read(Func<string, bool> matches) =>
-        !CanReadText ? VerifyResult.Unavailable
-        : matches(_surface.TextBeforeCaret) ? VerifyResult.Ok
-        : VerifyResult.Mismatch;
 }

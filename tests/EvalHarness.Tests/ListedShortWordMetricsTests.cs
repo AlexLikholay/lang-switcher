@@ -2,6 +2,7 @@ using System.Text.Json;
 using EvalHarness.Tests.Support;
 using LangSwitcher.Core;
 using LangSwitcher.Core.Tests.TestSupport;
+using LangSwitcher.Platform.Abstractions;
 
 namespace EvalHarness.Tests;
 
@@ -53,6 +54,44 @@ public sealed class ListedShortWordMetricsTests
         CleanMetrics en = result.Clean.Single(clean => clean.Language == "en");
         Assert.Equal((1, 1), (en.ShortWordConversions, en.FalsePositives));
         Assert.Equal(0, Replay.Mismatches(Recording.Record(documents, [], [Layouts.Us, Layouts.Russian], lexicons), Recording.Thresholds));
+    }
+
+    [Fact]
+    public void TheReplay_DecidesAPreferredTwinAsTheEngineDid_FromEitherLayout()
+    {
+        // ADR-0063: `добрій` gives way first in a Ukrainian document and after a full stop, and stays in the middle, where it labels the history.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["добрый", "день"]), ("uk", ["добрій", "день"]))
+            .WithClass("ru", "добрый", 16).WithClass("uk", "добрій", 9).WithPreferredTwin("ru", "добрый", "en", "uk");
+        CorpusDocument[] documents = [new("uk", "добрій день"), new("uk", "день добрій. добрій день"), new("ru", "добрый день добрый")];
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        CorpusResult result = Evaluation.Run(documents, new EvalSetup(installed, lexicons, Recording.Thresholds));
+        RecordedCorpus corpus = Recording.Record(documents, [], installed, lexicons);
+
+        Assert.Equal(2, result.Clean.Single(clean => clean.Language == "uk").FalsePositives);
+        Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
+
+        // It leads by 7, and by 6 after the label. The Margin decides, whatever the Act.
+        Assert.Equal(2, Replay.Run(corpus, With(new ThresholdSet(1_000, 6))).FalsePositives.Sum());
+        Assert.Equal(1, Replay.Run(corpus, With(new ThresholdSet(1_000, 6.5))).FalsePositives.Sum());
+        Assert.Equal(0, Replay.Run(corpus, With(new ThresholdSet(double.Epsilon, 1_000))).FalsePositives.Sum());
+
+        static ReplayParams With(ThresholdSet set) => new(Recording.Thresholds.Weights, set, set);
+    }
+
+    [Fact]
+    public void TheReplay_DecidesAListedWordOverAWordOfTheCurrentLanguage_AsTheEngineDid()
+    {
+        // ADR-0063, decision 4: `Lt` first in an English document gives way to the listed `Де`; in its middle it stays.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello", "Lt"]), ("uk", ["де", "привіт"])).WithClass("uk", "де", 20).WithShortWord("uk", "де", "en");
+        CorpusDocument[] documents = [new("en", "Lt hello Lt"), new("uk", "Де привіт")];
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Ukrainian];
+
+        CorpusResult result = Evaluation.Run(documents, new EvalSetup(installed, lexicons, Recording.Thresholds));
+
+        CleanMetrics en = result.Clean.Single(clean => clean.Language == "en");
+        Assert.Equal((1, 1), (en.ShortWordConversions, en.FalsePositives));
+        Assert.Equal(0, Replay.Mismatches(Recording.Record(documents, [], installed, lexicons), Recording.Thresholds));
     }
 
     [Fact]

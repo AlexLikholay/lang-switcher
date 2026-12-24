@@ -44,6 +44,8 @@ public sealed class SentenceStartTests
     [InlineData("hello ", "vs gjikb ", "hello vs пошли ")] // Text the buffer never saw is before it.
     [InlineData("hello. ", "vs gjikb ", "hello. vs пошли ")] // Only what the buffer saw ends a sentence.
     [InlineData(" ", "vs gjikb ", " vs пошли ")]
+    [InlineData("hello\n", "vs gjikb ", "hello\nмы пошли ")] // The first word of a line whose start the buffer never saw (ADR-0064).
+    [InlineData("hello\n ", "vs gjikb ", "hello\n vs пошли ")]
     public void ThePairsShortWordThatIsAWord_GivesWayAtASentenceStartAlone(string surface, string typed, string expected)
     {
         FakePlatform platform = On(surface, new KeystrokeScript().Type(typed, Layouts.Us));
@@ -156,6 +158,8 @@ public sealed class SentenceStartTests
     [InlineData("", "hello. vs ", "hello. мы ")]
     [InlineData("", "hello vs ", "hello vs ")]
     [InlineData("hello ", "vs ", "hello vs ")]
+    [InlineData("\n", "vs ", "\nмы ")] // An application may show a line break before the first word of an empty field (ADR-0064).
+    [InlineData("\t", "vs ", "\tvs ")]
     [InlineData("", "VS ", "VS ")]
     [InlineData("", "is ", "is ")]
     public void AListedSentenceStartWord_ConvertsOnItsOwn_AtASentenceStartAlone(string surface, string typed, string expected)
@@ -278,6 +282,70 @@ public sealed class SentenceStartTests
 
         Assert.Equal("yf yf ", platform.Surface.Text);
     }
+
+    // A listed short word whose as-typed text is a word (ADR-0063, decision 4): `Де` over `Lt`, with the classes of the real packs.
+
+    [Theory]
+    [InlineData("", "Lt ", "Де ")] // The first word of a field.
+    [InlineData("", "Lt? ", "Де, ")]
+    [InlineData("", "hello\nLt ", "hello\nДе ")] // Enter ends the message, its history too.
+    [InlineData("", "hello. Lt ", "hello. Lt ")] // The English label keeps it.
+    [InlineData("", "xx Lt ", "xx Lt ")] // In the middle of a sentence.
+    [InlineData("\n", "Lt ", "\nДе ")]
+    [InlineData("hello ", "Lt ", "hello Lt ")] // Text the buffer never saw is before it.
+    [InlineData("", "-Lt ", "-Lt ")]
+    [InlineData("", "LT ", "LT ")]
+    public void AListedShortWord_WinsOverAWordOfTheCurrentLanguage_AtASentenceStartAlone(string surface, string typed, string expected)
+    {
+        FakePlatform platform = On(surface, new KeystrokeScript().Type(typed, Layouts.Us), _three);
+
+        Run(platform, De(classOfLt: 17), TestThresholds.Committed);
+
+        // `де` is a word of ru too, which does not list it: the language is Ukrainian.
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(expected.Contains("Де", StringComparison.Ordinal) ? Layouts.Ukrainian.Id : Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void OnTheLineAfterTheUsersOwnSwitch_TheListedShortWordWinsAgain()
+    {
+        // The switch makes the buffer forget the Enter; the text read shows the line break (ADR-0064).
+        KeystrokeScript script = new KeystrokeScript().Type("Lt ", Layouts.Us).Type("\n", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("Lt ", Layouts.Us);
+        FakePlatform platform = On("", script, _three);
+
+        Run(platform, De(classOfLt: 17), TestThresholds.Committed);
+
+        Assert.Equal("Де \nДе ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AListedShortWord_CloserThanTheMargin_LeavesTheWordOfTheCurrentLanguage_VetoedAsBefore()
+    {
+        FakePlatform platform = On("", new KeystrokeScript().Type("Lt ", Layouts.Us), _three);
+
+        Run(platform, De(classOfLt: 18), TestThresholds.Committed);
+
+        Assert.Equal("Lt ", platform.Surface.Text);
+        Assert.Equal(1, _diagnostics.CountOf(NoActionReason.Veto));
+    }
+
+    [Fact]
+    public void AListedShortWordThatWon_IsUndone_AndRecordsItsException()
+    {
+        KeystrokeScript script = new KeystrokeScript().Type("Lt ", Layouts.Us).Press(KeyKind.Backspace).Press(KeyKind.Backspace).Type("\nLt ", Layouts.Us);
+        FakePlatform platform = On("", script, _three);
+
+        Run(platform, De(classOfLt: 17), TestThresholds.Committed);
+
+        Assert.Equal("Lt\nLt ", platform.Surface.Text);
+        Assert.Contains(_userData.Exceptions, exception => (exception.From, exception.To) == ("en", "uk"));
+    }
+
+    /// <summary><c>де</c> of class 21 listed in uk from en, and <c>Lt</c> of the class given, which it leads by 6 at class 17.</summary>
+    private static TestLexicons De(byte classOfLt) =>
+        new TestLexicons(("en", ["Lt", "hello"]), ("ru", ["де"]), ("uk", ["де"]))
+            .WithClass("ru", "де", 21).WithLogProb("ru", "Де", -6).WithClass("en", "Lt", classOfLt).WithClass("en", "hello", 20).WithClass("uk", "де", 21)
+            .WithLogProb("en", "Lt", -9).WithLogProb("uk", "Де", -6).WithShortWord("uk", "де", "en");
 
     // The pair's Margin (ADR-0056, decision 5).
 

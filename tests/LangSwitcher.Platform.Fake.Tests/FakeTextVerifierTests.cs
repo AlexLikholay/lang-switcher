@@ -33,15 +33,25 @@ public sealed class FakeTextVerifierTests
     }
 
     [Theory]
-    [InlineData("ghbdtn", VerifyResult.Ok)]
-    [InlineData(" ghbdtn", VerifyResult.Mismatch)]
-    [InlineData("hello ghbdtn", VerifyResult.Mismatch)]
-    [InlineData("ghbdtm", VerifyResult.Mismatch)]
-    public async Task AWordIsAllTheText_OnlyWithNothingBeforeIt(string text, VerifyResult expected)
+    [InlineData("ghbdtn", TextPlace.TextStart)]
+    [InlineData("\nghbdtn", TextPlace.LineStart)]
+    [InlineData("hello\r\nghbdtn", TextPlace.LineStart)]
+    [InlineData(" ghbdtn", TextPlace.Elsewhere)]
+    [InlineData("hello ghbdtn", TextPlace.Elsewhere)]
+    [InlineData("ghbdtm", TextPlace.Elsewhere)]
+    public async Task ThePlaceOfAWord_IsWhatIsRightBeforeIt(string text, TextPlace expected)
     {
         var verifier = new FakeTextVerifier(new FakeTextSurface(text), _time);
 
-        Assert.Equal(expected, await verifier.TextBeforeCaretIsAsync("ghbdtn", _timeout));
+        Assert.Equal(expected, await verifier.PlaceBeforeCaretAsync("ghbdtn", _timeout));
+    }
+
+    [Fact]
+    public async Task ThePlaceOfAWord_IsUnknown_WithoutTextAccess()
+    {
+        var verifier = new FakeTextVerifier(new FakeTextSurface("ghbdtn"), _time) { CanReadText = false };
+
+        Assert.Equal(TextPlace.Unknown, await verifier.PlaceBeforeCaretAsync("ghbdtn", _timeout));
     }
 
     [Fact]

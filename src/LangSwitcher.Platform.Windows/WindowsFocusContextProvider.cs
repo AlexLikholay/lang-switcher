@@ -136,7 +136,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
     /// <summary>
     /// Verifies on the UIA thread that the text before the caret of the current snapshot's element ends with
     /// <paramref name="expected"/>, within <paramref name="timeout"/>, the verifier's own deadline (ticket 071, ADR-0032);
-    /// <paramref name="rule"/> tells what must be right before it (ADR-0043, ADR-0056).
+    /// <paramref name="rule"/> tells what must be right before it (ADR-0043).
     /// </summary>
     /// <remarks>
     /// <see cref="VerifyResult.Unavailable"/> at once while the UIA thread is at work (ADR-0032) or the current snapshot
@@ -154,7 +154,27 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
             return Task.FromResult(VerifyResult.Unavailable);
         }
 
-        var verification = new Verification(expected, rule, DeadlineAt(timeout));
+        return Ask(new Verification(expected, rule, DeadlineAt(timeout)), timeout);
+    }
+
+    /// <summary>
+    /// Where <paramref name="expected"/>, not empty, starts in the text before the caret (ADR-0064), read as
+    /// <see cref="VerifyTextBeforeCaretAsync"/> reads it, once: at the start of the text, of a line, or elsewhere.
+    /// </summary>
+    internal Task<TextPlace> PlaceBeforeCaretAsync(string expected, TimeSpan timeout)
+    {
+        if (timeout <= TimeSpan.Zero)
+        {
+            return Task.FromResult(TextPlace.Unknown);
+        }
+
+        var verification = new Verification(expected, CaretTextRule.StartsALine, DeadlineAt(timeout));
+        return CaretTextComparison.PlaceOfAsync(Ask(verification, timeout), () => verification.IsAllTheText);
+    }
+
+    /// <summary>Hands a verification to the UIA thread, with its deadline; the answer at once where the thread cannot take it.</summary>
+    private Task<VerifyResult> Ask(Verification verification, TimeSpan timeout)
+    {
         switch (TryAccept(verification))
         {
             case Acceptance.Busy:
@@ -601,6 +621,7 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
                     switch (CaretTextComparison.Compare(text.Text, verification.Expected, verification.Rule))
                     {
                         case CaretTextMatch.EndsWithToken:
+                            verification.IsAllTheText = text.Text.Length == verification.Expected.Length;
                             Conclude(verification, VerifyResult.Ok, reason: null);
                             break;
                         case CaretTextMatch.LastKeysMissing:
@@ -952,8 +973,11 @@ public sealed unsafe class WindowsFocusContextProvider : IFocusContextProvider, 
         /// <summary>The token the text before the caret must end with.</summary>
         internal string Expected { get; } = expected;
 
-        /// <summary>What must be right before it (ADR-0043, ADR-0056).</summary>
+        /// <summary>What must be right before it (ADR-0043, ADR-0064).</summary>
         internal CaretTextRule Rule { get; } = rule;
+
+        /// <summary>Whether nothing was before the token in the read that found it (ADR-0064); set before the answer.</summary>
+        internal bool IsAllTheText { get; set; }
 
         /// <summary>Whether a read found the token without its last keys, so the deadline answers <c>Mismatch</c>.</summary>
         internal bool AwaitingLastKeys

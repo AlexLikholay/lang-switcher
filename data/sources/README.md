@@ -17,6 +17,7 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   "oneLetterWords": ["а", "б", "в", "є", "ж", "з", "і", "й", "о", "у", "я"],
   "shortWords": { "на": ["en"] },
   "sentenceStartWords": { "ми": ["en"] },
+  "preferredTwins": {},
   "notWords": [],
   "sources": [
     {
@@ -50,11 +51,13 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   `alphabet`, to the other languages from whose layouts it may be typed (at least one, none blank, none twice, never the
   pack's own); anything else fails `check`. Each must be a form of the merged lexicon in some case, or the build fails;
   one the sources hold only in another case is added in lower case with that form's class (en `OK` → `ok`). It goes into
-  the pack's manifest as `shortWords`. Committed: ADR-0049's lists.
+  the pack's manifest as `shortWords`. Committed: ADR-0049's lists and uk `де` from en (ADR-0063).
 - `sentenceStartWords` (ticket 112, ADR-0056; may be `{}`): the *sentence-start words* (CONTEXT), in the form and under the rules of
   `shortWords`, no word in both. It goes into the pack's manifest too. Committed: ru `мы` and uk `ми`, from en.
+- `preferredTwins` (ticket 120, ADR-0063; may be `{}`): the *preferred twins* (CONTEXT), in the form and under the rules of `shortWords`, but each of three
+  letters or more. It goes into the pack's manifest too. Committed: ru `добрый`, from en and uk.
 - `notWords` (ticket 112, ADR-0056, ADR-0060; may be `[]`): forms the sources hold that are no words, each two or three lower-case letters of
-  `alphabet`, none twice, none in the two lists above. The merge normalisation drops them in every case. It does not go into the pack's
+  `alphabet`, none twice, none in the three lists above. The merge normalisation drops them in every case. It does not go into the pack's
   manifest. Committed: en `kb nb pf ult wt yb zr`.
 - `sources[]`, in this order, become the pack manifest's licence ledger: `sources[]` (name, version, licence,
   attribution) and `licenses[]` (the distinct SPDX ids). Source names are unique within a file.

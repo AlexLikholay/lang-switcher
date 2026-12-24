@@ -15,7 +15,7 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 ## Scope
 **In**
 - The app as composed by 090 (no UI needed), with real packs and the calibrated `thresholds.json` from 052.
-- Matrix: Notepad, Word, Chrome, Edge, Firefox, Telegram, VS Code, Windows Terminal, Slack or Discord, KeePassXC (must be excluded), browser password fields (no action), an elevated window (`Unsupported`), an RDP client (excluded).
+- Matrix: Notepad, Word, Chrome, Edge, Firefox, Telegram, VS Code, Windows Terminal, Slack or Discord, Microsoft Teams (120, wish of the user), KeePassXC (must be excluded), browser password fields (no action), an elevated window (`Unsupported`), an RDP client (excluded).
 - Per app: correction, Enter/Tab semantics preserved, Word AutoCorrect quirk, fast typing during a correction, undo after Space only, manual conversion, selection conversion.
 - A scripted 15-minute mixed-typing protocol per app (a fixed text script typed by hand).
 - Results in `docs/testing/app-matrix.md`; fixes for injection issues, or follow-up tickets for larger ones.
@@ -55,7 +55,7 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - **From 121 (ADR-0062):** per messenger, the same Ukrainian sentence of six words or more, Shift+Enter, then `ult ns&␣` on US: it stays, as the message goes on
   (Slack does; Telegram gave `где ты?` once, with a sentence not recorded). Where it converts, the application may give only the caret's line as the text before the caret.
 - **From 112 (ADR-0056):** type `vs␣` first in an empty field of each application: `мы␣` is expected. Where it stays, the application reports
-  text before the caret (a placeholder, a hidden character).
+  text before the caret (a placeholder, a hidden character). Slack shows a line break there, which counts as a start since ADR-0064 (120).
 
 ## References
 ARCHITECTURE §5.5, §6, §10; ADR-0008, ADR-0010, ADR-0024, ADR-0025.

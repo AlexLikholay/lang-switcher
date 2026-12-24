@@ -1,3 +1,5 @@
+using LangSwitcher.Platform.Abstractions;
+
 namespace LangSwitcher.Platform.Windows;
 
 /// <summary>How the text before the caret compares with the token a correction would replace (ticket 071).</summary>
@@ -25,15 +27,15 @@ internal enum CaretTextRule
     /// <summary>White space or the text's start (ADR-0043).</summary>
     StandsAlone,
 
-    /// <summary>The text's start alone (ADR-0056).</summary>
-    IsAllTheText,
+    /// <summary>A line break or the text's start (ADR-0064).</summary>
+    StartsALine,
 }
 
 /// <summary>Compares the text read before the caret with the expected text, ordinally (ticket 071).</summary>
 internal static class CaretTextComparison
 {
     /// <summary>Compares the text before the caret with the token.</summary>
-    /// <param name="textBeforeCaret">The text read; one character more than the token, fewer at the text's start.</param>
+    /// <param name="textBeforeCaret">The text read; one character more than the token, two where that is a line break of two, fewer at the text's start.</param>
     /// <param name="expected">The token.</param>
     /// <param name="rule">What must be right before the token.</param>
     /// <returns>How they compare.</returns>
@@ -44,7 +46,7 @@ internal static class CaretTextComparison
             bool allowed = textBeforeCaret.Length == expected.Length || rule switch
             {
                 CaretTextRule.StandsAlone => char.IsWhiteSpace(textBeforeCaret[^(expected.Length + 1)]),
-                CaretTextRule.IsAllTheText => false,
+                CaretTextRule.StartsALine => ITextVerifier.IsLineBreak(textBeforeCaret[^(expected.Length + 1)]),
                 _ => true,
             };
             return allowed ? CaretTextMatch.EndsWithToken : CaretTextMatch.Differs;
@@ -60,4 +62,16 @@ internal static class CaretTextComparison
 
         return CaretTextMatch.Differs;
     }
+
+    /// <summary>Where a text starts (ADR-0064), by the answer to <see cref="CaretTextRule.StartsALine"/>.</summary>
+    /// <param name="answer">The answer.</param>
+    /// <param name="isAllTheText">Whether nothing was before the text in the read that answered <see cref="VerifyResult.Ok"/>; asked after it.</param>
+    /// <returns>The place.</returns>
+    internal static async Task<TextPlace> PlaceOfAsync(Task<VerifyResult> answer, Func<bool> isAllTheText) =>
+        await answer.ConfigureAwait(false) switch
+        {
+            VerifyResult.Ok => isAllTheText() ? TextPlace.TextStart : TextPlace.LineStart,
+            VerifyResult.Mismatch => TextPlace.Elsewhere,
+            _ => TextPlace.Unknown,
+        };
 }

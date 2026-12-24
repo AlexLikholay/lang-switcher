@@ -23,5 +23,11 @@ internal sealed class StubTextVerifier : ITextVerifier
 
     public Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout) => TextBeforeCaretEndsWithAsync(expected, timeout);
 
-    public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout) => TextBeforeCaretEndsWithAsync(expected, timeout);
+    /// <summary>The start of the text where the answer is <see cref="VerifyResult.Ok"/>.</summary>
+    public async Task<TextPlace> PlaceBeforeCaretAsync(string expected, TimeSpan timeout) => await TextBeforeCaretEndsWithAsync(expected, timeout) switch
+    {
+        VerifyResult.Ok => TextPlace.TextStart,
+        VerifyResult.Mismatch => TextPlace.Elsewhere,
+        _ => TextPlace.Unknown,
+    };
 }
