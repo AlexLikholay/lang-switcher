@@ -44,6 +44,36 @@ public sealed class ContextHistoriesTests
         Assert.Equal(["uk", "uk", "uk", "uk", "uk", "uk", "uk", "en"], histories.LanguagesOf(_a));
     }
 
+    [Theory]
+    [InlineData(0, "")]
+    [InlineData(1, "en")]
+    [InlineData(2, "uk en")]
+    [InlineData(5, "ru uk en")]
+    public void TheEndOfAMessage_DropsItsLabels_ButThoseOfTheMessageAfterIt(int keep, string left)
+    {
+        var histories = new ContextHistories(new ManualTime());
+        histories.Record(_a, "ru");
+        histories.Record(_a, "uk");
+        histories.Record(_a, "en");
+        histories.Record(_b, "ru");
+
+        histories.End(_a, keep);
+
+        Assert.Equal(left.Split(' ', StringSplitOptions.RemoveEmptyEntries), histories.LanguagesOf(_a));
+        Assert.Equal(["ru"], histories.LanguagesOf(_b));
+        Assert.Equal(left.Length == 0 ? 1 : 2, histories.Count);
+    }
+
+    [Fact]
+    public void TheEndOfAMessageWithoutLabels_ChangesNothing()
+    {
+        var histories = new ContextHistories(new ManualTime());
+
+        histories.End(_a);
+
+        Assert.Equal(0, histories.Count);
+    }
+
     [Fact]
     public void EachFocusContext_HasAHistoryOfItsOwn()
     {

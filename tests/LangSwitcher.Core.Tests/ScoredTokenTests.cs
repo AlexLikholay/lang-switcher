@@ -16,7 +16,7 @@ public sealed class ScoredTokenTests
     private static readonly LayoutId _us = Layouts.Us.Id;
     private static readonly LayoutId _ru = Layouts.Russian.Id;
     private static readonly LayoutId _uk = Layouts.Ukrainian.Id;
-    private static readonly IReadOnlyDictionary<string, LayoutId> _noManual = ManualLayouts.None;
+    private static readonly IReadOnlyDictionary<string, ManualLayout> _noManual = ManualLayouts.None;
 
     // The terms.
 
@@ -235,7 +235,7 @@ public sealed class ScoredTokenTests
     {
         TestLexicons lexicons = ScoringFixtures.Golden(("ru", "привыт", 14, -2.3), ("ru", "так", 12, -2), ("uk", "так", 11, -2), ("ru", "щуп", 3, -2.5));
         LayoutInfo current = typed == "руддщ" ? Layouts.Russian : Layouts.Us;
-        IReadOnlyDictionary<string, LayoutId> lastManual = manual.Length == 0 ? _noManual : ManualLayouts.Of(Layouts.Russian);
+        IReadOnlyDictionary<string, ManualLayout> lastManual = manual.Length == 0 ? _noManual : ManualLayouts.Of(Layouts.Russian);
         string[] labels = history.Split(' ', StringSplitOptions.RemoveEmptyEntries);
         foreach (Thresholds thresholds in (Thresholds[])[TestThresholds.Fixture, TestThresholds.Lowest, TestThresholds.Uniform(new ThresholdSet(3, 2))])
         {
@@ -349,7 +349,7 @@ public sealed class ScoredTokenTests
         internal List<IReadOnlyList<string>> Histories { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
         {
             Decisions.Add((decision, scored, pairs));
             Histories.Add(contextHistory);

@@ -108,11 +108,12 @@ internal static class Evaluation
     /// <param name="setup">The layouts, packs and thresholds.</param>
     /// <param name="realTypos">The real-typo documents; none by default.</param>
     /// <param name="phrases">The chat phrases; none by default.</param>
+    /// <param name="messages">Whether the documents are typed as messages too (ADR-0062, <see cref="MessageMode"/>).</param>
     /// <returns>The metrics and the timing.</returns>
     /// <exception cref="InvalidOperationException">
     /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
     /// </exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null)
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -209,7 +210,7 @@ internal static class Evaluation
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup) };
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [] };
     }
 
     /// <summary>
@@ -447,33 +448,9 @@ internal static class Evaluation
             script.Type(token.Text + " ", token.Layout);
         }
 
-        var platform = new FakePlatform(setup.Installed, current.Id, script);
-        platform.Layouts.RefusesSwitches = true;
-        platform.Focus.Publish(new FocusSnapshot(
-            new FocusContextId("document"),
-            Editor,
-            PasswordStatus.NotPassword,
-            IsElevated: false,
-            CanReadText: setup.Set is EvalSet.NormalVerified or EvalSet.StrictVerified or EvalSet.Pair,
-            CanReadSelection: true));
         var sink = new EvalSink(timing.Decisions);
         var log = new DecisionLog(observer);
-        var engine = new Engine(
-            platform.Keyboard,
-            platform.Layouts,
-            platform.Focus,
-            platform.Injector,
-            platform.Verifier,
-            platform.Selection,
-            platform.Clipboard,
-            setup.Lexicons,
-            NoUserData.Instance,
-            new HashSet<string>(setup.Installed.Select(layout => layout.Language), StringComparer.Ordinal),
-            setup.Thresholds,
-            sink,
-            new LatencyClock(platform.Time),
-            SettingsFor(setup.Set, log, typoMode));
-        engine.Run();
+        string text = TypeInAField(script, current, setup, sink, log, typoMode);
 
         // The short words the retroactive pair converted are counted where no observer of the caller's sees the decisions (ticket 052).
         if (observer is null && log.PairWords > 0)
@@ -481,7 +458,6 @@ internal static class Evaluation
             sink.Counters.Add("Pair.Converted", log.PairWords);
         }
 
-        string text = platform.Surface.Text;
         string[] surface = text.EndsWith(' ') ? text[..^1].Split(' ') : [];
         if (surface.Length != tokens.Count)
         {
@@ -501,6 +477,41 @@ internal static class Evaluation
         }
 
         return (surface, sink.Counters, decisions);
+    }
+
+    /// <summary>
+    /// Types a script into a field of its own, from session start, of an application and a kind as the set measured asks, through
+    /// a new engine that the platform refuses every layout switch.
+    /// </summary>
+    /// <returns>The field's text afterwards.</returns>
+    internal static string TypeInAField(KeystrokeScript script, LayoutInfo current, EvalSetup setup, IDiagnosticsSink sink, IDecisionObserver? observer, TypoMode typoMode)
+    {
+        var platform = new FakePlatform(setup.Installed, current.Id, script);
+        platform.Layouts.RefusesSwitches = true;
+        platform.Focus.Publish(new FocusSnapshot(
+            new FocusContextId("document"),
+            Editor,
+            PasswordStatus.NotPassword,
+            IsElevated: false,
+            CanReadText: setup.Set is EvalSet.NormalVerified or EvalSet.StrictVerified or EvalSet.Pair,
+            CanReadSelection: true));
+        var engine = new Engine(
+            platform.Keyboard,
+            platform.Layouts,
+            platform.Focus,
+            platform.Injector,
+            platform.Verifier,
+            platform.Selection,
+            platform.Clipboard,
+            setup.Lexicons,
+            NoUserData.Instance,
+            new HashSet<string>(setup.Installed.Select(layout => layout.Language), StringComparer.Ordinal),
+            setup.Thresholds,
+            sink,
+            new LatencyClock(platform.Time),
+            SettingsFor(setup.Set, observer, typoMode));
+        engine.Run();
+        return platform.Surface.Text;
     }
 
     /// <summary>The process name of the application the documents are typed in.</summary>
@@ -533,7 +544,7 @@ internal static class Evaluation
         internal int PairWords { get; private set; }
 
         public void Decided(
-            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
         {
             PairWords += decision is Decision.Convert { Pair: { } pair } ? pair.ShortWords : 0;
             Decisions.Add(decision switch

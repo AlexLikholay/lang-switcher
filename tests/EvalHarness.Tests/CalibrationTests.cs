@@ -378,7 +378,7 @@ public sealed class CalibrationTests
     }
 
     private static RecordedDecision Veto(string language) =>
-        new(language, null, [], false, 0, 0, new Dictionary<string, LayoutId>(), new RecordedChoice(false, NoActionReason.Veto, null, null, 0));
+        new(language, null, [], false, 0, 0, new Dictionary<string, ManualLayout>(), new RecordedChoice(false, NoActionReason.Veto, null, null, 0));
 
     private static RecordedDecision Decision(byte frequencyClass, LayoutId layout, bool correctable, bool? own = null)
     {
@@ -389,6 +389,6 @@ public sealed class CalibrationTests
             [new ScoreTerms(0, -4, false)],
             [[new ScoredLayout(layout, language, script, new ScoreTerms(frequencyClass, -2, false))]],
             ThresholdSetId.NormalVerified);
-        return new RecordedDecision(null, scored, [], correctable, OwnTexts: own ?? layout == _us ? 1UL : 0, OwnPairs: 0, new Dictionary<string, LayoutId>(), default);
+        return new RecordedDecision(null, scored, [], correctable, OwnTexts: own ?? layout == _us ? 1UL : 0, OwnPairs: 0, new Dictionary<string, ManualLayout>(), default);
     }
 }

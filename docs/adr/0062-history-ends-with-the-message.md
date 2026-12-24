@@ -1,6 +1,6 @@
 # ADR-0062: The context history ends with the message
 
-Status: Proposed · 2026-12-24 (ticket 121) · Amends ADR-0007, ADR-0026, ADR-0038; ARCHITECTURE §5.4 steps 6, 8, §5.5, §6, §11.1
+Status: Accepted · 2026-12-24 (ticket 121; decision of the user, on the measurement below) · Amends ADR-0007, ADR-0026, ADR-0038; ARCHITECTURE §5.4 steps 6, 8, §5.5, §6, §11.1
 
 ## Context
 The context history belongs to a focus context and lasts 10 minutes. A messenger that has one input for every chat, or one chat written

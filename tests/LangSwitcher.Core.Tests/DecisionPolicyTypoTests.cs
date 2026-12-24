@@ -372,7 +372,7 @@ public sealed class DecisionPolicyTypoTests
             IReadOnlyList<ScoredPair> pairs,
             TypoStage? typo,
             IReadOnlyList<string> contextHistory,
-            IReadOnlyDictionary<string, LayoutId> lastManualLayouts) => Typos.Add(typo);
+            IReadOnlyDictionary<string, ManualLayout> lastManualLayouts) => Typos.Add(typo);
     }
 
     /// <summary>Stages compared by value, their candidates element by element.</summary>

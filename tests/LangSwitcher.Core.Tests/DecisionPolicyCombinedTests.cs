@@ -307,7 +307,7 @@ public sealed class DecisionPolicyCombinedTests
         Thresholds? thresholds = null,
         TypoMode mode = TypoMode.Auto,
         Token previous = default,
-        IReadOnlyDictionary<string, LayoutId>? lastManualLayouts = null)
+        IReadOnlyDictionary<string, ManualLayout>? lastManualLayouts = null)
     {
         var diagnostics = new RecordingDiagnostics();
         var observer = new RecordingObserver();
@@ -344,6 +344,6 @@ public sealed class DecisionPolicyCombinedTests
             IReadOnlyList<ScoredPair> pairs,
             TypoStage? typo,
             IReadOnlyList<string> contextHistory,
-            IReadOnlyDictionary<string, LayoutId> lastManualLayouts) => Decisions.Add((scored, typo));
+            IReadOnlyDictionary<string, ManualLayout> lastManualLayouts) => Decisions.Add((scored, typo));
     }
 }

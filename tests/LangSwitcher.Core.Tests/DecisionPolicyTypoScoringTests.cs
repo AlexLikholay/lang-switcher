@@ -249,6 +249,6 @@ public sealed class DecisionPolicyTypoScoringTests
             IReadOnlyList<ScoredPair> pairs,
             TypoStage? typo,
             IReadOnlyList<string> contextHistory,
-            IReadOnlyDictionary<string, LayoutId> lastManualLayouts) => Scored.Add(scored);
+            IReadOnlyDictionary<string, ManualLayout> lastManualLayouts) => Scored.Add(scored);
     }
 }

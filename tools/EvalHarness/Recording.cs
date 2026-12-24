@@ -34,7 +34,7 @@ internal readonly record struct RecordedDecision(
     bool Correctable,
     ulong OwnTexts,
     uint OwnPairs,
-    IReadOnlyDictionary<string, LayoutId> LastManualLayouts,
+    IReadOnlyDictionary<string, ManualLayout> LastManualLayouts,
     RecordedChoice Recorded);
 
 /// <summary>A document typed in one mode, recorded (ticket 052).</summary>
@@ -214,12 +214,12 @@ internal static class Recording
     /// <summary>Keeps each decision, content-free.</summary>
     private sealed class Observer : IDecisionObserver
     {
-        private static readonly IReadOnlyDictionary<string, LayoutId> _none = new Dictionary<string, LayoutId>(StringComparer.Ordinal);
+        private static readonly IReadOnlyDictionary<string, ManualLayout> _none = new Dictionary<string, ManualLayout>(StringComparer.Ordinal);
 
         internal List<RecordedDecision> Decisions { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
         {
             RecordedChoice recorded = decision switch
             {
@@ -230,7 +230,7 @@ internal static class Recording
             };
 
             // The engine keeps its last manual layouts in a dictionary it changes: a copy, where there is one.
-            IReadOnlyDictionary<string, LayoutId> manual = lastManualLayouts.Count == 0 ? _none : new Dictionary<string, LayoutId>(lastManualLayouts, StringComparer.Ordinal);
+            IReadOnlyDictionary<string, ManualLayout> manual = lastManualLayouts.Count == 0 ? _none : new Dictionary<string, ManualLayout>(lastManualLayouts, StringComparer.Ordinal);
             // The calibration of the layout sets replays the tokens with text candidates; one scored for its typo candidates alone
             // (ticket 082) is decided as recorded until ticket 084 calibrates the typo sets.
             ScoredToken? layoutScored = scored is { Texts.Length: > 0 } ? scored : null;

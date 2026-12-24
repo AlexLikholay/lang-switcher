@@ -258,6 +258,18 @@ public sealed class CliTests : IDisposable
         Assert.NotEqual(0, with.RootElement.GetProperty("phrases").GetArrayLength());
     }
 
+    [Fact]
+    public void Run_TypesTheDocumentsAsMessages_WhereAsked()
+    {
+        Assert.Equal(0, Run("without").Code);
+        Assert.Equal(0, Run("with", "--messages").Code);
+
+        using JsonDocument without = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "without", "report.json")));
+        using JsonDocument with = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "with", "report.json")));
+        Assert.Equal(0, without.RootElement.GetProperty("messages").GetArrayLength());
+        Assert.NotEqual(0, with.RootElement.GetProperty("messages").GetArrayLength());
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private (int Code, string Output, string Error) Run(string outDirectory, params string[] more)

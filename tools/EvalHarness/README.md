@@ -9,7 +9,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
   --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos] \
-  [--real-typos eval/real-typos] [--phrases data/eval/phrases]
+  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -46,6 +46,10 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   corrected whole and, for first and later words apart, the raw recall (every word whose keys type other text, short words included)
   and the recall over correctable tokens; then every word that did not end as its own text: `Converted`, the rule that keeps it from
   being correctable, or the engine's reason. Reported, not gated; CI passes it for every set.
+- `--messages` (ADR-0062, ticket 121): also types the documents of the split with 2 to 30 words, at most 3,000 of each language, as messages: ten in
+  one field, each ended by Enter, of one language or of two in turn, in each layout, and on US also after the user switched to each Cyrillic
+  layout before the first message. `report.json` (`messages`) and the section *Messages in one field* give per direction, language beside it
+  and last manual layout the wrong conversions and the recall over correctable tokens. Reported, not gated; CI passes it for `pair`.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 

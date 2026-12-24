@@ -263,6 +263,9 @@ internal sealed record CorpusResult(
 
     /// <summary>The chat phrases, by language and layout typed in; empty where none were given (ticket 114).</summary>
     internal IReadOnlyList<PhraseMetrics> Phrases { get; init; } = [];
+
+    /// <summary>The documents typed as messages of one field; empty where not asked for (ADR-0062).</summary>
+    internal IReadOnlyList<MessageMetrics> Messages { get; init; } = [];
 }
 
 /// <summary>Short word changes in ordinal order of their text, then of what they became: a deterministic report.</summary>

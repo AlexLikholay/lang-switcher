@@ -165,6 +165,7 @@ internal static class ReportWriter
             Typos(json, "combined", report.Corpus.Combined);
             Typos(json, "realTypo", report.Corpus.RealTypo, real: true);
             Phrases(json, report.Corpus.Phrases);
+            Messages(json, report.Corpus.Messages);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -289,6 +290,7 @@ internal static class ReportWriter
         Typos(md, report.Corpus);
         RealTypos(md, report.Corpus);
         Phrases(md, report.Corpus.Phrases);
+        Messages(md, report.Corpus.Messages);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -456,6 +458,51 @@ internal static class ReportWriter
         static string Raw(PhraseWords words) => $"{R(Percent(words.Corrected, words.Broken))} ({N(words.Corrected)}/{N(words.Broken)})";
 
         static string Recall(PhraseWords words) => $"{R(Percent(words.CorrectableCorrected, words.Correctable))} ({N(words.CorrectableCorrected)}/{N(words.Correctable)})";
+    }
+
+    /// <summary>The messages as JSON (ADR-0062); an empty array where they were not typed.</summary>
+    private static void Messages(Utf8JsonWriter json, IReadOnlyList<MessageMetrics> runs)
+    {
+        json.WriteStartArray("messages");
+        foreach (MessageMetrics messages in runs)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", messages.From);
+            json.WriteString("to", messages.To);
+            json.WriteString("beside", messages.Beside);
+            json.WriteString("lastManual", messages.LastManual);
+            json.WriteNumber("messages", messages.Messages);
+            json.WriteNumber("words", messages.Words);
+            json.WriteNumber("wrong", messages.Wrong);
+            Rate(json, "wrongPer10k", PerTenThousand(messages.Wrong, messages.Words));
+            json.WriteNumber("correctable", messages.Correctable);
+            json.WriteNumber("correctableCorrected", messages.CorrectableCorrected);
+            Rate(json, "recallPercent", Percent(messages.CorrectableCorrected, messages.Correctable));
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The messages of the Markdown report (ADR-0062); no section where they were not typed.</summary>
+    private static void Messages(StringBuilder md, IReadOnlyList<MessageMetrics> runs)
+    {
+        if (runs.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "## Messages in one field");
+        Line(md);
+        Line(md, $"Documents of {MessageMode.MinWords} to {MessageMode.MaxWords} words typed as messages, {MessageMode.PerField} in one field, each ended by Enter: of one language, or of two in turn (*beside*). *Last manual*: the Cyrillic layout the user switched to before the first message. Wrong: words changed into a text that is not their own, in the messages' own layout every change. Reported, not gated (ADR-0062).");
+        Line(md);
+        Line(md, "| Direction | Beside | Last manual | Messages | Words | Wrong | Wrong / 10k | Recall % |");
+        Line(md, "|---|---|---|---|---|---|---|---|");
+        foreach (MessageMetrics messages in runs)
+        {
+            Line(md, $"| {messages.From}→{messages.To} | {messages.Beside} | {messages.LastManual ?? "none"} | {N(messages.Messages)} | {N(messages.Words)} | {N(messages.Wrong)} | {R(PerTenThousand(messages.Wrong, messages.Words))} | {R(Percent(messages.CorrectableCorrected, messages.Correctable))} |");
+        }
     }
 
     /// <summary>The typo sections of the Markdown report (ticket 080).</summary>

@@ -81,6 +81,9 @@ internal sealed class TokenBuffer
         : _previousBoundary == BoundaryKind.Enter || _previousEndsSentence ? SentenceStart.Yes
         : SentenceStart.No;
 
+    /// <summary>Whether a key is pressed with Ctrl, Alt or Win held (CONTEXT: shortcut).</summary>
+    internal static bool IsShortcut(Keystroke keystroke) => (keystroke.Modifiers & ShortcutModifiers) != 0;
+
     /// <summary>The token being typed; its boundary is <see cref="BoundaryKind.None"/>.</summary>
     internal Token Current => new(_keys.AsSpan(0, _count), BoundaryKind.None, _incomplete || MayJoinText, _manual, _labelled, !_incomplete && _leftBefore is not null, _unproved, isUndone: _undone, sentenceStart: SentenceStartOfCurrent);
 
@@ -311,7 +314,7 @@ internal sealed class TokenBuffer
         }
 
         // A shortcut is a buffer reset trigger, never a word boundary or a Backspace (CONTEXT).
-        if ((keystroke.Modifiers & ShortcutModifiers) != 0)
+        if (IsShortcut(keystroke))
         {
             Reset(incomplete: false);
             return false;
