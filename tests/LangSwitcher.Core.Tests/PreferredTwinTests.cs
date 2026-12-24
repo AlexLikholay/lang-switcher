@@ -199,8 +199,9 @@ public sealed class PreferredTwinTests
     public void OnTheTwinsLayout_AListedTextOfAnotherScript_IsNoTwin()
     {
         FakePlatform platform = On(Layouts.Ukrainian, new KeystrokeScript().Type("руддщ ", Layouts.Ukrainian));
-        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("uk", ["руддщ"])).WithClass("en", "hello", 28).WithPreferredTwin("en", "hello", "uk");
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("uk", ["руддщ"])).WithClass("en", "hello", 18).WithPreferredTwin("en", "hello", "uk");
 
+        // It leads by the Margin, but not by what a blocked word gives way to (ADR-0066): the list does nothing here.
         Run(platform, lexicons);
 
         Assert.Equal("руддщ ", platform.Surface.Text);

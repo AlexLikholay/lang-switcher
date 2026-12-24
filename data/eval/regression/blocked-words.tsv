@@ -1,0 +1,39 @@
+# Words the current layout's lexicon keeps, or another enabled language's, that give way to a text of another script (ADR-0066, ticket 123): only where that leads by
+# 17.5, the languages of the message counted. `the` typed on a Cyrillic layout is `еру`, `but` is `иге`, `in` is `шт`. First in a message `еру` stays while Ukrainian is
+# enabled: it is a Ukrainian word too, led by 17.3. Then what must stay: technical and chat English, Lt. Smith, and Russian
+# and Ukrainian words that are led less. The last cases are the known cost: correct but rare words that change.
+id	typed	layout	setup	action	expected	expected_layout	reason
+blocked-words/the-on-russian-after-english	hello␣{switch 00000419}еру	00000409	installed=00000409,00000419,00000422	space	hello␣the␣	00000409	Applied
+blocked-words/the-on-russian-without-ukrainian	Еру	00000419	enabled=en,ru	space	The␣	00000409	Applied
+blocked-words/in-the-on-russian	hello␣{switch 00000419}шт␣еру	00000409	installed=00000409,00000419,00000422	space	hello␣in␣the␣	00000409	Applied
+blocked-words/the-on-ukrainian-after-english	hello␣{switch 00000422}еру	00000409	installed=00000409,00000419,00000422	space	hello␣the␣	00000409	Applied
+blocked-words/but-on-russian	иге	00000419	installed=00000409,00000419,00000422	space	but␣	00000409	Applied
+blocked-words/but-on-ukrainian	иге	00000422	installed=00000409,00000419,00000422	space	but␣	00000409	Applied
+blocked-words/next-on-russian-after-english	hello␣{switch 00000419}туче	00000409	installed=00000409,00000419,00000422	space	hello␣next␣	00000409	Applied
+blocked-words/new-on-ukrainian	туц	00000422	installed=00000409,00000419,00000422	space	new␣	00000409	Applied
+blocked-words/esche-after-russian	привет␣{switch 00000409}tot	00000419	installed=00000409,00000419,00000422	space	привет␣еще␣	00000419	Applied
+blocked-words/vid-after-ukrainian	привіт␣{switch 00000409}dbl	00000422	installed=00000409,00000419,00000422	space	привіт␣вид␣	00000422	Applied
+blocked-words/vy-in-the-middle	привіт␣{switch 00000409}db␣gjnsv	00000422	installed=00000409,00000419,00000422	space	привіт␣ви␣потім␣	00000422	Applied
+blocked-words/undo	иге	00000419	installed=00000409,00000419,00000422	undo	иге	00000419	Undone
+blocked-words/stays-the-db-is-down	the␣db␣is␣down	00000409	installed=00000409,00000419,00000422	space	the␣db␣is␣down␣	00000409	NoAction(Veto)
+blocked-words/stays-db-is-down	db␣is␣down	00000409	installed=00000409,00000419,00000422	space	db␣is␣down␣	00000409	NoAction(Veto)
+blocked-words/stays-db-before-ukrainian-after-english	restart␣db␣gjnsv	00000409	installed=00000409,00000419,00000422	space	restart␣db␣потім␣	00000422	Applied
+blocked-words/stays-eru-first	еру	00000419	installed=00000409,00000419,00000422	space	еру␣	00000419	NoAction(SharedWord)
+blocked-words/stays-tot	tot	00000409	installed=00000409,00000419,00000422	space	tot␣	00000409	NoAction(Veto)
+blocked-words/stays-tot-up	tot␣up␣the␣numbers	00000409	installed=00000409,00000419,00000422	space	tot␣up␣the␣numbers␣	00000409	NoAction(Veto)
+blocked-words/stays-uhf-radio	uhf␣radio	00000409	installed=00000409,00000419,00000422	space	uhf␣radio␣	00000409	NoAction(Veto)
+blocked-words/stays-pkt-loss	pkt␣loss	00000409	installed=00000409,00000419,00000422	space	pkt␣loss␣	00000409	NoAction(Veto)
+blocked-words/stays-ctr	ctr␣is␣low	00000409	installed=00000409,00000419,00000422	space	ctr␣is␣low␣	00000409	NoAction(Veto)
+blocked-words/stays-use-dbl	use␣dbl␣here	00000409	installed=00000409,00000419,00000422	space	use␣dbl␣here␣	00000409	NoAction(Veto)
+blocked-words/stays-jr-dev	jr␣dev	00000409	installed=00000409,00000419,00000422	space	jr␣dev␣	00000409	NoAction(NotEligible)
+blocked-words/stays-lt-smith	Lt.␣Smith␣is␣here	00000409	installed=00000409,00000419,00000422	space	Lt.␣Smith␣is␣here␣	00000409	NoAction(Veto)
+blocked-words/stays-met-lt-smith	We␣met␣Lt.␣Smith	00000409	installed=00000409,00000419,00000422	space	We␣met␣Lt.␣Smith␣	00000409	NoAction(Veto)
+blocked-words/stays-her	her␣book	00000409	installed=00000409,00000419,00000422	space	her␣book␣	00000409	NoAction(Veto)
+blocked-words/stays-ruk	рук␣нет	00000419	installed=00000409,00000419,00000422	space	рук␣нет␣	00000419	NoAction(Veto)
+blocked-words/stays-ruku	руку	00000422	installed=00000409,00000419,00000422	space	руку␣	00000422	NoAction(SharedWord)
+blocked-words/stays-five-pieces	5␣шт	00000419	installed=00000409,00000419,00000422	space	5␣шт␣	00000419	NoAction(ShortWord)
+blocked-words/stays-new-era-ukrainian	в␣еру␣технологій	00000422	installed=00000409,00000419,00000422	space	в␣еру␣технологій␣	00000422	NoAction(Veto)
+blocked-words/stays-luze	в␣лузе␣шар	00000419	installed=00000409,00000419,00000422	space	в␣лузе␣шар␣	00000419	NoAction(SharedWord)
+blocked-words/stays-ige-after-russian	привет␣иге	00000419	installed=00000409,00000419,00000422	space	привет␣иге␣	00000419	NoAction(Veto)
+blocked-words/cost-dbl-first	dbl␣check	00000409	installed=00000409,00000419,00000422	space	вид␣check␣	00000409	NoAction(Veto)
+blocked-words/cost-iru-first	Іру	00000422	installed=00000409,00000419,00000422	space	She␣	00000409	Applied

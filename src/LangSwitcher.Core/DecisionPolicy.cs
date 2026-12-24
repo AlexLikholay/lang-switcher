@@ -492,12 +492,12 @@ internal sealed class DecisionPolicy(
 
         if (vetoed)
         {
-            return DecideVetoed(token, asTypedCore, asTyped, listed: list == ShortWordList.Short, source, candidates, focus, profile, contextHistory, lastManualLayouts);
+            return DecideVetoed(token, asTypedCore, asTyped, listed: list == ShortWordList.Short, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
         }
 
         if (otherLanguageWord)
         {
-            return NoAction(NoActionReason.OtherLanguageWord);
+            return DecideBlocked(NoActionReason.OtherLanguageWord, token, asTypedCore, asTyped, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
         }
 
         if (texts.Count == 0)
@@ -534,7 +534,7 @@ internal sealed class DecisionPolicy(
         if (list is not ShortWordList.SentenceStart)
         {
             // Step 9, after a listed short word too (ADR-0059).
-            return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, contextHistory) : conversion;
+            return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
         }
 
         return token.SentenceStart == SentenceStart.WhereNothingIsBefore
@@ -549,6 +549,7 @@ internal sealed class DecisionPolicy(
     /// keys that a pack lists for the current layout's language, a preferred twin's of its script, where that leads by the Margin of
     /// <c>normal.verified</c>. For the first word of a field the veto is what holds otherwise, as for a sentence-start word (ADR-0056).
     /// The token filter blocks no such text alone: its shape rules block every candidate, and its character rules no key that types a letter in both.
+    /// Where it has neither, it may still give way as any blocked word (<see cref="DecideBlocked"/>).
     /// </summary>
     private Decision DecideVetoed(
         Token token,
@@ -557,23 +558,22 @@ internal sealed class DecisionPolicy(
         bool listed,
         Source source,
         List<Candidate> candidates,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        IReadOnlyList<LayoutInfo> installed,
         FocusSnapshot focus,
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         Decision.NoAction veto = NoAction(VetoOf(source, asTypedCore));
-        if (token.SentenceStart == SentenceStart.No
-            || profile.Mode != ProfileMode.Normal
-            || !focus.CanReadText
-            || TokenFilter.IsAllCaps(asTypedCore)
-            || _userData.ContainsWord(source.Layout.Language, asTypedCore))
+        if (!MayGiveWay(source.Layout.Language, asTypedCore, focus, profile))
         {
             return veto;
         }
 
         List<TextCandidate> winners = [];
-        foreach (Candidate candidate in candidates)
+        foreach (Candidate candidate in token.SentenceStart == SentenceStart.No ? [] : candidates)
         {
             bool wins = listed
                 ? IsListed(candidate, source, ShortWordList.Short)
@@ -586,7 +586,7 @@ internal sealed class DecisionPolicy(
 
         if (winners is not [var winner])
         {
-            return veto;
+            return DecideBlocked(veto.Reason, token, asTypedCore, asTyped, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
         }
 
         ThresholdSetId set = listed ? ThresholdSetId.ShortAtSentenceStart : ThresholdSetId.NormalVerified;
@@ -599,6 +599,106 @@ internal sealed class DecisionPolicy(
         Decision.Convert conversion = ConvertTo(winner, choice, asTyped, token.Boundary, set);
         return token.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion with { Otherwise = veto } : conversion;
     }
+
+    /// <summary>
+    /// A blocked word (ADR-0066, ticket 123), one the veto or ADR-0036 keeps, longer than a short word: it gives way to the text the same keys type in a
+    /// layout of another script, a word of its lexicon, where that has the Evidence and the Margin of <see cref="ThresholdSetId.BlockedWord"/> over the
+    /// word's best reading in every enabled language that has it, each with its context prior; under the conditions of
+    /// <see cref="MayGiveWay"/> in each of them. The user lexicon gives the text no boost: a word the user added needs no Evidence
+    /// (ADR-0043), but the veto holds for it. The conversion takes the short words before it as any other. A short word gives way in the retroactive pair only (<see cref="TakesShortWord"/>).
+    /// </summary>
+    private Decision DecideBlocked(
+        NoActionReason reason,
+        Token token,
+        string asTypedCore,
+        string asTyped,
+        Source source,
+        List<Candidate> candidates,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
+        if (!MayGiveWay(source.Layout.Language, asTypedCore, focus, profile))
+        {
+            return NoAction(reason);
+        }
+
+        List<TextCandidate> texts = [];
+        List<ScoredTwin> candidateLanguages = [];
+        foreach (Candidate candidate in candidates)
+        {
+            candidateLanguages.Add(new ScoredTwin(candidate.Layout.Language, candidate.Pack.Facts.Script));
+            if (IsOfAnotherScript(candidate, source, asTypedCore) && Judge(candidate, token.Keys, source, mayBeWord: true, mayBeOtherWord: true) is null)
+            {
+                AddTo(texts, candidate);
+            }
+        }
+
+        if (texts.Count == 0 || OtherReadingsOf(source, asTypedCore) is not { } otherReadings)
+        {
+            return NoAction(reason);
+        }
+
+        _scored = ScoredTokenOf(asTypedCore, source, texts, ThresholdSetId.BlockedWord) with
+        {
+            Texts = [.. texts.Select(text => WithoutBoost(ScoredLayoutsOf(text)))],
+            Twins = TwinsOf(candidateLanguages, texts),
+            Preferred = texts.FindIndex(text => text.Candidates.Exists(candidate => IsPreferredTwin(candidate, source))),
+            OtherReadings = otherReadings,
+            Vetoed = reason,
+        };
+        if (_scored.Choose(_thresholds.Weights, _thresholds[ThresholdSetId.BlockedWord], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
+        {
+            return NoAction(reason);
+        }
+
+        Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, ThresholdSetId.BlockedWord);
+        return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
+    }
+
+    /// <summary>
+    /// Whether a word may give way at all (ADR-0063, ADR-0066): in the normal profile, where the text can be read, not in ALL CAPS and not a word of the
+    /// language's user lexicon.
+    /// </summary>
+    private bool MayGiveWay(string language, string asTypedCore, FocusSnapshot focus, AppProfile profile) =>
+        profile.Mode == ProfileMode.Normal && focus.CanReadText && !TokenFilter.IsAllCaps(asTypedCore) && !_userData.ContainsWord(language, asTypedCore);
+
+    /// <summary>Whether a candidate types the as-typed core's own keys in another script than the current layout's: what a blocked word may give way to (ADR-0066).</summary>
+    private static bool IsOfAnotherScript(Candidate candidate, Source source, string asTypedCore) =>
+        candidate.Pack.Facts.Script != source.Pack.Facts.Script && candidate.AsTypedCore == asTypedCore;
+
+    /// <summary>
+    /// A blocked word's readings in the other enabled languages that have it (ADR-0066); <see langword="null"/> where it is a word of
+    /// one's user lexicon, which keeps it.
+    /// </summary>
+    private ScoredReading[]? OtherReadingsOf(Source source, string asTypedCore)
+    {
+        List<ScoredReading> readings = [];
+        foreach (string language in enabledLanguages)
+        {
+            if (language == source.Layout.Language || PackOf(language) is not { } pack || !IsWordOf(language, pack, asTypedCore))
+            {
+                continue;
+            }
+
+            if (_userData.ContainsWord(language, asTypedCore))
+            {
+                return null;
+            }
+
+            readings.Add(new ScoredReading(language, TermsOf(asTypedCore, language, pack)));
+        }
+
+        return [.. readings];
+    }
+
+    /// <summary>Layouts whose words get no boost of the user lexicon (ADR-0066).</summary>
+    private static ScoredLayout[] WithoutBoost(ScoredLayout[] layouts) =>
+        [.. layouts.Select(layout => layout with { Terms = layout.Terms with { InUserLexicon = false } })];
 
     /// <summary>Whether a candidate's word, in lower case, is a preferred twin its pack lists for the current layout's language (ADR-0063).</summary>
     private static bool IsPreferredTwin(Candidate candidate, Source source) =>
@@ -672,12 +772,13 @@ internal sealed class DecisionPolicy(
         Source source,
         IReadOnlyList<LayoutInfo> installed,
         FocusSnapshot focus,
+        AppProfile profile,
         IReadOnlyList<string> contextHistory)
     {
-        bool taken = TakesShortWord(ref conversion, ref choice, previous, source, installed, focus, contextHistory);
+        bool taken = TakesShortWord(ref conversion, ref choice, previous, source, installed, focus, profile, contextHistory);
         for (int i = 0; taken && i < earlier.Count; i++)
         {
-            taken = TakesShortWord(ref conversion, ref choice, earlier[i].Token, source, installed, focus, contextHistory);
+            taken = TakesShortWord(ref conversion, ref choice, earlier[i].Token, source, installed, focus, profile, contextHistory);
         }
 
         return conversion;
@@ -699,11 +800,13 @@ internal sealed class DecisionPolicy(
     /// replaces the short word, its Space and what the conversion replaced. At a sentence start (ADR-0056) the short word may be a word of
     /// the current language; where only reading the
     /// text tells that it is one, the conversion without it is what holds otherwise. So it is for a short word typed after a deletion
-    /// that may join what is left of the text (ADR-0058): it is taken where the text can be read and stands alone.
+    /// that may join what is left of the text (ADR-0058): it is taken where the text can be read and stands alone. Anywhere else a word of the
+    /// current language, and everywhere one of another enabled language, is a blocked word (ADR-0066): it is taken only for a text of another script that
+    /// leads it as <see cref="DecideBlocked"/> asks, with the <c>pair</c> set's Margin.
     /// </summary>
     /// <returns>Whether the word was taken: the conversion and the choice are then the extended ones, and as they were otherwise.</returns>
     private bool TakesShortWord(
-        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
+        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory)
     {
         // (a) complete, or incomplete only until the text read proves its place (ADR-0058).
         bool followsDeletion = previous.IsIncomplete && previous.FollowsDeletion;
@@ -722,14 +825,16 @@ internal sealed class DecisionPolicy(
         }
 
         string asTypedCore = Rendering.Render(keys[own.Core], source.Layout.Map)!;
-        if (!IsShort(asTypedCore) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore))
+        if (!IsShort(asTypedCore))
         {
             return false;
         }
 
-        // (d) no word of the current language, but at a sentence start (ADR-0056).
+        // (d) no word of the current language, but at a sentence start (ADR-0056), nor of another enabled one, unless it is led far enough (ADR-0066).
         bool word = IsWordOf(source, asTypedCore);
-        if (word && previous.SentenceStart == SentenceStart.No)
+        bool blocked = (word && previous.SentenceStart == SentenceStart.No) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore);
+        ScoredReading[]? otherReadings = [];
+        if (blocked && (!MayGiveWay(source.Layout.Language, asTypedCore, focus, profile) || (otherReadings = OtherReadingsOf(source, asTypedCore)) is null))
         {
             return false;
         }
@@ -742,8 +847,9 @@ internal sealed class DecisionPolicy(
             // A word of the current language gives way only to a text of the same keys: `it.` never becomes `шею`.
             if (CandidateOf(layout, keys, source, asTyped) is { } candidate
                 && (!word || candidate.AsTypedCore == asTypedCore)
+                && (!blocked || IsOfAnotherScript(candidate, source, asTypedCore))
                 && filter.Judge(layout.Map, candidate.Pack.Facts) is null
-                && Judge(candidate, keys, source, shortWord: true, mayBeWord: word) is null)
+                && Judge(candidate, keys, source, shortWord: true, mayBeWord: word, mayBeOtherWord: blocked) is null)
             {
                 AddTo(texts, candidate);
             }
@@ -764,9 +870,19 @@ internal sealed class DecisionPolicy(
             Array.FindAll(ScoredLayoutsOf(pair), layout => language is null || layout.Language == language),
             [.. pair.Candidates.Select(candidate => candidate.Layout.Id)],
             [.. texts.Where(other => !ReferenceEquals(other, pair)
-                && (language is null || other.Candidates.Exists(candidate => candidate.Layout.Language == language))).Select(ScoredLayoutsOf)]);
+                && (language is null || other.Candidates.Exists(candidate => candidate.Layout.Language == language))).Select(ScoredLayoutsOf)])
+        {
+            IsBlocked = blocked,
+            OtherReadings = otherReadings,
+        };
+        if (blocked)
+        {
+            scored = scored with { Pair = WithoutBoost(scored.Pair) };
+        }
+
         _pairs.Add(scored);
-        if (!scored.Passes(_thresholds.Weights, _thresholds.Pair, contextHistory))
+        ThresholdSet blockedPair = Thresholds.BlockedOf(_thresholds.ShortVerified, _thresholds.Pair);
+        if (!scored.Passes(_thresholds.Weights, blocked ? blockedPair : _thresholds.Pair, contextHistory))
         {
             return false;
         }
@@ -782,7 +898,12 @@ internal sealed class DecisionPolicy(
 
         ReplacementPlan plan = conversion.Plan;
         choice = scored.Narrow(choice);
-        bool first = word && previous.SentenceStart == SentenceStart.WhereNothingIsBefore;
+
+        // Only the start of a line lets a word of the current language join, unless it would join anywhere as a blocked word (ADR-0066).
+        bool first = word && !blocked && previous.SentenceStart == SentenceStart.WhereNothingIsBefore
+            && !(MayGiveWay(source.Layout.Language, asTypedCore, focus, profile)
+                && IsOfAnotherScript(pair.Candidates[0], source, asTypedCore)
+                && (scored with { Pair = WithoutBoost(scored.Pair) }).Passes(_thresholds.Weights, blockedPair, contextHistory));
         conversion = conversion with
         {
             TargetLanguage = choice.TargetLanguage,
@@ -1055,7 +1176,7 @@ internal sealed class DecisionPolicy(
         var source = new Source(currentLayout, currentPack);
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
 
-        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056); the veto did not keep a preferred twin's either (ADR-0063).
+        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056); the veto did not keep a preferred twin's either (ADR-0063), nor any word's from a text of another script (ADR-0066).
         bool shortWord = Segmentation.Interpret(keys, currentLayout.Map) is { } own && IsShort(Rendering.Render(keys[own.Core], currentLayout.Map)!);
         List<UndoException> exceptions = [];
         foreach (LayoutInfo layout in installed)
@@ -1063,7 +1184,8 @@ internal sealed class DecisionPolicy(
             if (CandidateOf(layout, keys, source, asTyped) is { } candidate
                 && candidate.Rendering == text
                 && filter.Judge(layout.Map, candidate.Pack.Facts) is null
-                && Judge(candidate, keys, source, shortWord, mayBeWord: shortWord || IsPreferredTwin(candidate, source)) is null
+                && IsAnotherScript(candidate) is var otherScript
+                && Judge(candidate, keys, source, shortWord, mayBeWord: shortWord || otherScript || IsPreferredTwin(candidate, source), mayBeOtherWord: otherScript) is null
                 && !Holds(exceptions, keys[candidate.Reading.Core], layout.Language))
             {
                 exceptions.Add(new UndoException(keys[candidate.Reading.Core].ToArray(), currentLayout.Language, layout.Language));
@@ -1071,6 +1193,8 @@ internal sealed class DecisionPolicy(
         }
 
         return exceptions;
+
+        bool IsAnotherScript(Candidate candidate) => candidate.Pack.Facts.Script != currentPack.Facts.Script;
     }
 
     /// <summary>
@@ -1561,9 +1685,10 @@ internal sealed class DecisionPolicy(
     /// <param name="shortWord">
     /// Whether the token is a short word the retroactive pair rule or a pack's list judges (tickets 030, 039): the length rule is not applied.
     /// </param>
-    /// <param name="mayBeWord">Whether its as-typed core may be a word of the current language, at a sentence start (ADR-0056).</param>
+    /// <param name="mayBeWord">Whether its as-typed core may be a word of the current language: at a sentence start (ADR-0056), or a blocked word (ADR-0066).</param>
+    /// <param name="mayBeOtherWord">Whether it may be a word of another enabled language: a blocked word (ADR-0066).</param>
     /// <returns>Why the candidate is dropped; <see langword="null"/> when it is eligible.</returns>
-    private NoActionReason? Judge(Candidate candidate, ReadOnlySpan<Keystroke> keys, Source source, bool shortWord = false, bool mayBeWord = false)
+    private NoActionReason? Judge(Candidate candidate, ReadOnlySpan<Keystroke> keys, Source source, bool shortWord = false, bool mayBeWord = false, bool mayBeOtherWord = false)
     {
         if (!shortWord && IsShort(candidate.AsTypedCore))
         {
@@ -1575,7 +1700,7 @@ internal sealed class DecisionPolicy(
             return VetoOf(source, candidate.AsTypedCore);
         }
 
-        if (IsWordOfAnotherEnabledLanguage(source.Layout.Language, candidate.AsTypedCore))
+        if (!mayBeOtherWord && IsWordOfAnotherEnabledLanguage(source.Layout.Language, candidate.AsTypedCore))
         {
             return NoActionReason.OtherLanguageWord;
         }

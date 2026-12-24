@@ -51,6 +51,14 @@ internal readonly record struct ScoreTerms(byte FrequencyClass, double LogProbPe
 internal readonly record struct ScoredLayout(LayoutId Layout, string Language, string Script, ScoreTerms Terms);
 
 /// <summary>
+/// A reading of an as-typed word in an enabled language other than the current one that has it (ADR-0036, ADR-0066): it weighs
+/// against the texts with that language's own context prior.
+/// </summary>
+/// <param name="Language">The language.</param>
+/// <param name="Terms">The terms of the word in it.</param>
+internal readonly record struct ScoredReading(string Language, ScoreTerms Terms);
+
+/// <summary>
 /// An unseen twin of a token (ADR-0038, ticket 059): the language of a candidate layout, other than the current one, of
 /// which no text candidate has a layout, its rendering being no word of it; and the script of its pack.
 /// </summary>
@@ -86,10 +94,15 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// </summary>
     internal int Preferred { get; init; } = -1;
 
+    /// <summary>The as-typed word's readings in the other enabled languages that have it (ADR-0066); none by default.</summary>
+    internal ScoredReading[] OtherReadings { get; init; } = [];
+
     /// <summary>
     /// Why the as-typed text would stay as a word of the current language (<see cref="NoActionReason.Veto"/> or
     /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed short word, at a sentence start
-    /// (ADR-0063): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>.
+    /// (ADR-0063): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>. With the set
+    /// <see cref="ThresholdSetId.BlockedWord"/> (ADR-0066), or as a word of another enabled language
+    /// (<see cref="NoActionReason.OtherLanguageWord"/>): it may give way anywhere to a text of another script, which has to reach both.
     /// <see langword="null"/>, the default, for any other token.
     /// </summary>
     internal NoActionReason? Vetoed { get; init; }
@@ -208,12 +221,25 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
+        if (Vetoed is { } blocked && Set == ThresholdSetId.BlockedWord)
+        {
+            // Whatever keeps the texts from converting, the word stays for the reason it is blocked for (ADR-0066).
+            return ChooseByScores(analysis, weights, set, history, lastManualLayouts) is ScoreChoice.Convert convert ? convert : new ScoreChoice.NoAction(blocked);
+        }
+
         if (Vetoed is { } veto)
         {
             // A word of the current language against its preferred twin or a listed short word (ADR-0063): two texts, told apart by the Margin.
             return analysis.BestEvidence >= set.Margin ? ConvertTo(analysis.Best, weights, history, lastManualLayouts) : new ScoreChoice.NoAction(veto);
         }
 
+        return ChooseByScores(analysis, weights, set, history, lastManualLayouts);
+    }
+
+    /// <summary><see cref="Choose"/> on the analysis, by <c>T_act</c>, <c>T_margin</c> and the tie-break.</summary>
+    private ScoreChoice ChooseByScores(
+        ScoreAnalysis analysis, ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
         if (!HasEvidence(analysis.Best, analysis.BestEvidence, set))
         {
             return new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence);
@@ -261,7 +287,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoreAnalysis Analyse(ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         var context = new ScoreContext(weights, history);
-        double asTypedScore = context.ScoreOfAsTyped(AsTyped, CurrentLanguage);
+        double asTypedScore = context.ScoreOfAsTyped(AsTyped, CurrentLanguage, OtherReadings);
         double[] scores = [.. Texts.Select(context.ScoreOf)];
         LeaveOutTwins(scores, context);
         int best = IndexOfBest(scores);
@@ -507,14 +533,19 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
 
     /// <summary>
     /// The as-typed text's score (step 6): the best of its readings in the current language, its own as-typed core first,
-    /// each with the current language's context prior. Math.Max keeps a NaN.
+    /// each with the current language's context prior, and of those in other languages (ADR-0066), each with its own. Math.Max keeps a NaN.
     /// </summary>
-    internal double ScoreOfAsTyped(ScoreTerms[] readings, string language)
+    internal double ScoreOfAsTyped(ScoreTerms[] readings, string language, ScoredReading[]? others = null)
     {
         double score = ScoreOf(readings[0], language);
         for (int i = 1; i < readings.Length; i++)
         {
             score = Math.Max(score, ScoreOf(readings[i], language));
+        }
+
+        foreach (ScoredReading other in others ?? [])
+        {
+            score = Math.Max(score, ScoreOf(other.Terms, other.Language));
         }
 
         return score;
@@ -577,9 +608,18 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
 internal sealed record ScoredPair(
     string SourceLanguage, string? TargetLanguage, ScoreTerms[] AsTyped, ScoredLayout[] Pair, LayoutId[] PairLayouts, ScoredLayout[][] Others)
 {
+    /// <summary>
+    /// Whether the short word is a blocked word (ADR-0066) that only the thresholds of <see cref="Thresholds.BlockedOf"/> let join; <see langword="false"/>, the
+    /// default, where the <c>pair</c> set decides, a word of the current language at a sentence start (ADR-0056) included.
+    /// </summary>
+    internal bool IsBlocked { get; init; }
+
+    /// <summary>The short word's readings in the other enabled languages that have it (ADR-0066); none by default.</summary>
+    internal ScoredReading[] OtherReadings { get; init; } = [];
+
     /// <summary>Whether the short word's text meets the <c>pair</c> set: its Evidence and its Margin, under the weights and the context given.</summary>
     /// <param name="weights">The weights.</param>
-    /// <param name="set">The <c>pair</c> set.</param>
+    /// <param name="set">The <c>pair</c> set; for a blocked word (<see cref="IsBlocked"/>) that of <see cref="Thresholds.BlockedOf"/>.</param>
     /// <param name="history">The languages of the context history's labels, oldest first.</param>
     /// <returns>Whether the pair converts.</returns>
     internal bool Passes(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history)
@@ -607,7 +647,7 @@ internal sealed record ScoredPair(
             margin = Math.Min(margin, score - context.ScoreOf(other));
         }
 
-        return (score - context.ScoreOfAsTyped(AsTyped, SourceLanguage), margin);
+        return (score - context.ScoreOfAsTyped(AsTyped, SourceLanguage, OtherReadings), margin);
     }
 
     /// <summary>

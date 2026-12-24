@@ -184,7 +184,7 @@ public sealed class ListedShortWordTests
     public void AListedWordsConversion_TakesTheShortWordBeforeIt_WithThePairOn()
     {
         TestLexicons lexicons = Fixture.WithShortWord("ru", "он", "en");
-        var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, NoDiagnostics.Instance, retroactivePair: true);
+        var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.LowestWithShortWords, NoDiagnostics.Instance, retroactivePair: true);
         Token previous = new(Typing.Keys(Layouts.Us, "jy"), BoundaryKind.Space, isIncomplete: false);
 
         Decision decision = policy.Decide(
@@ -213,7 +213,7 @@ public sealed class ListedShortWordTests
         AppProfile? profile = null,
         bool unproved = false)
     {
-        var policy = new DecisionPolicy(lexicons, new TestUserData(), installed.Select(layout => layout.Language).ToHashSet(StringComparer.Ordinal), thresholds ?? TestThresholds.Lowest);
+        var policy = new DecisionPolicy(lexicons, new TestUserData(), installed.Select(layout => layout.Language).ToHashSet(StringComparer.Ordinal), thresholds ?? TestThresholds.LowestWithShortWords);
         var token = new Token(Typing.Keys(current, typed), BoundaryKind.Space, isIncomplete: false, isUnproved: unproved);
         return policy.Decide(token, current.Id, installed, focus ?? FocusSnapshots.TextField, profile ?? AppProfile.Default, contextHistory: [], ManualLayouts.None);
     }

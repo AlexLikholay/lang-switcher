@@ -665,6 +665,7 @@ public sealed class UndoWindowTests
         Run(
             platform,
             new TestLexicons(("ru", ["не", "буду"]), ("en", ["hello"])).WithShortWord("ru", "не", "en"),
+            TestThresholds.LowestWithShortWords,
             undosBeforeException: null,
             correctsUndoneTokens: corrects,
             pairs: true);

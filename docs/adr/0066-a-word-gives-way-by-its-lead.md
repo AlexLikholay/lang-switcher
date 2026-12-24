@@ -1,6 +1,6 @@
 # ADR-0066: A word gives way to one of another script that leads it far enough
 
-Status: **Proposed** · 2026-12-24 (ticket 123) · Would amend ADR-0005, ADR-0036, ADR-0056; ARCHITECTURE §5.4 steps 4, 9
+Status: Accepted · 2026-12-24 (ticket 123; decision of the user, variant H of the measurement below) · Amends ADR-0005, ADR-0036, ADR-0056; ARCHITECTURE §5.4 steps 4, 9
 
 ## Context
 The veto (ADR-0005) keeps every word of the current language, however rare, and ADR-0036 every word of another enabled language. So `еще` stays `tot`, `ви` stays `db`.
@@ -19,14 +19,17 @@ Each case so far was found by hand and put on a list (ADR-0056, 0060, 0063).
 
 The *lead*, the word's score less its blocker's, tells the two kinds apart: `the`/`еру` 17.3 to 23.2, `ви`/`db` 20.6, `вид`/`dbl` 22, but `her`/`рук` 7, `here`/`руку` 7, `cells`/`судді` −3.
 
-## Decision (proposed)
+## Decision
 1. **One rule by lead instead of more lists.** A word that the veto or ADR-0036 keeps gives way to the text the same keys type in a layout of **another script** where
    that text's Evidence is at least **17.5**, `short.verified`'s act, and its Margin at least `normal.verified`'s. The Evidence is taken over the as-typed word's best
    reading in every enabled language that has it, **the context prior included**. So English before it in the message keeps `dbl` and `tot`, and Russian before it converts `tot` to `еще`.
 2. **Short words in the pair:** in the middle of a sentence too, such a word of 1–2 letters joins the retroactive pair where it has that Evidence (`db` before a Ukrainian
-   word, after Ukrainian). Alone it stays, as every short word that is on no list (ADR-0006).
-3. **The conditions of ADR-0063:** normal profile, the text can be read, not in ALL CAPS, no word of the user lexicon.
-4. The lists stay as they are, and none grows. Pairs of ru and uk words are untouched.
+   word, after Ukrainian), with the `pair` set's Margin. Alone it stays, as every short word that is on no list (ADR-0006). A word that gives way by 1 takes the short words
+   before it as any conversion does: `шт еру` → `in the` after English.
+3. **The conditions of ADR-0063:** normal profile, the text can be read, not in ALL CAPS, no word of the user lexicon in any enabled language. A word the user added gets
+   no boost as the text it gives way to: by ADR-0043 it needs no Evidence, but the veto holds for it.
+4. The two texts have the same keys: a word typed with a punctuation key at its edge (`будь`, `,elm`; `між`, `vs;`) stays (ticket 119 looks at the comma key).
+5. The lists stay as they are, and none grows. Pairs of ru and uk words are untouched.
 
 No weight, threshold or limit of a gate changes.
 
@@ -42,10 +45,13 @@ Prototypes, set `pair`, committed thresholds and packs. "More" is broken tokens 
 | C: B, and the pair (2) | 280 | 1,405 | 4,071 | 2,826 |
 | F: C, and words of both ru and uk | 280 | 1,405 | 21,298 | 20,040 |
 | G: F, and words ADR-0036 keeps | 280 | 1,405 | 22,425 | 24,336 |
-| **H: G without the lower threshold at a sentence start (proposed)** | **273** | **1,401** | **21,837** | **23,745** |
+| **H: G without the lower threshold at a sentence start (accepted)** | **273** | **1,401** | **21,837** | **23,745** |
 | E: C with lower thresholds (5.5, 10.75, 14.25) and short words alone | 363 | 1,508 | 4,332 | 3,030, and uk→ru **6 wrong** |
 
 Raw recall with H: ru→en 82.47 → 90.25 %, uk→en 81.40 → 89.86 %, en→uk 94.18 → 94.77 %, en→ru 91.38 → 91.48 %.
+
+**As implemented** (H, and the short words before a word that gives way): ru→en 24,168 more (raw recall 91.08 %), uk→en 26,471 (90.83 %), en→ru 287, en→uk 1,408; false positives and
+wrong conversions as before.
 
 **Calibration split,** G only: false positives (15, 4, 8) and wrong conversions the same; ru→en 21,613 more, uk→en 23,309 more.
 **With G,** which changes more than H: no false positive in the authored sets, no phrase of the chat phrases wrong, regression set 0 failures of 233.
@@ -63,9 +69,10 @@ Raw recall with H: ru→en 82.47 → 90.25 %, uk→en 81.40 → 89.86 %, en→uk
 ## Consequences
 - **Correct words that change, all rare:** `Іру` (the name *Іра*, accusative) first in a Ukrainian message becomes `She`; `иге` becomes `but` unless a word of Russian alone is before it;
   `dbl` first in an English message becomes `вид`. The corpora have none of them, so no gate shows it. The way out is an undo, *Never like this* or the user dictionary.
+- **`The` first in a message stays `Еру`** while Ukrainian is enabled: its lead over the Ukrainian `еру` is 17.3. After an English word it converts.
 - **Stays as typed:** `tot` and `uhf` first in a message (leads 14.7, 12.5), `Ye` (`Ну`, 8.6 to 10), `jr` (`ок`), `ви` alone, `her` and `here`.
 - ADR-0036's reason, a Russian word typed on the Ukrainian layout, holds: wrong conversions uk→ru and ru→uk do not change.
-- 17.5 becomes the threshold of two rules; a new calibration of `short.verified` would move both.
+- 17.5 is now the threshold of two rules; a new calibration of `short.verified` would move both.
 - `tools/EvalHarness`' correctable tokens (ADR-0023) still leave vetoed words out, so only raw recall shows the gain.
 
 ## Alternatives

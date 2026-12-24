@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 120 |
 | Blocks | – |
 
@@ -59,20 +59,50 @@ ADR-0005, 0036, 0056, 0060, 0063; ARCHITECTURE §5.4 steps 2, 4, 9, §7.3; `docs
 `EvalHarness`, `data/sources`, `LangPackBuilder` (`notWords` takes 2 or 3 letters now), possibly `Core` (`DecisionPolicy`), `data/eval/regression`.
 
 ## Acceptance criteria
-- [ ] The measured list, with an outcome and a reason for each candidate that wins back 5 tokens or more.
-- [ ] The ADR with false positives, wrong conversions and recall before and after, technical and chat phrases in English included.
-- [ ] Regression cases for each word that changes, and for English text that must stay (`the db is down`, `tot`, `Lt. Smith`).
-- [ ] The gates pass; no threshold target is loosened.
+- [x] The measured list, with an outcome and a reason for each candidate that wins back 5 tokens or more.
+- [x] The ADR with false positives, wrong conversions and recall before and after, technical and chat phrases in English included.
+- [x] Regression cases for each word that changes, and for English text that must stay (`the db is down`, `tot`, `Lt. Smith`).
+- [x] The gates pass; no threshold target is loosened.
 
 ## Test plan
 EvalHarness tests of the measurement; Core tests if a rule changes; regression cases on the real packs; the gate split.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#123`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#123`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-24)
+- **One rule by lead instead of lists (ADR-0066, accepted by the user before the engine changed, variant H).** A word the veto or ADR-0036 keeps gives way to the text of the same keys in another script that
+  leads it by 17.5, the context included. No word was listed, and none became a not-word: the third outcome of the scope, one rule, replaces the choice per word. `docs/eval/BLOCKED-WORDS.md`
+  has the outcome and reason of each word that wins back 5 tokens or more.
+- **Found: the other direction is the larger one.** 53,613 and 57,937 tokens of English typed on the Russian and Ukrainian layout against 2,948 and 7,435 from US, `the` (`еру`) alone 33,150.
+- **Measured with** `eval blocked-words`: it walks the target language's lexicon, so it finds words typed with punctuation keys and words the corpora lack.
+- **Abbreviations in SCOWL** were not looked into: the lead tells them apart without a source that marks them.
+- **Beyond the prototype:** a word that gives way takes the short words before it (`шт еру` → `in the`), found by a test; a word of the user lexicon gets no boost as the text given way to, else
+  every user word would lift the veto on its keys (`forbidden/hello-user-word-on-its-keys`).
+- **`EvalHarness`:** the replay and the calibration decide blocked words as the engine does; `calibrate-short` found `short.verified` as committed (17.5 / 30), every token of the calibration split decided alike.
+
+### Changed test support, no expectation loosened
+- `TestThresholds.Lowest` has `short.verified` out of reach, since at the lowest one every vetoed word gives way and no hard rule can be seen; the tests of listed short words use `LowestWithShortWords`, as before.
+- The golden suite's fixture `short.verified` act 8 → 16: at 8 `hello vs ghbdtn` changed `vs`, which has to stay. All 260 cases expect what they did.
+- `PreferredTwinTests.OnTheTwinsLayout_AListedTextOfAnotherScript_IsNoTwin`: `hello` led `руддщ` by 27, which gives way under ADR-0066; it leads by 17 now, so that the test still shows that the list does nothing there.
+
+### Measured on the gate split, before → after
+- **`pair`:** raw recall ru→en 82.47 → 91.08 %, uk→en 81.40 → 90.83 %, en→uk 94.18 → 94.77 %, en→ru 91.38 → 91.49 %; uk→ru 71.42 % and ru→uk 86.49 % unchanged. False positives en 5, ru 5, uk 9 and wrong conversions
+  (3, 0, 16, 16, 2, 0) unchanged. `eval gate` passed.
+- **`normal.verified`:** false positives 4, 5, 9 unchanged; `eval gate` passed. Authored sets: no false positive with either set. Chat phrases: none wrong.
+- **Regression set** 267 cases (`blocked-words.tsv`, 34 new), 0 failures. **Golden suite on the real packs:** 35 differences of 260, as before.
+- **Tests:** 4277 on Linux in 8 projects (4222 before), none skipped. 13 of the new ones failed before the engine changed.
+- **Checked by mutation:** 24 in Core; eight survived at first: one showed a condition that changed nothing (removed), seven got tests.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), three projects beside each other:
+  Core.Tests `BlockedWordTests`, `ListedShortWordTests`, `ShortWordRunTests`, `SentenceStartTests`, `PreferredTwinTests`, `UndoWindowTests`, `GoldenSuiteTests`; EvalHarness.Tests `BlockedWordsTests`, `CalibrationTests`,
+  `ShortWordsTests`; LanguagePacks.Tests `LexiconTests`: 10 of 10 each.
+- **What stays by design:** `The` first in a message (`Еру`, 17.3) while Ukrainian is enabled; `tot`, `uhf` first; `ви` alone; `Ye`, `jr`, `her`, `here`; words with a punctuation key at the edge (`був` as `,ed`, `будь` as `,elm`: ticket 119).
+- **The known cost:** `Іру` first in a Ukrainian message becomes `She`, `иге` becomes `but`, `dbl` first becomes `вид` (ADR-0066).
+- **Not checked:** no manual round in a real application on Windows.

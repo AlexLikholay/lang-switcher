@@ -25,9 +25,16 @@ internal static class TestThresholds
     /// <summary>
     /// Every weight 1 and every threshold the smallest positive number: a text candidate converts when it scores higher
     /// than the as-typed text and every other text. The tests of the hard rules decide with them, so that scoring stops
-    /// a conversion only where scores tie.
+    /// a conversion only where scores tie. But for the act of <c>short.verified</c>, out of any score's reach: at the lowest one every
+    /// blocked word would give way (ADR-0066), and no hard rule of the veto could be seen; <see cref="LowestWithShortWords"/> has it.
     /// </summary>
-    internal static Thresholds Lowest { get; } = Uniform(new ThresholdSet(double.Epsilon, double.Epsilon));
+    internal static Thresholds Lowest { get; } = LowestOf(act: 1_000);
+
+    /// <summary><see cref="Lowest"/> with <c>short.verified</c> the lowest too, for the listed short words (ADR-0049).</summary>
+    internal static Thresholds LowestWithShortWords { get; } = LowestOf(act: double.Epsilon);
+
+    private static Thresholds LowestOf(double act) =>
+        Uniform(new ThresholdSet(double.Epsilon, double.Epsilon)).WithShortVerified(new ThresholdSet(act, double.Epsilon));
 
     /// <summary>Every weight 1, the threshold sets given, and the strictest of them as the pair set and every typo and combined set.</summary>
     internal static Thresholds With(ThresholdSet normalVerified, ThresholdSet normalUnverified, ThresholdSet strictVerified, ThresholdSet strictUnverified) =>

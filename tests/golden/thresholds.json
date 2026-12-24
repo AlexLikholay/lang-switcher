@@ -17,7 +17,7 @@
   },
   "pair": { "act": 14, "margin": 6 },
   "short": {
-    "verified": { "act": 8, "margin": 3 }
+    "verified": { "act": 16, "margin": 3 }
   },
   "typo": {
     "hint": { "act": 12, "margin": 6 },
