@@ -84,12 +84,13 @@ Core tests and golden streams on the fake platform; regression cases; EvalHarnes
 - **Message mode** (`eval run --messages`, set `pair`, 3,000 messages per language), typed on US, wrong per 10,000 / recall %: uk between ru messages 0 / 99.0 whatever
   the last manual layout; ru between uk ones 0.9 / 99.9, with last manual uk 4.4 / 99.8; uk only 0.6 / 99.0, with last manual ru 8.1 / 98.9 (the first
   message of a field, before any Enter). The other directions: no wrong conversion, recall 96.4 to 97.7.
-- **Tests:** 4146 on Linux in 8 projects (4082 before). `MessageEndTests` (46), `MessageModeTests` (6), golden cases (4) and others; 30 failed before the engine changed.
+- **Tests:** 4146 on Linux in 8 projects (4082 before). `MessageEndTests` (47), `MessageModeTests` (6), golden cases (4) and others; 30 failed before the engine changed.
 - **Checked by mutation:** 16 in Core. Seven survived at first and got tests; now each fails one.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, or the harness called; no thread, timer or wall clock of their own: no check applies.
   **Repeated runs** (§2): Core.Tests `MessageEndTests`, `ContextHistoriesTests`, `DecisionPolicyTieBreakTests`, `GoldenSuiteTests` and EvalHarness.Tests
   `MessageModeTests`, `CliTests`, 10 of 10 each, running beside each other.
-- **CI:** pending.
+- **CI:** [run 51594144569](https://github.com/AlexLikholay/lang-switcher/actions/runs/51594144569) (push) on `82e0fc0`: all 9 jobs green; 5211 tests in 11 projects on
+  `windows-latest`, 4146 in 8 on `ubuntu-latest`, none failed.
 
 ### Open
 - **Manual round (the user), Telegram and one Chromium messenger:** a Ukrainian message, then `ult ns&` on US, sent with Enter, with the mouse, and in another chat.
