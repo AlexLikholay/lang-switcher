@@ -131,4 +131,8 @@ Local packs built on Windows (their bytes differ from CI's Linux ones; the forms
 - **CI:** [run 51416365386](https://github.com/AlexLikholay/lang-switcher/actions/runs/51416365386) (push) on `73bac82`: all 9 jobs green (both test
   jobs, packs, the five quality gates, perf gate); on `windows-latest` 5135 tests in 11 projects, on `ubuntu-latest` 4070 in 8, none failed or
   skipped. The gate's numbers and the phrases are those measured locally; `docs/packs/README.md` is its pack report.
-- **Not checked:** no manual round in a real application. The rules ask the verifier questions it already answered (071, 112).
+- **Manual round (the user, 2026-12-24; Notepad and Telegram, pair on, typo mode `auto`):** no difference reported but three, none new here, each replayed on
+  the same packs. (1) `ult ns&` and `ns ult&` stayed in Telegram once and could not be repeated: they stay after four or more Ukrainian labels in the
+  field (`Ambiguous`, the unseen twin of ADR-0038), and the history expires after 10 minutes. The log has 4 `Ambiguous` and no refused verification.
+  (2) `добрій день` in Telegram: `lj,hsq ltym` (`добрый`) gives it after a single Ukrainian label. (3) `nb lt&` (`ти де?`) stays: two short words, none
+  listed (ADR-0006). Ticket 120 has (2) and (3).
