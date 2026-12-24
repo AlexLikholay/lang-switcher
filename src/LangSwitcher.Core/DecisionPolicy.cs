@@ -138,7 +138,7 @@ internal sealed class DecisionPolicy(
     private const int MaxCycleTypoTexts = 3;
 
     /// <summary>No last manual layout: the cycle's typo texts need none, as §5.4's scores only tell whether a text candidate exists.</summary>
-    private static readonly IReadOnlyDictionary<string, LayoutId> _noManualLayouts = new Dictionary<string, LayoutId>();
+    private static readonly IReadOnlyDictionary<string, ManualLayout> _noManualLayouts = new Dictionary<string, ManualLayout>();
 
     /// <summary>The longest short word, in characters (ADR-0006).</summary>
     private const int ShortWordLength = 2;
@@ -170,7 +170,7 @@ internal sealed class DecisionPolicy(
         FocusSnapshot focus,
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         Token previous = default,
         IReadOnlyList<EndedToken>? earlier = null)
     {
@@ -193,7 +193,7 @@ internal sealed class DecisionPolicy(
         FocusSnapshot focus,
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         Token previous,
         IReadOnlyList<EndedToken> earlier)
     {
@@ -294,7 +294,7 @@ internal sealed class DecisionPolicy(
         FocusSnapshot focus,
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         BoundaryKind boundary)
     {
         string language = source.Layout.Language;
@@ -414,7 +414,7 @@ internal sealed class DecisionPolicy(
         FocusSnapshot focus,
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         Token previous,
         IReadOnlyList<EndedToken> earlier,
         List<Candidate> candidates,
@@ -1171,7 +1171,7 @@ internal sealed class DecisionPolicy(
         LayoutInfo current,
         IReadOnlyList<LayoutInfo> installed,
         IReadOnlyList<string> contextHistory,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         if (!SelectionConversion.IsConvertible(selection))
         {
@@ -1246,7 +1246,7 @@ internal sealed class DecisionPolicy(
         LayoutInfo current,
         IReadOnlyList<LayoutInfo> installed,
         Dictionary<LayoutId, Dictionary<char, Keystroke>> keys,
-        IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         string? script = null;
         List<LayoutInfo> sources = [];
@@ -1272,7 +1272,7 @@ internal sealed class DecisionPolicy(
         }
 
         LayoutInfo? source = sources.FirstOrDefault(layout => layout.Id == current.Id)
-            ?? (lastManualLayouts.TryGetValue(script, out LayoutId manual) ? sources.FirstOrDefault(layout => layout.Id == manual) : null);
+            ?? (lastManualLayouts.TryGetValue(script, out ManualLayout manual) ? sources.FirstOrDefault(layout => layout.Id == manual.Layout) : null);
         if (source is null)
         {
             Keystroke?[] first = KeysOf(word, keys[sources[0].Id]);
@@ -1354,15 +1354,15 @@ internal sealed class DecisionPolicy(
     /// installed layout of the language.
     /// </summary>
     private static LayoutInfo TargetLayoutOf(
-        string language, string script, LayoutInfo current, IReadOnlyList<LayoutInfo> installed, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        string language, string script, LayoutInfo current, IReadOnlyList<LayoutInfo> installed, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         if (current.Language == language)
         {
             return current;
         }
 
-        if (lastManualLayouts.TryGetValue(script, out LayoutId manual)
-            && installed.FirstOrDefault(layout => layout.Id == manual && layout.Language == language) is { } manualLayout)
+        if (lastManualLayouts.TryGetValue(script, out ManualLayout manual)
+            && installed.FirstOrDefault(layout => layout.Id == manual.Layout && layout.Language == language) is { } manualLayout)
         {
             return manualLayout;
         }

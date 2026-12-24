@@ -1,0 +1,9 @@
+# Messages of two languages in one field (ADR-0062, ticket 121), from the manual round of 114 (2026-12-24), with US, Russian and Ukrainian
+# installed: a message is not judged by the language of the one before it, which Enter ended, or of a text deleted whole. Inside a message
+# the history works as before (ticket 120 has `добрый` there).
+id	typed	layout	setup	action	expected	expected_layout	reason
+messages/ru-gde-ty-after-a-ukrainian-one	привіт␣дякую␣сьогодні␣погода␣гарна␣дуже␣хочу␣гуляти⏎{switch 00000409}ult␣ns&	00000422	installed=00000409,00000419,00000422	space	привіт␣дякую␣сьогодні␣погода␣гарна␣дуже␣хочу␣гуляти⏎где␣ты?␣	00000419	NoAction(ShortWord)
+messages/ru-dobryi-den-after-a-ukrainian-one	привіт␣дякую␣сьогодні␣погода␣гарна␣дуже␣хочу␣гуляти⏎{switch 00000409}lj,hsq␣ltym	00000422	installed=00000409,00000419,00000422	space	привіт␣дякую␣сьогодні␣погода␣гарна␣дуже␣хочу␣гуляти⏎добрый␣день␣	00000419	NoAction(SharedWord)
+messages/ru-dobryi-den-after-a-text-deleted-whole	дякую␣⌫⌫⌫⌫⌫⌫{switch 00000409}lj,hsq␣ltym	00000422	installed=00000409,00000419,00000422	space	добрый␣день␣	00000419	NoAction(SharedWord)
+messages/ru-dobryi-den-inside-a-ukrainian-one	привіт␣дякую␣сьогодні␣погода␣гарна␣дуже␣хочу␣гуляти␣{switch 00000409}lj,hsq␣ltym	00000422	installed=00000409,00000419,00000422	space	привіт␣дякую␣сьогодні␣погода␣гарна␣дуже␣хочу␣гуляти␣добрій␣день␣	00000422	NoAction(SharedWord)
+messages/ru-ya-dobryi-after-a-text-deleted-whole	дякую␣⌫⌫⌫⌫⌫⌫{switch 00000409}z␣lj,hsq	00000422	installed=00000409,00000419,00000422	space	я␣добрый␣	00000419	Applied

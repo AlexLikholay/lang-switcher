@@ -41,6 +41,10 @@ ru-uk/ghbdsn-after-switch-to-ukrainian	{switch 00000422}{switch 00000409}ghbdsn	
 ru-uk/ghbdsn-after-switch-to-russian	{switch 00000419}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привыт␣	00000419	Applied
 ru-uk/ghbdsn-russian-history	привет␣{switch 00000409}ghbdsn	00000419	installed=00000409,00000419,00000422;word=ru:привыт	space	привет␣привыт␣	00000419	Applied
 ru-uk/ghbdsn-history-over-manual-layout	{switch 00000422}привіт␣{switch 00000419}{switch 00000409}ghbdsn	00000409	installed=00000409,00000419,00000422;word=ru:привыт	space	привіт␣привіт␣	00000422	Applied
+ru-uk/nfr-in-the-next-message	ghbdsn⏎{switch 00000409}nfr	00000409	installed=00000409,00000419,00000422	space	привіт⏎так␣	00000409	Applied
+ru-uk/nfr-after-a-text-deleted-whole	дякую␣⌫⌫⌫⌫⌫⌫{switch 00000409}nfr	00000422	installed=00000409,00000419,00000422	space	так␣	00000409	Applied
+ru-uk/nfr-after-switch-to-ukrainian	{switch 00000422}{switch 00000409}nfr	00000409	installed=00000409,00000419,00000422	space	так␣	00000422	Applied
+ru-uk/nfr-after-the-message-of-the-switch	{switch 00000422}{switch 00000409}hello⏎nfr	00000409	installed=00000409,00000419,00000422	space	hello⏎так␣	00000409	Applied
 pair/yt-ele	yt␣,ele	00000409	retro=on	space	не␣буду␣	00000419	Applied
 pair/sk-ltkfnm	,sk␣ltkfnm	00000409	retro=on	space	был␣делать␣	00000419	Applied
 pair/ds-ele	ds␣,ele	00000409	retro=on	space	вы␣буду␣	00000419	Applied

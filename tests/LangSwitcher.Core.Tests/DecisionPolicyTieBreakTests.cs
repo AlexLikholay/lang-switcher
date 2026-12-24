@@ -289,7 +289,22 @@ public sealed class DecisionPolicyTieBreakTests
         Assert.Equal(Hello(Layouts.UsCopy.Id), Decide(lexicons, "руддщ", Layouts.Russian, installed, TestThresholds.Lowest, "en en", ManualLayouts.Of(Layouts.UsCopy)));
         Assert.Equal(Hello(Layouts.Us.Id), Decide(lexicons, "руддщ", Layouts.Russian, installed, TestThresholds.Lowest, lastManualLayouts: ManualLayouts.Of(Layouts.Us)));
 
+        // ADR-0062: once the message ended it still picks between layouts of one language.
+        Assert.Equal(Hello(Layouts.UsCopy.Id), Decide(lexicons, "руддщ", Layouts.Russian, installed, TestThresholds.Lowest, lastManualLayouts: ManualLayouts.OfAnEndedMessage(Layouts.UsCopy)));
+
         static Decision.Convert Hello(LayoutId? layout) => new("en", new ReplacementPlan(5, "hello", BoundaryKind.Space, layout, "руддщ"), ThresholdSetId.NormalVerified);
+    }
+
+    [Fact]
+    public void TheLastManualLayoutOfAnEndedMessage_TellsNoLanguage()
+    {
+        // ADR-0062: neither between two texts nor of one text of both languages.
+        TestLexicons lexicons = ScoringFixtures.Golden(("ru", "привыт", 14, -2.3), ("ru", "так", 12, -2), ("uk", "так", 11, -2));
+        IReadOnlyDictionary<string, ManualLayout> ended = ManualLayouts.OfAnEndedMessage(Layouts.Russian);
+
+        Assert.Equal(new Decision.NoAction(NoActionReason.Ambiguous), Decide(lexicons, "ghbdsn", Layouts.Us, _usRussianUkrainian, TestThresholds.Fixture, lastManualLayouts: ended));
+        Decision.Convert shared = Assert.IsType<Decision.Convert>(Decide(lexicons, "nfr", Layouts.Us, _usRussianUkrainian, TestThresholds.Lowest, lastManualLayouts: ended));
+        Assert.Equal((null, null, "так"), (shared.TargetLanguage, shared.Plan.TargetLayout, shared.Plan.Text));
     }
 
     /// <summary>
@@ -304,7 +319,7 @@ public sealed class DecisionPolicyTieBreakTests
         LayoutInfo[] installed,
         Thresholds thresholds,
         string history = "",
-        IReadOnlyDictionary<string, LayoutId>? lastManualLayouts = null) =>
+        IReadOnlyDictionary<string, ManualLayout>? lastManualLayouts = null) =>
         new DecisionPolicy(lexicons, new TestUserData(), installed.Select(layout => layout.Language).ToHashSet(StringComparer.Ordinal), thresholds)
             .Decide(
                 new Token(Typing.Keys(current, typed), BoundaryKind.Space, isIncomplete: false),
@@ -323,6 +338,6 @@ public sealed class DecisionPolicyTieBreakTests
         (installed ?? _usRussianUkrainian).Single(layout => layout.Id == new LayoutId(klid));
 
     /// <summary>The layout of the KLID given as the last manual layout of its script; none for an empty KLID.</summary>
-    private static IReadOnlyDictionary<string, LayoutId> ManualLayoutsOf(string klid, LayoutInfo[]? installed = null) =>
+    private static IReadOnlyDictionary<string, ManualLayout> ManualLayoutsOf(string klid, LayoutInfo[]? installed = null) =>
         klid.Length == 0 ? ManualLayouts.None : ManualLayouts.Of(LayoutWith(klid, installed));
 }

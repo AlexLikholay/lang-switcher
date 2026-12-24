@@ -132,6 +132,28 @@ internal sealed class ContextHistories
         _histories[context] = new Queue<LanguageLabel>(labels);
     }
 
+    /// <summary>The message written in a focus context ended (ADR-0062): its labels go.</summary>
+    /// <param name="context">The focus context.</param>
+    /// <param name="keep">How many of the newest labels stay: those of words of the message after it, already labelled.</param>
+    internal void End(FocusContextId context, int keep = 0)
+    {
+        if (!_histories.TryGetValue(context, out Queue<LanguageLabel>? history))
+        {
+            return;
+        }
+
+        if (keep == 0)
+        {
+            _ = _histories.Remove(context);
+            return;
+        }
+
+        while (history.Count > keep)
+        {
+            _ = history.Dequeue();
+        }
+    }
+
     /// <summary>The languages of a focus context's history.</summary>
     /// <param name="context">The focus context.</param>
     /// <returns>Its labels' languages, oldest first; none when it has no history or its history expired.</returns>

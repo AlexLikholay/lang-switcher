@@ -205,7 +205,8 @@ jobs:
   # 1 per 100,000 (corpora and authored sets, per language) or wrong fixes above 1 per 1,000 typo tokens (per language and
   # combined direction); a typo correction of a misspelling of the corpus text listed in data/eval/corpus-typos into its
   # word is no false positive. Typo recall, combined recall and hints are reported. Ticket 114: every set also types the chat
-  # phrases of data/eval/phrases; their recall is reported, not gated.
+  # phrases of data/eval/phrases; their recall is reported, not gated. Ticket 121 (ADR-0062): pair also types the
+  # documents as messages of one field; reported, not gated.
   quality-gate:
     name: Quality gate (${{ matrix.set }})
     needs: language-packs
@@ -265,7 +266,9 @@ jobs:
           eval_run() { dotnet run --project tools/EvalHarness -c Release --no-build -- run --packs artifacts/packs \
             --thresholds data/thresholds/thresholds.json --corpus-typos data/eval/corpus-typos --split gate --set "$SET" "$@"; }
           if [ "$SET" = normal.verified ] || [ "$SET" = pair ]; then
-            eval_run --corpus eval/corpora --phrases data/eval/phrases --out artifacts/eval/corpora \
+            messages=()
+            if [ "$SET" = pair ]; then messages=(--messages); fi
+            eval_run --corpus eval/corpora --phrases data/eval/phrases "${messages[@]}" --out artifacts/eval/corpora \
               --golden tests/golden/golden-pairs.tsv --regression data/eval/regression
             eval_run --corpus data/eval/authored --out artifacts/eval/authored
           else

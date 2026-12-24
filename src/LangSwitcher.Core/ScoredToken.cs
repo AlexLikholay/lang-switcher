@@ -174,7 +174,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <param name="lastManualLayouts">The last manual layout of each script, by the script's name.</param>
     /// <returns>The layouts left and their language.</returns>
     internal (ScoredLayout[] Layouts, string? TargetLanguage) LayoutsOfTypo(
-        int typo, ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
+        int typo, ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts) =>
         Narrow([.. Typos[typo].Select(candidate => candidate.Layout)], new ScoreContext(weights, history), lastManualLayouts);
 
     /// <summary>
@@ -190,7 +190,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <param name="history">The languages of the context history's labels, oldest first.</param>
     /// <param name="lastManualLayouts">The last manual layout of each script, by the script's name.</param>
     /// <returns>The choice.</returns>
-    internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
         if (!HasEvidence(analysis.Best, analysis.BestEvidence, set))
@@ -237,7 +237,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <param name="history">The languages of the context history's labels, oldest first.</param>
     /// <param name="lastManualLayouts">The last manual layout of each script, by the script's name.</param>
     /// <returns>The analysis.</returns>
-    internal ScoreAnalysis Analyse(ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    internal ScoreAnalysis Analyse(ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         var context = new ScoreContext(weights, history);
         double asTypedScore = context.ScoreOfAsTyped(AsTyped, CurrentLanguage);
@@ -333,11 +333,11 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <summary>
     /// Step 8, the same-script tie-break (ADR-0007, ADR-0026; decisions of 2026-12-03): of two texts whose layouts are of
     /// one script, the one with a layout of the language with more labels in the context history, where the other has no
-    /// layout of it; else the one with the last manual layout of their script. Texts of different scripts are no tie it
+    /// layout of it; else the one with the last manual layout of their script, while it tells the language (ADR-0062). Texts of different scripts are no tie it
     /// breaks.
     /// </summary>
     /// <returns>Whether it picks the first text, the second; <see langword="null"/> when it cannot tell.</returns>
-    private static bool? Pick(ScoredLayout[] first, ScoredLayout[] second, ScoreContext context, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    private static bool? Pick(ScoredLayout[] first, ScoredLayout[] second, ScoreContext context, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         if (ScriptOf(first) is not { } script || ScriptOf(second) != script)
         {
@@ -353,14 +353,14 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
             }
         }
 
-        if (lastManualLayouts.TryGetValue(script, out LayoutId manual))
+        if (lastManualLayouts.TryGetValue(script, out ManualLayout manual) && manual.TellsLanguage)
         {
-            if (Array.Exists(first, layout => layout.Layout == manual))
+            if (Array.Exists(first, layout => layout.Layout == manual.Layout))
             {
                 return true;
             }
 
-            if (Array.Exists(second, layout => layout.Layout == manual))
+            if (Array.Exists(second, layout => layout.Layout == manual.Layout))
             {
                 return false;
             }
@@ -381,7 +381,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// history, if one has more, and of those to the last manual layout of its script, if it is one of them. The language
     /// converted to is named where the layouts left share one.
     /// </summary>
-    internal ScoreChoice.Convert ConvertTo(int text, ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+    internal ScoreChoice.Convert ConvertTo(int text, ScoringWeights weights, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         (ScoredLayout[] layouts, string? targetLanguage) = Narrow(Texts[text], new ScoreContext(weights, history), lastManualLayouts);
         return new ScoreChoice.Convert(text, layouts, targetLanguage);
@@ -389,24 +389,29 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
     /// <summary>
     /// Narrows a text's layouts (ADR-0026): to those of the language with more labels in the context history, if one has more,
-    /// and of those to the last manual layout of its script, if it is one of them. The language is named where the layouts
-    /// left share one.
+    /// and of those to the last manual layout of its script, if it is one of them and still tells the language, or they are of one
+    /// language (ADR-0062). The language is named where the layouts left share one.
     /// </summary>
     private static (ScoredLayout[] Layouts, string? TargetLanguage) Narrow(
-        ScoredLayout[] layouts, ScoreContext context, IReadOnlyDictionary<string, LayoutId> lastManualLayouts)
+        ScoredLayout[] layouts, ScoreContext context, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         if (context.PreferredAmong(layouts) is { } language)
         {
             layouts = Array.FindAll(layouts, layout => layout.Language == language);
         }
 
-        if (Array.FindAll(layouts, layout => lastManualLayouts.TryGetValue(layout.Script, out LayoutId manual) && manual == layout.Layout) is [var only])
+        string first = layouts[0].Language;
+        bool ofOneLanguage = Array.TrueForAll(layouts, layout => layout.Language == first);
+        if (Array.FindAll(
+            layouts,
+            layout => lastManualLayouts.TryGetValue(layout.Script, out ManualLayout manual)
+                && manual.Layout == layout.Layout
+                && (manual.TellsLanguage || ofOneLanguage)) is [var only])
         {
-            layouts = [only];
+            return ([only], only.Language);
         }
 
-        string targetLanguage = layouts[0].Language;
-        return (layouts, Array.TrueForAll(layouts, layout => layout.Language == targetLanguage) ? targetLanguage : null);
+        return (layouts, ofOneLanguage ? first : null);
     }
 }
 
@@ -631,5 +636,5 @@ internal interface IDecisionObserver
     /// <param name="contextHistory">The languages of the context history's labels the decision read, oldest first.</param>
     /// <param name="lastManualLayouts">The last manual layout of each script the decision read.</param>
     void Decided(
-        Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts);
+        Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts);
 }

@@ -165,7 +165,7 @@ internal static class Misses
     }
 
     /// <summary>A decision as the observer saw it.</summary>
-    private sealed record Observed(Decision Decision, ScoredToken? Scored, string[] History, IReadOnlyDictionary<string, LayoutId> LastManualLayouts);
+    private sealed record Observed(Decision Decision, ScoredToken? Scored, string[] History, IReadOnlyDictionary<string, ManualLayout> LastManualLayouts);
 
     /// <summary>Keeps each decision with what its scores read.</summary>
     private sealed class Observer : IDecisionObserver
@@ -173,8 +173,8 @@ internal static class Misses
         internal List<Observed> Decisions { get; } = [];
 
         public void Decided(
-            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, LayoutId> lastManualLayouts) =>
-            Decisions.Add(new Observed(decision, scored, [.. contextHistory], new Dictionary<string, LayoutId>(lastManualLayouts, StringComparer.Ordinal)));
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts) =>
+            Decisions.Add(new Observed(decision, scored, [.. contextHistory], new Dictionary<string, ManualLayout>(lastManualLayouts, StringComparer.Ordinal)));
     }
 }
 

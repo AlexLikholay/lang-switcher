@@ -85,7 +85,19 @@ public sealed class Engine
     /// The last manual layout of each script, by the script's name (CONTEXT): the layout the user most recently switched to
     /// by themselves. In memory, global across focus contexts, for as long as the engine runs.
     /// </summary>
-    private readonly Dictionary<string, LayoutId> _lastManualLayouts = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, ManualLayout> _lastManualLayouts = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The place of each last manual layout's switch among the words, in <see cref="_words"/>: whether it was made for the message
+    /// being written, or before it (ADR-0062).
+    /// </summary>
+    private readonly Dictionary<string, long> _manualSwitchedAt = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Counts the word boundaries, and the clicks and shortcuts, which a word may have ended at without one (a message sent with
+    /// the mouse or Ctrl+Enter): between two words of one message only their boundaries come.
+    /// </summary>
+    private long _words;
 
     /// <summary>The focus the engine follows: the latest snapshot, which the token buffer applied too.</summary>
     private FocusSnapshot _focusSnapshot;
@@ -836,7 +848,7 @@ public sealed class Engine
                 return ReadSettledSelectionAsync(settling);
 
             case KeyboardInput { Event: BoundaryHeld boundary }:
-                return DecideAsync(boundary);
+                return DecideAndEndMessageAsync(boundary);
 
             case KeyboardInput { Event: UndoRequested undo }:
                 if (_undoWindow is { } open)
@@ -858,6 +870,15 @@ public sealed class Engine
                 if (_buffer.Apply(inputEvent))
                 {
                     FollowTokenEnded(_layouts.Current);
+                    _words++;
+                    if (inputEvent is KeystrokeEvent { Keystroke: var ending })
+                    {
+                        EndMessageAt(ending);
+                    }
+                }
+                else if (inputEvent is MouseDown || (inputEvent is KeystrokeEvent { Keystroke: { Direction: KeyDirection.Down } key } && !key.Kind.IsModifier() && TokenBuffer.IsShortcut(key)))
+                {
+                    _words++;
                 }
 
                 return Task.CompletedTask;
@@ -1036,8 +1057,117 @@ public sealed class Engine
         if (_layouts.Installed.FirstOrDefault(installed => installed.Id == layout) is { } switchedTo
             && _lexicons.LanguageInfoFor(switchedTo.Language) is { } facts)
         {
-            _lastManualLayouts[facts.Script] = layout;
+            _lastManualLayouts[facts.Script] = new ManualLayout(layout);
+            _manualSwitchedAt[facts.Script] = _words;
         }
+    }
+
+    /// <summary>Decides on the token a held boundary ended; then the message ends, where the boundary was its Enter (ADR-0062), whatever became of the decision.</summary>
+    private async Task DecideAndEndMessageAsync(BoundaryHeld boundary)
+    {
+        try
+        {
+            await DecideAsync(boundary);
+        }
+        finally
+        {
+            _words++;
+            EndMessageAt(boundary.Keystroke);
+        }
+    }
+
+    /// <summary>Ends the message at its Enter (ADR-0062). Shift+Enter is a new line of the same message, and Tab ends none.</summary>
+    private void EndMessageAt(Keystroke boundary)
+    {
+        if (boundary.Kind == KeyKind.Enter && (boundary.Modifiers & ModifierState.Shift) == 0)
+        {
+            EndMessage(_words);
+        }
+    }
+
+    /// <summary>
+    /// The message written in the focus followed ended (ADR-0062): the context history drops its labels, and the last manual
+    /// layouts switched to before the next one say nothing about the language any more.
+    /// </summary>
+    /// <param name="nextStart">Where the next message starts, in <see cref="_words"/>.</param>
+    /// <param name="labelled">How many words of the next message have a label already: the newest, which stay.</param>
+    private void EndMessage(long nextStart, int labelled = 0)
+    {
+        _contextHistories.End(_focusSnapshot.Id, labelled);
+        foreach (string script in ScriptsSwitchedBefore(nextStart))
+        {
+            _lastManualLayouts[script] = _lastManualLayouts[script] with { TellsLanguage = false };
+        }
+    }
+
+    /// <summary>The scripts whose last manual layout still tells the language, though the user switched to it before a place in <see cref="_words"/>.</summary>
+    private string[] ScriptsSwitchedBefore(long place) =>
+        [.. _lastManualLayouts.Where(manual => manual.Value.TellsLanguage && _manualSwitchedAt[manual.Key] < place).Select(manual => manual.Key)];
+
+    /// <summary>
+    /// Finds out whether the token just ended begins a message although no Enter ended the one before (ADR-0062: it was sent with
+    /// the mouse or Ctrl+Enter, another chat was opened in the same element, the text was deleted whole): where the buffer
+    /// has nothing before the token but words of one key, whose boundaries the gate does not hold, the verifier is asked whether
+    /// they and the token are all the text before the caret. Then the message before ends. Asked only where the text can be
+    /// read and there is something to end.
+    /// </summary>
+    /// <returns>The text asked about, and whether it is all there is; none where nothing was asked.</returns>
+    private async Task<(string Text, bool IsAll)?> FindMessageStartAsync(TokenBuffer.Saved saved, LayoutId current, FocusSnapshot focus)
+    {
+        if (!focus.CanReadText || MapOf(current) is not { } map || FirstWordsOf(saved, _buffer.Previous, map) is not var (text, before, labelled))
+        {
+            return null;
+        }
+
+        long start = _words - before;
+        if (_contextHistories.LanguagesOf(focus.Id).Count <= labelled && ScriptsSwitchedBefore(start).Length == 0)
+        {
+            return null;
+        }
+
+        bool isAll = await VerifyAsync(text, CaretQuestion.IsAllTheText) == VerifyResult.Ok;
+        if (isAll)
+        {
+            EndMessage(start, labelled);
+        }
+
+        return (text, isAll);
+    }
+
+    /// <summary>
+    /// The text of the token just ended with the words of one key before it, each a Space from the next, where the buffer has
+    /// nothing before those; none where it has, or lost what it had.
+    /// </summary>
+    /// <returns>The text as typed, how many words are before the token, and how many of them all have a label.</returns>
+    private static (string Text, int Before, int Labelled)? FirstWordsOf(TokenBuffer.Saved saved, Token ended, LayoutMap map)
+    {
+        if (Rendering.Render(ended.Keys, map) is not { Length: > 0 } text)
+        {
+            return null;
+        }
+
+        int before = 0;
+        int labelled = ended.IsLabelled ? 1 : 0;
+        Token first = ended;
+        while (first.SentenceStart != SentenceStart.WhereNothingIsBefore)
+        {
+            if (before > saved.Earlier.Length)
+            {
+                return null;
+            }
+
+            first = before == 0 ? saved.Previous : saved.Earlier[before - 1].Token;
+            if (first.Boundary != BoundaryKind.Space || first.Keys.Length != 1 || Rendering.Render(first.Keys, map) is not { } word)
+            {
+                return null;
+            }
+
+            text = $"{word} {text}";
+            labelled += first.IsLabelled ? 1 : 0;
+            before++;
+        }
+
+        return (text, before, labelled);
     }
 
     /// <summary>
@@ -1056,7 +1186,6 @@ public sealed class Engine
         // 081). A copy, since the buffer reuses its memory;
         // an undo of the correction puts it back (ADR-0050).
         TokenBuffer.Saved saved = _buffer.Save();
-        Token before = saved.Previous;
 
         // The held boundary ends the token: the buffer keeps it as its previous token, with the boundary's kind.
         _ = _buffer.Apply(boundary);
@@ -1071,13 +1200,18 @@ public sealed class Engine
             return;
         }
 
+        // The message before may have ended without Enter (ADR-0062). The reading is no part of the decision's time.
+        long readingStart = _time.GetTimestamp();
+        (string Text, bool IsAll)? read = await FindMessageStartAsync(saved, current, focus);
+        decisionStart += _time.GetTimestamp() - readingStart;
+
         // A token typed after a deletion that is incomplete until the text, where it can be read, proves that it stands alone
         // (ADR-0043) is decided as a complete one; anything else it might get (a hint, a label) is not proved, so it gets none.
         Token ended = _buffer.Previous;
         bool incomplete = ended.IsIncomplete && ended.FollowsDeletion && focus.CanReadText;
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, before, saved.Earlier);
+            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, saved.Previous, saved.Earlier);
         if (incomplete && decision is not Decision.Convert)
         {
             decision = new Decision.NoAction(NoActionReason.Incomplete);
@@ -1096,7 +1230,9 @@ public sealed class Engine
         {
             IReadOnlyList<UndoException> otherwiseExceptions = UndoExceptionsOf(otherwise, current, installed);
             CaretQuestion question = first.Place == RequiredPlace.StandsAlone ? CaretQuestion.StandsAlone : CaretQuestion.IsAllTheText;
-            isRead = focus.CanReadText && await VerifyAsync(first.Plan.ExpectedText, question) == VerifyResult.Ok;
+            isRead = read is var (text, isAll) && text == first.Plan.ExpectedText && (isAll || question == CaretQuestion.IsAllTheText)
+                ? isAll
+                : focus.CanReadText && await VerifyAsync(first.Plan.ExpectedText, question) == VerifyResult.Ok;
             if (!isRead)
             {
                 (decision, undoExceptions) = (incomplete && otherwise is not Decision.Convert ? new Decision.NoAction(NoActionReason.Incomplete) : otherwise, otherwiseExceptions);
@@ -1107,6 +1243,7 @@ public sealed class Engine
         {
             case Decision.Convert convert:
                 unproved |= convert.Pair is { IsUnproved: true };
+                isRead |= read is { IsAll: true } && read.Value.Text == convert.Plan.ExpectedText;
                 await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, isRead, saved);
                 return;
 
