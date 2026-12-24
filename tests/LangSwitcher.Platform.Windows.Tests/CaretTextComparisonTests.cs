@@ -47,6 +47,7 @@ public sealed class CaretTextComparisonTests
     [Theory]
     [InlineData("ghbdtn", "EndsWithToken")]
     [InlineData("\nghbdtn", "EndsWithToken")]
+    [InlineData("\r\nghbdtn", "EndsWithToken")]
     [InlineData("\rghbdtn", "EndsWithToken")]
     [InlineData("\vghbdtn", "EndsWithToken")]
     [InlineData("\fghbdtn", "EndsWithToken")]

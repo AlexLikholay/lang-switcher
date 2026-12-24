@@ -35,7 +35,7 @@ internal enum CaretTextRule
 internal static class CaretTextComparison
 {
     /// <summary>Compares the text before the caret with the token.</summary>
-    /// <param name="textBeforeCaret">The text read; one character more than the token, fewer at the text's start.</param>
+    /// <param name="textBeforeCaret">The text read; one character more than the token, two where that is a line break of two, fewer at the text's start.</param>
     /// <param name="expected">The token.</param>
     /// <param name="rule">What must be right before the token.</param>
     /// <returns>How they compare.</returns>

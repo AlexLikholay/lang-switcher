@@ -158,7 +158,9 @@ internal sealed class UiaFocusReader : IFocusElementReader
                 return CaretText.NoRange;
             }
 
-            return Uia.MoveStartBack(range, length) < 0 || Uia.GetText(range, length, out string text) < 0
+            // A multiline Edit control moves over the two characters of a line break (CR LF) as over one, so the range may hold up to twice as
+            // many: cut to the length asked for, its text would lack the token's last keys (ticket 120).
+            return Uia.MoveStartBack(range, length) < 0 || Uia.GetText(range, 2 * length, out string text) < 0
                 ? CaretText.Failed
                 : CaretText.Of(text);
         }

@@ -82,6 +82,25 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
     }
 
+    /// <summary>The first word of a line stands alone too: a line break of two characters hides none of the word's (ticket 120).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ATokenAfterALineBreak_StandsAlone(bool richEdit)
+    {
+        using TestWindow window = TestWindow.Open(richEdit ? TestEdit.MultiLineRichEdit : TestEdit.MultiLine);
+        window.SetEditText("x\r\n" + Token);
+        using var test = new VerifierUnderTest(window);
+
+        _ = await test.VerifyTimed(Token, CaretTextRule.StandsAlone);
+        window.SetEditText("x\r\n\r\n" + Token);
+        _ = await test.VerifyTimed(Token, CaretTextRule.StandsAlone);
+        window.SetEditText("x\r\ny" + Token);
+        _ = await test.VerifyTimed(Token, CaretTextRule.StandsAlone);
+
+        test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
+    }
+
     /// <summary>ADR-0064: one read tells whether the token starts the text, a line of it, or neither.</summary>
     [Theory]
     [InlineData(false)]

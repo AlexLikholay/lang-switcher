@@ -73,6 +73,9 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
   margin, as a preferred twin does. The regression case that held `Lt` before a Russian word (112) changes with it. Other English words of the kind: ticket 123.
 - **The start of a line is a sentence start (ADR-0064),** from the user's check of a build: in Slack `vs` and `Lt` stayed first in an empty field, and in Notepad on the line after
   their own switch. The verifier now tells the place of a text from one read (`PlaceBeforeCaretAsync`). Slack messages sent with the mouse: ticket 124.
+- **An older defect found by its Windows test (071):** in a classic multiline Edit control the first word of a line was never corrected, `ghbdtn␣` included. The control moves over CR LF as
+  over one character, and the text was cut to the length asked for, so the word lacked its last letter until the deadline. `UiaFocusReader` now takes up to twice the length;
+  `ATokenAfterALineBreak_StandsAlone`. The first CI run and 50 of 50 repeated runs failed on it before the fix.
 - **What stays by design:** `Lt` after a full stop and the user's own layout switch in one line, where no sentence start is known (as for ADR-0056's words); `добрій` after a Ukrainian word on the Ukrainian layout.
 
 ### Measured
