@@ -15,7 +15,7 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 ## Scope
 **In**
 - The app as composed by 090 (no UI needed), with real packs and the calibrated `thresholds.json` from 052.
-- Matrix: Notepad, Word, Chrome, Edge, Firefox, Telegram, VS Code, Windows Terminal, Slack or Discord, KeePassXC (must be excluded), browser password fields (no action), an elevated window (`Unsupported`), an RDP client (excluded).
+- Matrix: Notepad, Word, Chrome, Edge, Firefox, Telegram, VS Code, Windows Terminal, Slack or Discord, Microsoft Teams (120, wish of the user), KeePassXC (must be excluded), browser password fields (no action), an elevated window (`Unsupported`), an RDP client (excluded).
 - Per app: correction, Enter/Tab semantics preserved, Word AutoCorrect quirk, fast typing during a correction, undo after Space only, manual conversion, selection conversion.
 - A scripted 15-minute mixed-typing protocol per app (a fixed text script typed by hand).
 - Results in `docs/testing/app-matrix.md`; fixes for injection issues, or follow-up tickets for larger ones.
