@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 114 |
 | Blocks | – |
 
@@ -24,7 +24,7 @@ round of 114, 2026-12-24).
 - **From 121 (ADR-0062, 2026-12-24):** the history now ends with the message, so `lj,hsq ltym␣` as a message of its own is `добрый день` whatever came
   before. What is left of *A* is a Ukrainian word earlier in the same message, and the Ukrainian layout. `eval run --messages` measures both.
 
-- **Measured (2026-12-24, prototypes on both splits):** ADR-0063, proposed, waits for the user. `добрій` is not without a frequency (class 9), so a rule on forms without one
+- **Measured (2026-12-24, prototypes on both splits):** ADR-0063, accepted by the user the same day. `добрій` is not without a frequency (class 9), so a rule on forms without one
   does not reach it.
 
 ## Scope
@@ -44,20 +44,42 @@ ADR-0006, 0026, 0036, 0038, 0049, 0056, 0059; ARCHITECTURE §5.4 steps 2, 4, 6, 
 `Core` (`DecisionPolicy`, `ScoredToken`), `data/sources`, `EvalHarness`, `data/thresholds` if the prior changes, `data/eval/regression`.
 
 ## Acceptance criteria
-- [ ] The ADR with the measurement: recall, false positives and wrong conversions per direction, the chat phrases before and after.
-- [ ] `lj,hsq ltym␣` after one Ukrainian word, `добрій день␣` on the Ukrainian layout, `nb lt&␣` and `lt nb&␣` as the ADR decides (regression cases).
-- [ ] Ukrainian text stays: `lj,hbq ltym␣`, and Ukrainian after a long Ukrainian history.
-- [ ] The gates pass; no threshold target is loosened.
+- [x] The ADR with the measurement: recall, false positives and wrong conversions per direction, the chat phrases before and after.
+- [x] `lj,hsq ltym␣` after one Ukrainian word, `добрій день␣` on the Ukrainian layout, `nb lt&␣` and `lt nb&␣` as the ADR decides (regression cases).
+- [x] Ukrainian text stays: `lj,hbq ltym␣`, and Ukrainian after a long Ukrainian history.
+- [x] The gates pass; no threshold target is loosened.
 
 ## Test plan
 Core tests and golden cases; regression cases on the real packs; EvalHarness gate split.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#120`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#120`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-24)
+- **ADR-0063** (accepted by the user before code; every variant's measurement is there). The prior stays as it is: one that grows with the labels costs wrong conversions en→uk
+  (14 → 18, calibration split) and false positives; a general rule for twins changes correct Ukrainian (`Милій мамі`, `біло`).
+- **`добрый` is a preferred twin:** a new list of the packs (`preferredTwins`), read by `ScoredToken.Preferred` (from US) and `DecisionPolicy.DecideVetoed` (on the Ukrainian layout).
+  Both decide inside `ScoredToken`, so that EvalHarness's replay and calibration decide as the engine does.
+- **`де` is a listed short word from en;** no listed short word converts right after a hyphen, or `[ $a -lt 5 ]` would become `-де 5`.
+- **Found while testing:** a twin in the user's dictionary has to keep its place on both paths, and an undo of `добрый` typed on the Ukrainian layout has to record its exception.
+- **What stays by design:** `Lt nb&␣` with a capital (`Lt` is an English word); `добрій` after a Ukrainian word on the Ukrainian layout.
+
+### Measured
+- **Gate split, before → after:** `pair` FP en 5, ru 5, uk 9 unchanged; wrong en→ru 15 → 16 (`Жиль де Рэ`, ADR-0063), en→uk 16, ru→en 3, ru→uk 2, uk→en 0, uk→ru 0 unchanged; short words
+  right en→uk 43,982 → 43,995, en→ru 42,944 → 42,947; recall uk→ru 96.30 → 96.33 %. `normal.verified` FP en 4, ru 5, uk 9 unchanged, wrong en→ru 14 → 15. Authored sets: no
+  false positive with either set. Every other check of `eval gate` is within its limit.
+- **Chat phrases corrected whole:** uk→ru 15 → 17 of 36, en→uk 172 → 173 of 208, the others the same; none wrong.
+- **Regression set** 227 cases (`preferred-twin.tsv`, 14 new), 0 failures. **Golden suite on the real packs:** 35 differences of 260, as before.
+- **`calibrate-short`:** the replay decides every token of the calibration split as the engine did; `short.verified` found as committed (17.5 / 30).
+- **Tests:** 4201 on Linux in 8 projects (4146 before), none skipped. 16 of the new ones failed before the engine changed.
+- **Checked by mutation:** 20 in Core. Seven survived at first: two showed conditions that changed nothing (removed), five got tests; now each of the rest fails one.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, files read or the harness called; no thread, timer or wall clock of their own: no check applies.
+  **Repeated runs** (§2), the four projects beside each other: Core.Tests `PreferredTwinTests`, `ListedShortWordTests`; EvalHarness.Tests `ListedShortWordMetricsTests`; LangPackBuilder.Tests
+  `SourceManifestTests`, `PackPipelineTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`, `PackRoundTripTests`, `PackLexiconProviderTests`: 10 of 10 each.
