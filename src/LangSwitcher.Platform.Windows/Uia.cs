@@ -176,6 +176,9 @@ internal static unsafe class Uia
     /// <summary>The selection's ranges (<c>IUIAutomationTextRangeArray</c>); at the caret, one degenerate range.</summary>
     internal static int GetSelection(nint textPattern, out nint ranges) => GetPointer(textPattern, 5, out ranges);
 
+    /// <summary>The range of the element's own text; in Chromium a range moved past its ends goes on into the page (ADR-0065).</summary>
+    internal static int GetDocumentRange(nint textPattern, out nint range) => GetPointer(textPattern, 7, out range);
+
     // IUIAutomationTextPattern2
 
     /// <summary>The degenerate range at the caret.</summary>
@@ -227,6 +230,19 @@ internal static unsafe class Uia
         int moved = 0;
         return ((delegate* unmanaged[Stdcall]<nint, int, int, int, int*, int>)Slot(range, 14))(range, EndpointStart, UnitCharacter, -characters, &moved);
     }
+
+    /// <summary>Whether the range starts before another one of the same element does.</summary>
+    internal static int StartsBefore(nint range, nint other, out bool before)
+    {
+        int comparison = 0;
+        int hr = ((delegate* unmanaged[Stdcall]<nint, int, nint, int, int*, int>)Slot(range, 5))(range, EndpointStart, other, EndpointStart, &comparison);
+        before = comparison < 0;
+        return hr;
+    }
+
+    /// <summary>Moves the range's start to the start of another one.</summary>
+    internal static int MoveStartToStartOf(nint range, nint other) =>
+        ((delegate* unmanaged[Stdcall]<nint, int, nint, int, int>)Slot(range, 15))(range, EndpointStart, other, EndpointStart);
 
     private static void* Slot(nint instance, int slot) => (*(void***)instance)[slot];
 

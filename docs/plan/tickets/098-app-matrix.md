@@ -56,6 +56,8 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   (Slack does; Telegram gave `где ты?` once, with a sentence not recorded). Where it converts, the application may give only the caret's line as the text before the caret.
 - **From 112 (ADR-0056):** type `vs␣` first in an empty field of each application: `мы␣` is expected. Where it stays, the application reports
   text before the caret (a placeholder, a hidden character). Slack shows a line break there, which counts as a start since ADR-0064 (120).
+- **From 124 (ADR-0065):** in a browser's chat, not checked yet: a Ukrainian sentence sent with the mouse, then `ult ns&␣` on US gives `где ты?␣`. A field
+  right after its label (`Name:` and an input) may show the label's last character before the first word, which then stays as typed: check one.
 
 ## References
 ARCHITECTURE §5.5, §6, §10; ADR-0008, ADR-0010, ADR-0024, ADR-0025.
