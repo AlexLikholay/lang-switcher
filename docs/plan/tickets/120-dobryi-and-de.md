@@ -24,6 +24,9 @@ round of 114, 2026-12-24).
 - **From 121 (ADR-0062, 2026-12-24):** the history now ends with the message, so `lj,hsq ltym␣` as a message of its own is `добрый день` whatever came
   before. What is left of *A* is a Ukrainian word earlier in the same message, and the Ukrainian layout. `eval run --messages` measures both.
 
+- **Measured (2026-12-24, prototypes on both splits):** ADR-0063, proposed, waits for the user. `добрій` is not without a frequency (class 9), so a rule on forms without one
+  does not reach it.
+
 ## Scope
 **In**
 - *A:* measure on the calibration split, each alone: a prior that grows with the number of labels; a form without corpus tokens giving way at a sentence
