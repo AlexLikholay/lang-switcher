@@ -132,7 +132,7 @@ internal static class Replay
         List<string> history = new(ContextHistories.Capacity);
         foreach (ref readonly RecordedDecision decision in run.Decisions.AsSpan())
         {
-            // A veto the scores had no part in; one that kept a word from its preferred twin (ADR-0063) is decided again below.
+            // A veto the scores had no part in; one that kept a word from its preferred twin or a listed short word (ADR-0063) is decided again below.
             if (decision.VetoLanguage is { } vetoLanguage && decision.Scored is not { Vetoed: not null })
             {
                 Label(history, vetoLanguage);

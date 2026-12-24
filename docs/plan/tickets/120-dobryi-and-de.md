@@ -69,19 +69,21 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
   Both decide inside `ScoredToken`, so that EvalHarness's replay and calibration decide as the engine does.
 - **`де` is a listed short word from en;** no listed short word converts right after a hyphen, or `[ $a -lt 5 ]` would become `-де 5`.
 - **Found while testing:** a twin in the user's dictionary has to keep its place on both paths, and an undo of `добрый` typed on the Ukrainian layout has to record its exception.
-- **What stays by design:** `Lt nb&␣` with a capital (`Lt` is an English word); `добрій` after a Ukrainian word on the Ukrainian layout.
+- **`Lt nb&␣` → `Де ти?␣`** (the user, after the first version: at a sentence start `Де` must win over *lieutenant*): ADR-0063, decision 4. A listed short word leads there by the
+  margin, as a preferred twin does. The regression case that held `Lt` before a Russian word (112) changes with it. Other English words of the kind: ticket 123.
+- **What stays by design:** `Lt` right after the user's own layout switch in the middle of a text, where no sentence start is known (as for ADR-0056's words); `добрій` after a Ukrainian word on the Ukrainian layout.
 
 ### Measured
 - **Gate split, before → after:** `pair` FP en 5, ru 5, uk 9 unchanged; wrong en→ru 15 → 16 (`Жиль де Рэ`, ADR-0063), en→uk 16, ru→en 3, ru→uk 2, uk→en 0, uk→ru 0 unchanged; short words
   right en→uk 43,982 → 43,995, en→ru 42,944 → 42,947; recall uk→ru 96.30 → 96.33 %. `normal.verified` FP en 4, ru 5, uk 9 unchanged, wrong en→ru 14 → 15. Authored sets: no
   false positive with either set. Every other check of `eval gate` is within its limit.
 - **Chat phrases corrected whole:** uk→ru 15 → 17 of 36, en→uk 172 → 173 of 208, the others the same; none wrong.
-- **Regression set** 227 cases (`preferred-twin.tsv`, 14 new), 0 failures. **Golden suite on the real packs:** 35 differences of 260, as before.
+- **Regression set** 231 cases (`preferred-twin.tsv`, 18 new), 0 failures. **Golden suite on the real packs:** 35 differences of 260, as before.
 - **`calibrate-short`:** the replay decides every token of the calibration split as the engine did; `short.verified` found as committed (17.5 / 30).
-- **Tests:** 4201 on Linux in 8 projects (4146 before), none skipped. 16 of the new ones failed before the engine changed.
-- **Checked by mutation:** 20 in Core. Seven survived at first: two showed conditions that changed nothing (removed), five got tests; now each of the rest fails one.
+- **Tests:** 4212 on Linux in 8 projects (4146 before), none skipped. 21 of the new ones failed before the engine changed.
+- **Checked by mutation:** 20 in Core. Seven survived at first: two showed conditions that changed nothing (removed), five got tests; now each of the rest fails one. Five more for decision 4: one survived and got a test.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, files read or the harness called; no thread, timer or wall clock of their own: no check applies.
-  **Repeated runs** (§2), the four projects beside each other: Core.Tests `PreferredTwinTests`, `ListedShortWordTests`; EvalHarness.Tests `ListedShortWordMetricsTests`; LangPackBuilder.Tests
+  **Repeated runs** (§2), the four projects beside each other: Core.Tests `PreferredTwinTests`, `SentenceStartTests`, `ListedShortWordTests`; EvalHarness.Tests `ListedShortWordMetricsTests`; LangPackBuilder.Tests
   `SourceManifestTests`, `PackPipelineTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`, `PackRoundTripTests`, `PackLexiconProviderTests`: 10 of 10 each.
 - **CI:** [run 51623189888](https://github.com/AlexLikholay/lang-switcher/actions/runs/51623189888) (push) on `d803ab7`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate);
   5266 tests in 11 projects on `windows-latest`, 4201 in 8 on `ubuntu-latest`, none failed or skipped. The packs' SHA-256 are those of `docs/packs/README.md`.

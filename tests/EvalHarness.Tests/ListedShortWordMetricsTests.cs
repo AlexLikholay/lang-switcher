@@ -80,6 +80,21 @@ public sealed class ListedShortWordMetricsTests
     }
 
     [Fact]
+    public void TheReplay_DecidesAListedWordOverAWordOfTheCurrentLanguage_AsTheEngineDid()
+    {
+        // ADR-0063, decision 4: `Lt` first in an English document gives way to the listed `Де`; in its middle it stays.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello", "Lt"]), ("uk", ["де", "привіт"])).WithClass("uk", "де", 20).WithShortWord("uk", "де", "en");
+        CorpusDocument[] documents = [new("en", "Lt hello Lt"), new("uk", "Де привіт")];
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Ukrainian];
+
+        CorpusResult result = Evaluation.Run(documents, new EvalSetup(installed, lexicons, Recording.Thresholds));
+
+        CleanMetrics en = result.Clean.Single(clean => clean.Language == "en");
+        Assert.Equal((1, 1), (en.ShortWordConversions, en.FalsePositives));
+        Assert.Equal(0, Replay.Mismatches(Recording.Record(documents, [], installed, lexicons), Recording.Thresholds));
+    }
+
+    [Fact]
     public void TheReport_GivesTheShortWordConversions_AndTheListedWordsRecall()
     {
         CorpusResult result = Evaluation.Run(_documents, new EvalSetup([Layouts.Us, Layouts.Russian], Lexicons(), Recording.Thresholds));

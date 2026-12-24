@@ -492,7 +492,7 @@ internal sealed class DecisionPolicy(
 
         if (vetoed)
         {
-            return DecideVetoed(token, asTypedCore, asTyped, source, candidates, focus, profile, contextHistory, lastManualLayouts);
+            return DecideVetoed(token, asTypedCore, asTyped, listed: list == ShortWordList.Short, source, candidates, focus, profile, contextHistory, lastManualLayouts);
         }
 
         if (otherLanguageWord)
@@ -543,16 +543,18 @@ internal sealed class DecisionPolicy(
     }
 
     /// <summary>
-    /// The veto on the as-typed core (step 4), but where the word gives way to its preferred twin (ADR-0063): at a sentence start, in the
+    /// The veto on the as-typed core (step 4), but where the word gives way to its preferred twin or, a short one, to a listed short word
+    /// (<c>listed</c>; ADR-0063): at a sentence start, in the
     /// normal profile, where the text can be read, not in ALL CAPS and not a word of the user lexicon, to the one text of the same
-    /// keys that a pack of its script lists for the current layout's language, where that leads by the Margin of
+    /// keys that a pack lists for the current layout's language, a preferred twin's of its script, where that leads by the Margin of
     /// <c>normal.verified</c>. For the first word of a field the veto is what holds otherwise, as for a sentence-start word (ADR-0056).
-    /// The token filter blocks no such twin alone: its shape rules block every candidate, and its character rules no key that types a letter in both.
+    /// The token filter blocks no such text alone: its shape rules block every candidate, and its character rules no key that types a letter in both.
     /// </summary>
     private Decision DecideVetoed(
         Token token,
         string asTypedCore,
         string asTyped,
+        bool listed,
         Source source,
         List<Candidate> candidates,
         FocusSnapshot focus,
@@ -570,31 +572,31 @@ internal sealed class DecisionPolicy(
             return veto;
         }
 
-        List<TextCandidate> twins = [];
+        List<TextCandidate> winners = [];
         foreach (Candidate candidate in candidates)
         {
-            if (IsPreferredTwin(candidate, source)
-                && candidate.AsTypedCore == asTypedCore
-                && candidate.Pack.Facts.Script == source.Pack.Facts.Script
-                && Judge(candidate, token.Keys, source, mayBeWord: true) is null)
+            bool wins = listed
+                ? IsListed(candidate, source, ShortWordList.Short)
+                : IsPreferredTwin(candidate, source) && candidate.Pack.Facts.Script == source.Pack.Facts.Script;
+            if (wins && candidate.AsTypedCore == asTypedCore && Judge(candidate, token.Keys, source, shortWord: listed, mayBeWord: true) is null)
             {
-                AddTo(twins, candidate);
+                AddTo(winners, candidate);
             }
         }
 
-        if (twins is not [var twin])
+        if (winners is not [var winner])
         {
             return veto;
         }
 
-        const ThresholdSetId Set = ThresholdSetId.NormalVerified;
-        _scored = ScoredTokenOf(asTypedCore, source, twins, Set) with { Vetoed = veto.Reason };
-        if (_scored.Choose(_thresholds.Weights, _thresholds[Set], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
+        ThresholdSetId set = listed ? ThresholdSetId.ShortAtSentenceStart : ThresholdSetId.NormalVerified;
+        _scored = ScoredTokenOf(asTypedCore, source, winners, set) with { Vetoed = veto.Reason };
+        if (_scored.Choose(_thresholds.Weights, _thresholds[set], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
         {
             return veto;
         }
 
-        Decision.Convert conversion = ConvertTo(twin, choice, asTyped, token.Boundary, Set);
+        Decision.Convert conversion = ConvertTo(winner, choice, asTyped, token.Boundary, set);
         return token.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion with { Otherwise = veto } : conversion;
     }
 

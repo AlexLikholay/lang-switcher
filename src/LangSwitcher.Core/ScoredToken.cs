@@ -88,7 +88,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
     /// <summary>
     /// Why the as-typed text would stay as a word of the current language (<see cref="NoActionReason.Veto"/> or
-    /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin, at a sentence start
+    /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed short word, at a sentence start
     /// (ADR-0063): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>.
     /// <see langword="null"/>, the default, for any other token.
     /// </summary>
@@ -210,7 +210,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
         if (Vetoed is { } veto)
         {
-            // A word of the current language against its preferred twin (ADR-0063): two texts, told apart by the Margin.
+            // A word of the current language against its preferred twin or a listed short word (ADR-0063): two texts, told apart by the Margin.
             return analysis.BestEvidence >= set.Margin ? ConvertTo(analysis.Best, weights, history, lastManualLayouts) : new ScoreChoice.NoAction(veto);
         }
 

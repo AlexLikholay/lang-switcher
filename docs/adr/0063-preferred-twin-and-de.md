@@ -65,6 +65,10 @@ listed word of its own language twice in the corpora of all three languages (`-o
      profile, where the text can be read, not in ALL CAPS, where the listed word leads by `normal.verified`'s margin, the context prior included. One Ukrainian label is enough to keep it.
 2. **`де` is a listed short word from en** (ADR-0049). With the pair on it takes `ти` along (ADR-0059).
 3. **A listed short word right after a hyphen stays as typed** (`-lt`, `-lf`): a hyphen before two letters is an option, not a word.
+4. **At a sentence start a listed short word wins over a word of the current language** (decision of the user, 2026-12-24, after the manual check of the
+   first version): `Lt nb&␣` → `Де ти?␣`, though `Lt` (*lieutenant*) is an English word. The conditions are those of 1 on the twin's layout: the first word of a field, or after
+   Enter or `.`, `!`, `?`, `…`; a lead by `normal.verified`'s margin with the context prior included. On the real packs `Де` leads `Lt` by 6.1 of the 5.5 needed, so one English word
+   before it in the message keeps `Lt`.
 
 No weight, threshold or limit of a gate changes.
 
@@ -73,7 +77,8 @@ No weight, threshold or limit of a gate changes.
 - **`Добрій людині␣` first in a Ukrainian message becomes `Добрый людині␣`.** It is correct Ukrainian (*to a kind person*), and the corpora have none. The way out is an undo, which
   also records an exception. In the middle of a sentence, and after a Ukrainian word, `добрій` stays.
 - **`lt` alone in technical English converts:** `lt means less` first in a field becomes `де means less`. After English words it stays (`use lt instead`).
-- `Lt nb&␣` with a capital stays: `Lt` is a word of the en lexicon.
+- **`Lt Smith` first in a message becomes `Де Smith`.** `Lt. Smith` with its full stop stays, and so do `Hello. Lt Smith` and `We met Lt Smith`. The corpora have only `Lt.`,
+  five times and never first. `Lt` is the only word that any listed short word meets (each checked in lower case and capitalised, where letter keys type it).
 - The list starts with one word and grows only from reports, each word measured.
 - **A twin in the user's dictionary keeps its place** on both paths: a user who adds `добрій` gets it.
 - New bytes and SHA-256 of all three packs: each manifest carries the new list, empty in en and uk.
@@ -82,4 +87,5 @@ No weight, threshold or limit of a gate changes.
 - **`добрый` from US only.** Nothing correct is ever changed, but `добрій день` on the Ukrainian layout stays.
 - **`де` at a sentence start only.** `де ти?` converts and `ти де?` does not; nothing in the middle of technical text changes.
 - **`добрій` out of the uk lexicon,** as `ult` left the en one (ADR-0060). Tried: `моїй добрій␣` → `моїй добрый␣` in the middle of a Ukrainian sentence.
+- **`lt` as a not-word of en** (ADR-0056). Tried for 4: the middle of English text changes too (`We met Lt Smith␣` → `We met Де Smith␣`, `use lt instead`).
 - **A growing prior, or any twin far enough ahead:** the table above.
