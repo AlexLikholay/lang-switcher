@@ -14,16 +14,20 @@ A message sent with the mouse or Ctrl+Enter ends in Slack as it does elsewhere, 
 
 ## Found (2026-12-24, in 120)
 - ADR-0062 finds such an end by reading: nothing at all may be before the first words. An empty Slack field shows white space there, by all signs a line break
-  (ADR-0064), so the reading answers `LineStart` and the history of the message before stays. **Not checked in Slack itself:** 121's manual round reported a message sent with
-  the mouse as working, without saying in which of the two messengers.
+  (ADR-0064), so the reading answers `LineStart` and the history of the message before stays.
+- **Reproduced by the user in Slack (2026-12-24, Windows 11, a build of 120 that has ADR-0064's rule):** `привіт дякую сьогодні гарна дуже хочу гуляти` sent with the mouse, the switch to US,
+  `ult ns&␣` stays as typed. That is the unseen twin of ADR-0038 with the message before in the history. 121's manual round had reported such a message as working,
+  without saying in which messenger.
+- **The phrase matters:** `ult` converts whatever the history with fewer than four Ukrainian labels. `привіт як справи, давно не бачились` gives three (`давно` and `не` are words
+  of both languages, `як` is short), so it proves nothing sent once.
 - A line break alone cannot decide it: after Shift+Enter the first word of a line has one before it too, and that is the same message.
 
 ## Scope
 **In**
-- Reproduce: a Ukrainian message of six words or more in Slack, sent with the mouse, then `ult ns&␣` on US. `где ты?` is right.
+- The case above as the test: `где ты?` is right.
 - See what the field shows before the first word: which characters, and whether they are the field's own or of the page before it (a text range in Chromium may leave its
   element). Content-free: code points of white space only.
-- If it fails: a rule that tells an empty field from a new line, for example only line breaks up to the start of the element. A new ADR, accepted by the user before code.
+- A rule that tells an empty field from a new line, for example only line breaks up to the start of the element. A new ADR, accepted by the user before code.
 - The same check in Discord and one Chromium messenger more.
 
 **Out:** the sentence start (ADR-0064).
