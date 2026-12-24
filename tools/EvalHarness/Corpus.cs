@@ -59,6 +59,16 @@ internal static class Corpus
         return documents;
     }
 
+    /// <summary>
+    /// Reads every document of a directory in the corpus's form, whatever its split: the chat phrases (ticket 114), which no
+    /// calibration reads.
+    /// </summary>
+    /// <param name="directory">The directory.</param>
+    /// <returns>The documents, those of the calibration split first.</returns>
+    /// <exception cref="DirectoryNotFoundException">The directory does not exist.</exception>
+    internal static IReadOnlyList<CorpusDocument> ReadAll(string directory) =>
+        [.. Read(directory, CorpusSplit.Calibration), .. Read(directory, CorpusSplit.Gate)];
+
     /// <summary>The split a document's text belongs to.</summary>
     /// <param name="text">The document's text.</param>
     internal static CorpusSplit SplitOf(string text) =>

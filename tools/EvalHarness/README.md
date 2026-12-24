@@ -9,7 +9,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
   --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos] \
-  [--real-typos eval/real-typos]
+  [--real-typos eval/real-typos] [--phrases data/eval/phrases]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -39,6 +39,12 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--real-typos` (ticket 088, optional): a real-typo corpus (`eval fetch --manifests data/eval/real-typos --out
   eval/real-typos`, `docs/eval/CORPORA.md`), whose documents of the split are typed in real-typo mode (below). CI does not
   pass it: the mode is reported, not gated.
+- `--phrases` (ticket 114, optional): the chat phrases (`data/eval/phrases/README.md`), all of them whatever the split, as no
+  calibration reads them. Each is typed in a field of its own, in its own layout and with its keys in each other one, under the run's
+  set (`pair` turns the retroactive pair on). `report.json` (`phrases`) and the section *Chat phrases* give per direction the phrases
+  corrected whole and, for first and later words apart, the raw recall (every word whose keys type other text, short words included)
+  and the recall over correctable tokens; then every word that did not end as its own text: `Converted`, the rule that keeps it from
+  being correctable, or the engine's reason. Reported, not gated; CI passes it for every set.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 

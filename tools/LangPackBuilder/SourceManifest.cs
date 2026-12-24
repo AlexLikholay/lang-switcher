@@ -88,8 +88,8 @@ public sealed partial class SourceManifest
     public IReadOnlyDictionary<string, IReadOnlyList<string>> SentenceStartWords { get; }
 
     /// <summary>
-    /// The manifest's <c>notWords</c> (ADR-0056, ticket 112): symbols and units the sources hold as words, each two lower-case
-    /// letters of the alphabet; the lexicon keeps them in no case. May be empty.
+    /// The manifest's <c>notWords</c> (ADR-0056, ADR-0060): symbols, units and abbreviations the sources hold as words, each two or
+    /// three lower-case letters of the alphabet; the lexicon keeps them in no case. May be empty.
     /// </summary>
     public IReadOnlySet<string> NotWords { get; }
 
@@ -195,7 +195,7 @@ public sealed partial class SourceManifest
         else if (!string.IsNullOrWhiteSpace(file.Alphabet))
         {
             problems.AddRange(file.NotWords
-                .Select(word => !IsTwoLetters(word, file.Alphabet) ? $"'{word}' is not two lower-case letters of the alphabet"
+                .Select(word => word?.Length is not (2 or 3) || !AreLetters(word, file.Alphabet) ? $"'{word}' is not two or three lower-case letters of the alphabet"
                     : shortWords.ContainsKey(word!) || sentenceStartWords.ContainsKey(word!) ? $"'{word}' is in 'shortWords' or 'sentenceStartWords' too"
                     : !notWords.Add(word!) ? $"'{word}' is listed twice"
                     : null)
@@ -319,8 +319,9 @@ public sealed partial class SourceManifest
         }
     }
 
-    private static bool IsTwoLetters(string? word, string alphabet) =>
-        word?.Length == 2 && word.All(letter => LetterProblemOf(letter.ToString(), alphabet) is null);
+    private static bool IsTwoLetters(string? word, string alphabet) => word?.Length == 2 && AreLetters(word, alphabet);
+
+    private static bool AreLetters(string word, string alphabet) => word.All(letter => LetterProblemOf(letter.ToString(), alphabet) is null);
 
     private static string? LetterProblemOf(string? letter, string alphabet) =>
         letter?.Length != 1 ? $"'{letter}' is not one letter"

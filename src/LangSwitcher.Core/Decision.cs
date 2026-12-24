@@ -3,6 +3,16 @@ using LangSwitcher.Platform.Abstractions;
 
 namespace LangSwitcher.Core;
 
+/// <summary>What only reading the text tells of the text a conversion replaces, where another decision holds otherwise.</summary>
+internal enum RequiredPlace
+{
+    /// <summary>Nothing is before it in its field (ADR-0056).</summary>
+    FirstInItsField,
+
+    /// <summary>White space or the start of the text is right before it (ADR-0058).</summary>
+    StandsAlone,
+}
+
 /// <summary>
 /// The output of the decision policy for a token (CONTEXT: decision): <see cref="NoAction"/>, <see cref="Hint"/> or <see cref="Convert"/>.
 /// The family is closed: only the types nested here derive from it.
@@ -66,9 +76,12 @@ internal abstract record Decision
     /// text other than the current one, from the current language to that layout's; <see langword="null"/> otherwise.
     /// </param>
     /// <param name="Otherwise">
-    /// The decision that holds where the plan's expected text is not all the text before the caret (ADR-0056): the conversion is
-    /// right only at a sentence start, and only reading the text tells that it is one. <see langword="null"/> for a conversion
-    /// that does not depend on it.
+    /// The decision that holds where the text read does not prove the conversion's place, which only reading tells:
+    /// <paramref name="Place"/>. <see langword="null"/> for a conversion that does not depend on it.
+    /// </param>
+    /// <param name="Place">
+    /// What must be true of the plan's expected text where <paramref name="Otherwise"/> is given: that it is all the text before the
+    /// caret (ADR-0056: the conversion is right only at a sentence start), or that it stands alone there (ADR-0058).
     /// </param>
     internal sealed record Convert(
         string? TargetLanguage,
@@ -78,7 +91,8 @@ internal abstract record Decision
         CorrectionKind Kind = CorrectionKind.Layout,
         IReadOnlyList<UndoException>? CombinedExceptions = null,
         TypoWord? TypoException = null,
-        Decision? Otherwise = null) : Decision
+        Decision? Otherwise = null,
+        RequiredPlace Place = RequiredPlace.FirstInItsField) : Decision
     {
         /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short words and Spaces (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;

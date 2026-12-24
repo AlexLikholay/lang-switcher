@@ -14,7 +14,7 @@
     "us": ["ru"]
   },
   "sentenceStartWords": {},
-  "notWords": ["kb", "nb", "pf", "wt", "yb", "zr"],
+  "notWords": ["kb", "nb", "pf", "ult", "wt", "yb", "zr"],
   "sources": [
     {
       "name": "Hunspell en_US (SCOWL)",

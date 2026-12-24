@@ -123,14 +123,72 @@ public sealed class ShortWordRunTests
     [Fact]
     public void TheRunStops_AtAListedShortWordConvertedOnItsOwn()
     {
-        // yf becomes на at its own boundary (ADR-0049), US kept as both languages list it; z before it is out of reach.
+        // yf becomes на at its own boundary (ADR-0049) and takes z with it (ADR-0059), US kept as both languages list it; the run of
+        // дома ends there: на is converted already.
         TestLexicons lexicons = BothCyrillic.WithShortWord("ru", "на", "en").WithShortWord("uk", "на", "en");
         FakePlatform platform = On("z yf d ljvf ", _three);
 
         Run(platform, lexicons);
 
-        Assert.Equal("z на в дома ", platform.Surface.Text);
+        Assert.Equal("я на в дома ", platform.Surface.Text);
+        Assert.Equal(2, _diagnostics.CountOf(CorrectionOutcome.Applied));
     }
+
+    // Before a listed short word (ADR-0059).
+
+    [Theory]
+    [InlineData("z yf ", "я на ")]
+    [InlineData("b z yf ", "и я на ")]
+    [InlineData("z d yt b yf ", "я в не и на ")]
+    [InlineData("I yf ", "I на ")]
+    [InlineData("hello z yf ", "hello я на ")]
+    [InlineData("z\nyf ", "z\nна ")]
+    public void AListedShortWord_TakesTheShortWordsBeforeIt(string typed, string expected)
+    {
+        FakePlatform platform = On(typed);
+
+        Engine engine = Run(platform, Listed.WithClass("ru", "на", 9).WithClass("ru", "я", 9));
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+        Assert.Single(engine.Journal.Entries);
+    }
+
+    [Fact]
+    public void WithThePairOff_AListedShortWord_ConvertsAlone()
+    {
+        FakePlatform platform = On("z yf ");
+
+        Run(platform, Listed, EngineSettings.Default);
+
+        Assert.Equal("z на ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void ShortWordsBelowThePairsThresholds_StayBeforeAListedOne()
+    {
+        // я is of class 1, below the pair's T_act of 2.
+        FakePlatform platform = On("z yf ");
+
+        Run(platform, Listed, thresholds: LowestWithPair(new ThresholdSet(2, double.Epsilon)));
+
+        Assert.Equal("z на ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AnUndoOfAListedShortWordWithItsRun_RestoresEveryWord()
+    {
+        FakePlatform platform = On(new KeystrokeScript().Type("z yf ", Layouts.Us).Undo());
+
+        Run(platform, Listed);
+
+        Assert.Equal("z yf", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    /// <summary>на is listed from en.</summary>
+    private static TestLexicons Listed =>
+        new TestLexicons(("ru", ["я", "в", "и", "не", "на", "буду"]), ("en", ["hello", "I"])).WithShortWord("ru", "на", "en");
 
     /// <summary>What separates the two short words <c>z</c> and <c>d</c> of <c>z d vfufpbyt</c>, and the text after all of it.</summary>
     public static TheoryData<string, Func<KeystrokeScript, KeystrokeScript>, string> WhatEndsTheRun => new()

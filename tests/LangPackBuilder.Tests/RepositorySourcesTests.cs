@@ -108,14 +108,14 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056()
+    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056AndAdr0060()
     {
         Assert.Empty(ManifestOf("en").SentenceStartWords);
         Assert.Equal(["en"], Assert.Single(ManifestOf("ru").SentenceStartWords, word => word.Key == "мы").Value);
         Assert.Equal(["en"], Assert.Single(ManifestOf("uk").SentenceStartWords, word => word.Key == "ми").Value);
         Assert.Single(ManifestOf("ru").SentenceStartWords);
         Assert.Single(ManifestOf("uk").SentenceStartWords);
-        Assert.Equal(new HashSet<string> { "kb", "nb", "pf", "wt", "yb", "zr" }, ManifestOf("en").NotWords);
+        Assert.Equal(new HashSet<string> { "kb", "nb", "pf", "ult", "wt", "yb", "zr" }, ManifestOf("en").NotWords);
         Assert.Empty(ManifestOf("ru").NotWords);
         Assert.Empty(ManifestOf("uk").NotWords);
     }

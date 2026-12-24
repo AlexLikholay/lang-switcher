@@ -526,12 +526,13 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
-        if (list is null)
+        if (list is not ShortWordList.SentenceStart)
         {
+            // Step 9, after a listed short word too (ADR-0059).
             return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, contextHistory) : conversion;
         }
 
-        return atSentenceStart && token.SentenceStart == SentenceStart.WhereNothingIsBefore
+        return token.SentenceStart == SentenceStart.WhereNothingIsBefore
             ? conversion with { Otherwise = NoAction(NoActionReason.ShortWord) }
             : conversion;
     }
@@ -626,12 +627,16 @@ internal sealed class DecisionPolicy(
     /// theirs tells that language, and the conversion is narrowed to it, for the short words before it too. One plan then
     /// replaces the short word, its Space and what the conversion replaced. At a sentence start (ADR-0056) the short word may be a word of
     /// the current language; where only reading the
-    /// text tells that it is one, the conversion without it is what holds otherwise.
+    /// text tells that it is one, the conversion without it is what holds otherwise. So it is for a short word typed after a deletion
+    /// that may join what is left of the text (ADR-0058): it is taken where the text can be read and stands alone.
     /// </summary>
     /// <returns>Whether the word was taken: the conversion and the choice are then the extended ones, and as they were otherwise.</returns>
     private bool TakesShortWord(
         ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, IReadOnlyList<string> contextHistory)
     {
+        // (a) complete, or incomplete only until the text read proves its place (ADR-0058).
+        bool followsDeletion = previous.IsIncomplete && previous.FollowsDeletion;
+        Token shortWord = followsDeletion ? previous.AsComplete() : previous;
         ReadOnlySpan<Keystroke> keys = previous.Keys;
         if (previous.Boundary != BoundaryKind.Space
             || previous.IsManual
@@ -639,7 +644,7 @@ internal sealed class DecisionPolicy(
             || previous.IsConverted // (a) unconverted: a listed short word converted on its own already (ADR-0049).
             || (previous.IsUnproved && !focus.CanReadText) // It may join other text, and no reading will tell (ADR-0045).
             || keys.IsEmpty
-            || !previous.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.
+            || !shortWord.IsAutoConvertibleIn(source.Layout.Map) // An incomplete token is not either.
             || Segmentation.Interpret(keys, source.Layout.Map) is not { } own)
         {
             return false;
@@ -706,13 +711,15 @@ internal sealed class DecisionPolicy(
 
         ReplacementPlan plan = conversion.Plan;
         choice = scored.Narrow(choice);
+        bool first = word && previous.SentenceStart == SentenceStart.WhereNothingIsBefore;
         conversion = conversion with
         {
             TargetLanguage = choice.TargetLanguage,
             Plan = new ReplacementPlan(
                 asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(choice), $"{asTyped} {plan.ExpectedText}"),
             Pair = new RetroactivePair(conversion.TokenText, exceptions, (conversion.Pair?.ShortWords ?? 0) + 1, previous.IsUnproved),
-            Otherwise = word && previous.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion : null,
+            Otherwise = first || followsDeletion ? conversion : null,
+            Place = first ? RequiredPlace.FirstInItsField : RequiredPlace.StandsAlone,
         };
         return true;
     }
