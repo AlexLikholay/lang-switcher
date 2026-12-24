@@ -59,8 +59,8 @@ Windows tests of the reading with repeated runs (`docs/TEST-STABILITY.md` §2); 
 - [x] Smallest change that makes them pass
 - [x] `dotnet build -warnaserror` and `dotnet test` fully green
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#124`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Docs updated; commit message references `#124`
+- [x] Report: what was done, test counts, deferred items, open questions
 
 ## Implementation notes (2026-12-24)
 - **ADR-0065** (accepted by the user before code; what each messenger shows before the first word is in its table). The line break in Slack, Teams and Discord is the page's: a text
@@ -92,3 +92,7 @@ Windows tests of the reading with repeated runs (`docs/TEST-STABILITY.md` §2); 
   `WindowsTextVerifierTests.TheFieldsOwnText_IsReadFromItsStart_AndItsStartCompared` (2). EvalHarness replays `Core`, which did not change; CI runs its gates.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): *cold first paths*, the control is read once before (`UiaReadWarmUp`); *failures name their cause*, the outcome gives the failed call's code and
   what was missing. No timing bound, no subscription. The desktop test runs in `KeyboardInputCollection`, with nothing beside it.
+- **Repeated runs** (§2): [flake-rate run 51658823579](https://github.com/AlexLikholay/lang-switcher/actions/runs/51658823579) on `47c416d`, the verifier and caret-text tests of `Platform.Windows.Tests`,
+  50 `windows-latest` runs, 0 failures (the first version: 2 of 50, above).
+- **CI:** [run 51658824150](https://github.com/AlexLikholay/lang-switcher/actions/runs/51658824150) (push) on `47c416d`: all 9 jobs green; 5314 tests in 11 projects on `windows-latest`, 4222 in 8 on
+  `ubuntu-latest`, none failed or skipped.
