@@ -87,3 +87,6 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
   `SourceManifestTests`, `PackPipelineTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`, `PackRoundTripTests`, `PackLexiconProviderTests`: 10 of 10 each.
 - **CI:** [run 51623189888](https://github.com/AlexLikholay/lang-switcher/actions/runs/51623189888) (push) on `d803ab7`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate);
   5266 tests in 11 projects on `windows-latest`, 4201 in 8 on `ubuntu-latest`, none failed or skipped. The packs' SHA-256 are those of `docs/packs/README.md`.
+- **CI with decision 4:** [run 51628780227](https://github.com/AlexLikholay/lang-switcher/actions/runs/51628780227) (push) on `7a289c2`: all 9 jobs green, and the pull request's run too; 5277 tests in
+  11 projects on `windows-latest`, 4212 in 8 on `ubuntu-latest`, none failed or skipped. Gate split, `pair`: short words right en→uk 43,995 → 44,101; false positives and wrong
+  conversions as above.
