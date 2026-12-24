@@ -167,7 +167,9 @@ internal sealed class UiaFocusReader : IFocusElementReader
                 return CaretText.Failed;
             }
 
-            return CaretText.Of(CaretTextComparison.WithinField(
+            // Chromium, whose ranges leave the field, gives no caret range. Elsewhere the comparison would be the first of the process,
+            // which can take longer than the verification has (ticket 124); here IsDegenerate made it above.
+            return CaretText.Of(element.HasCaretRange ? text : CaretTextComparison.WithinField(
                 text,
                 length,
                 startsBeforeField: () => Uia.GetDocumentRange(pattern, out field) >= 0 && field != 0

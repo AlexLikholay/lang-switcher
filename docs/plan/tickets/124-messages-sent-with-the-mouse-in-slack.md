@@ -65,8 +65,12 @@ Windows tests of the reading with repeated runs (`docs/TEST-STABILITY.md` §2); 
 ## Implementation notes (2026-12-24)
 - **ADR-0065** (accepted by the user before code; what each messenger shows before the first word is in its table). The line break in Slack, Teams and Discord is the page's: a text
   range in Chromium leaves its element. Shift+Enter's line break is the field's own, so the two can be told apart by where the field starts.
-- **`UiaFocusReader.ReadBeforeCaret`** compares the start of what it read with the start of the element's `DocumentRange`, only where a line break is right before the token, and
+- **`UiaFocusReader.ReadBeforeCaret`** compares the start of what it read with the start of the element's `DocumentRange`, only where the element has no caret range (Chromium) and a line break is right before the token, and
   leaves out what is before the field (`CaretTextComparison.WithinField`). `Core`, `ITextVerifier` and the fake platform are unchanged.
+- **Found by the repeated runs:** at first the comparison was made in every element, and 2 of 50 runs failed ([51654991790](https://github.com/AlexLikholay/lang-switcher/actions/runs/51654991790)):
+  `ATokenAfterALineBreak_StandsAlone` on an Edit control, read in 55 and 35 ms. Timed step by step on a throwaway branch ([51657718169](https://github.com/AlexLikholay/lang-switcher/actions/runs/51657718169), 20 runs that
+  fail on purpose to print the times): the first `CompareEndpoints` of the process takes 1.2 to 14.6 ms, JIT 0.2 to 0.3 of it, the later ones 0.1 to 0.4 ms. Decision 4 of ADR-0065 (the user) limits it to
+  elements without a caret range. The manual round was made before that; the path of Slack and Teams is the same, Telegram and Viber are read as before the ticket.
 - **Not more conversions:** a line break already let a word stand alone and start a sentence; only `LineStart` becomes `TextStart`.
 - **Why not simply read from the field's start:** in Edge that took 7.5 ms at 300 lines on top of a read of 10 ms; the comparison takes 0.1–0.6 ms at any length.
 - **What no automatic test covers:** a field with a page around it. The tests check the rule on texts and the three new UIA calls on Edit and RichEdit controls; Chromium is the manual round's.
