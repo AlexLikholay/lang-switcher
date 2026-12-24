@@ -17,7 +17,8 @@ namespace EvalHarness;
 /// <c>misses</c> (ticket 059), <c>run</c>'s corpus options without the golden cases, which lists the tokens behind each
 /// miss (<see cref="Misses"/>) into <c>misses.tsv</c> and <c>misses.md</c>; and <c>gate</c> (ticket 054), the quality gate
 /// on two reports of <c>run</c> (<see cref="QualityGate"/>); and <c>short-words</c> (ticket 038), each short word of each pack
-/// measured for conversion on its own (<see cref="ShortWords"/>). The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
+/// measured for conversion on its own (<see cref="ShortWords"/>); and <c>blocked-words</c> (ticket 123), the words of every length the
+/// current layout's lexicon blocks (<see cref="BlockedWords"/>), on both splits. The packs are the <c>&lt;language&gt;.lspack</c> files of the directory, loaded
 /// through <see cref="PackLexiconProvider"/> as the app loads them; the installed layouts are US, Russian and Ukrainian, of
 /// the languages with a pack. It writes <c>report.json</c>, <c>report.md</c>, <c>timing.json</c> and <c>timing.md</c> into
 /// the output directory. Exit codes: 0 done, 1 the inputs cannot be used, 2 a usage error; <c>run</c> exits 0 whatever
@@ -38,6 +39,7 @@ internal static class Cli
                eval perf-check --baseline <file>[,<file>...] --current <file>[,<file>...] [--out <file.md>]
                eval gate --report <report.json> --authored <report.json> [--out <file.md>]
                eval short-words --corpus <dir> --packs <dir> --split calibration|gate --out <dir> [--authored <dir>]
+               eval blocked-words --corpus <dir> --packs <dir> --thresholds <file> --out <dir> [--authored <dir>]
         """;
 
     private static readonly string[] _required = ["--corpus", "--packs", "--thresholds", "--split", "--out"];
@@ -95,6 +97,10 @@ internal static class Cli
                 return Options(args, ["--corpus", "--packs", "--split", "--out"], ["--authored"]) is { } shortWords
                     && shortWords["--split"] is "calibration" or "gate"
                     ? ListShortWords(shortWords, output, error)
+                    : UsageError(error);
+            case "blocked-words":
+                return Options(args, ["--corpus", "--packs", "--thresholds", "--out"], ["--authored"]) is { } blockedWords
+                    ? ListBlockedWords(blockedWords, output, error)
                     : UsageError(error);
             case "stats":
                 return Options(args, ["--corpus", "--out"], []) is { } stats ? CorpusCommands.Stats(stats["--corpus"]!, stats["--out"]!, output, error) : UsageError(error);
@@ -255,6 +261,60 @@ internal static class Cli
         {
             error.WriteLine(exception.Message);
             return 1;
+        }
+    }
+
+    /// <summary>
+    /// <c>blocked-words</c> (ticket 123): measures the words the current layout's lexicon blocks (<see cref="BlockedWords"/>) on
+    /// every document of the corpus and of the authored sets (clean text only), and writes <c>blocked-words.md</c> and
+    /// <c>blocked-words.tsv</c>, only into the output directory (ADR-0011).
+    /// </summary>
+    private static int ListBlockedWords(Dictionary<string, string?> options, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            Thresholds thresholds = Thresholds.Parse(File.ReadAllText(options["--thresholds"]!));
+            Dictionary<string, string> packFiles = Directory.GetFiles(options["--packs"]!, "*.lspack")
+                .ToDictionary(file => Path.GetFileNameWithoutExtension(file), StringComparer.Ordinal);
+            IReadOnlyList<CorpusDocument> documents = Corpus.ReadAll(options["--corpus"]!);
+            IReadOnlyList<CorpusDocument> authored = options.GetValueOrDefault("--authored") is { } authoredDirectory ? Corpus.ReadAll(authoredDirectory) : [];
+            IReadOnlyList<BlockedWord> rows;
+            using (PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), new NoDiagnostics()))
+            {
+                if (packs.LoadFailures.Count > 0)
+                {
+                    error.WriteLine($"Packs rejected: {string.Join(", ", packs.LoadFailures.OrderBy(failure => failure.Key, StringComparer.Ordinal).Select(failure => $"{failure.Key} ({failure.Value})"))}.");
+                    return 1;
+                }
+
+                LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
+                rows = BlockedWords.Measure(installed, packs, packFiles.ToDictionary(pack => pack.Key, pack => FormsOf(pack.Value), StringComparer.Ordinal), thresholds.Weights, documents, authored);
+            }
+
+            string outDirectory = options["--out"]!;
+            Directory.CreateDirectory(outDirectory);
+            File.WriteAllText(Path.Combine(outDirectory, "blocked-words.md"), BlockedWordsWriter.Markdown(rows));
+            File.WriteAllText(Path.Combine(outDirectory, "blocked-words.tsv"), BlockedWordsWriter.Tsv(rows));
+            output.WriteLine($"{rows.Count} blocked words written to {outDirectory}.");
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
+    }
+
+    /// <summary>Every form of a pack's lexicon; the pack is open while they are read.</summary>
+    private static IEnumerable<string> FormsOf(string packFile)
+    {
+        using PackReader reader = PackReader.Open(packFile);
+        if (reader.TryGetSection(PackSectionType.Lexicon, out ReadOnlyMemory<byte> lexicon))
+        {
+            foreach ((string word, _) in LexiconSection.Forms(lexicon))
+            {
+                yield return word;
+            }
         }
     }
 

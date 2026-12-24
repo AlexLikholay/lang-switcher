@@ -1,4 +1,5 @@
 using System.Runtime.InteropServices;
+using System.Text;
 using LangSwitcher.Core;
 
 namespace LangSwitcher.LanguagePacks;
@@ -59,6 +60,12 @@ public static class LexiconSection
     /// <returns>How many forms the lexicon holds.</returns>
     /// <exception cref="InvalidDataException">The section breaks the format.</exception>
     public static long CountForms(ReadOnlyMemory<byte> section) => ((Dafsa)Read(section)).CountForms();
+
+    /// <summary>Every word form of a section with its frequency class, in ascending ordinal order (ticket 123, the blocked words).</summary>
+    /// <param name="section">The section's bytes; they must stay valid and unchanged while the forms are read.</param>
+    /// <returns>The forms, read as they are asked for.</returns>
+    /// <exception cref="InvalidDataException">The section breaks the format.</exception>
+    public static IEnumerable<(string Word, byte FrequencyClass)> Forms(ReadOnlyMemory<byte> section) => ((Dafsa)Read(section)).Forms();
 
     /// <summary>The size of a section of <paramref name="states"/> states and <paramref name="arcs"/> arcs.</summary>
     internal static long SizeOf(int states, int arcs) => HeaderSize + (4L * (states + 1)) + (6L * arcs);
@@ -143,6 +150,45 @@ public static class LexiconSection
             }
 
             return forms[states - 1];
+        }
+
+        /// <summary>The paths from the root to an end arc, depth first: the arcs of a state ascend, its end arc before every other.</summary>
+        public IEnumerable<(string Word, byte FrequencyClass)> Forms()
+        {
+            var word = new StringBuilder();
+            var path = new Stack<(int Arc, int End)>();
+            path.Push(ArcsOf(states - 1));
+            while (path.TryPop(out (int Arc, int End) at))
+            {
+                word.Length = path.Count;
+                if (at.Arc == at.End)
+                {
+                    continue;
+                }
+
+                path.Push((at.Arc + 1, at.End));
+                (char label, int target) = ArcAt(at.Arc);
+                if (label == End)
+                {
+                    yield return (word.ToString(), (byte)target);
+                    continue;
+                }
+
+                word.Append(label);
+                path.Push(ArcsOf(target));
+            }
+        }
+
+        private (int Arc, int End) ArcsOf(int state)
+        {
+            ReadOnlySpan<uint> starts = MemoryMarshal.Cast<byte, uint>(section.Span[HeaderSize.._targetsOffset]);
+            return ((int)starts[state], (int)starts[state + 1]);
+        }
+
+        private (char Label, int Target) ArcAt(int arc)
+        {
+            ReadOnlySpan<byte> bytes = section.Span;
+            return (MemoryMarshal.Cast<byte, char>(bytes[_labelsOffset..])[arc], (int)MemoryMarshal.Cast<byte, uint>(bytes[_targetsOffset.._labelsOffset])[arc]);
         }
 
         private bool Find(
