@@ -200,7 +200,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Done |
 | [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | Done |
 | [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
-| [123](tickets/123-english-words-that-outweigh-cyrillic-ones.md) | English abbreviations and rare words that outweigh common Cyrillic ones | M7 | cloud | M | 120 | Todo |
+| [123](tickets/123-english-words-that-outweigh-cyrillic-ones.md) | English abbreviations and rare words that outweigh common Cyrillic ones | M7 | cloud | M | 120 | Done |
 | [124](tickets/124-messages-sent-with-the-mouse-in-slack.md) | The end of a message sent with the mouse, where the field shows a line break | M7 | win | S | 120, 121 | Done |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
@@ -280,6 +280,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0063 A preferred twin; `де` as a listed short word; none after a hyphen | 120, 123 |
 | 0064 The start of a line is a sentence start | 120, 124 |
 | 0065 A line break before the field is not the field's | 124 |
+| 0066 A word gives way to one of another script that leads it far enough | 123 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

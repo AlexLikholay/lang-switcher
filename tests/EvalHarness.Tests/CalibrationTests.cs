@@ -90,6 +90,29 @@ public sealed class CalibrationTests
         }
     }
 
+    [Fact]
+    public void TheReplay_DecidesABlockedWord_AsTheEngine_AndLeavesItWithoutTheShortSet()
+    {
+        // ADR-0066: `the` is `еру` on both Cyrillic layouts, and `if` is `ша`; typed after a word that labels the history English.
+        var lexicons = new TestLexicons(("en", ["hello", "if", "the"]), ("ru", ["еру", "ша"]), ("uk", ["еру"])) { FrequencyClass = 2 }
+            .WithClass("en", "the", 26).WithClass("en", "if", 26);
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Fixture.Thresholds.WithShortVerified(new ThresholdSet(1_000, 1_000)) })
+        {
+            RecordedCorpus corpus = Recording.Record([new("en", "hello if the")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+
+            Assert.Equal(0, Replay.Mismatches(corpus, recordedWith));
+        }
+
+        RecordedCorpus lowest = Recording.Record([new("en", "hello if the")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons);
+        RecordedDecision[] fromRussian = [.. lowest.Runs.Single(run => !run.Clean && lowest.Directions[run.Group].From == "ru").Decisions];
+        Assert.Equal((true, 1), (fromRussian[^1].Recorded.Converted, fromRussian[^1].Recorded.PairWords));
+        var parameters = new ReplayParams(Recording.Thresholds.Weights, Recording.Thresholds.NormalVerified, Recording.Thresholds.NormalUnverified, Recording.Thresholds.Pair);
+        long[] without = Replay.Run(lowest, parameters).PairCorrected;
+        long[] with = Replay.Run(lowest, parameters with { Short = Recording.Thresholds.ShortVerified }).PairCorrected;
+        Assert.All(without, count => Assert.Equal(0, count));
+        Assert.All(with, count => Assert.Equal(1, count));
+    }
+
     [Theory]
     [InlineData("ru", "и мама так")]
     [InlineData("uk", "і мама так")]

@@ -37,4 +37,10 @@ internal enum ThresholdSetId
 
     /// <summary><c>normal.verified</c>, for a sentence-start word converted on its own, where the text can be read (ADR-0056), and a listed short word that wins over a word of the current language there (ADR-0063).</summary>
     ShortAtSentenceStart,
+
+    /// <summary>
+    /// The act of <c>short.verified</c> with the margin of <c>normal.verified</c>: a blocked word that gives way to a text of another
+    /// script, where the text can be read (ADR-0066; <see cref="Thresholds.BlockedOf"/>).
+    /// </summary>
+    BlockedWord,
 }

@@ -273,9 +273,9 @@ internal static class Calibrator
         public void Scored(RecordedRun run, in RecordedDecision decision, bool caps, IReadOnlyList<string> history)
         {
             ScoredToken scored = decision.Scored!;
-            if (scored.Set == ThresholdSetId.ShortVerified)
+            if (scored.Set is ThresholdSetId.ShortVerified or ThresholdSetId.BlockedWord)
             {
-                // A listed short word (ADR-0049) is decided by short.verified, which is searched after the main sets.
+                // A listed short word (ADR-0049) and a blocked word (ADR-0066) are decided by short.verified, which is searched after the main sets.
                 return;
             }
 

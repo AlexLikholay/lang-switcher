@@ -14,7 +14,7 @@ namespace EvalHarness;
 /// <param name="Pair">The <c>pair</c> set; none where the retroactive pair correction is off.</param>
 /// <param name="Short">
 /// The <c>short.verified</c> set of the listed short words (ADR-0049); none: they convert nothing, as before ADR-0049, so that
-/// the main sets' search is not changed by them.
+/// the main sets' search is not changed by them. The blocked words (ADR-0066) take its act, and convert nothing without it either.
 /// </param>
 internal sealed record ReplayParams(ScoringWeights Weights, ThresholdSet Main, ThresholdSet Caps, ThresholdSet? Pair = null, ThresholdSet? Short = null);
 
@@ -132,7 +132,7 @@ internal static class Replay
         List<string> history = new(ContextHistories.Capacity);
         foreach (ref readonly RecordedDecision decision in run.Decisions.AsSpan())
         {
-            // A veto the scores had no part in; one that kept a word from its preferred twin or a listed short word (ADR-0063) is decided again below.
+            // A veto the scores had no part in; one that kept a word from its preferred twin or a listed short word (ADR-0063), or a blocked word (ADR-0066), is decided again below.
             if (decision.VetoLanguage is { } vetoLanguage && decision.Scored is not { Vetoed: not null })
             {
                 Label(history, vetoLanguage);
@@ -147,9 +147,10 @@ internal static class Replay
             bool caps = scored.Set == ThresholdSetId.NormalUnverified;
             bool listed = scored.Set == ThresholdSetId.ShortVerified;
             probe?.Scored(run, decision, caps, history);
-            ScoreChoice choice = listed && parameters.Short is null
-                ? new ScoreChoice.NoAction(NoActionReason.InsufficientEvidence)
-                : scored.Choose(parameters.Weights, listed ? parameters.Short!.Value : caps ? parameters.Caps : parameters.Main, history, decision.LastManualLayouts);
+            bool blocked = scored.Set == ThresholdSetId.BlockedWord;
+            ScoreChoice choice = (listed || blocked) && parameters.Short is null
+                ? new ScoreChoice.NoAction(blocked ? scored.Vetoed!.Value : NoActionReason.InsufficientEvidence)
+                : scored.Choose(parameters.Weights, blocked ? Thresholds.BlockedOf(parameters.Short!.Value, parameters.Main) : listed ? parameters.Short!.Value : caps ? parameters.Caps : parameters.Main, history, decision.LastManualLayouts);
             int pairWords = 0;
             if (choice is ScoreChoice.Convert convert)
             {
@@ -163,8 +164,13 @@ internal static class Replay
                 while (parameters.Pair is { } pairSet && pairWords < decision.Pairs.Count
                     && decision.Pairs[pairWords] is var pair && pair.TargetLanguage == convert.TargetLanguage)
                 {
+                    if (pair.IsBlocked && parameters.Short is null)
+                    {
+                        break;
+                    }
+
                     probe?.Pair(run, decision, pairWords, history);
-                    if (!pair.Passes(parameters.Weights, pairSet, history))
+                    if (!pair.Passes(parameters.Weights, pair.IsBlocked ? Thresholds.BlockedOf(parameters.Short!.Value, pairSet) : pairSet, history))
                     {
                         break;
                     }

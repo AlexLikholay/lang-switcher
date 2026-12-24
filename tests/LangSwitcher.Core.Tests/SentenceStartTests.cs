@@ -278,7 +278,7 @@ public sealed class SentenceStartTests
         KeystrokeScript script = new KeystrokeScript().Type("yf ", Layouts.Us).Press(KeyKind.Backspace).Press(KeyKind.Backspace).Type(" yf ", Layouts.Us);
         FakePlatform platform = On("", script);
 
-        Run(platform, lexicons);
+        Run(platform, lexicons, TestThresholds.LowestWithShortWords);
 
         Assert.Equal("yf yf ", platform.Surface.Text);
     }

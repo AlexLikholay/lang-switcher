@@ -26,3 +26,5 @@ lists each case that ends otherwise than it expects in its report.
   run: an English word, another boundary than one Space, a click, another focus.
 - `preferred-twin.tsv` (ticket 120, ADR-0063): `добрый` against `добрій` from US and on the Ukrainian layout, Ukrainian text that must stay beside it, and `де`
   (`lt`) alone, in a phrase and as the shell's `-lt`.
+- `blocked-words.tsv` (ticket 123, ADR-0066): words the lexicons keep that give way to a text of another script (`туче` → `next`, `tot` → `еще` after Russian), technical and
+  chat English, Russian and Ukrainian that must stay, and the known cost (`Іру` → `She`).

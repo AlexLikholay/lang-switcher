@@ -39,6 +39,22 @@ public sealed class LexiconTests
         Assert.Throws<InvalidDataException>(() => LexiconSection.CountForms(section));
     }
 
+    /// <summary>Ticket 123: the blocked words are read from every form of a lexicon.</summary>
+    [Fact]
+    public void Forms_GivesEveryFormWithItsClass_InOrder()
+    {
+        Random random = new(123);
+        SortedDictionary<string, byte> words = new(StringComparer.Ordinal) { ["a"] = 1, ["ab"] = 2, ["abc"] = 0, ["п'ять"] = 255 };
+        while (words.Count < 20_000)
+        {
+            words[SyntheticWords.Random(random)] = (byte)random.Next(256);
+        }
+
+        Assert.Equal(
+            words.Select(word => (word.Key, word.Value)),
+            LexiconSection.Forms(LexiconBuilder.Build(words.Select(word => (word.Key, word.Value)))));
+    }
+
     [Fact]
     public void EveryInsertedWord_IsFoundWithItsClass_AndNoOtherWordIsFound()
     {

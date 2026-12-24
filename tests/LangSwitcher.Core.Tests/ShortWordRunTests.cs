@@ -130,7 +130,7 @@ public sealed class ShortWordRunTests
         TestLexicons lexicons = BothCyrillic.WithShortWord("ru", "на", "en").WithShortWord("uk", "на", "en");
         FakePlatform platform = On("z yf d ljvf ", _three);
 
-        Run(platform, lexicons);
+        Run(platform, lexicons, thresholds: TestThresholds.LowestWithShortWords);
 
         Assert.Equal("я на в дома ", platform.Surface.Text);
         Assert.Equal(2, _diagnostics.CountOf(CorrectionOutcome.Applied));
@@ -149,7 +149,7 @@ public sealed class ShortWordRunTests
     {
         FakePlatform platform = On(typed);
 
-        Engine engine = Run(platform, Listed.WithClass("ru", "на", 9).WithClass("ru", "я", 9));
+        Engine engine = Run(platform, Listed.WithClass("ru", "на", 9).WithClass("ru", "я", 9), thresholds: TestThresholds.LowestWithShortWords);
 
         Assert.Equal(expected, platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
@@ -161,7 +161,7 @@ public sealed class ShortWordRunTests
     {
         FakePlatform platform = On("z yf ");
 
-        Run(platform, Listed, _pairOff);
+        Run(platform, Listed, _pairOff, TestThresholds.LowestWithShortWords);
 
         Assert.Equal("z на ", platform.Surface.Text);
     }
@@ -182,7 +182,7 @@ public sealed class ShortWordRunTests
     {
         FakePlatform platform = On(new KeystrokeScript().Type("z yf ", Layouts.Us).Undo());
 
-        Run(platform, Listed);
+        Run(platform, Listed, thresholds: TestThresholds.LowestWithShortWords);
 
         Assert.Equal("z yf", platform.Surface.Text);
         Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);

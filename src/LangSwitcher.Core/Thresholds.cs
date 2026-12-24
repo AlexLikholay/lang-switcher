@@ -197,12 +197,21 @@ public sealed class Thresholds
         }
     }
 
+    /// <summary>
+    /// The thresholds a blocked word gives way under (ADR-0066): the act of <c>short.verified</c>, at least the other set's own, and the
+    /// other set's margin.
+    /// </summary>
+    /// <param name="shortVerified">The <c>short.verified</c> set.</param>
+    /// <param name="other"><c>normal.verified</c> for a word on its own, <c>pair</c> for a short word of the retroactive pair.</param>
+    internal static ThresholdSet BlockedOf(ThresholdSet shortVerified, ThresholdSet other) => new(Math.Max(shortVerified.Act, other.Act), other.Margin);
+
     /// <summary>A threshold set a decision picks (<see cref="AppProfile.ThresholdSetFor"/>).</summary>
     /// <param name="id">The set.</param>
     internal ThresholdSet this[ThresholdSetId id] => id switch
     {
         ThresholdSetId.NormalVerified or ThresholdSetId.ShortAtSentenceStart => NormalVerified,
         ThresholdSetId.ShortVerified => ShortVerified,
+        ThresholdSetId.BlockedWord => BlockedOf(ShortVerified, NormalVerified),
         ThresholdSetId.NormalUnverified => NormalUnverified,
         ThresholdSetId.StrictVerified => StrictVerified,
         ThresholdSetId.StrictUnverified => StrictUnverified,

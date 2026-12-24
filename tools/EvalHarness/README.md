@@ -88,6 +88,19 @@ dotnet run --project tools/EvalHarness -c Release -- short-words \
   and case, in clean text and in what they win back. They hold corpus words, so they are written only into the output directory
   (ADR-0011); `docs/eval/SHORT-WORDS.md` is the reviewed copy.
 
+`blocked-words` (ticket 123) lists the blocked words (CONTEXT) of every length, without the engine, on both splits:
+
+```
+dotnet run --project tools/EvalHarness -c Release -- blocked-words \
+  --corpus eval/corpora --authored data/eval/authored --packs artifacts/packs \
+  --thresholds data/thresholds/thresholds.json --out artifacts/blocked-words
+```
+
+- It walks every form of each pack's lexicon, as the pack holds it and with a capital first letter, not only the words of the corpora, and types it in
+  each installed layout of another script. ALL CAPS is left out. A word typed with punctuation keys at its edges is found too (`будь` is `,elm`).
+- `blocked-words.md`: per direction, the words that win back 5 tokens or more, then the others of class 13 or higher; `blocked-words.tsv`: every one.
+  They hold corpus counts and pack words, and are written only into the output directory.
+
 The evaluation corpora (ticket 051; sources, licences, normalisation and stats in `docs/eval/CORPORA.md`):
 
 ```

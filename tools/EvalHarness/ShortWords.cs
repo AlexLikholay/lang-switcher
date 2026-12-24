@@ -193,9 +193,7 @@ internal static class ShortWords
             string? previous = null;
             foreach (string token in Corpus.Tokens(document.Text))
             {
-                ShortWordPosition position = previous is null ? ShortWordPosition.First
-                    : TypoClassifier.IsSentenceStart(previous) ? ShortWordPosition.AfterSentenceEnd
-                    : ShortWordPosition.Elsewhere;
+                ShortWordPosition position = PositionAfter(previous);
                 previous = token;
                 foreach (string text in StandsFor(token.ToLowerInvariant()))
                 {
@@ -302,8 +300,15 @@ internal static class ShortWords
             .Distinct(StringComparer.Ordinal);
     }
 
+    /// <summary>The position of the token after another, or of a document's first token.</summary>
+    /// <param name="previous">The token before it; <see langword="null"/> where there is none.</param>
+    internal static ShortWordPosition PositionAfter(string? previous) =>
+        previous is null ? ShortWordPosition.First
+        : TypoClassifier.IsSentenceStart(previous) ? ShortWordPosition.AfterSentenceEnd
+        : ShortWordPosition.Elsewhere;
+
     /// <summary>A token without its edges that are no letter or digit.</summary>
-    private static string Core(string token) => token.Trim([.. token.Where(character => !char.IsLetterOrDigit(character)).Distinct()]);
+    internal static string Core(string token) => token.Trim([.. token.Where(character => !char.IsLetterOrDigit(character)).Distinct()]);
 
     /// <summary>Every string of one or two of the letters, in order.</summary>
     private static IEnumerable<string> Strings(char[] letters) =>
