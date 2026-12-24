@@ -1108,11 +1108,11 @@ public sealed class Engine
     /// Finds out whether the token just ended begins a message although no Enter ended the one before (ADR-0062: it was sent with
     /// the mouse or Ctrl+Enter, another chat was opened in the same element, the text was deleted whole): where the buffer
     /// has nothing before the token but words of one key, whose boundaries the gate does not hold, the verifier is asked whether
-    /// they and the token are all the text before the caret. Then the message before ends. Asked only where the text can be
+    /// they and the token are all the text before the caret. Then the message before ends; a line break before them ends none (ADR-0062, ADR-0064). Asked only where the text can be
     /// read and there is something to end.
     /// </summary>
-    /// <returns>The text asked about, and whether it is all there is; none where nothing was asked.</returns>
-    private async Task<(string Text, bool IsAll)?> FindMessageStartAsync(TokenBuffer.Saved saved, LayoutId current, FocusSnapshot focus)
+    /// <returns>The text asked about, and where it starts; none where nothing was asked.</returns>
+    private async Task<(string Text, TextPlace Place)?> FindMessageStartAsync(TokenBuffer.Saved saved, LayoutId current, FocusSnapshot focus)
     {
         if (!focus.CanReadText || MapOf(current) is not { } map || FirstWordsOf(saved, _buffer.Previous, map) is not var (text, before, labelled))
         {
@@ -1125,13 +1125,13 @@ public sealed class Engine
             return null;
         }
 
-        bool isAll = await VerifyAsync(text, CaretQuestion.IsAllTheText) == VerifyResult.Ok;
-        if (isAll)
+        TextPlace place = await PlaceAsync(text);
+        if (place == TextPlace.TextStart)
         {
             EndMessage(start, labelled);
         }
 
-        return (text, isAll);
+        return (text, place);
     }
 
     /// <summary>
@@ -1202,7 +1202,7 @@ public sealed class Engine
 
         // The message before may have ended without Enter (ADR-0062). The reading is no part of the decision's time.
         long readingStart = _time.GetTimestamp();
-        (string Text, bool IsAll)? read = await FindMessageStartAsync(saved, current, focus);
+        (string Text, TextPlace Place)? read = await FindMessageStartAsync(saved, current, focus);
         decisionStart += _time.GetTimestamp() - readingStart;
 
         // A token typed after a deletion that is incomplete until the text, where it can be read, proves that it stands alone
@@ -1223,16 +1223,17 @@ public sealed class Engine
         bool unproved = ended.IsUnproved;
         _diagnostics.RecordDuration(EngineMetric.Decision, _time.GetElapsedTime(decisionStart));
 
-        // A conversion that is right only where nothing is before the text in its field (ADR-0056), or where the text stands alone
+        // A conversion that is right only where nothing is before the text in its line (ADR-0056, ADR-0064), or where the text stands alone
         // (ADR-0058), and that another decision replaces otherwise: reading the text tells.
         bool isRead = false;
         if (decision is Decision.Convert { Otherwise: { } otherwise } first)
         {
             IReadOnlyList<UndoException> otherwiseExceptions = UndoExceptionsOf(otherwise, current, installed);
-            CaretQuestion question = first.Place == RequiredPlace.StandsAlone ? CaretQuestion.StandsAlone : CaretQuestion.IsAllTheText;
-            isRead = read is var (text, isAll) && text == first.Plan.ExpectedText && (isAll || question == CaretQuestion.IsAllTheText)
-                ? isAll
-                : focus.CanReadText && await VerifyAsync(first.Plan.ExpectedText, question) == VerifyResult.Ok;
+            string expected = first.Plan.ExpectedText;
+            isRead = first.Place == RequiredPlace.StartsALine
+                ? StartsALine(read is var (text, place) && text == expected ? place : focus.CanReadText ? await PlaceAsync(expected) : TextPlace.Unknown)
+                : (read is { } known && known.Text == expected && StartsALine(known.Place))
+                    || (focus.CanReadText && await VerifyAsync(expected, standsAlone: true) == VerifyResult.Ok);
             if (!isRead)
             {
                 (decision, undoExceptions) = (incomplete && otherwise is not Decision.Convert ? new Decision.NoAction(NoActionReason.Incomplete) : otherwise, otherwiseExceptions);
@@ -1243,7 +1244,7 @@ public sealed class Engine
         {
             case Decision.Convert convert:
                 unproved |= convert.Pair is { IsUnproved: true };
-                isRead |= read is { IsAll: true } && read.Value.Text == convert.Plan.ExpectedText;
+                isRead |= read is { } known && StartsALine(known.Place) && known.Text == convert.Plan.ExpectedText;
                 await ConvertAsync(convert, boundary.Epoch, focus, installed.First(layout => layout.Id == current), undoExceptions, unproved, incomplete, isRead, saved);
                 return;
 
@@ -1302,7 +1303,7 @@ public sealed class Engine
     {
         ReplacementPlan plan = conversion.Plan;
         VerifyResult verification = isRead ? VerifyResult.Ok
-            : focus.CanReadText ? await VerifyAsync(plan.ExpectedText, CaretQuestion.StandsAlone)
+            : focus.CanReadText ? await VerifyAsync(plan.ExpectedText, standsAlone: true)
             : VerifyResult.Unavailable;
         if (incomplete && verification != VerifyResult.Ok)
         {
@@ -1732,33 +1733,29 @@ public sealed class Engine
 
     /// <summary>
     /// Verifies that the text before the caret ends with the text expected (a plan's), and, where asked, that it stands alone
-    /// there (ADR-0043) or is all of it (ADR-0056), within 30 ms, and times it.
+    /// there (ADR-0043), within 30 ms, and times it.
     /// </summary>
-    private async Task<VerifyResult> VerifyAsync(string expected, CaretQuestion question = CaretQuestion.EndsWith)
+    private async Task<VerifyResult> VerifyAsync(string expected, bool standsAlone = false)
     {
         long start = _time.GetTimestamp();
-        VerifyResult result = await (question switch
-        {
-            CaretQuestion.StandsAlone => _verifier.WordBeforeCaretIsAsync(expected, _verificationTimeout),
-            CaretQuestion.IsAllTheText => _verifier.TextBeforeCaretIsAsync(expected, _verificationTimeout),
-            _ => _verifier.TextBeforeCaretEndsWithAsync(expected, _verificationTimeout),
-        });
+        VerifyResult result = await (standsAlone
+            ? _verifier.WordBeforeCaretIsAsync(expected, _verificationTimeout)
+            : _verifier.TextBeforeCaretEndsWithAsync(expected, _verificationTimeout));
         _diagnostics.RecordDuration(EngineMetric.Verification, _time.GetElapsedTime(start));
         return result;
     }
 
-    /// <summary>What the engine asks of the text before the caret, besides that it ends with the text expected.</summary>
-    private enum CaretQuestion
+    /// <summary>Reads where the text expected starts in the text before the caret (ADR-0064), within 30 ms, and times it.</summary>
+    private async Task<TextPlace> PlaceAsync(string expected)
     {
-        /// <summary>Nothing more.</summary>
-        EndsWith,
-
-        /// <summary>That white space or the text's start is right before it (ADR-0043, ADR-0045).</summary>
-        StandsAlone,
-
-        /// <summary>That nothing is before it (ADR-0056).</summary>
-        IsAllTheText,
+        long start = _time.GetTimestamp();
+        TextPlace place = await _verifier.PlaceBeforeCaretAsync(expected, _verificationTimeout);
+        _diagnostics.RecordDuration(EngineMetric.Verification, _time.GetElapsedTime(start));
+        return place;
     }
+
+    /// <summary>Whether a text starts its line, the first one included: a sentence start (ADR-0064), and proof that it stands alone.</summary>
+    private static bool StartsALine(TextPlace place) => place is TextPlace.LineStart or TextPlace.TextStart;
 
     /// <summary>No action: the reason is counted and the gate opened with the closing key.</summary>
     private void NoAction(NoActionReason reason, GateEpoch epoch)
@@ -2486,7 +2483,7 @@ public sealed class Engine
         CorrectionJournalEntry? found = null;
         if (UndoableHere() is { } entry)
         {
-            VerifyResult result = await VerifyAsync(TextLeftBy(entry), CaretQuestion.StandsAlone);
+            VerifyResult result = await VerifyAsync(TextLeftBy(entry), standsAlone: true);
             if (result == VerifyResult.Unavailable)
             {
                 ReadForTheJournalIn(_journalReadsAgain);
@@ -2523,7 +2520,7 @@ public sealed class Engine
         LayoutId? restored = entry.TargetLayout is null ? null : entry.SourceLayout;
         string shown = TextLeftBy(entry);
         var plan = new ReplacementPlan(shown.Length, entry.AsTyped, entry.Boundary, restored, expectedText: shown);
-        VerifyResult verification = await VerifyAsync(shown, CaretQuestion.StandsAlone);
+        VerifyResult verification = await VerifyAsync(shown, standsAlone: true);
         if (verification != VerifyResult.Ok)
         {
             _diagnostics.Count(verification == VerifyResult.Mismatch ? NoActionReason.VerifyMismatch : NoActionReason.VerifyUnavailable);

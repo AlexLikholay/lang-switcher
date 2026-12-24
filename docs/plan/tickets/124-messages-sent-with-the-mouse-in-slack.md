@@ -1,0 +1,52 @@
+# 124 — The end of a message sent with the mouse, where the field shows a line break [win]
+
+| Field | Value |
+|---|---|
+| Milestone | M7 — App, UI, onboarding |
+| Environment | `windows-local` |
+| Size | S |
+| Status | Todo |
+| Blocked by | 120, 121 |
+| Blocks | – |
+
+## Goal
+A message sent with the mouse or Ctrl+Enter ends in Slack as it does elsewhere, so that the next one is not judged by its language (ADR-0062).
+
+## Found (2026-12-24, in 120)
+- ADR-0062 finds such an end by reading: nothing at all may be before the first words. An empty Slack field shows white space there, by all signs a line break
+  (ADR-0064), so the reading answers `LineStart` and the history of the message before stays. **Not checked in Slack itself:** 121's manual round reported a message sent with
+  the mouse as working, without saying in which of the two messengers.
+- A line break alone cannot decide it: after Shift+Enter the first word of a line has one before it too, and that is the same message.
+
+## Scope
+**In**
+- Reproduce: a Ukrainian message of six words or more in Slack, sent with the mouse, then `ult ns&␣` on US. `где ты?` is right.
+- See what the field shows before the first word: which characters, and whether they are the field's own or of the page before it (a text range in Chromium may leave its
+  element). Content-free: code points of white space only.
+- If it fails: a rule that tells an empty field from a new line, for example only line breaks up to the start of the element. A new ADR, accepted by the user before code.
+- The same check in Discord and one Chromium messenger more.
+
+**Out:** the sentence start (ADR-0064).
+
+## References
+ADR-0032, 0045, 0062, 0064; ARCHITECTURE §6; tickets 016, 071, 098, 121.
+
+## Projects and interfaces
+`Platform.Windows` (`UiaFocusReader`, `CaretTextComparison`), possibly `ITextVerifier`, `Core` (`Engine.FindMessageStartAsync`).
+
+## Acceptance criteria
+- [ ] What each messenger shows before the first word of an empty field, recorded.
+- [ ] After a Ukrainian message sent with the mouse in Slack, `ult ns&␣` → `где ты?␣`; after Shift+Enter it stays.
+- [ ] The verification stays within its 30 ms.
+
+## Test plan
+Windows tests of the reading with repeated runs (`docs/TEST-STABILITY.md` §2); Core tests if the rule changes; a manual round.
+
+## Definition of Done (CLAUDE.md)
+- [ ] Acceptance criteria restated, tests listed, task list created
+- [ ] Tests written first and observed failing for the right reason
+- [ ] Smallest change that makes them pass
+- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
+- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] Docs updated; commit message references `#124`
+- [ ] Report: what was done, test counts, deferred items, open questions

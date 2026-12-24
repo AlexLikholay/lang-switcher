@@ -23,14 +23,17 @@ public interface ITextVerifier
     Task<VerifyResult> WordBeforeCaretIsAsync(string expected, TimeSpan timeout);
 
     /// <summary>
-    /// Whether the expected text is all the text before the caret (ADR-0056): nothing is before it, so that it is the first
-    /// word of its field. Asked before a conversion that is right only at a sentence start. Never throws for platform failures.
+    /// Where the expected text starts, if the text before the caret ends with it (ADR-0056, ADR-0062, ADR-0064): at the start of the
+    /// text, right after a line break, or elsewhere. Asked for the first words the engine saw typed, before a conversion that is
+    /// right only at a sentence start and to find the start of a message. Never throws for platform failures.
     /// </summary>
-    /// <param name="expected">The as-typed text of the token, or of a retroactive pair; not empty.</param>
+    /// <param name="expected">The as-typed text of the token, with the words before it; not empty.</param>
     /// <param name="timeout">How long to wait for the answer (ARCHITECTURE §11.2: 30 ms).</param>
-    /// <returns>
-    /// <see cref="VerifyResult.Mismatch"/> where any other text is before it too, white space included;
-    /// <see cref="VerifyResult.Unavailable"/> on timeout or without text access.
-    /// </returns>
-    Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout);
+    /// <returns><see cref="TextPlace.Unknown"/> on timeout or without text access.</returns>
+    Task<TextPlace> PlaceBeforeCaretAsync(string expected, TimeSpan timeout);
+
+    /// <summary>Whether a character ends a line: LF, CR, the vertical tab of Word's manual line break, FF, NEL and Unicode's two separators.</summary>
+    /// <param name="character">The character.</param>
+    /// <returns>Whether it does.</returns>
+    static bool IsLineBreak(char character) => character is '\n' or '\r' or '\v' or '\f' or '\u0085' or '\u2028' or '\u2029';
 }

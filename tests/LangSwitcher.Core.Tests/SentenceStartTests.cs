@@ -44,6 +44,8 @@ public sealed class SentenceStartTests
     [InlineData("hello ", "vs gjikb ", "hello vs пошли ")] // Text the buffer never saw is before it.
     [InlineData("hello. ", "vs gjikb ", "hello. vs пошли ")] // Only what the buffer saw ends a sentence.
     [InlineData(" ", "vs gjikb ", " vs пошли ")]
+    [InlineData("hello\n", "vs gjikb ", "hello\nмы пошли ")] // The first word of a line whose start the buffer never saw (ADR-0064).
+    [InlineData("hello\n ", "vs gjikb ", "hello\n vs пошли ")]
     public void ThePairsShortWordThatIsAWord_GivesWayAtASentenceStartAlone(string surface, string typed, string expected)
     {
         FakePlatform platform = On(surface, new KeystrokeScript().Type(typed, Layouts.Us));
@@ -156,6 +158,8 @@ public sealed class SentenceStartTests
     [InlineData("", "hello. vs ", "hello. мы ")]
     [InlineData("", "hello vs ", "hello vs ")]
     [InlineData("hello ", "vs ", "hello vs ")]
+    [InlineData("\n", "vs ", "\nмы ")] // An application may show a line break before the first word of an empty field (ADR-0064).
+    [InlineData("\t", "vs ", "\tvs ")]
     [InlineData("", "VS ", "VS ")]
     [InlineData("", "is ", "is ")]
     public void AListedSentenceStartWord_ConvertsOnItsOwn_AtASentenceStartAlone(string surface, string typed, string expected)
@@ -287,6 +291,7 @@ public sealed class SentenceStartTests
     [InlineData("", "hello\nLt ", "hello\nДе ")] // Enter ends the message, its history too.
     [InlineData("", "hello. Lt ", "hello. Lt ")] // The English label keeps it.
     [InlineData("", "xx Lt ", "xx Lt ")] // In the middle of a sentence.
+    [InlineData("\n", "Lt ", "\nДе ")]
     [InlineData("hello ", "Lt ", "hello Lt ")] // Text the buffer never saw is before it.
     [InlineData("", "-Lt ", "-Lt ")]
     [InlineData("", "LT ", "LT ")]
@@ -299,6 +304,18 @@ public sealed class SentenceStartTests
         // `де` is a word of ru too, which does not list it: the language is Ukrainian.
         Assert.Equal(expected, platform.Surface.Text);
         Assert.Equal(expected.Contains("Де", StringComparison.Ordinal) ? Layouts.Ukrainian.Id : Layouts.Us.Id, platform.Layouts.Current);
+    }
+
+    [Fact]
+    public void OnTheLineAfterTheUsersOwnSwitch_TheListedShortWordWinsAgain()
+    {
+        // The switch makes the buffer forget the Enter; the text read shows the line break (ADR-0064).
+        KeystrokeScript script = new KeystrokeScript().Type("Lt ", Layouts.Us).Type("\n", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("Lt ", Layouts.Us);
+        FakePlatform platform = On("", script, _three);
+
+        Run(platform, De(classOfLt: 17), TestThresholds.Committed);
+
+        Assert.Equal("Де \nДе ", platform.Surface.Text);
     }
 
     [Fact]

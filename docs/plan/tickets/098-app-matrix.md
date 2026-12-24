@@ -55,7 +55,7 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - **From 121 (ADR-0062):** per messenger, the same Ukrainian sentence of six words or more, Shift+Enter, then `ult ns&␣` on US: it stays, as the message goes on
   (Slack does; Telegram gave `где ты?` once, with a sentence not recorded). Where it converts, the application may give only the caret's line as the text before the caret.
 - **From 112 (ADR-0056):** type `vs␣` first in an empty field of each application: `мы␣` is expected. Where it stays, the application reports
-  text before the caret (a placeholder, a hidden character).
+  text before the caret (a placeholder, a hidden character). Slack shows a line break there, which counts as a start since ADR-0064 (120).
 
 ## References
 ARCHITECTURE §5.5, §6, §10; ADR-0008, ADR-0010, ADR-0024, ADR-0025.

@@ -171,6 +171,19 @@ public sealed class MessageEndTests
         Assert.Single(_diagnostics.DurationsOf(EngineMetric.Verification));
     }
 
+    [Fact]
+    public void AWordAtTheStartOfALine_IsASentenceStart_AskedAboutOnce_AndEndsNoMessage()
+    {
+        // Shift+Enter is a line of the same message (ADR-0062): its history stays, though the line starts a sentence (ADR-0064).
+        FakePlatform platform = On(new KeystrokeScript().Type("vs ", Layouts.Us), surface: "x\n");
+
+        Engine engine = Run(platform, history: ["uk"]);
+
+        Assert.Equal("x\nмы ", platform.Surface.Text);
+        Assert.Single(_diagnostics.DurationsOf(EngineMetric.Verification));
+        Assert.Equal(["uk", "ru"], engine.ContextHistories.LanguagesOf(_field));
+    }
+
     [Theory]
     [InlineData("hello hello ", 1)] // Asked about the first held word only, whatever the answer.
     [InlineData("z\thello ", 0)] // A Tab is no Space between two words of a message.

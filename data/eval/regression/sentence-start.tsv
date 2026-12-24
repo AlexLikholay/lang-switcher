@@ -47,3 +47,4 @@ sentence-start/english-ye-first	Ye␣hello	00000409	installed=00000409,00000419,
 sentence-start/pf-in-the-middle	привет␣{switch 00000409}pf␣ljv	00000419	installed=00000409,00000419,00000422;retro=on	space	привет␣за␣дом␣	00000419	Applied
 sentence-start/vs-alone-after-enter	nfr⏎vs	00000409	installed=00000409,00000419,00000422	space	так⏎мы␣	00000419	Applied
 sentence-start/vs-alone-after-a-sentence	nfr/␣vs	00000409	installed=00000409,00000419,00000422	space	так.␣мы␣	00000419	Applied
+sentence-start/vs-after-a-line-break-shown	{click}vs	00000409	installed=00000409,00000419,00000422;surface=⏎	space	⏎мы␣	00000419	Applied

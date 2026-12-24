@@ -642,10 +642,10 @@ public sealed class SelectionConversionTests
             return inner.WordBeforeCaretIsAsync(expected, timeout);
         }
 
-        public Task<VerifyResult> TextBeforeCaretIsAsync(string expected, TimeSpan timeout)
+        public Task<TextPlace> PlaceBeforeCaretAsync(string expected, TimeSpan timeout)
         {
             Calls++;
-            return inner.TextBeforeCaretIsAsync(expected, timeout);
+            return inner.PlaceBeforeCaretAsync(expected, timeout);
         }
     }
 

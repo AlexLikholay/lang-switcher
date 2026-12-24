@@ -82,23 +82,25 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
         test.AssertResults(VerifyResult.Ok, VerifyResult.Ok, VerifyResult.Mismatch);
     }
 
-    /// <summary>ADR-0056: the token is all the text before the caret only with nothing before it in the control.</summary>
+    /// <summary>ADR-0064: one read tells whether the token starts the text, a line of it, or neither.</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task AToken_IsAllTheText_OnlyWithNothingBeforeIt(bool richEdit)
+    public async Task TheStartOfTheText_AndOfALine_AreToldApart(bool richEdit)
     {
-        using TestWindow window = TestWindow.Open(richEdit ? TestEdit.RichEdit : TestEdit.SingleLine);
+        using TestWindow window = TestWindow.Open(richEdit ? TestEdit.MultiLineRichEdit : TestEdit.MultiLine);
         window.SetEditText(Token);
         using var test = new VerifierUnderTest(window);
 
-        _ = await test.VerifyTimed(Token, CaretTextRule.IsAllTheText);
+        await test.PlaceTimed(Token);
         window.SetEditText(" " + Token);
-        _ = await test.VerifyTimed(Token, CaretTextRule.IsAllTheText);
-        window.SetEditText("x " + Token);
-        _ = await test.VerifyTimed(Token, CaretTextRule.IsAllTheText);
+        await test.PlaceTimed(Token);
+        window.SetEditText("x\r\n" + Token);
+        await test.PlaceTimed(Token);
+        window.SetEditText("x\r\n " + Token);
+        await test.PlaceTimed(Token);
 
-        test.AssertResults(VerifyResult.Ok, VerifyResult.Mismatch, VerifyResult.Mismatch);
+        test.AssertResults(TextPlace.TextStart, TextPlace.Elsewhere, TextPlace.LineStart, TextPlace.Elsewhere);
     }
 
     /// <summary>
@@ -168,7 +170,7 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
     {
         private readonly long _start = Stopwatch.GetTimestamp();
         private readonly ConcurrentQueue<string> _published = new();
-        private readonly ConcurrentQueue<(VerifyResult Result, TimeSpan Took, double AskedAtMs, bool UiaThreadAtWork)> _verifications = new();
+        private readonly ConcurrentQueue<(Enum Result, TimeSpan Took, double AskedAtMs, bool UiaThreadAtWork)> _verifications = new();
         private readonly ConcurrentQueue<string> _reads = new();
         private readonly string _editId;
         private readonly double _readableAtMs;
@@ -217,7 +219,6 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
             VerifyResult result = await (rule switch
             {
                 CaretTextRule.StandsAlone => Verifier.WordBeforeCaretIsAsync(expected, _deadline),
-                CaretTextRule.IsAllTheText => Verifier.TextBeforeCaretIsAsync(expected, _deadline),
                 _ => Verifier.TextBeforeCaretEndsWithAsync(expected, _deadline),
             });
             TimeSpan took = Stopwatch.GetElapsedTime(start);
@@ -225,10 +226,20 @@ public sealed class WindowsTextVerifierTests(ITestOutputHelper output)
             return (result, took);
         }
 
-        /// <summary>Asserts the results of the verifications so far, in order; a failure says what the provider did meanwhile.</summary>
-        internal void AssertResults(params VerifyResult[] expected)
+        /// <summary>Asks where the text starts (ADR-0064) and keeps the answer among the verifications.</summary>
+        internal async Task PlaceTimed(string expected)
         {
-            VerifyResult[] results = [.. _verifications.Select(verification => verification.Result)];
+            double askedAtMs = SinceStartMs();
+            bool atWork = Provider.IsUiaThreadAtWork;
+            long start = Stopwatch.GetTimestamp();
+            TextPlace place = await Verifier.PlaceBeforeCaretAsync(expected, _deadline);
+            _verifications.Enqueue((place, Stopwatch.GetElapsedTime(start), askedAtMs, atWork));
+        }
+
+        /// <summary>Asserts the results of the verifications so far, in order; a failure says what the provider did meanwhile.</summary>
+        internal void AssertResults(params Enum[] expected)
+        {
+            Enum[] results = [.. _verifications.Select(verification => verification.Result)];
             if (!expected.SequenceEqual(results))
             {
                 // A read that outlived its verification's deadline is described once it ends (UIA's timeouts end it).

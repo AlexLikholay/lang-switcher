@@ -790,7 +790,7 @@ internal sealed class DecisionPolicy(
                 asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(choice), $"{asTyped} {plan.ExpectedText}"),
             Pair = new RetroactivePair(conversion.TokenText, exceptions, (conversion.Pair?.ShortWords ?? 0) + 1, previous.IsUnproved),
             Otherwise = first || followsDeletion ? conversion : null,
-            Place = first ? RequiredPlace.FirstInItsField : RequiredPlace.StandsAlone,
+            Place = first ? RequiredPlace.StartsALine : RequiredPlace.StandsAlone,
         };
         return true;
     }

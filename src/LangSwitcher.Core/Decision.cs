@@ -6,8 +6,8 @@ namespace LangSwitcher.Core;
 /// <summary>What only reading the text tells of the text a conversion replaces, where another decision holds otherwise.</summary>
 internal enum RequiredPlace
 {
-    /// <summary>Nothing is before it in its field (ADR-0056).</summary>
-    FirstInItsField,
+    /// <summary>Nothing is before it in its line (ADR-0056, ADR-0064).</summary>
+    StartsALine,
 
     /// <summary>White space or the start of the text is right before it (ADR-0058).</summary>
     StandsAlone,
@@ -80,8 +80,8 @@ internal abstract record Decision
     /// <paramref name="Place"/>. <see langword="null"/> for a conversion that does not depend on it.
     /// </param>
     /// <param name="Place">
-    /// What must be true of the plan's expected text where <paramref name="Otherwise"/> is given: that it is all the text before the
-    /// caret (ADR-0056: the conversion is right only at a sentence start), or that it stands alone there (ADR-0058).
+    /// What must be true of the plan's expected text where <paramref name="Otherwise"/> is given: that it starts a line, with nothing or a line
+    /// break before it (ADR-0056, ADR-0064: the conversion is right only at a sentence start), or that it stands alone there (ADR-0058).
     /// </param>
     internal sealed record Convert(
         string? TargetLanguage,
@@ -92,7 +92,7 @@ internal abstract record Decision
         IReadOnlyList<UndoException>? CombinedExceptions = null,
         TypoWord? TypoException = null,
         Decision? Otherwise = null,
-        RequiredPlace Place = RequiredPlace.FirstInItsField) : Decision
+        RequiredPlace Place = RequiredPlace.StartsALine) : Decision
     {
         /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short words and Spaces (ticket 030).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;

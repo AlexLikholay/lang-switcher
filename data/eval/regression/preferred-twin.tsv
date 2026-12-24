@@ -21,3 +21,4 @@ preferred-twin/lieutenant-after-an-english-sentence	Hello.␣Lt␣Smith	00000409
 preferred-twin/lieutenant-in-the-middle	We␣met␣Lt␣Smith	00000409	installed=00000409,00000419,00000422	space	We␣met␣Lt␣Smith␣	00000409	NoAction(Veto)
 preferred-twin/lt-in-a-shell-test	if␣[␣$a␣-lt␣5	00000409	installed=00000409,00000419,00000422	space	if␣[␣$a␣-lt␣5␣	00000409	NoAction(ShortWord)
 preferred-twin/lt-in-english	use␣lt␣instead	00000409	installed=00000409,00000419,00000422	space	use␣lt␣instead␣	00000409	NoAction(Veto)
+preferred-twin/de-ty-on-the-next-line-after-an-own-switch	Lt␣nb&␣⏎{switch 00000409}Lt␣nb&	00000409	installed=00000409,00000419,00000422	space	Де␣ти?␣⏎Де␣ти?␣	00000422	NoAction(ShortWord)

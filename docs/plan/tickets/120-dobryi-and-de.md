@@ -71,7 +71,9 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
 - **Found while testing:** a twin in the user's dictionary has to keep its place on both paths, and an undo of `добрый` typed on the Ukrainian layout has to record its exception.
 - **`Lt nb&␣` → `Де ти?␣`** (the user, after the first version: at a sentence start `Де` must win over *lieutenant*): ADR-0063, decision 4. A listed short word leads there by the
   margin, as a preferred twin does. The regression case that held `Lt` before a Russian word (112) changes with it. Other English words of the kind: ticket 123.
-- **What stays by design:** `Lt` right after the user's own layout switch in the middle of a text, where no sentence start is known (as for ADR-0056's words); `добрій` after a Ukrainian word on the Ukrainian layout.
+- **The start of a line is a sentence start (ADR-0064),** from the user's check of a build: in Slack `vs` and `Lt` stayed first in an empty field, and in Notepad on the line after
+  their own switch. The verifier now tells the place of a text from one read (`PlaceBeforeCaretAsync`). Slack messages sent with the mouse: ticket 124.
+- **What stays by design:** `Lt` after a full stop and the user's own layout switch in one line, where no sentence start is known (as for ADR-0056's words); `добрій` after a Ukrainian word on the Ukrainian layout.
 
 ### Measured
 - **Gate split, before → after:** `pair` FP en 5, ru 5, uk 9 unchanged; wrong en→ru 15 → 16 (`Жиль де Рэ`, ADR-0063), en→uk 16, ru→en 3, ru→uk 2, uk→en 0, uk→ru 0 unchanged; short words

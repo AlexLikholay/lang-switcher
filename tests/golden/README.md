@@ -65,7 +65,7 @@ Characters are typed as the keys that type them in the *typing layout*: at first
 | `undone` | `correct`: a token an undo put back may be corrected again (ADR-0050). | off: it stays as typed |
 | `third` | `deletes`: a third Backspace, right after an undo, deletes the undone text (ADR-0051). | off: it deletes a letter |
 | `typo` | The typo mode (ticket 082): `off`, `hotkey`, `hint` or `auto`. A hint leaves the text as typed; the reason is then §5.4's no action. | `hint`, the engine's default |
-| `surface` | The surface's text at the start. | empty |
+| `surface` | The surface's text at the start, in the notation of `expected`. | empty |
 | `autocorrect` | `<from>><to>`: where the text ends with `<from>`, the application replaces that end by `<to>`. | none |
 | `verifier` | `unavailable`: the verifier cannot read the text, though the focus says it can. | |
 | `slow` | The first lexicon look-up takes 150 ms of fake time: the watchdog opens the gate. | |
