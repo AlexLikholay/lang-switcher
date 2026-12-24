@@ -25,10 +25,21 @@ public sealed class RetroactivePairTests
     // The setting.
 
     [Fact]
-    public void TheSetting_IsOffByDefault()
+    public void TheSetting_IsOnByDefault()
     {
-        Assert.False(EngineSettings.Default.RetroactivePairCorrection);
-        Assert.False(new EngineSettings().RetroactivePairCorrection);
+        // ADR-0061 (ticket 122).
+        Assert.True(EngineSettings.Default.RetroactivePairCorrection);
+        Assert.True(new EngineSettings().RetroactivePairCorrection);
+    }
+
+    [Fact]
+    public void AnEngineWithoutSettings_ConvertsTheShortWordToo()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
+
+        Run(platform, settings: EngineSettings.Default);
+
+        Assert.Equal("не буду ", platform.Surface.Text);
     }
 
     [Fact]
@@ -36,7 +47,7 @@ public sealed class RetroactivePairTests
     {
         FakePlatform platform = OnTextField(new KeystrokeScript().Type("yt ,ele ", Layouts.Us));
 
-        Run(platform, pairOn: false);
+        Run(platform, settings: new EngineSettings { RetroactivePairCorrection = false });
 
         Assert.Equal("yt буду ", platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
@@ -625,39 +636,26 @@ public sealed class RetroactivePairTests
     /// <summary>
     /// Runs the engine on the platform until the script has played, with the lexicons given (the fixture by default), the
     /// test's user data, en, ru and uk enabled, the thresholds given (the lowest by default) and the injector given (the
-    /// platform's by default); with the pair rule on by default, else with the engine's default settings.
+    /// platform's by default); with the pair rule on and one undo recording its exceptions, or the settings given.
     /// </summary>
     private Engine Run(
-        FakePlatform platform, TestLexicons? lexicons = null, Thresholds? thresholds = null, ITextInjector? injector = null, bool pairOn = true)
+        FakePlatform platform, TestLexicons? lexicons = null, Thresholds? thresholds = null, ITextInjector? injector = null, EngineSettings? settings = null)
     {
-        Engine engine = pairOn
-            ? new Engine(
-                platform.Keyboard,
-                platform.Layouts,
-                platform.Focus,
-                injector ?? platform.Injector,
-                platform.Verifier,
-                platform.Selection,
-                platform.Clipboard,
-                lexicons ?? Fixture,
-                _userData,
-                TestLanguages.Enabled,
-                thresholds ?? TestThresholds.Lowest,
-                _diagnostics,
-                platform.Time,
-                _pairOn)
-            : new Engine(
-                platform.Keyboard,
-                platform.Layouts,
-                platform.Focus,
-                injector ?? platform.Injector,
-                platform.Verifier,
-                lexicons ?? Fixture,
-                _userData,
-                TestLanguages.Enabled,
-                thresholds ?? TestThresholds.Lowest,
-                _diagnostics,
-                platform.Time);
+        var engine = new Engine(
+            platform.Keyboard,
+            platform.Layouts,
+            platform.Focus,
+            injector ?? platform.Injector,
+            platform.Verifier,
+            platform.Selection,
+            platform.Clipboard,
+            lexicons ?? Fixture,
+            _userData,
+            TestLanguages.Enabled,
+            thresholds ?? TestThresholds.Lowest,
+            _diagnostics,
+            platform.Time,
+            settings ?? _pairOn);
         EngineThread.RunUntilStopped(engine);
         return engine;
     }

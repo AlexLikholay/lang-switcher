@@ -24,8 +24,9 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--set` (ticket 052; `normal.verified` by default): the threshold set measured, by the field the documents are typed in:
   `normal.verified` and `strict.verified` a field whose text can be read, `normal.unverified` and `strict.unverified` one
   whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
-  profile's unverified set wherever it is typed); `pair` is `normal.verified` with the retroactive pair correction on, and
-  the counter `Pair.Converted` counts the short words it converted (in clean text, each a false positive of `pair`).
+  profile's unverified set wherever it is typed). The retroactive pair correction is on, as by default, in every set but
+  `normal.verified`; `pair` is `normal.verified` with it on (ADR-0061), and
+  the counter `Pair.Converted` counts the short words it converted (in clean text, each a false positive).
   ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which the pair and the
   listed short words change: per clean language and direction their count, how many became their own text (right) and how
   many another, then each run's ten most frequent changes (`word → became`); `report.json` has all of them
@@ -41,7 +42,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   pass it: the mode is reported, not gated.
 - `--phrases` (ticket 114, optional): the chat phrases (`data/eval/phrases/README.md`), all of them whatever the split, as no
   calibration reads them. Each is typed in a field of its own, in its own layout and with its keys in each other one, under the run's
-  set (`pair` turns the retroactive pair on). `report.json` (`phrases`) and the section *Chat phrases* give per direction the phrases
+  set. `report.json` (`phrases`) and the section *Chat phrases* give per direction the phrases
   corrected whole and, for first and later words apart, the raw recall (every word whose keys type other text, short words included)
   and the recall over correctable tokens; then every word that did not end as its own text: `Converted`, the rule that keeps it from
   being correctable, or the engine's reason. Reported, not gated; CI passes it for every set.
@@ -222,8 +223,9 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
   --authored artifacts/eval/authored/report.json [--out artifacts/eval/gate.md]
 ```
 
-- `--report`: `run`'s `report.json` of the fetched corpora with `--set normal.verified --split gate --regression …`;
-  `--authored`: the same of the authored sets (`--corpus data/eval/authored`). Another set or split, a missing regression
+- `--report`: `run`'s `report.json` of the fetched corpora with `--set normal.verified` or `--set pair` (ADR-0061; CI gates both),
+  `--split gate --regression …`;
+  `--authored`: the same set's of the authored sets (`--corpus data/eval/authored`). Another set or split, two different sets, a missing regression
   set, or a language or direction of the packs missing from a report is refused (exit 1).
 - Fails (exit 3; ADR-0023, ADR-0039): an FP rate above 1 per 10,000 clean words in a language (corpora and authored sets),
   a wrong-language rate above 1 per 10,000 broken words or a correctable recall below 90 % in a direction (corpora), a

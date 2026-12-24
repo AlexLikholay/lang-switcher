@@ -44,7 +44,7 @@ ru-uk/ghbdsn-history-over-manual-layout	{switch 00000422}привіт␣{switch 
 pair/yt-ele	yt␣,ele	00000409	retro=on	space	не␣буду␣	00000419	Applied
 pair/sk-ltkfnm	,sk␣ltkfnm	00000409	retro=on	space	был␣делать␣	00000419	Applied
 pair/ds-ele	ds␣,ele	00000409	retro=on	space	вы␣буду␣	00000419	Applied
-pair/off	yt␣,ele	00000409	-	space	yt␣буду␣	00000419	Applied
+pair/off	yt␣,ele	00000409	retro=off	space	yt␣буду␣	00000419	Applied
 pair/ds-with-ukrainian-vi	ds␣,ele	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:ві	space	вы␣буду␣	00000419	Applied
 pair/enter-between	yt⏎,ele	00000409	retro=on	space	yt⏎буду␣	00000419	Applied
 pair/two-spaces-between	yt␣␣,ele	00000409	retro=on	space	yt␣␣буду␣	00000419	Applied
@@ -54,7 +54,7 @@ pair/after-a-deletion	⌫yt␣,ele	00000409	retro=on;surface=x	space	не␣бу
 pair/after-a-deletion-behind-a-word	config␣x⏎⌫⌫yt␣,ele	00000409	retro=on	space	config␣не␣буду␣	00000419	Applied
 pair/after-a-deletion-unreadable	⌫yt␣,ele	00000409	retro=on;surface=x;focus=unreadable	space	yt␣буду␣	00000419	Applied
 pair/before-a-listed-word	yt␣yf	00000409	retro=on;short=ru:на:en;word=ru:на	space	не␣на␣	00000419	Applied
-pair/before-a-listed-word-pair-off	yt␣yf	00000409	short=ru:на:en;word=ru:на	space	yt␣на␣	00000419	Applied
+pair/before-a-listed-word-pair-off	yt␣yf	00000409	short=ru:на:en;word=ru:на;retro=off	space	yt␣на␣	00000419	Applied
 pair/source-word-on	on␣,ele	00000409	retro=on	space	on␣буду␣	00000419	Applied
 pair/all-caps-yt	YT␣,ele	00000409	retro=on	space	YT␣буду␣	00000419	Applied
 pair/no-target-language	yt␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:не	space	не␣так␣	00000409	Applied
@@ -65,7 +65,7 @@ pair/z-ljvf-with-ukrainian	z␣ljvf	00000409	installed=00000409,00000419,0000042
 pair/d-gfhrt-with-ukrainian	d␣gfhrt	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:в,ru:парке,uk:в,uk:парке	space	в␣парке␣	00000409	Applied
 pair/z-ljvf	z␣ljvf	00000409	retro=on;word=ru:я,ru:дома	space	я␣дома␣	00000419	Applied
 pair/d-gfhrt	d␣gfhrt	00000409	retro=on;word=ru:в,ru:парке	space	в␣парке␣	00000419	Applied
-pair/z-ljvf-off	z␣ljvf	00000409	word=ru:я,ru:дома	space	z␣дома␣	00000419	Applied
+pair/z-ljvf-off	z␣ljvf	00000409	word=ru:я,ru:дома;retro=off	space	z␣дома␣	00000419	Applied
 pair/sh-ruddshch	ш␣руддщ	00000419	retro=on;word=en:i	space	i␣hello␣	00000409	Applied
 pair/f-ruddshch	ф␣руддщ	00000419	retro=on;word=en:a	space	a␣hello␣	00000409	Applied
 learning/vfif-after-two-manual-conversions	vfif{manual}{switch 00000409}␣vfif{manual}{switch 00000409}␣vfif	00000409	-	space	маша␣маша␣маша␣	00000419	Applied
@@ -247,7 +247,7 @@ pair/run-of-two	z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	s
 pair/run-of-three	nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	то␣я␣не␣буду␣	00000419	Applied
 pair/run-of-four	b␣nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	и␣то␣я␣не␣буду␣	00000419	Applied
 pair/run-of-five-takes-four	d␣b␣nj␣z␣yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	d␣и␣то␣я␣не␣буду␣	00000419	Applied
-pair/run-off	z␣yt␣,ele	00000409	word=ru:я	space	z␣yt␣буду␣	00000419	Applied
+pair/run-off	z␣yt␣,ele	00000409	word=ru:я;retro=off	space	z␣yt␣буду␣	00000419	Applied
 pair/run-open-language	z␣d␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:я,ru:в,uk:я,uk:в	space	я␣в␣так␣	00000409	Applied
 pair/run-tells-ukrainian	s␣z␣nfr	00000409	installed=00000409,00000419,00000422;retro=on;word=ru:я,uk:я,uk:і	space	і␣я␣так␣	00000422	Applied
 pair/run-starts-a-sentence	vs␣yt␣,ele	00000409	retro=on;word=ru:мы	space	мы␣не␣буду␣	00000419	Applied

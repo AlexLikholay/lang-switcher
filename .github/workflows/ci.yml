@@ -3,8 +3,8 @@
 # (ADR-0023, ADR-0039).
 # Human task H8 (docs/plan/ROADMAP.md): branch protection of master should require every job of this workflow:
 # "Build and test (ubuntu-latest)", "Build and test (windows-latest)", "Language packs",
-# "Quality gate (normal.verified)" and "Perf gate". The other quality-gate jobs measure the stricter sets and pair
-# for the report; they fail only when they cannot measure.
+# "Quality gate (normal.verified)", "Quality gate (pair)" (ADR-0061) and "Perf gate". The other quality-gate jobs measure
+# the stricter sets for the report; they fail only when they cannot measure.
 name: CI
 
 on: [push, pull_request]
@@ -195,7 +195,8 @@ jobs:
 
   # Ticket 054 (ADR-0023, ADR-0039): EvalHarness on the gate split of the evaluation corpora with each threshold set, on the
   # packs just built. The corpora are fetched (about 140 MB, never redistributed) through a source cache of their own,
-  # keyed by the corpus manifests, which pin every SHA-256; a Wikipedia 429 is retried. normal.verified is the gate: with the
+  # keyed by the corpus manifests, which pin every SHA-256; a Wikipedia 429 is retried. normal.verified and, since
+  # ticket 122 (ADR-0061), pair (what users get by default) are the gates, at the same limits: with the
   # regression set and the golden suite, and the authored sets as a corpus of their own, `eval gate` fails the job on an FP
   # rate above 1 per 10,000 clean words (corpora and authored sets), a wrong-language rate above 1 per 10,000 broken words
   # or a correctable recall below 90 % (per direction), or a failed regression case. The golden suite's differences on the
@@ -263,7 +264,7 @@ jobs:
         run: |
           eval_run() { dotnet run --project tools/EvalHarness -c Release --no-build -- run --packs artifacts/packs \
             --thresholds data/thresholds/thresholds.json --corpus-typos data/eval/corpus-typos --split gate --set "$SET" "$@"; }
-          if [ "$SET" = normal.verified ]; then
+          if [ "$SET" = normal.verified ] || [ "$SET" = pair ]; then
             eval_run --corpus eval/corpora --phrases data/eval/phrases --out artifacts/eval/corpora \
               --golden tests/golden/golden-pairs.tsv --regression data/eval/regression
             eval_run --corpus data/eval/authored --out artifacts/eval/authored
@@ -272,7 +273,7 @@ jobs:
           fi
 
       - name: Quality gate
-        if: matrix.set == 'normal.verified'
+        if: matrix.set == 'normal.verified' || matrix.set == 'pair'
         run: |
           status=0
           dotnet run --project tools/EvalHarness -c Release --no-build -- gate --report artifacts/eval/corpora/report.json \

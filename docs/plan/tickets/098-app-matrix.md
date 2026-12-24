@@ -47,6 +47,8 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - **From 034 (2026-12-20):** at a sentence start in Word `cgfcb,j` (спасибо) stays as typed, while in the middle of a sentence it is corrected: most likely Word capitalises the word at its comma, so verification finds other text than was typed (`VerifyMismatch`, safe). Confirm it, and decide whether it is worth a profile quirk.
 - **From 113 (2026-12-23):** a retroactive pair now types up to four short words with the long one (ADR-0057), so its plan has up to four
   Spaces inside its text: 072's finding on Notepad's autocorrect meets it more often. Try `nj z yt gjqle␣` with the pair on.
+- **From 122 (ADR-0061, 2026-12-24):** the pair is on by default, so 072's finding concerns every new user, not only those who turned it on:
+  settle it here before the release.
 - **From 035 (2026-12-20):** every automatic conversion now needs white space or the start of the text right before the word (ADR-0045). Per app, check that the first word of an empty field, after a line break, after an emoji or a mention and in a list item is still corrected; a `VerifyMismatch` there means the application shows a character of its own before the word.
 - **From 092 (2026-12-20):** per application, open the correction journal from the tray after a correction: the caret stays in the text, **Undo** gets enabled where the text can be read and restores the word, and a click on the window takes no focus.
 

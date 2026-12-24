@@ -55,10 +55,10 @@ internal static class ReportWriter
     /// <summary>What a set's run types the documents into.</summary>
     private static string SetDescription(EvalSet set) => set switch
     {
-        EvalSet.NormalVerified => "A field whose text can be read, `normal` profile; an as-typed core in ALL CAPS decides with `normal.unverified`.",
-        EvalSet.NormalUnverified => "A field whose text cannot be read, `normal` profile.",
-        EvalSet.StrictVerified => "A field whose text can be read, `strict` profile; an as-typed core in ALL CAPS decides with `strict.unverified`.",
-        EvalSet.StrictUnverified => "A field whose text cannot be read, `strict` profile.",
+        EvalSet.NormalVerified => "A field whose text can be read, `normal` profile; an as-typed core in ALL CAPS decides with `normal.unverified`; the retroactive pair correction off.",
+        EvalSet.NormalUnverified => "A field whose text cannot be read, `normal` profile, the retroactive pair correction on.",
+        EvalSet.StrictVerified => "A field whose text can be read, `strict` profile; an as-typed core in ALL CAPS decides with `strict.unverified`; the retroactive pair correction on.",
+        EvalSet.StrictUnverified => "A field whose text cannot be read, `strict` profile, the retroactive pair correction on.",
         _ => "A field whose text can be read, `normal` profile, the retroactive pair correction on: `Pair.Converted` counts the short words it converted (in clean text, each is a false positive of `pair`).",
     };
 

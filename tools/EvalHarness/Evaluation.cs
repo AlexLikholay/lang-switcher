@@ -51,12 +51,12 @@ internal readonly record struct TokenDecision(TokenChange Change, string? Sugges
 /// <summary>
 /// The threshold set a run measures (ticket 052), by the field the documents are typed in: one whose text can be read
 /// (the verified sets) or not (the unverified ones), of an application with the normal or the strict profile. An as-typed
-/// core in ALL CAPS takes the profile's unverified set wherever it is typed (ARCHITECTURE §5.4 step 10). <c>pair</c> is
-/// <c>normal.verified</c> with the retroactive pair correction on (§5.4 step 9).
+/// core in ALL CAPS takes the profile's unverified set wherever it is typed (ARCHITECTURE §5.4 step 10). The retroactive
+/// pair correction (§5.4 step 9) is on, as by default, but in <c>normal.verified</c>; <c>pair</c> is <c>normal.verified</c> with it on (ADR-0061).
 /// </summary>
 internal enum EvalSet
 {
-    /// <summary><c>normal.verified</c>, the gated set (ADR-0023).</summary>
+    /// <summary><c>normal.verified</c> with the retroactive pair correction off: gated (ADR-0023).</summary>
     NormalVerified,
 
     /// <summary><c>normal.unverified</c>.</summary>
@@ -68,7 +68,7 @@ internal enum EvalSet
     /// <summary><c>strict.unverified</c>.</summary>
     StrictUnverified,
 
-    /// <summary><c>normal.verified</c> with the retroactive pair correction on, which decides with <c>pair</c>.</summary>
+    /// <summary><c>normal.verified</c> with the retroactive pair correction on, which decides with <c>pair</c>: what users get by default, gated (ADR-0061).</summary>
     Pair,
 }
 
@@ -510,13 +510,14 @@ internal static class Evaluation
     private static readonly AppProfiles _strict = AppProfiles.Parse($$"""{ "format": 1, "profiles": [{ "processes": ["{{Editor}}"], "mode": "strict" }] }""");
 
     /// <summary>
-    /// The engine settings of a set's run: the strict profile for the strict sets, the pair rule on for <c>pair</c>, and the
+    /// The engine settings of a set's run: the strict profile for the strict sets, the pair rule on for every set but
+    /// <c>normal.verified</c> (ADR-0061), and the
     /// typo mode given (ticket 082).
     /// </summary>
     internal static EngineSettings SettingsFor(EvalSet set, IDecisionObserver? observer, TypoMode typoMode = TypoMode.Hint) => new()
     {
         Profiles = set is EvalSet.StrictVerified or EvalSet.StrictUnverified ? _strict : AppProfiles.BuiltIn,
-        RetroactivePairCorrection = set == EvalSet.Pair,
+        RetroactivePairCorrection = set != EvalSet.NormalVerified,
         TypoMode = typoMode,
         Observer = observer,
     };

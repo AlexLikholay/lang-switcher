@@ -8,14 +8,14 @@ namespace LangSwitcher.Core;
 /// </summary>
 public sealed record EngineSettings
 {
-    /// <summary>The defaults: every optional rule off.</summary>
+    /// <summary>The defaults: the retroactive pair on, every other optional rule off.</summary>
     public static EngineSettings Default { get; } = new();
 
     /// <summary>
     /// Whether the retroactive pair correction is on (ADR-0006, ADR-0057, ARCHITECTURE §5.4 step 9): when a token is converted, the
-    /// short words right before it, up to four, may be converted with it. Off by default.
+    /// short words right before it, up to four, may be converted with it. On by default (ADR-0061).
     /// </summary>
-    public bool RetroactivePairCorrection { get; init; }
+    public bool RetroactivePairCorrection { get; init; } = true;
 
     /// <summary>
     /// The app profiles (ticket 031): the built-in ones with the user's overrides on top

@@ -202,6 +202,30 @@ public sealed class QualityGateTests : IDisposable
     }
 
     [Fact]
+    public void ThePairsReports_AreGatedAtTheSameLimits()
+    {
+        // ADR-0061 (ticket 122): the set users get by default.
+        Report authored = new() { Set = "pair" };
+
+        GateResult passed = QualityGate.Evaluate(new Report { Set = "pair" }.Json(), authored.Json());
+        GateResult failed = QualityGate.Evaluate(new Report { Set = "pair", FalsePositives = { ["en"] = (3, 20_000) } }.Json(), authored.Json());
+
+        Assert.True(passed.Passed);
+        Assert.Equal(QualityGate.Evaluate(new Report().Json(), new Report().Json()).Rows, passed.Rows);
+        Assert.Contains("`pair` on the gate split", QualityGate.Markdown(passed), StringComparison.Ordinal);
+        GateRow row = Assert.Single(failed.Rows, row => !row.Passed);
+        Assert.Equal(("corpora", "FP per 10k", "en"), (row.Corpus, row.Check, row.Scope));
+    }
+
+    [Theory]
+    [InlineData("pair", "normal.verified")]
+    [InlineData("normal.verified", "pair")]
+    [InlineData("strict.verified", "strict.verified")]
+    [InlineData("normal.unverified", "normal.unverified")]
+    public void ReportsOfTwoSets_OrOfASetThatIsNotGated_AreRefused(string corpora, string authored) =>
+        Assert.Throws<InvalidOperationException>(() => QualityGate.Evaluate(new Report { Set = corpora }.Json(), new Report { Set = authored }.Json()));
+
+    [Fact]
     public void AReportWithoutALanguageOrDirectionOfItsPacks_IsRefused()
     {
         Assert.Throws<InvalidOperationException>(() => QualityGate.Evaluate(new Report { Omit = "uk" }.Json(), new Report().Json()));
@@ -224,7 +248,7 @@ public sealed class QualityGateTests : IDisposable
     {
         string good = Write("good.json", new Report().Json());
         string bad = Write("bad.json", new Report { FalsePositives = { ["en"] = (50, 20_000) } }.Json());
-        string other = Write("other.json", new Report { Set = "pair" }.Json());
+        string other = Write("other.json", new Report { Set = "strict.verified" }.Json());
         string markdown = Path.Combine(_directory, "gate.md");
 
         (int passed, string output, _) = Gate("gate", "--report", good, "--authored", good, "--out", markdown);

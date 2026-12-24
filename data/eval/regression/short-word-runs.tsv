@@ -19,7 +19,7 @@ short-word-runs/nearer-word-tells-russian	z␣b␣vfvf	00000409	installed=000004
 short-word-runs/after-russian-a-ukrainian-word-stays	ghbdtn␣{switch 00000409}s␣vfvf	00000409	installed=00000409,00000419,00000422;retro=on	space	привет␣s␣мама␣	00000419	Applied
 short-word-runs/db-first-in-a-field	db␣yt␣pyf'nt	00000409	installed=00000409,00000419,00000422;retro=on	space	ви␣не␣знаєте␣	00000422	Applied
 short-word-runs/db-in-the-middle	restart␣db␣yt␣pyf'nt	00000409	installed=00000409,00000419,00000422;retro=on	space	restart␣db␣не␣знаєте␣	00000422	Applied
-short-word-runs/pair-off	z␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422	space	z␣d␣магазине␣	00000419	Applied
+short-word-runs/pair-off	z␣d␣vfufpbyt	00000409	installed=00000409,00000419,00000422;retro=off	space	z␣d␣магазине␣	00000419	Applied
 short-word-runs/undo	nj␣z␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	undo	nj␣z␣yt␣gjqle	00000409	Undone
 short-word-runs/third-backspace	nj␣z␣yt␣gjqle␣⌫⌫⌫	00000409	installed=00000409,00000419,00000422;retro=on;third=deletes	none	-	00000409	UndoneTextDeleted
 short-word-runs/english-i-stays	I␣yt␣gjqle	00000409	installed=00000409,00000419,00000422;retro=on	space	I␣не␣пойду␣	00000419	Applied

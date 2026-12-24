@@ -72,7 +72,7 @@ public sealed class PairAfterDeletionTests
     {
         FakePlatform platform = On(AfterADeletion("z ,ele "), "x");
 
-        Run(platform, EngineSettings.Default);
+        Run(platform, new EngineSettings { RetroactivePairCorrection = false });
 
         Assert.Equal("z буду ", platform.Surface.Text);
     }

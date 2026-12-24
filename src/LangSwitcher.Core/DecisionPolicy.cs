@@ -81,7 +81,8 @@ namespace LangSwitcher.Core;
 /// Where the token filter's reason for each candidate it blocks is counted, content-free (<see cref="TokenFilterReason"/>,
 /// ticket 026).
 /// </param>
-/// <param name="retroactivePair">Whether the retroactive pair correction is on (step 9, ticket 030); off by default.</param>
+/// <param name="retroactivePair">Whether the retroactive pair correction is on (step 9, ticket 030); off by default here, where the engine
+/// passes the setting (<see cref="EngineSettings.RetroactivePairCorrection"/>, on by default).</param>
 /// <param name="observer">Sees each decision with the terms of its scores (ticket 052); none by default.</param>
 /// <param name="typoMode">
 /// What typo correction does (ticket 082); <see cref="TypoMode.Off"/> by default here, where the engine passes the setting

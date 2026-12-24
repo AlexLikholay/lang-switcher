@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 114 |
 | Blocks | – |
 
@@ -32,19 +32,40 @@ ADR-0006, 0023, 0048, 0055, 0057–0059; ARCHITECTURE §5.4 step 9, §8, §10, �
 `UserData`, `Core`, `App`, `EvalHarness`, `.github/workflows/ci.yml`.
 
 ## Acceptance criteria
-- [ ] The ADR.
-- [ ] Without a settings file, and with one that lacks the field, the pair is on; one that says `false` keeps it off.
-- [ ] CI gates the default configuration, and it passes; no threshold is loosened.
+- [x] The ADR. ADR-0061, accepted by the user before code (2026-12-24).
+- [x] Without a settings file, and with one that lacks the field, the pair is on; one that says `false` keeps it off.
+      `SettingsStoreTests.TheDefaults_AreTheDocumentedOnes`, `TheRetroactivePair_IsOnWhereTheFileLacksIt_AndAsTheFileSaysOtherwise` (3);
+      `RetroactivePairTests.TheSetting_IsOnByDefault`, `AnEngineWithoutSettings_ConvertsTheShortWordToo`; App `EngineConfigurationTests`,
+      `SettingsViewModelTests`.
+- [x] CI gates the default configuration, and it passes; no threshold is loosened. `Quality gate (pair)` beside
+      `Quality gate (normal.verified)`; `QualityGateTests` (5 more), `ShortWordChangesTests.TheReportedSets_AreMeasuredWithThePairOn` (3).
 
 ## Test plan
 UserData, Core and App tests; EvalHarness gate on both sets.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#122`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (12: 3 in Core, 2 in UserData, 4 in EvalHarness, 3 in App)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green: 4082 tests in 8 projects on Linux (4070 before); Windows in CI
+- [x] EvalHarness gates (below; CI)
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#122`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-24)
+- **The default** is one initialiser in `UserSettings` and one in `EngineSettings`. `DecisionPolicy`'s own parameter stays off where it is not given,
+  as its `typoMode`: the engine always passes the setting.
+- **A stored `false` stays.** The store writes every field on each save, so a settings file saved before this ticket has the field.
+- **EvalHarness:** the pair is on in every set but `normal.verified`; `eval gate` takes `normal.verified` or `pair`, both reports of the same set.
+  `eval perf` and the calibration of the typo sets still type without the pair.
+- **Golden format:** `retro` is `on` where a case does not say; ten cases that show the pair turned off (four golden, six of the regression set) now say
+  `retro=off`. No expected text changed. The six were found by the gate: the first run after the change failed on them.
+- **The settings page's text did not change:** it says what the switch does and never named a default.
+- **Gate split, `eval gate`:** `normal.verified` FP en 4, ru 5, uk 9, wrong en→ru 14, en→uk 16; `pair` FP en 5, ru 5, uk 9, wrong en→ru 15, en→uk 16.
+  Regression set 208 cases, 0 failures; golden suite on the real packs 35 differences, as before. The other sets are in ADR-0061.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): the new and changed tests replay keystrokes on fake time, read files or build a view model; no thread,
+  timer, wall clock or session state of their own: no check applies. **Repeated runs** (§2): Core.Tests (5 classes, 411 tests), UserData.Tests
+  `SettingsStoreTests` (103), EvalHarness.Tests `QualityGateTests` and `ShortWordChangesTests` (33): 10 of 10 each, beside each other and an `eval run`.
+- **For the user:** add `Quality gate (pair)` to the required checks of `master` (H8).
+- **Open for later tickets:** 098 (Notepad's autocorrect now concerns every new user; noted there).

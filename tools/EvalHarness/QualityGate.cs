@@ -14,9 +14,10 @@ namespace EvalHarness;
 /// <param name="Gated">Whether the check is a gate; a check only reported passes (ticket 084).</param>
 internal sealed record GateRow(string Corpus, string Check, string Scope, string Value, string Limit, bool Passed, bool Gated = true);
 
-/// <summary>The quality gate's verdict on a pair of reports.</summary>
+/// <summary>The quality gate's verdict on the corpora's and the authored sets' reports.</summary>
+/// <param name="Set">The threshold set both reports measured.</param>
 /// <param name="Rows">Every check, in order.</param>
-internal sealed record GateResult(IReadOnlyList<GateRow> Rows)
+internal sealed record GateResult(string Set, IReadOnlyList<GateRow> Rows)
 {
     /// <summary>Whether every check passed.</summary>
     internal bool Passed => Rows.All(row => row.Passed);
@@ -24,7 +25,7 @@ internal sealed record GateResult(IReadOnlyList<GateRow> Rows)
 
 /// <summary>
 /// The quality gate of ticket 054 (ADR-0023, ADR-0039), read from the <c>report.json</c> of two <c>eval run</c>s with
-/// <c>normal.verified</c> on the gate split: the fetched corpora (with the regression set) and the authored sets. The corpora:
+/// one of the gated sets, <c>normal.verified</c> or <c>pair</c> (ADR-0061), on the gate split: the fetched corpora (with the regression set) and the authored sets. The corpora:
 /// false positives at most 1 per 10,000 clean words per language, wrong-language conversions at most 1 per 10,000 broken
 /// words and correctable recall at least 90 % per direction, and no failed regression case. The authored sets: false
 /// positives alone, at the same limit. Each limit is checked on the counts, not the rounded rates; a rate with nothing counted
@@ -58,6 +59,9 @@ internal static class QualityGate
     /// <summary>The most wrong fixes per 1,000 typo tokens (ADR-0035).</summary>
     internal const int MaxWrongFixesPer1k = 1;
 
+    /// <summary>The sets gated, each at the same limits: with the retroactive pair correction off and on (ADR-0061).</summary>
+    private static readonly string[] _gatedSets = ["normal.verified", "pair"];
+
     private const string Reported = "reported";
 
     private const string Corpora = "corpora";
@@ -68,13 +72,20 @@ internal static class QualityGate
     /// <param name="corpusReport">The <c>report.json</c> of the fetched corpora, with the regression set.</param>
     /// <param name="authoredReport">The <c>report.json</c> of the authored sets.</param>
     /// <returns>Every check.</returns>
-    /// <exception cref="InvalidOperationException">A report is not of <c>normal.verified</c> on the gate split, lacks a language
+    /// <exception cref="InvalidOperationException">A report is not of a gated set on the gate split, the two are of
+    /// different sets, one lacks a language
     /// or direction of its packs, or the corpora's report lacks the regression set.</exception>
     /// <exception cref="JsonException">A report is no JSON, or lacks a field the gate reads.</exception>
     internal static GateResult Evaluate(string corpusReport, string authoredReport)
     {
         using JsonDocument corpus = JsonDocument.Parse(corpusReport);
         using JsonDocument authored = JsonDocument.Parse(authoredReport);
+        string set = GatedSet(Corpora, corpus.RootElement);
+        if (GatedSet(Authored, authored.RootElement) is var other && other != set)
+        {
+            throw new InvalidOperationException($"The corpora's report is of the set '{set}', the authored sets' of '{other}'.");
+        }
+
         List<GateRow> rows = [];
         rows.AddRange(FalsePositives(Corpora, corpus.RootElement));
         string[] languages = Languages(corpus.RootElement);
@@ -101,7 +112,7 @@ internal static class QualityGate
         rows.AddRange(TypoModes(corpus.RootElement, languages));
         rows.AddRange(FalsePositives(Authored, authored.RootElement));
         rows.AddRange(TypoCorrections(Authored, authored.RootElement));
-        return new GateResult(rows);
+        return new GateResult(set, rows);
     }
 
     /// <summary>Typo and combined corrections of clean text per language (gated), and its typo hints (reported).</summary>
@@ -158,7 +169,8 @@ internal static class QualityGate
         var md = new StringBuilder();
         md.Append("# Quality gate\n\n");
         md.Append(result.Passed ? "**Passed.**" : "**Failed.**");
-        md.Append(" `normal.verified` on the gate split (ADR-0023, ADR-0039): FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall, combined recall and typo hints reported. Listed short words (ADR-0049): changed in clean text ≤ 1 per 100,000 words per language, on both; their recall per direction reported.\n\n");
+        md.Append(CultureInfo.InvariantCulture, $" `{result.Set}` on the gate split (ADR-0023, ADR-0039, ADR-0061)");
+        md.Append(": FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall, combined recall and typo hints reported. Listed short words (ADR-0049): changed in clean text ≤ 1 per 100,000 words per language, on both; their recall per direction reported.\n\n");
         md.Append("| Corpus | Check | Scope | Value | Limit | Verdict |\n|---|---|---|---|---|---|\n");
         foreach (GateRow row in result.Rows)
         {
@@ -168,14 +180,19 @@ internal static class QualityGate
         return md.ToString();
     }
 
-    private static IEnumerable<GateRow> FalsePositives(string name, JsonElement report)
+    /// <summary>The set a report measured, one of the gated ones on the gate split.</summary>
+    private static string GatedSet(string name, JsonElement report)
     {
         JsonElement inputs = report.GetProperty("inputs");
-        if (inputs.GetProperty("set").GetString() != "normal.verified" || inputs.GetProperty("split").GetString() != "gate")
-        {
-            throw new InvalidOperationException($"The {name} report is of the set '{inputs.GetProperty("set").GetString()}' on the {inputs.GetProperty("split").GetString()} split: the gate reads normal.verified on the gate split.");
-        }
+        string? set = inputs.GetProperty("set").GetString();
+        string? split = inputs.GetProperty("split").GetString();
+        return _gatedSets.Contains(set) && split == "gate"
+            ? set!
+            : throw new InvalidOperationException($"The {name} report is of the set '{set}' on the {split} split: the gate reads {string.Join(" or ", _gatedSets)} on the gate split.");
+    }
 
+    private static IEnumerable<GateRow> FalsePositives(string name, JsonElement report)
+    {
         foreach (string language in Languages(report))
         {
             JsonElement clean = Find(report, "clean", element => element.GetProperty("language").GetString() == language, language);

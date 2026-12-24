@@ -37,6 +37,21 @@ public sealed class ShortWordChangesTests
         Assert.Equal(2, broken.Counters.Counts["Pair.Converted"]);
     }
 
+    [Theory]
+    [InlineData("normal.unverified")]
+    [InlineData("strict.verified")]
+    [InlineData("strict.unverified")]
+    public void TheReportedSets_AreMeasuredWithThePairOn(string set)
+    {
+        // ADR-0061 (ticket 122): what users get in such a field. Where its text cannot be read, the first word stays (ADR-0045).
+        EvalSet measured = Enum.GetValues<EvalSet>().Single(value => ReportWriter.SetName(value) == set);
+        var setup = new EvalSetup([Layouts.Us, Layouts.Russian], _lexicons, Recording.Thresholds, measured);
+
+        BrokenMetrics broken = Assert.Single(Evaluation.Run([new("ru", "привет я привет")], setup).Broken);
+
+        Assert.Equal([(new ShortWordChange("я", "я"), 1)], Changes(broken));
+    }
+
     [Fact]
     public void WithoutThePair_NoShortWordChanges()
     {

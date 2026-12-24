@@ -44,7 +44,7 @@ public sealed class SettingsStoreTests : IDisposable
         UserSettings defaults = UserSettings.Default;
 
         Assert.False(defaults.UpdateCheck);
-        Assert.False(defaults.RetroactivePairCorrection);
+        Assert.True(defaults.RetroactivePairCorrection);
         Assert.Equal(["en", "ru", "uk"], defaults.EnabledLanguages);
         Assert.Equal(ManualConversionTrigger.DoubleRightCtrl, defaults.Hotkeys.ManualConversion);
         Assert.Equal(TimeSpan.FromMilliseconds(300), defaults.Hotkeys.DoubleTapInterval);
@@ -67,6 +67,19 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(defaults.Undo.DeletesUndone);
         Assert.Equal(3, defaults.Undo.DeletionWindowSeconds);
         Assert.Equal(500, defaults.JournalSize);
+    }
+
+    [Theory]
+    [InlineData("{ \"format\": 1, \"autostart\": true }", true)]
+    [InlineData("{ \"format\": 1, \"retroactivePairCorrection\": true }", true)]
+    [InlineData("{ \"format\": 1, \"retroactivePairCorrection\": false }", false)]
+    public void TheRetroactivePair_IsOnWhereTheFileLacksIt_AndAsTheFileSaysOtherwise(string file, bool expected)
+    {
+        // ADR-0061 (ticket 122): a value in the file is kept, whoever put it there.
+        WriteFile(JsonNode.Parse(file)!.AsObject());
+
+        Assert.Equal(expected, Open().Current.RetroactivePairCorrection);
+        Assert.Empty(_diagnostics.Counted);
     }
 
     [Fact]

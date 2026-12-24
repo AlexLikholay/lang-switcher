@@ -199,7 +199,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Todo |
 | [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Todo |
 | [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | Todo |
-| [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Todo |
+| [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
@@ -218,7 +218,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0003 Key-sequence buffer, runtime layout maps | 010, 021, 073 |
 | 0004 Decide only at boundaries | 012, 014, 026 |
 | 0005 Layered scoring, veto, dictionary targets | 022, 023, 024 |
-| 0006 Short words | 021, 023, 030, 037, 038, 039, 108, 112, 113, 116, 119 |
+| 0006 Short words | 021, 023, 030, 037, 038, 039, 108, 112, 113, 116, 119, 122 |
 | 0007 Candidates, tie-break, focus context | 023, 025, 070 |
 | 0008 Gate, verification, profiles | 012, 026, 031, 071, 095 |
 | 0009 Layout switching | 013, 017, 073, 077 |
@@ -273,6 +273,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0058 A short word after a deletion joins the pair where the text read proves its place | 114 |
 | 0059 A listed short word takes the short words before it | 114 |
 | 0060 `ult` leaves the en lexicon; not-words of three letters | 114 |
+| 0061 The retroactive pair is on by default, and CI gates it | 122 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -313,7 +314,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | H5 | Legal check of the Lebedev dictionary licence wording (ARCHITECTURE §16) | shipping the ru pack (104) |
 | H6 | Optional: ask the dict_uk authors about VESUM | never blocking |
 | H7 | SignPath Foundation application after the first release | 103 |
-| H8 | Make the CI quality-gate job required for merges (branch protection) | after 054 |
+| H8 | Make the CI quality-gate job required for merges (branch protection); since 122 `Quality gate (pair)` too | after 054, after 122 |
 | H9 | Apps for manual matrices (Word, Chrome, Firefox, Telegram, VS Code, KeePassXC, a Java app) installed where possible | 016, 098 |
 
 ## Ticket template

@@ -14,7 +14,7 @@ public sealed class EngineConfigurationTests
     {
         EngineSettings settings = EngineConfiguration.For(UserSettings.Default, _diagnostics);
 
-        Assert.False(settings.RetroactivePairCorrection);
+        Assert.True(settings.RetroactivePairCorrection);
         Assert.Same(AppProfiles.BuiltIn, settings.Profiles);
         Assert.Equal(KeyKind.RightCtrl, settings.ManualConversionKey);
         Assert.Equal(TimeSpan.FromMilliseconds(300), settings.DoubleTapInterval);
@@ -43,13 +43,13 @@ public sealed class EngineConfigurationTests
     {
         var user = UserSettings.Default with
         {
-            RetroactivePairCorrection = true,
+            RetroactivePairCorrection = false,
             Hotkeys = HotkeySettings.Default with { ManualConversion = ManualConversionTrigger.Pause },
         };
 
         EngineSettings settings = EngineConfiguration.For(user, _diagnostics);
 
-        Assert.True(settings.RetroactivePairCorrection);
+        Assert.False(settings.RetroactivePairCorrection);
         Assert.Null(settings.ManualConversionKey);
     }
 
@@ -125,7 +125,7 @@ public sealed class EngineConfigurationTests
     [
         UserSettings.Default with { EnabledLanguages = ["en", "ru"] },
         UserSettings.Default with { EnabledLanguages = ["en", "ru", "uk", "de"] },
-        UserSettings.Default with { RetroactivePairCorrection = true },
+        UserSettings.Default with { RetroactivePairCorrection = false },
         UserSettings.Default with { TypoCorrection = TypoCorrectionMode.Auto },
         UserSettings.Default with { ProfileOverrides = """{ "format": 1, "profiles": [] }""" },
         UserSettings.Default with { Hotkeys = HotkeySettings.Default with { ManualConversion = ManualConversionTrigger.Pause } },

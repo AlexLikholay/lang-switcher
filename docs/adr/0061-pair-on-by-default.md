@@ -1,6 +1,6 @@
 # ADR-0061: The retroactive pair is on by default, and CI gates it
 
-Status: Proposed · 2026-12-24 (ticket 122) · Amends ADR-0006, ADR-0023, ADR-0057, ADR-0059; ARCHITECTURE §5.4 step 9, §8, §11.1
+Status: Accepted · 2026-12-24 (ticket 122; decision of the user, on the measurement below) · Amends ADR-0006, ADR-0023, ADR-0057, ADR-0059; ARCHITECTURE §5.4 step 9, §8, §11.1
 
 ## Context
 ADR-0006 made the retroactive pair optional and off by default, before it had been measured. Since then ADR-0048 and ADR-0055 to ADR-0059
@@ -27,7 +27,8 @@ language.
 - Chat phrases corrected whole, first row: en→ru 115 → 176 of 204, en→uk 97 → 172 of 208, ru→en 114 → 141 and uk→en 107 → 136 of 170; none wrong.
 - Decision latency does not change measurably (`eval perf` taken in turn, 3 runs off and 2 on: p50 14.3–14.8 and 14.1–15.9 µs, p99 438–457 and 442–449 µs;
   the budget is 5 ms).
-- With the default changed in a prototype, the only golden cases that end otherwise are the four that show the pair turned off.
+- With the default changed in a prototype, the only golden cases that end otherwise are the four that show the pair turned off,
+  and in the regression set the six that do.
 
 ## Decision
 1. **The pair is on by default,** in `UserSettings` and in `EngineSettings`. It stays one switch in the settings.
