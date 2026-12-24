@@ -7,7 +7,7 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 120, 121 |
-| Blocks | – |
+| Blocks | 104 |
 
 ## Goal
 A message sent with the mouse or Ctrl+Enter ends in Slack as it does elsewhere, so that the next one is not judged by its language (ADR-0062); and a chat is not judged by the language of the chat before it.

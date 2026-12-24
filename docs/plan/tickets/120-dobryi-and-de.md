@@ -95,3 +95,9 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
 - **CI with decision 4:** [run 51628780227](https://github.com/AlexLikholay/lang-switcher/actions/runs/51628780227) (push) on `7a289c2`: all 9 jobs green, and the pull request's run too; 5277 tests in
   11 projects on `windows-latest`, 4212 in 8 on `ubuntu-latest`, none failed or skipped. Gate split, `pair`: short words right en→uk 43,995 → 44,101; false positives and wrong
   conversions as above.
+- **CI with ADR-0064:** [run 51643490812](https://github.com/AlexLikholay/lang-switcher/actions/runs/51643490812) (push) on `9ca082f`: all 9 jobs green; 5302 tests in 11 projects on `windows-latest`, 4222 in 8 on
+  `ubuntu-latest`, none failed or skipped. Regression set 233 cases, 0 failures; the gate's numbers as above. **Repeated runs on Windows** (§2):
+  [flake-rate run 51643489300](https://github.com/AlexLikholay/lang-switcher/actions/runs/51643489300), the verifier and caret-text tests of `Platform.Windows.Tests`, 50 `windows-latest` runs, 0 failures. Core.Tests
+  `SentenceStartTests`, `MessageEndTests` and Platform.Fake.Tests `FakeTextVerifierTests`: 10 of 10. The Windows tests read real Edit and RichEdit controls, the first read warmed; failures describe the provider.
+- **Manual check (the user, 2026-12-24; Slack and Notepad, Windows 11):** with the prototype of ADR-0064 `vs␣` and `Lt nb&␣` convert first in Slack's field, and `Lt nb&␣` on Notepad's next line. A Slack
+  message sent with the mouse, or another chat opened, does not end the message: ticket 124, which blocks the release (104) by the user's decision.
