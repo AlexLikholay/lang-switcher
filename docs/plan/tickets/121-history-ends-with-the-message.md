@@ -92,5 +92,13 @@ Core tests and golden streams on the fake platform; regression cases; EvalHarnes
 - **CI:** [run 51594144569](https://github.com/AlexLikholay/lang-switcher/actions/runs/51594144569) (push) on `82e0fc0`: all 9 jobs green; 5211 tests in 11 projects on
   `windows-latest`, 4146 in 8 on `ubuntu-latest`, none failed.
 
-### Open
-- **Manual round (the user), Telegram and one Chromium messenger:** a Ukrainian message, then `ult ns&` on US, sent with Enter, with the mouse, and in another chat.
+### Manual round (the user, 2026-12-24; Telegram and Slack, Windows 11, default settings)
+A Ukrainian message, then `ult ns&␣` on US. The user reports that it works as described:
+- **After Enter, after sending with the mouse, and in another chat:** `где ты?`.
+- **After Shift+Enter** (the same message): Slack keeps `ult ns&`, as decided; the log has its one `Ambiguous`, the unseen twin of ADR-0038. Telegram gave `где ты?`.
+  The user calls neither a bug, though it looks like a double standard.
+- **Why Telegram differs is not proved.** Likely the number of labels: replayed on the real packs, `ult` converts with fewer than four Ukrainian labels
+  in the message and stays with four or more, and words of both languages (`погода`) give none. Not ruled out: Telegram gives UI Automation only the line of
+  the caret as the text before it, so that a new line reads as a new message. The same sentence typed in both would tell; for 098.
+- **The log:** no refused verification; verifications p50 3.4 to 4.1 ms, at most 16.6 ms. One decision of 44 took 45 ms (the reading is not in it; cause not looked for;
+  the boundary was held 46 ms, under the watchdog's 150 ms); the others are within 2.5 ms at p95.

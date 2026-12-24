@@ -52,6 +52,8 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - **From 035 (2026-12-20):** every automatic conversion now needs white space or the start of the text right before the word (ADR-0045). Per app, check that the first word of an empty field, after a line break, after an emoji or a mention and in a list item is still corrected; a `VerifyMismatch` there means the application shows a character of its own before the word.
 - **From 092 (2026-12-20):** per application, open the correction journal from the tray after a correction: the caret stays in the text, **Undo** gets enabled where the text can be read and restores the word, and a click on the window takes no focus.
 
+- **From 121 (ADR-0062):** per messenger, the same Ukrainian sentence of six words or more, Shift+Enter, then `ult ns&␣` on US: it stays, as the message goes on
+  (Slack does; Telegram gave `где ты?` once, with a sentence not recorded). Where it converts, the application may give only the caret's line as the text before the caret.
 - **From 112 (ADR-0056):** type `vs␣` first in an empty field of each application: `мы␣` is expected. Where it stays, the application reports
   text before the caret (a placeholder, a hidden character).
 
