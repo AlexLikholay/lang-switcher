@@ -67,5 +67,10 @@ UserData, Core and App tests; EvalHarness gate on both sets.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): the new and changed tests replay keystrokes on fake time, read files or build a view model; no thread,
   timer, wall clock or session state of their own: no check applies. **Repeated runs** (§2): Core.Tests (5 classes, 411 tests), UserData.Tests
   `SettingsStoreTests` (103), EvalHarness.Tests `QualityGateTests` and `ShortWordChangesTests` (33): 10 of 10 each, beside each other and an `eval run`.
+  App.Tests `EngineConfigurationTests` and `SettingsViewModelTests`:
+  [flake-rate run 51579227339](https://github.com/AlexLikholay/lang-switcher/actions/runs/51579227339), 50 `windows-latest` runs, 0 failures.
+- **CI:** [run 51579230246](https://github.com/AlexLikholay/lang-switcher/actions/runs/51579230246) (push) on `42b9621`: all 9 jobs green (both test jobs,
+  packs, the five quality gates, perf gate); on `windows-latest` 5147 tests in 11 projects, on `ubuntu-latest` 4082 in 8, none failed or skipped. The
+  gate's numbers are those above.
 - **For the user:** add `Quality gate (pair)` to the required checks of `master` (H8).
 - **Open for later tickets:** 098 (Notepad's autocorrect now concerns every new user; noted there).
