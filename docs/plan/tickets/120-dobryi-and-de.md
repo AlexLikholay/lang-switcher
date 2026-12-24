@@ -83,3 +83,5 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, files read or the harness called; no thread, timer or wall clock of their own: no check applies.
   **Repeated runs** (§2), the four projects beside each other: Core.Tests `PreferredTwinTests`, `ListedShortWordTests`; EvalHarness.Tests `ListedShortWordMetricsTests`; LangPackBuilder.Tests
   `SourceManifestTests`, `PackPipelineTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`, `PackRoundTripTests`, `PackLexiconProviderTests`: 10 of 10 each.
+- **CI:** [run 51623189888](https://github.com/AlexLikholay/lang-switcher/actions/runs/51623189888) (push) on `d803ab7`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate);
+  5266 tests in 11 projects on `windows-latest`, 4201 in 8 on `ubuntu-latest`, none failed or skipped. The packs' SHA-256 are those of `docs/packs/README.md`.
