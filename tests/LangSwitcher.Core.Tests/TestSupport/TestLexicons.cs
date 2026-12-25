@@ -78,9 +78,9 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <returns>This provider.</returns>
     internal TestLexicons WithShortWord(string language, string word, params string[] from) => WithListed(_shortWords, language, word, from);
 
-    /// <summary>Lists a sentence-start word in a language's pack (ADR-0056, ticket 112).</summary>
+    /// <summary>Lists a sentence-start word in a language's pack (ADR-0056, ADR-0069).</summary>
     /// <param name="language">A language with words.</param>
-    /// <param name="word">The word, 2 lower-case letters.</param>
+    /// <param name="word">The word, 2 lower-case letters or more.</param>
     /// <param name="from">The languages from whose layouts it may be typed.</param>
     /// <returns>This provider.</returns>
     internal TestLexicons WithSentenceStartWord(string language, string word, params string[] from) => WithListed(_sentenceStartWords, language, word, from);

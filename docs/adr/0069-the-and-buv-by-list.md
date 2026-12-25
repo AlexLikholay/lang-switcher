@@ -1,6 +1,6 @@
 # ADR-0069: `The` first in a message, and `був` wherever English does not come before it
 
-Status: Proposed · 2026-12-25 (ticket 125) · Amends ADR-0056, ADR-0063, ADR-0066, ADR-0067; ARCHITECTURE §5.4 steps 2, 4, 5, §7.1, §7.3
+Status: Accepted · 2026-12-25 (ticket 125; decision of the user on the measurement below) · Amends ADR-0056, ADR-0063, ADR-0066, ADR-0067; ARCHITECTURE §5.4 steps 2, 4, 5, §7.1, §7.3
 
 ## Context
 Two wishes of the user from the manual round of 118, 119 and 123: first in a message `Еру␣` and `еру␣` stay as typed, and so does `,ed␣`.

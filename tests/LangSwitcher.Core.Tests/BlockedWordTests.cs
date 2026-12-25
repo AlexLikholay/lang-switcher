@@ -206,6 +206,121 @@ public sealed class BlockedWordTests
         Assert.Equal(new ThresholdSet(14, 6), Thresholds.BlockedOf(new ThresholdSet(9, 30), new ThresholdSet(14, 6)));
     }
 
+    // A listed word at a sentence start (ADR-0069): `the` over `еру`, 17 without context.
+
+    [Theory]
+    [InlineData("", "еру ", "the ")]
+    [InlineData("", "Еру ", "The ")]
+    [InlineData("слово\n", "еру ", "слово\nthe ")] // The first word of a line (ADR-0064).
+    [InlineData("", "ы. еру ", "ы. the ")] // After a sentence end, no label in the history.
+    [InlineData("слово ", "еру ", "слово еру ")] // Only reading tells that it is no start.
+    [InlineData("", "ы еру ", "ы еру ")]
+    [InlineData("", "привет. еру ", "привет. еру ")] // A label of a language that has `еру`.
+    public void AListedWord_GivesWayAtASentenceStart_WhereNoLabelIsOfALanguageThatHasTheTypedWord(string surface, string typed, string expected)
+    {
+        FakePlatform platform = On(Layouts.Russian, new KeystrokeScript().Type(typed, Layouts.Russian), surface);
+
+        Run(platform, Listed());
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(expected.EndsWith("еру ", StringComparison.Ordinal) ? 1 : 0, _diagnostics.CountOf(NoActionReason.SharedWord));
+    }
+
+    [Fact]
+    public void AListedWord_StaysAfterALabelOfTheOtherLanguageThatHasTheTypedWord()
+    {
+        // A new line of the same message: a sentence start whose history is Ukrainian.
+        KeystrokeScript script = new KeystrokeScript()
+            .Type("привіт", Layouts.Ukrainian).Press(KeyKind.Enter, ModifierState.Shift).SwitchLayout(Layouts.Russian.Id).Type("еру ", Layouts.Russian);
+        FakePlatform platform = On(Layouts.Ukrainian, script);
+
+        Run(platform, Listed());
+
+        Assert.Equal("привіт\nеру ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AListedWord_GivesNoWayToATextOfTheSameScript()
+    {
+        // Between Russian and Ukrainian a preferred twin does (ADR-0063).
+        FakePlatform platform = On(Layouts.Ukrainian, new KeystrokeScript().Type("добрій ", Layouts.Ukrainian));
+
+        Run(platform, Words().WithSentenceStartWord("ru", "добрый", "uk"));
+
+        Assert.Equal("добрій ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AListedWord_IsListedForTheLayoutsLanguageAlone()
+    {
+        FakePlatform platform = On(Layouts.Ukrainian, new KeystrokeScript().Type("еру ", Layouts.Ukrainian));
+
+        Run(platform, Words(("uk", "еру", 9)).WithSentenceStartWord("en", "the", "ru"));
+
+        Assert.Equal("еру ", platform.Surface.Text);
+    }
+
+    [Theory]
+    [InlineData(20, "the ")] // 6 over the Ukrainian reading.
+    [InlineData(21, "еру ")] // 5: under the margin, though the Russian reading is 21 behind.
+    public void AListedWord_LeadsEveryReadingByTheMargin(byte ukrainianClass, string expected)
+    {
+        FakePlatform platform = On(Layouts.Russian, new KeystrokeScript().Type("еру ", Layouts.Russian));
+
+        Run(platform, Words(("uk", "еру", ukrainianClass)).WithSentenceStartWord("en", "the", "ru", "uk"));
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AListedWordInTheUsersDictionary_NeedsTheMarginWithoutItsBoost()
+    {
+        _ = _userData.WithWord("en", "the");
+        FakePlatform platform = On(Layouts.Russian, new KeystrokeScript().Type("еру ", Layouts.Russian));
+
+        Run(platform, Words(("uk", "еру", 21)).WithSentenceStartWord("en", "the", "ru", "uk"));
+
+        Assert.Equal("еру ", platform.Surface.Text);
+    }
+
+    [Theory]
+    [InlineData("ru")]
+    [InlineData("uk")]
+    public void ATypedWordOfTheUsersDictionary_StaysAtASentenceStart(string language)
+    {
+        _ = _userData.WithWord(language, "еру");
+        FakePlatform platform = On(Layouts.Russian, new KeystrokeScript().Type("еру ", Layouts.Russian));
+
+        Run(platform, Listed());
+
+        Assert.Equal("еру ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AListedWordThatLeadsAsABlockedWord_NeedsNoSentenceStart()
+    {
+        FakePlatform platform = On(Layouts.Russian, new KeystrokeScript().Type("еру ", Layouts.Russian), "слово ");
+
+        Run(platform, Words().WithSentenceStartWord("en", "the", "ru", "uk")); // 20.
+
+        Assert.Equal("слово the ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AnUndoOfAListedWord_RestoresTheTypedOne()
+    {
+        KeystrokeScript script = new KeystrokeScript()
+            .Type("еру ", Layouts.Russian).Press(KeyKind.Backspace).Press(KeyKind.Backspace).Type("\nеру ", Layouts.Russian);
+        FakePlatform platform = On(Layouts.Russian, script);
+
+        Run(platform, Listed());
+
+        Assert.Equal("еру\nеру ", platform.Surface.Text);
+        Assert.Equal([("ru", "en")], _userData.Exceptions.Select(exception => (exception.From, exception.To)));
+    }
+
+    private static TestLexicons Listed() => Words(("uk", "еру", 9)).WithSentenceStartWord("en", "the", "ru", "uk");
+
     // The conditions of ADR-0063.
 
     [Fact]

@@ -292,10 +292,11 @@ internal static class Calibrator
             ScoreAnalysis analysis = scored.Analyse(weights, history, decision.LastManualLayouts);
 
             // A word that gives way to its preferred twin or a listed short word (ADR-0063) does so by the Margin alone, whatever the act; one after a leading
-            // letter key (ADR-0067) as any token.
+            // letter key (ADR-0067) as any token, but a preferred word there (ADR-0069), which needs no act either.
             bool vetoed = scored.Vetoed is not null && scored.Set != ThresholdSetId.LeadingLetterKey;
-            int bestAct = grid.ActIndex(vetoed ? double.PositiveInfinity : analysis.BestEvidence);
-            int bestMargin = grid.MarginIndex(vetoed ? analysis.BestEvidence : analysis.BestMargin);
+            bool preferred = scored.IsPreferredAfterLeadingKey(analysis.Best);
+            int bestAct = grid.ActIndex(vetoed || preferred ? double.PositiveInfinity : analysis.BestEvidence);
+            int bestMargin = grid.MarginIndex(vetoed ? analysis.BestEvidence : preferred ? Math.Min(analysis.BestEvidence, analysis.BestMargin) : analysis.BestMargin);
             if (MetricOf(run, decision, scored, analysis.Best) is int best)
             {
                 Counts.Add(best, bestAct, bestMargin);

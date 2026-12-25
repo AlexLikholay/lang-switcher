@@ -10,6 +10,7 @@ The list ticket 123 asked for: every blocked word (CONTEXT) that wins back 5 tok
 - No word became a not-word, and none was listed: the rule replaces both.
 - *Since ADR-0067* (ticket 119) a word whose only punctuation key is its first one, the comma or semicolon key (`,elm`, `<elm`, `;bk`), is no blocked word of this table's rule: it converts by its Evidence of 10.75 or
   more with the context, so `будь`, `Будь`, `жил` give way, `був` after Ukrainian, and `беру` and `берут` never. The rows are ticket 123's.
+- *Since ADR-0069* (ticket 125) two words are listed: `the` and `The` give way at a sentence start by the margin, where no label is Russian or Ukrainian, and `був` and `Був` wherever English does not come before them.
 
 ## en→ru
 

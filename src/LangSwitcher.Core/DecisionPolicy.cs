@@ -553,7 +553,7 @@ internal sealed class DecisionPolicy(
     /// keys that a pack lists for the current layout's language, a preferred twin's of its script, where that leads by the Margin of
     /// <c>normal.verified</c>. For the first word of a field the veto is what holds otherwise, as for a sentence-start word (ADR-0056).
     /// The token filter blocks no such text alone: its shape rules block every candidate, and its character rules no key that types a letter in both.
-    /// Where it has neither, it may still give way as any blocked word (<see cref="DecideBlocked"/>).
+    /// Where it has neither, it may still give way as any blocked word (<see cref="DecideBlocked"/>), then to a longer sentence-start word (<see cref="DecideSentenceStartWord"/>).
     /// </summary>
     private Decision DecideVetoed(
         Token token,
@@ -590,7 +590,10 @@ internal sealed class DecisionPolicy(
 
         if (winners is not [var winner])
         {
-            return DecideBlocked(veto.Reason, token, asTypedCore, asTyped, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+            Decision blocked = DecideBlocked(veto.Reason, token, asTypedCore, asTyped, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+            return blocked is Decision.Convert
+                ? blocked
+                : DecideSentenceStartWord(veto, token, asTypedCore, asTyped, source, candidates, contextHistory, lastManualLayouts);
         }
 
         ThresholdSetId set = listed ? ThresholdSetId.ShortAtSentenceStart : ThresholdSetId.NormalVerified;
@@ -601,6 +604,58 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(winner, choice, asTyped, token.Boundary, set);
+        return token.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion with { Otherwise = veto } : conversion;
+    }
+
+    /// <summary>
+    /// A word the veto keeps that gives way to a sentence-start word longer than a short word (ADR-0069, ticket 125: <c>еру</c> to <c>the</c>), under the conditions of
+    /// <see cref="MayGiveWay"/>, which the caller checked: at a sentence start, where no label of the context history is of a language that has the typed word, and the listed one leads its best reading
+    /// by the Margin of <c>normal.verified</c>, without a boost of the user lexicon.
+    /// </summary>
+    /// <returns>The conversion, for the first word of a field with the veto where the text read shows it is none; or the veto.</returns>
+    private Decision DecideSentenceStartWord(
+        Decision.NoAction veto,
+        Token token,
+        string asTypedCore,
+        string asTyped,
+        Source source,
+        List<Candidate> candidates,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
+        if (token.SentenceStart == SentenceStart.No || OtherReadingsOf(source, asTypedCore) is not { } otherReadings
+            || contextHistory.Any(label => label == source.Layout.Language || Array.Exists(otherReadings, reading => reading.Language == label)))
+        {
+            return veto;
+        }
+
+        List<TextCandidate> texts = [];
+        foreach (Candidate candidate in candidates)
+        {
+            if (IsListed(candidate, source, ShortWordList.SentenceStart) && IsOfAnotherScript(candidate, source, asTypedCore)
+                && Judge(candidate, token.Keys, source, mayBeWord: true, mayBeOtherWord: true) is null)
+            {
+                AddTo(texts, candidate);
+            }
+        }
+
+        if (texts is not [var text])
+        {
+            return veto;
+        }
+
+        _scored = ScoredTokenOf(asTypedCore, source, texts, ThresholdSetId.NormalVerified) with
+        {
+            Texts = [WithoutBoost(ScoredLayoutsOf(text))],
+            OtherReadings = otherReadings,
+            Vetoed = veto.Reason,
+        };
+        if (_scored.Choose(_thresholds.Weights, _thresholds.NormalVerified, contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
+        {
+            return veto;
+        }
+
+        Decision.Convert conversion = ConvertTo(text, choice, asTyped, token.Boundary, ThresholdSetId.NormalVerified);
         return token.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion with { Otherwise = veto } : conversion;
     }
 
@@ -650,6 +705,7 @@ internal sealed class DecisionPolicy(
     /// the first letter of the word (<c>,elm</c> is <c>будь</c>): the rule that kept the token judged only what is left after that key, so such a layout's candidate is judged
     /// by its own keys, and converts by <c>normal.verified</c>, after a key typed with Shift a short rest by a blocked word's set, under the conditions of <see cref="MayGiveWay"/>. What is left still weighs: the as-typed text scores as the best
     /// of its readings, with the key and without it, so that <c>,the</c> never becomes <c>беру</c>. A word in an odd case (<c>бЕру</c>) is none.
+    /// A word its pack prefers (<c>був</c>, ADR-0069) needs only the Margin over it, after Shift too.
     /// </summary>
     /// <returns>The conversion, or <c>stays</c>.</returns>
     private Decision DecideLeadingLetterKey(
@@ -690,7 +746,8 @@ internal sealed class DecisionPolicy(
         }
 
         // `<br` and `<th` are tags, and `бик` and `бер` words: a short rest after the key with Shift needs what a blocked word does.
-        ThresholdSetId set = asTyped[0] is '<' or ':' && IsShort(asTypedCore) ? ThresholdSetId.BlockedWord : ThresholdSetId.LeadingLetterKey;
+        bool preferred = texts.Exists(text => text.Candidates.Exists(candidate => IsPreferredTwin(candidate, source)));
+        ThresholdSetId set = asTyped[0] is '<' or ':' && IsShort(asTypedCore) && !preferred ? ThresholdSetId.BlockedWord : ThresholdSetId.LeadingLetterKey;
         return DecideToGiveWay(
             stays.Reason, set, texts, candidateLanguages, token, asTypedCore, asTyped, source, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
     }

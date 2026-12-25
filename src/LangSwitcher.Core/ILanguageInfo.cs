@@ -32,7 +32,7 @@ public interface ILanguageInfo
     IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords { get; }
 
     /// <summary>
-    /// The sentence-start words (CONTEXT; ADR-0056, ticket 112): each word of 2 lower-case letters that may convert on its own
+    /// The sentence-start words (CONTEXT; ADR-0056, ADR-0069): each word of 2 lower-case letters or more that may convert on its own
     /// into this language at a sentence start, though its as-typed text is a word there, to the languages from whose layouts it
     /// may be typed (ru <c>мы</c> from en, typed <c>vs</c>). Empty for a pack that lists none.
     /// </summary>
@@ -41,7 +41,7 @@ public interface ILanguageInfo
     /// <summary>
     /// The preferred twins (CONTEXT; ADR-0063, ticket 120): each word of 3 lower-case letters or more that wins over the text the same
     /// keys type in another language of its script, to the languages from whose layouts it does (ru <c>добрый</c> over uk
-    /// <c>добрій</c>, from en and uk). Empty for a pack that lists none.
+    /// <c>добрій</c>, from en and uk), and over the text after a leading letter key (ADR-0069: uk <c>був</c> over <c>,ed</c>, from en). Empty for a pack that lists none.
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins { get; }
 }

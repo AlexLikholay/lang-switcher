@@ -133,6 +133,28 @@ public sealed class CalibrationTests
         Assert.Equal(ThresholdSetId.LeadingLetterKey, fromUs.Scored!.Set);
     }
 
+    [Theory]
+    [InlineData(20)]
+    [InlineData(5)]
+    public void TheReplay_DecidesTheListedWordsOfAdr0069_AsTheEngine(byte frequencyClass)
+    {
+        // `the` over `еру` first in a message, and `був` over the `ed` after its comma key.
+        TestLexicons lexicons = new TestLexicons(("en", ["the", "ed"]), ("ru", ["еру"]), ("uk", ["еру", "був"])) { FrequencyClass = 2 }
+            .WithClass("en", "the", frequencyClass).WithClass("uk", "був", frequencyClass)
+            .WithSentenceStartWord("en", "the", "ru", "uk").WithPreferredTwin("uk", "був", "en");
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Fixture.Thresholds.WithShortVerified(new ThresholdSet(1_000, 1_000)), Uniform(new ThresholdSet(1_000, 1)) })
+        {
+            RecordedCorpus corpus = Recording.Record([new("en", "the the"), new("uk", "був був")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+
+            Assert.Equal(0, Replay.Mismatches(corpus, recordedWith));
+        }
+
+        // The margin alone decides: no act is in reach.
+        RecordedCorpus byMargin = Recording.Record(
+            [new("en", "the"), new("uk", "був")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, Uniform(new ThresholdSet(1_000, 1)).WithShortVerified(new ThresholdSet(1_000, 1_000)));
+        Assert.Equal(3, byMargin.Runs.Where(run => !run.Clean).SelectMany(run => run.Decisions).Count(decision => decision.Recorded.Converted));
+    }
+
     [Fact]
     public void AWordAfterALeadingLetterKey_ThatNoRuleKept_IsRecordedWithTheMainSet()
     {
@@ -335,6 +357,26 @@ public sealed class CalibrationTests
         WeightResult result = Calibrator.AtWeights(leading, ThresholdGrid.Default, _weights);
 
         Assert.Equal((expected.Stricter.Set, expected.NormalVerified.Set), (result.Stricter.Set, result.NormalVerified.Set));
+    }
+
+    [Fact]
+    public void TheSearch_TakesAPreferredWordAfterALeadingLetterKey_ByTheMarginAlone()
+    {
+        // ADR-0069: like a word that gives way to its preferred twin.
+        RecordedCorpus plain = Synthetic(clean: [1, 2, 3, 4, 5, 6], correctable: [4, 6, 8, 10], wrong: []);
+        WeightResult twin = Calibrator.AtWeights(With(ThresholdSetId.NormalVerified), ThresholdGrid.Default, _weights);
+        WeightResult preferred = Calibrator.AtWeights(With(ThresholdSetId.LeadingLetterKey), ThresholdGrid.Default, _weights);
+
+        Assert.Equal((twin.Stricter.Set, twin.NormalVerified.Set), (preferred.Stricter.Set, preferred.NormalVerified.Set));
+        Assert.NotEqual(Calibrator.AtWeights(plain, ThresholdGrid.Default, _weights).NormalVerified.Set, preferred.NormalVerified.Set);
+
+        RecordedCorpus With(ThresholdSetId set) => plain with
+        {
+            Runs = [.. plain.Runs.Select(run => run with
+            {
+                Decisions = [.. run.Decisions.Select(decision => decision with { Scored = decision.Scored! with { Set = set, Vetoed = NoActionReason.Veto, Preferred = 0 } })],
+            })],
+        };
     }
 
     [Fact]

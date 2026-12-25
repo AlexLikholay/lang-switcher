@@ -177,6 +177,16 @@ public sealed class PackRejectionTests : IDisposable
         Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
     }
 
+    [Fact]
+    public void ASentenceStartWordOfThreeLetters_IsAccepted()
+    {
+        // ADR-0069.
+        string json = SamplePacks.ManifestJson().ToJsonString().TrimEnd('}') + ",\"sentenceStartWords\":{\"абв\": [\"en\"]}}";
+        using PackReader reader = PackReader.Open(_packs.Save(SamplePacks.WriteRaw(json)));
+
+        Assert.Equal(["en"], Assert.Single(reader.Manifest.SentenceStartWords, word => word.Key == "абв").Value);
+    }
+
     [Theory]
     [InlineData("{\"абв\": []}")]
     [InlineData("{\"аб\": [\"en\"]}")] // Two letters are a short word's.

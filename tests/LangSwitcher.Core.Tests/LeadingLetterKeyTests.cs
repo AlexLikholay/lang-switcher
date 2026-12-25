@@ -211,6 +211,50 @@ public sealed class LeadingLetterKeyTests
         Assert.Equal("z был ", platform.Surface.Text);
     }
 
+    // A preferred word (ADR-0069): `був` leads `ed` by 8, under the act.
+
+    [Theory]
+    [InlineData("", ",ed ", "був ")]
+    [InlineData("", "<ed ", "Був ")] // No blocked word's act either.
+    [InlineData("слово ", ",ed ", "слово був ")] // No sentence start is needed.
+    [InlineData("", "z ,ed ", "я був ")] // With the pair.
+    [InlineData("", "hello ,ed ", "hello ,ed ")] // 2 after English.
+    [InlineData("", "hello <ed ", "hello <ed ")]
+    public void APreferredWord_WinsOverTheTextAfterTheKeyByTheMargin(string surface, string typed, string expected)
+    {
+        FakePlatform platform = On(Layouts.Us, new KeystrokeScript().Type(typed, Layouts.Us), surface: surface);
+
+        Run(platform, Words(("uk", "Був", 22), ("uk", "я", 25)).WithPreferredTwin("uk", "був", "en"));
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Theory]
+    [InlineData(16, "був ")] // 6.
+    [InlineData(17, ",ed ")] // 5 is under 5.5.
+    public void APreferredWord_NeedsTheMarginOverTheText(byte englishClass, string expected)
+    {
+        FakePlatform platform = OnUs(",ed ");
+
+        Run(platform, Words(("en", "ed", englishClass)).WithPreferredTwin("uk", "був", "en"));
+
+        Assert.Equal(expected, platform.Surface.Text);
+    }
+
+    [Theory]
+    [InlineData(3, "був ")]
+    [InlineData(4, ",ed ")] // An unseen twin (ADR-0038): `був` is no Russian word.
+    public void AStrongRussianHistory_KeepsAPreferredWordFromConverting(int russianWords, string expected)
+    {
+        string before = string.Concat(Enumerable.Repeat("привет ", russianWords));
+        FakePlatform platform = On(
+            Layouts.Russian, new KeystrokeScript().Type(before, Layouts.Russian).SwitchLayout(Layouts.Us.Id).Type(",ed ", Layouts.Us));
+
+        Run(platform, Words().WithPreferredTwin("uk", "був", "en"));
+
+        Assert.Equal(before + expected, platform.Surface.Text);
+    }
+
     // The conditions of ADR-0066.
 
     [Fact]
@@ -298,11 +342,29 @@ public sealed class LeadingLetterKeyTests
         Assert.True(converts || choice is ScoreChoice.NoAction { Reason: NoActionReason.ShortWord });
     }
 
+    [Theory]
+    [InlineData(15, 0, false)] // 5.
+    [InlineData(16, 0, true)] // 6: the margin is enough for a preferred word.
+    [InlineData(16, -1, false)]
+    public void AScoredPreferredWord_NeedsTheMarginOnly(byte frequencyClass, int preferred, bool converts)
+    {
+        var scored = new ScoredToken(
+            "en",
+            [new ScoreTerms(10, -2, false)],
+            [[new ScoredLayout(Layouts.Ukrainian.Id, "uk", "Cyrillic", new ScoreTerms(frequencyClass, -2, false))]],
+            ThresholdSetId.LeadingLetterKey)
+        { Vetoed = NoActionReason.ShortWord, Preferred = preferred };
+
+        ScoreChoice choice = scored.Choose(TestThresholds.Committed.Weights, TestThresholds.Committed[ThresholdSetId.LeadingLetterKey], [], new Dictionary<string, ManualLayout>());
+
+        Assert.Equal(converts, choice is ScoreChoice.Convert);
+    }
+
     private static FakePlatform OnUs(string typed, FocusSnapshot? focus = null) => On(Layouts.Us, new KeystrokeScript().Type(typed, Layouts.Us), focus);
 
-    private static FakePlatform On(LayoutInfo current, KeystrokeScript script, FocusSnapshot? focus = null)
+    private static FakePlatform On(LayoutInfo current, KeystrokeScript script, FocusSnapshot? focus = null, string surface = "")
     {
-        var platform = new FakePlatform(_three, current.Id, script, "");
+        var platform = new FakePlatform(_three, current.Id, script, surface);
         platform.Focus.Publish(focus ?? FocusSnapshots.TextField);
         return platform;
     }

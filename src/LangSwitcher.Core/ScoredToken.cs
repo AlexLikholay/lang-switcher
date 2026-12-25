@@ -99,8 +99,8 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
     /// <summary>
     /// Why the as-typed text would stay as a word of the current language (<see cref="NoActionReason.Veto"/> or
-    /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed short word, at a sentence start
-    /// (ADR-0063): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>. With the set
+    /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed word, at a sentence start
+    /// (ADR-0063, ADR-0069): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>. With the set
     /// <see cref="ThresholdSetId.BlockedWord"/> (ADR-0066), or as a word of another enabled language
     /// (<see cref="NoActionReason.OtherLanguageWord"/>): it may give way anywhere to a text of another script, which has to reach both; so with
     /// <see cref="ThresholdSetId.LeadingLetterKey"/> (ADR-0067), where a short rest after the key stays as a <see cref="NoActionReason.ShortWord"/> too.
@@ -268,12 +268,19 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
 
     /// <summary>
     /// Whether a text has the Evidence to convert: the set's <c>T_act</c>, or a word of the user lexicon, which the user chose
-    /// themselves (ADR-0043), whatever its Evidence. It must have a score all the same, and the set must be one a score can
+    /// themselves (ADR-0043), whatever its Evidence; for a preferred word after a leading letter key the set's <c>T_margin</c> (ADR-0069). It must have a score all the same, and the set must be one a score can
     /// reach: with <see cref="Thresholds.Unavailable"/> nothing converts (ticket 090).
     /// </summary>
     private bool HasEvidence(int text, double evidence, ThresholdSet set) =>
-        evidence >= set.Act
+        evidence >= (IsPreferredAfterLeadingKey(text) ? Math.Min(set.Act, set.Margin) : set.Act)
         || (set.Act < double.MaxValue && !double.IsNaN(evidence) && Array.Exists(Texts[text], layout => layout.Terms.InUserLexicon));
+
+    /// <summary>
+    /// Whether a text is a word its pack prefers, typed with a leading letter key (ADR-0069): its Evidence over the text after that key has to reach the set's
+    /// <c>T_margin</c>, as over a twin (ADR-0063), not its <c>T_act</c>.
+    /// </summary>
+    /// <param name="text">The text's index among <see cref="Texts"/>.</param>
+    internal bool IsPreferredAfterLeadingKey(int text) => Set == ThresholdSetId.LeadingLetterKey && text == Preferred;
 
     /// <summary>
     /// What <see cref="Choose"/> compares with the thresholds, under the weights and the context given (ticket 052): the best

@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | S |
-| Status | In progress (ADR-0069 proposed, waits for the user) |
+| Status | Done |
 | Blocked by | 118, 119, 123 |
 | Blocks | – |
 
@@ -35,20 +35,38 @@ ADR-0056, 0063, 0064, 0066, 0067; ARCHITECTURE §5.4 steps 2, 4, 5; `docs/eval/B
 `Core` (`DecisionPolicy`), `data/sources`, possibly `LangPackBuilder`, `EvalHarness` (replay), `data/eval/regression`.
 
 ## Acceptance criteria
-- [ ] The ADR with false positives, wrong conversions and recall before and after.
-- [ ] `Еру␣`, `еру␣` and `,ed␣` first in a message convert; `в еру технологій`, `word ,ed`, `,the` and `<tr` stay (regression cases on the real packs).
-- [ ] `blocked-words/stays-eru-first` and `leading-letter-key/stays-buv-first`, which hold today's rule, change only as the ADR decides.
-- [ ] The gates pass; no threshold target is loosened.
+- [x] The ADR with false positives, wrong conversions and recall before and after.
+- [x] `Еру␣`, `еру␣` and `,ed␣` first in a message convert; `в еру технологій`, `word ,ed`, `,the` and `<tr` stay (regression cases on the real packs).
+- [x] `blocked-words/stays-eru-first` and `leading-letter-key/stays-buv-first`, which hold today's rule, change only as the ADR decides.
+- [x] The gates pass; no threshold target is loosened.
 
 ## Test plan
 Core tests, regression cases on the real packs, the gate split with both sets, the chat phrases.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#125`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#125`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-25)
+- **Decided by the user (ADR-0069):** `the` from a list, at a sentence start with no Russian or Ukrainian label; `був` and `Був` from a list, anywhere but after English. The second goes beyond the ticket's wording: in the
+  corpora `був` is first in no message, but the second word after `я`, `це`, `ти` in 123, and `Z ,ed dljvf␣` gave `Z ,ed вдома␣`.
+- **What changed:** `DecisionPolicy.DecideSentenceStartWord` and the set after a leading letter key; `ScoredToken` (a preferred word needs the margin there), which the replay shares; `Calibrator`; `sentenceStartWords` takes longer
+  words in the builder and the pack reader; en lists `the`, uk `був` (new bytes of both packs). No threshold.
+- **Regression cases:** 335 → 349. `stays-eru-first` and `stays-buv-first` held the rule the ADR changes and are now `the-first-on-russian` and `buv-first`; 11 of the 349 fail on the engine and packs before.
+
+### Measured on the gate split, before → after
+- **`pair`:** ru→en 550 more (raw recall 91.60 → 91.80 %), uk→en 550 (91.41 → 91.60 %), en→uk 211 (95.18 → 95.27 %), as in the prototypes. False positives 5, 5, 9 and wrong conversions 3, 0, 16, 0, 17, 2 unchanged.
+- **`normal.verified`:** raw recall ru→en 84.28 → 84.48 %, uk→en 82.55 → 82.74 %, en→uk 76.94 → 77.00 %; false positives 4, 5, 9 and wrong conversions 3, 0, 15, 0, 17, 2 unchanged.
+- `eval gate` passed with both sets; authored sets: no false positive. Chat phrases whole en→uk 175 → 176 (`pair`), none wrong. Golden suite on the real packs: 35 differences of 263, as before.
+- `eval calibrate-short`: every token of the calibration split decided by the replay as by the engine, `short.verified` as committed (17.5 / 30).
+- **Tests:** 4376 on Linux in 8 projects (4339 before), none failed or skipped. 22 of the new ones failed before the code changed.
+- **Checked by mutation:** 14 in Core and the calibrator; two survived at first and got tests.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), four projects beside each other: Core.Tests
+  `BlockedWordTests`, `LeadingLetterKeyTests`; EvalHarness.Tests `CalibrationTests`; LangPackBuilder.Tests `SourceManifestTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`: 10 of 10 each.
+- **Known cost:** `Еру технологій` first in a message becomes `The технологій`; `I ,ed` becomes `I був` (ADR-0069).
