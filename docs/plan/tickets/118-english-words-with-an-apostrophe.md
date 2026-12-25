@@ -78,7 +78,7 @@ LangPackBuilder tests; regression cases on the real packs; EvalHarness gate spli
 - `Еру` first in a message, `,ed` (ticket 125), undo in Word (126) and `букві` (127), from the manual round below.
 
 ### Manual round of 118, 119 and 123 (the user, 2026-12-25; Windows 11, Release build of `a4fdd8a`)
-A checklist of 50 lines whose expected texts were first replayed on the same packs. The user named these; of the other lines no difference was reported:
+A checklist of 50 lines whose expected texts were first replayed on the same packs. The user went through all of them; every line but these is as expected:
 
 | Line | Seen | Outcome |
 |---|---|---|
