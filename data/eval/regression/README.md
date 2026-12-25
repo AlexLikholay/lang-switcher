@@ -32,3 +32,5 @@ lists each case that ends otherwise than it expects in its report.
   HTML tags that must stay, and the known cost (`:bd` → `Жив`); and `був` (`,ed`) wherever English does not come before it (ticket 125, ADR-0069).
 - `apostrophes.tsv` (ticket 118, ADR-0068): English words with an apostrophe typed on a Cyrillic layout (`вщтэе` → `don't`, `Шєь` → `I'm`), first and after words of
   that layout's language, and letters with `э` or `є` between them that must stay.
+- `twin-word.tsv` (ticket 127, ADR-0070): a word that gives way to its twin in a message of the other Cyrillic language (`букві` → `буквы` after eight Russian words), Ukrainian text, first words
+  and quotations that must stay, and the known cost (`Милій` → `Милый`).

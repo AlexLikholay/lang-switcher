@@ -155,6 +155,56 @@ public sealed class CalibrationTests
         Assert.Equal(3, byMargin.Runs.Where(run => !run.Clean).SelectMany(run => run.Decisions).Count(decision => decision.Recorded.Converted));
     }
 
+    /// <summary>ADR-0070: `букві`, a Ukrainian word, is `буквы` in Russian; `мысль` typed on the Ukrainian layout converts and labels the history Russian.</summary>
+    private static RecordedCorpus RecordedTwin(Thresholds recordedWith, byte frequencyClass, string text = "мысль мысль мысль мысль буквы")
+    {
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["мысль", "буквы"]), ("uk", ["букві"])) { FrequencyClass = 9 }.WithClass("ru", "буквы", frequencyClass);
+        return Recording.Record([new("ru", text)], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+    }
+
+    [Theory]
+    [InlineData(20, "мысль мысль мысль мысль буквы", true)]
+    [InlineData(2, "мысль мысль мысль мысль буквы", false)]
+    [InlineData(20, "мысль мысль мысль буквы буквы", false)] // Three labels; then the newest is the veto's.
+    public void TheReplay_DecidesATwin_AsTheEngine_WithTheMainSet(byte frequencyClass, string text, bool converts)
+    {
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Uniform(new ThresholdSet(2, 1)) })
+        {
+            Assert.Equal(0, Replay.Mismatches(RecordedTwin(recordedWith, frequencyClass, text), recordedWith));
+        }
+
+        RecordedCorpus lowest = RecordedTwin(Recording.Thresholds, frequencyClass, text);
+        RecordedDecision last = lowest.Runs.Single(run => !run.Clean && lowest.Directions[run.Group].From == "uk").Decisions[^1];
+        Assert.Equal((ThresholdSetId.TwinWord, converts), (last.Scored!.Set, last.Recorded.Converted));
+    }
+
+    [Fact]
+    public void TheSearchForTheMainSets_CountsATwin_AsTheReplayDecidesIt()
+    {
+        // Evidence of the twin 20 − 9 + 1 of the context, whatever the margin: the act alone decides.
+        RecordedCorpus corpus = RecordedTwin(Recording.Thresholds, 20);
+        int fromUkrainian = Array.IndexOf(corpus.Directions, ("uk", "ru"));
+        var grid = new ThresholdGrid(1, 14, 1, 3);
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        var parameters = new ReplayParams(Recording.Thresholds.Weights, lowest, lowest);
+        var probe = new Calibrator.MainProbe(corpus, grid, parameters.Weights, fixedCaps: null);
+
+        _ = Replay.Run(corpus, parameters, probe);
+
+        // `буквы` is no correctable token (the veto keeps its as-typed form): a twin of another language than the token's own counts as wrong.
+        RecordedDecision twin = corpus.Runs.Single(run => !run.Clean && run.Group == fromUkrainian).Decisions[^1];
+        var asWrong = new RecordedCorpus(corpus.Languages, corpus.Directions, corpus.CleanWords, corpus.BrokenWords, corpus.Correctable, [new RecordedRun(false, fromUkrainian, [twin with { OwnTexts = 0 }])]);
+        var wrong = new Calibrator.MainProbe(asWrong, grid, parameters.Weights, fixedCaps: null);
+        wrong.Scored(asWrong.Runs[0], asWrong.Runs[0].Decisions[0], caps: false, ["ru", "ru", "ru", "ru"]);
+        int metric = corpus.Languages.Length + corpus.Directions.Length + fromUkrainian;
+        Assert.Equal([1L, 1L, 0L], new[] { (0, 0), (11, 2), (12, 0) }.Select(cell => wrong.Counts.At(metric, cell.Item1, cell.Item2)));
+        Assert.Equal(0, probe.Counts.At(metric, 0, 0));
+
+        var stays = new Calibrator.MainProbe(asWrong, grid, parameters.Weights, fixedCaps: null);
+        stays.Scored(asWrong.Runs[0], asWrong.Runs[0].Decisions[0], caps: false, ["ru", "ru", "ru", "ru", "uk"]);
+        Assert.Equal(0, stays.Counts.At(metric, 0, 0));
+    }
+
     [Fact]
     public void AWordAfterALeadingLetterKey_ThatNoRuleKept_IsRecordedWithTheMainSet()
     {

@@ -496,7 +496,22 @@ internal sealed class DecisionPolicy(
 
         if (vetoed)
         {
-            return DecideVetoed(token, asTypedCore, asTyped, listed: list == ShortWordList.Short, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+            Decision decided = DecideVetoed(token, asTypedCore, asTyped, listed: list == ShortWordList.Short, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+            if (decided is Decision.Convert { Otherwise: not Decision.NoAction })
+            {
+                return decided;
+            }
+
+            // Where the veto holds, now or once the text read shows no sentence start, the word may still give way to its twin (ADR-0070).
+            ScoredToken? scored = _scored;
+            Decision twin = DecideTwin(VetoOf(source, asTypedCore), token, asTypedCore, asTyped, source, candidates, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+            if (decided is not Decision.Convert conversionAtSentenceStart)
+            {
+                return twin;
+            }
+
+            _scored = scored;
+            return conversionAtSentenceStart with { Otherwise = twin };
         }
 
         if (otherLanguageWord)
@@ -605,6 +620,65 @@ internal sealed class DecisionPolicy(
 
         Decision.Convert conversion = ConvertTo(winner, choice, asTyped, token.Boundary, set);
         return token.SentenceStart == SentenceStart.WhereNothingIsBefore ? conversion with { Otherwise = veto } : conversion;
+    }
+
+    /// <summary>
+    /// A word the veto keeps, longer than a short word and of the current language alone, that gives way to its twin (ADR-0070, ticket 127), the text the same keys type in another language of its
+    /// script, in a message of the twin's language: the history is strongly it and its newest label is one of it, and the twin has the act of <c>normal.verified</c> over the word, without a boost of the
+    /// user lexicon; under the conditions of <see cref="MayGiveWay"/>. The conversion takes the short words before it as any other.
+    /// The observer sees the token whatever the history is, since a replay under other thresholds has another one; where another rule scored the token too, it sees the one that decides.
+    /// </summary>
+    /// <returns>The conversion, or the veto.</returns>
+    private Decision DecideTwin(
+        NoActionReason veto,
+        Token token,
+        string asTypedCore,
+        string asTyped,
+        Source source,
+        List<Candidate> candidates,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
+        if (!MayGiveWay(source.Layout.Language, asTypedCore, focus, profile))
+        {
+            return NoAction(veto);
+        }
+
+        // The judgement of the candidate keeps a short word (step 2) and a word of the twin's language too, a shared one (ADR-0036).
+        List<TextCandidate> texts = [];
+        foreach (Candidate candidate in candidates)
+        {
+            if (candidate.Layout.Language != source.Layout.Language && candidate.Pack.Facts.Script == source.Pack.Facts.Script
+                && candidate.AsTypedCore == asTypedCore && Judge(candidate, token.Keys, source, mayBeWord: true) is null)
+            {
+                AddTo(texts, candidate);
+            }
+        }
+
+        if (texts.Count == 0)
+        {
+            return NoAction(veto);
+        }
+
+        ScoredToken twin = ScoredTokenOf(asTypedCore, source, texts, ThresholdSetId.TwinWord) with
+        {
+            Texts = [.. texts.Select(text => WithoutBoost(ScoredLayoutsOf(text)))],
+            Vetoed = veto,
+        };
+        if (twin.Choose(_thresholds.Weights, _thresholds[twin.Set], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
+        {
+            _scored ??= twin;
+            return NoAction(veto);
+        }
+
+        _scored = twin;
+        Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, twin.Set);
+        return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
     }
 
     /// <summary>
@@ -1314,7 +1388,7 @@ internal sealed class DecisionPolicy(
         var source = new Source(currentLayout, currentPack);
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
 
-        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056); the veto did not keep a preferred twin's either (ADR-0063), nor any word's from a text of another script (ADR-0066), nor either rule a leading letter key's (ADR-0067).
+        // A short word converted by its list: the length rule did not keep it (ADR-0049, ADR-0056). A word of the current language that converted gave way (ADR-0056, ADR-0063, ADR-0066, ADR-0070), one of another enabled language only to a text of another script (ADR-0066).
         bool shortWord = Segmentation.Interpret(keys, currentLayout.Map) is { } own && IsShort(Rendering.Render(keys[own.Core], currentLayout.Map)!);
         List<UndoException> exceptions = [];
         foreach (LayoutInfo layout in installed)
@@ -1322,8 +1396,7 @@ internal sealed class DecisionPolicy(
             if (CandidateOf(layout, keys, source, asTyped) is { } candidate
                 && candidate.Rendering == text
                 && filter.Judge(layout.Map, candidate.Pack.Facts) is null
-                && IsAnotherScript(candidate) is var otherScript
-                && Judge(candidate, keys, source, shortWord, mayBeWord: shortWord || otherScript || IsPreferredTwin(candidate, source), mayBeOtherWord: otherScript) is null
+                && Judge(candidate, keys, source, shortWord, mayBeWord: true, mayBeOtherWord: candidate.Pack.Facts.Script != currentPack.Facts.Script) is null
                 && !Holds(exceptions, keys[candidate.Reading.Core], layout.Language))
             {
                 exceptions.Add(new UndoException(keys[candidate.Reading.Core].ToArray(), currentLayout.Language, layout.Language));
@@ -1331,8 +1404,6 @@ internal sealed class DecisionPolicy(
         }
 
         return exceptions;
-
-        bool IsAnotherScript(Candidate candidate) => candidate.Pack.Facts.Script != currentPack.Facts.Script;
     }
 
     /// <summary>
