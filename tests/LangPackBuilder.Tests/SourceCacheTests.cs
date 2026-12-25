@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text;
 using LangPackBuilder.Tests.TestSupport;
 
@@ -96,6 +97,55 @@ public sealed class SourceCacheTests : IDisposable
         Assert.Equal($"source 'Fixture words': downloading {Fixture.WordsUrl} failed: 404 NotFound.", Assert.Single(exception.Problems));
     }
 
+    [Theory]
+    [InlineData(HttpStatusCode.ServiceUnavailable)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    [InlineData(HttpStatusCode.TooManyRequests)]
+    [InlineData(HttpStatusCode.RequestTimeout)]
+    [InlineData(null)]
+    public async Task AServerThatFailsForAWhile_IsAskedAgainAfterLongerAndLongerWaits(HttpStatusCode? failure)
+    {
+        // Ticket 128: raw.githubusercontent.com answered 503 for longer than a few seconds, several times a day.
+        FakeHttpHandler handler = Fixture.Handler().FailNext(failure, times: 3);
+        List<TimeSpan> waits = [];
+
+        string path = Assert.Single(await Online(handler, waits).FetchAsync(WordsSource(), TestContext.Current.CancellationToken));
+
+        Assert.Equal(Fixture.Words, await File.ReadAllBytesAsync(path, TestContext.Current.CancellationToken));
+        Assert.Equal(4, handler.Requests.Count);
+        Assert.Equal([TimeSpan.FromSeconds(2), TimeSpan.FromSeconds(8), TimeSpan.FromSeconds(20)], waits);
+    }
+
+    [Fact]
+    public async Task AServerThatGoesOnFailing_FailsTheSourceAfterAboutTwoMinutes_AndCachesNothing()
+    {
+        FakeHttpHandler handler = Fixture.Handler().FailNext(HttpStatusCode.ServiceUnavailable, times: 100);
+        List<TimeSpan> waits = [];
+
+        BuildException exception = await Assert.ThrowsAsync<BuildException>(
+            () => Online(handler, waits).FetchAsync(WordsSource(), TestContext.Current.CancellationToken));
+
+        Assert.Equal($"source 'Fixture words': downloading {Fixture.WordsUrl} failed: 503 ServiceUnavailable (6 attempts).", Assert.Single(exception.Problems));
+        Assert.Equal(6, handler.Requests.Count);
+        Assert.Equal(TimeSpan.FromSeconds(130), waits.Aggregate(TimeSpan.Zero, (sum, wait) => sum + wait));
+        Assert.Empty(Directory.EnumerateFiles(_cache.Path, "*", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task AnAnswerThatWillNotChange_IsNotAskedForAgain()
+    {
+        FakeHttpHandler missing = new();
+        FakeHttpHandler tampered = new FakeHttpHandler().Serve(Fixture.WordsUrl, Encoding.UTF8.GetBytes("tampered\n"));
+        List<TimeSpan> waits = [];
+
+        _ = await Assert.ThrowsAsync<BuildException>(() => Online(missing, waits).FetchAsync(WordsSource(), TestContext.Current.CancellationToken));
+        _ = await Assert.ThrowsAsync<BuildException>(() => Online(tampered, waits).FetchAsync(WordsSource(), TestContext.Current.CancellationToken));
+
+        Assert.Single(missing.Requests);
+        Assert.Single(tampered.Requests);
+        Assert.Empty(waits);
+    }
+
     [Fact]
     public async Task ANonHttpsUrl_IsNeverRequested()
     {
@@ -141,5 +191,11 @@ public sealed class SourceCacheTests : IDisposable
     private static SourceEntry WordsSource() =>
         SourceManifest.Parse(Fixture.Manifest().Text(), "uk.json").Sources[0];
 
-    private SourceCache Online(FakeHttpHandler handler) => SourceCache.Online(_cache.Path, new HttpClient(handler));
+    /// <summary>An online cache that does not wait: each wait before another attempt is added to <paramref name="waits"/>.</summary>
+    private SourceCache Online(FakeHttpHandler handler, List<TimeSpan>? waits = null) =>
+        SourceCache.Online(_cache.Path, new HttpClient(handler), (wait, _) =>
+        {
+            waits?.Add(wait);
+            return Task.CompletedTask;
+        });
 }
