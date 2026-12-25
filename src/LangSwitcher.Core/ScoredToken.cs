@@ -104,6 +104,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <see cref="ThresholdSetId.BlockedWord"/> (ADR-0066), or as a word of another enabled language
     /// (<see cref="NoActionReason.OtherLanguageWord"/>): it may give way anywhere to a text of another script, which has to reach both; so with
     /// <see cref="ThresholdSetId.LeadingLetterKey"/> (ADR-0067), where a short rest after the key stays as a <see cref="NoActionReason.ShortWord"/> too.
+    /// With <see cref="ThresholdSetId.TwinWord"/> (ADR-0070): it may give way to its twin of the language the history is strongly of, which has to reach the act.
     /// <see langword="null"/>, the default, for any other token.
     /// </summary>
     internal NoActionReason? Vetoed { get; init; }
@@ -222,9 +223,9 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal ScoreChoice Choose(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         ScoreAnalysis analysis = Analyse(weights, history, lastManualLayouts);
-        if (Vetoed is { } blocked && Set is ThresholdSetId.BlockedWord or ThresholdSetId.LeadingLetterKey)
+        if (Vetoed is { } blocked && Set is ThresholdSetId.BlockedWord or ThresholdSetId.LeadingLetterKey or ThresholdSetId.TwinWord)
         {
-            // Whatever keeps the texts from converting, the token stays for the reason it was kept for (ADR-0066, ADR-0067).
+            // Whatever keeps the texts from converting, the token stays for the reason it was kept for (ADR-0066, ADR-0067, ADR-0070).
             return ChooseByScores(analysis, weights, set, history, lastManualLayouts) is ScoreChoice.Convert convert ? convert : new ScoreChoice.NoAction(blocked);
         }
 
@@ -297,6 +298,13 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         var context = new ScoreContext(weights, history);
         double asTypedScore = context.ScoreOfAsTyped(AsTyped, CurrentLanguage, OtherReadings);
         double[] scores = [.. Texts.Select(context.ScoreOf)];
+        if (Set == ThresholdSetId.TwinWord)
+        {
+            // ADR-0070: the history picks the twin, so there is no Margin; without a pick no act is reached.
+            int twin = Array.FindIndex(Texts, text => Array.Exists(text, layout => IsLanguageOfTheMessage(layout.Language, context)));
+            return new ScoreAnalysis(Math.Max(twin, 0), twin < 0 ? double.NegativeInfinity : scores[twin] - asTypedScore, double.PositiveInfinity, -1, double.NaN, double.NaN);
+        }
+
         LeaveOutTwins(scores, context);
         int best = IndexOfBest(scores);
         double margin = MarginOf(scores, best, besides: best);
@@ -351,6 +359,10 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <summary>Whether the history is strongly a language's (ADR-0038): at least <see cref="TwinLabels"/> of its labels and <see cref="TwinShare"/> of them.</summary>
     private static bool IsStrong(string language, ScoreContext context) =>
         context.LabelsOf(language) is int labels && labels >= TwinLabels && labels >= TwinShare * context.History.Count;
+
+    /// <summary>Whether the message is in a language (ADR-0070): the history is strongly the language's and its newest label is one of it.</summary>
+    private static bool IsLanguageOfTheMessage(string language, ScoreContext context) =>
+        IsStrong(language, context) && context.History[^1] == language;
 
     /// <summary>
     /// Scores the twins of the preferred text (ADR-0063) −∞, so that none is its rival: the texts whose layouts are all of its script and

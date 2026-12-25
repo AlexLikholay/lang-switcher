@@ -288,6 +288,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0067 A comma or semicolon key right before a word may be its first letter | 119, 125 |
 | 0068 Counts for English words with an apostrophe from wordfreq | 118 |
 | 0069 `The` first in a message; `був` wherever English does not come before it | 125 |
+| 0070 A word gives way to its twin in a message of the other language | 127 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

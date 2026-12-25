@@ -1,6 +1,6 @@
 # ADR-0070: A word gives way to its twin in a message of the other language
 
-Status: Proposed · 2026-12-25 (ticket 127) · Would amend ADR-0005, ADR-0026, ADR-0038, ADR-0066; ARCHITECTURE §5.4 step 4
+Status: Accepted · 2026-12-25 (ticket 127; decision of the user, variant A of the measurement below) · Amends ADR-0005, ADR-0026, ADR-0038, ADR-0066; ARCHITECTURE §5.4 step 4
 
 ## Context
 Wish of the user: in a message that is clearly Russian, `букві␣` typed on the Ukrainian layout becomes `буквы␣`, and the same from Russian to Ukrainian. `букві` is a word of the uk lexicon, so the
@@ -44,15 +44,16 @@ of them) and the twin's Evidence, the context included, reaches the act given.
 | `у цій букві` | stays | `у цій буквы` | stays | stays |
 | `Милій мамі`, `біло`, `красивій`, `цифрі` | stay | change | change | stay |
 | `біла кішка сиділа на вікні` | stays | `была кышка сиділа …` | the same | stays |
-| 25 other common words (`ціни`, `нові`, `рік`, `кіт`, `країни` …) | stay | stay | stay | stay |
+| 27 other common words (`ціни`, `нові`, `рік`, `кіт`, `країни` …) | stay | stay | stay | stay |
 
 At act 14.25 `букві` itself stays, so a higher act does not meet the wish.
 
-## Decision (proposed: A)
+## Decision
 1. A word longer than a short word that the veto keeps as a word of the current language alone gives way to the text the same keys type in another language of its script, where the context history is strongly that language, its newest
    label is that language's, and the text has `normal.verified`'s `T_act` of Evidence over the word, the context prior included.
 2. The conditions of ADR-0066 hold: normal profile, readable text, not in ALL CAPS, no word of the user lexicon, no boost for the text, exceptions, one undo. The short words before it join as for any conversion.
-3. A shared word stays (ADR-0038). Where the word stays, its reason and label are as before.
+3. A preferred twin's word (`добрій`, ADR-0063) that is only the first word after the user's switch, and no sentence start, gives way by 1 too.
+4. A shared word stays (ADR-0038). Where the word stays, its reason and label are as before.
 
 No weight, threshold or limit of a gate changes.
 

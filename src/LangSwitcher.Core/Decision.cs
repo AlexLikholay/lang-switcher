@@ -98,6 +98,6 @@ internal abstract record Decision
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>
-        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart or ThresholdSetId.BlockedWord or ThresholdSetId.LeadingLetterKey or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified or ThresholdSetId.CombinedAutoVerified;
+        internal bool NeedsVerification => ThresholdSet is ThresholdSetId.NormalVerified or ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart or ThresholdSetId.BlockedWord or ThresholdSetId.LeadingLetterKey or ThresholdSetId.TwinWord or ThresholdSetId.StrictVerified or ThresholdSetId.TypoAutoVerified or ThresholdSetId.CombinedAutoVerified;
     }
 }

@@ -46,4 +46,7 @@ internal enum ThresholdSetId
 
     /// <summary><c>normal.verified</c>, for a token whose leading letter key is the first letter of the word in a layout of another script, where the text can be read (ADR-0067).</summary>
     LeadingLetterKey,
+
+    /// <summary><c>normal.verified</c>, for a word of the current language that gives way to its twin in a message of the twin's language, where the text can be read (ADR-0070).</summary>
+    TwinWord,
 }

@@ -263,7 +263,7 @@ internal static class Calibrator
     /// text the tie-break picks where the margin is above the best's Margin, at most its own, and <c>act</c> at most both
     /// Evidences. Tokens in ALL CAPS decided with a fixed set count in every cell alike.
     /// </summary>
-    private sealed class MainProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights, ThresholdSet? fixedCaps) : IReplayProbe
+    internal sealed class MainProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights, ThresholdSet? fixedCaps) : IReplayProbe
     {
         private readonly int _languages = corpus.Languages.Length;
         private readonly int _directions = corpus.Directions.Length;
@@ -292,8 +292,8 @@ internal static class Calibrator
             ScoreAnalysis analysis = scored.Analyse(weights, history, decision.LastManualLayouts);
 
             // A word that gives way to its preferred twin or a listed short word (ADR-0063) does so by the Margin alone, whatever the act; one after a leading
-            // letter key (ADR-0067) as any token, but a preferred word there (ADR-0069), which needs no act either.
-            bool vetoed = scored.Vetoed is not null && scored.Set != ThresholdSetId.LeadingLetterKey;
+            // letter key (ADR-0067) or before its twin (ADR-0070) as any token, but a preferred word after the key (ADR-0069), which needs no act either.
+            bool vetoed = scored.Vetoed is not null && scored.Set is not (ThresholdSetId.LeadingLetterKey or ThresholdSetId.TwinWord);
             bool preferred = scored.IsPreferredAfterLeadingKey(analysis.Best);
             int bestAct = grid.ActIndex(vetoed || preferred ? double.PositiveInfinity : analysis.BestEvidence);
             int bestMargin = grid.MarginIndex(vetoed ? analysis.BestEvidence : preferred ? Math.Min(analysis.BestEvidence, analysis.BestMargin) : analysis.BestMargin);
