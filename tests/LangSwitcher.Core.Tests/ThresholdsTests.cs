@@ -17,7 +17,7 @@ public sealed class ThresholdsTests
     /// <summary>A valid document whose numbers all differ, so that a mix-up shows.</summary>
     private const string Valid = """
         {
-          "format": 4,
+          "format": 5,
           "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5 },
           "normal": {
             "verified": { "act": 10, "margin": 2 },
@@ -40,6 +40,7 @@ public sealed class ThresholdsTests
           },
           "combined": {
             "hint": { "act": 18, "margin": 10 },
+            "next": { "act": 18.5, "margin": 10.5 },
             "auto": {
               "verified": { "act": 19, "margin": 11 },
               "unverified": { "act": 20, "margin": 12 }
@@ -64,6 +65,7 @@ public sealed class ThresholdsTests
         Assert.Equal(new ThresholdSet(Act: 16, Margin: 8), thresholds.Typo.AutoVerified);
         Assert.Equal(new ThresholdSet(Act: 17, Margin: 9), thresholds.Typo.AutoUnverified);
         Assert.Equal(new ThresholdSet(Act: 18, Margin: 10), thresholds.Combined.Hint);
+        Assert.Equal(new ThresholdSet(Act: 18.5, Margin: 10.5), thresholds.CombinedNext);
         Assert.Equal(new ThresholdSet(Act: 19, Margin: 11), thresholds.Combined.AutoVerified);
         Assert.Equal(new ThresholdSet(Act: 20, Margin: 12), thresholds.Combined.AutoUnverified);
     }
@@ -168,6 +170,8 @@ public sealed class ThresholdsTests
     [InlineData("typo.auto.unverified.act")]
     [InlineData("combined")]
     [InlineData("combined.hint")]
+    [InlineData("combined.next")]
+    [InlineData("combined.next.margin")]
     [InlineData("combined.auto")]
     [InlineData("combined.auto.verified")]
     [InlineData("combined.auto.unverified")]
@@ -278,6 +282,7 @@ public sealed class ThresholdsTests
             document["combined"] = JsonNode.Parse("""
                 {
                   "hint": { "act": 15, "margin": 7 },
+                  "next": { "act": 15, "margin": 7 },
                   "auto": { "verified": { "act": 16, "margin": 8 }, "unverified": { "act": 17, "margin": 9 } }
                 }
                 """);
@@ -289,6 +294,10 @@ public sealed class ThresholdsTests
     }
 
     [Theory]
+    [InlineData("combined.next.act", 17.5, "combined.hint.act")]
+    [InlineData("combined.next.margin", 9.5, "combined.hint.margin")]
+    [InlineData("combined.auto.verified.act", 18.2, "combined.next.act")]
+    [InlineData("combined.auto.verified.margin", 10.2, "combined.next.margin")]
     [InlineData("combined.auto.verified.act", 17.5, "combined.hint.act")]
     [InlineData("combined.auto.unverified.margin", 10.5, "combined.auto.verified.margin")]
     public void ACombinedSetBelowItsOwnFloor_IsRejected(string path, double value, string floor)
@@ -313,6 +322,7 @@ public sealed class ThresholdsTests
     [InlineData("typo.hint.act", -1)]
     [InlineData("typo.auto.unverified.margin", 0)]
     [InlineData("combined.hint.act", 0)]
+    [InlineData("combined.next.margin", 0)]
     public void ANumberThatIsNotPositive_IsRejected(string path, double value)
     {
         // A threshold of 0 would convert a candidate that scores no higher than the as-typed text, or than another text.
@@ -328,6 +338,19 @@ public sealed class ThresholdsTests
     public void ANumberTooLargeForADouble_IsRejected(string path)
     {
         Assert.Throws<InvalidDataException>(() => Thresholds.Parse(WithRawNumber(Valid, path, "1e400")));
+    }
+
+    [Fact]
+    public void WithoutASetForTheNextWord_ItIsTheOneOfACorrectionByItself()
+    {
+        // ADR-0072: thresholds built in memory, the calibrator's among them, name combined.next only where they want it lower.
+        var weights = new ScoringWeights(1, 1, 1, 1, 1);
+        var set = new ThresholdSet(5, 2);
+        var next = new ThresholdSet(6, 3);
+        var typo = new TypoThresholdSets(set, set with { Act = 9, Margin = 9 }, set with { Act = 9, Margin = 9 });
+
+        Assert.Equal(typo.AutoVerified, new Thresholds(weights, set, set, set, set, set, typo, typo).CombinedNext);
+        Assert.Equal(next, new Thresholds(weights, set, set, set, set, set, typo, typo, combinedNext: next).WithShortVerified(set).CombinedNext);
     }
 
     [Fact]
@@ -352,10 +375,11 @@ public sealed class ThresholdsTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(3)]
-    [InlineData(5)]
+    [InlineData(4)]
+    [InlineData(6)]
     public void AnotherFormatVersion_IsRejected(int format)
     {
-        // Format 4 (ticket 039) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, and the next one is not known.
+        // Format 5 (ticket 116) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, and the next one is not known.
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", format)));
 
         Assert.Contains(Invariant($"format {format} is not supported"), error.Message, StringComparison.Ordinal);
@@ -491,6 +515,7 @@ public sealed class ThresholdsTests
             Assert.Equal(thresholds.ShortVerified, read.ShortVerified);
             Assert.Equal(thresholds.Typo, read.Typo);
             Assert.Equal(thresholds.Combined, read.Combined);
+            Assert.Equal(thresholds.CombinedNext, read.CombinedNext);
             Assert.Equal(thresholds.Provenance?.Typo, read.Provenance?.Typo);
             Assert.Equal(thresholds.Provenance?.Packs.Count, read.Provenance?.Packs.Count);
             Assert.Equal(written, read.ToJson());
@@ -505,7 +530,7 @@ public sealed class ThresholdsTests
         Assert.Equal(
             """
             {
-              "format": 4,
+              "format": 5,
               "weights": {
                 "lexiconFrequency": 1.5,
                 "charModel": 0.30000000000000004,
@@ -534,6 +559,7 @@ public sealed class ThresholdsTests
               },
               "combined": {
                 "hint": { "act": 18, "margin": 10 },
+                "next": { "act": 18.5, "margin": 10.5 },
                 "auto": {
                   "verified": { "act": 19, "margin": 11 },
                   "unverified": { "act": 20, "margin": 12 }

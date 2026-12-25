@@ -173,6 +173,12 @@ public sealed class Engine
     /// <summary>The typo hint pending, if one is (ticket 085).</summary>
     private PendingHint? _hint;
 
+    /// <summary>
+    /// The word of a hint the next token's first key ended, until that token is decided (ADR-0072): it counts as ignored unless
+    /// that decision corrects it or brings its hint back.
+    /// </summary>
+    private TypoWord? _ignoredHint;
+
     /// <summary>The conversion cycle of a manual conversion, while one is open (ticket 028).</summary>
     private ConversionCycle? _cycle;
 
@@ -780,6 +786,12 @@ public sealed class Engine
                 ForgetTheLastWordIfDeleted();
             }
 
+            // Anything but the next token's keys and its held boundary: no decision takes the word any more (ADR-0072).
+            if (ClosesTheUndoWindow(keyboardEvent) && keyboardEvent is not BoundaryHeld and not KeystrokeEvent { Keystroke.Kind: KeyKind.Printable or KeyKind.Backspace })
+            {
+                CountIgnoredHint();
+            }
+
             FollowCorrectedWord(keyboardEvent);
             if (_hotkey.Observe(keyboardEvent))
             {
@@ -992,6 +1004,7 @@ public sealed class Engine
             EndCycle();
             _hotkey.Reset();
             EndHint(ignored: false);
+            CountIgnoredHint();
         }
 
         _focusSnapshot = snapshot;
@@ -1071,6 +1084,7 @@ public sealed class Engine
         }
         finally
         {
+            CountIgnoredHint();
             _words++;
             EndMessageAt(boundary.Keystroke);
         }
@@ -1251,13 +1265,7 @@ public sealed class Engine
             case Decision.Hint hint:
                 // The text stays as typed. A hint belongs to the last word while it can be replaced: never after Enter or
                 // Tab (ADR-0025, ADR-0035).
-                _diagnostics.Count(TypoDiagnostic.Hint);
-                if (_buffer.Previous.Boundary == BoundaryKind.Space)
-                {
-                    ShowHint(new PendingHint(
-                        new TypoHint(hint.AsTyped, hint.Suggestion, hint.Language), hint.Word, hint.TargetLayout, focus.Id, _buffer.Previous.Keys.ToArray()));
-                }
-
+                ShowHint(hint, focus);
                 NoAction(hint.Reason, boundary.Epoch);
                 return;
 
@@ -1280,8 +1288,7 @@ public sealed class Engine
     /// <summary>What an undo of a conversion would forbid, read off the token while it is the buffer's previous one; none for any other decision.</summary>
     private IReadOnlyList<UndoException> UndoExceptionsOf(Decision decision, LayoutId current, IReadOnlyList<LayoutInfo> installed) =>
         decision is Decision.Convert conversion
-            ? conversion.CombinedExceptions
-                ?? [.. _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
+            ? [.. conversion.CombinedExceptions ?? _policy.UndoExceptionsFor(_buffer.Previous, current, installed, conversion.TokenText), .. conversion.Pair?.UndoExceptions ?? []]
             : [];
 
     /// <summary>
@@ -1360,6 +1367,18 @@ public sealed class Engine
                     TypoException: conversion.TypoException,
                     Label: label);
                 RecordInJournal(correction);
+
+                // The mistyped word before it was not ignored: it was corrected too, or its hint comes back for both (ADR-0072).
+                if (_ignoredHint is { } mistyped && (mistyped == conversion.TypoException || mistyped == conversion.HintAfter?.Word))
+                {
+                    _ignoredHint = null;
+                }
+
+                if (conversion.HintAfter is { } hint)
+                {
+                    ShowHint(hint, focus);
+                }
+
                 if (plan.Boundary == BoundaryKind.Space)
                 {
                     OpenUndoWindow(new UndoWindow(++_undoWindows, correction, saved, IsPair: conversion.Pair is not null), _undoWindowLength);
@@ -1837,7 +1856,7 @@ public sealed class Engine
                 _buffer.MarkManual(cycle.OfPrevious);
                 if (cycle.OfPrevious)
                 {
-                    _buffer.ShowPrevious(next.Text);
+                    _buffer.ShowPrevious(next.TokenText);
                 }
 
                 // The current token is the last word too where an undo put it back (ADR-0050).
@@ -1918,15 +1937,18 @@ public sealed class Engine
         if (hint is not null
             && (hint.TargetLayout is LayoutId target ? installed.FirstOrDefault(layout => layout.Id == target) : shown) is { } hintLayout)
         {
-            steps.Add(new ManualTarget(hint.Hint.Suggestion, hintLayout, token.Keys.ToArray(), hint.Hint.Suggestion, hint.Word));
+            steps.Add(new ManualTarget(hint.Hint.Suggestion, hintLayout, token.Keys.ToArray(), hint.Hint.Suggestion, hint.Word) { TokenText = hint.TokenText });
         }
+
+        // The words before the token that the hint covers stay as they are in every other text (ADR-0072).
+        string before = steps.Count > 0 && hint!.Hint.AsTyped.EndsWith(onScreen, StringComparison.Ordinal) ? hint.Hint.AsTyped[..^onScreen.Length] : string.Empty;
 
         foreach (ManualTarget text in _cyclePolicy.ManualTargetsFor(
             token, shown, installed, _contextHistories.LanguagesOf(focus.Id), new DecisionPolicy.ManualTypos(focus, _profile)))
         {
-            if (!steps.Exists(step => step.Text == text.Text))
+            if (!steps.Exists(step => step.Text == before + text.Text))
             {
-                steps.Add(text);
+                steps.Add(text with { Text = before + text.Text });
             }
         }
 
@@ -1935,7 +1957,7 @@ public sealed class Engine
             return null;
         }
 
-        steps.Add(new ManualTarget(onScreen, original, [], string.Empty));
+        steps.Add(new ManualTarget(before + onScreen, original, [], string.Empty) { TokenText = onScreen });
         return new ConversionCycle(ofPrevious, focus.Id, focus.PasswordStatus, token.Keys.ToArray(), steps) { OnScreen = steps.Count - 1 };
     }
 
@@ -2189,17 +2211,24 @@ public sealed class Engine
         }
     }
 
-    /// <summary>Shows a typo hint (ticket 085): it replaces any hint pending and is published.</summary>
-    private void ShowHint(PendingHint hint)
+    /// <summary>
+    /// Counts a typo hint and shows it (ticket 085): it replaces any hint pending and is published. It belongs to the last word while that can be replaced: never
+    /// after Enter or Tab (ADR-0025, ADR-0035).
+    /// </summary>
+    private void ShowHint(Decision.Hint hint, FocusSnapshot focus)
     {
-        _hint = hint;
-        PublishHint(hint.Hint);
+        _diagnostics.Count(TypoDiagnostic.Hint);
+        if (_buffer.Previous.Boundary == BoundaryKind.Space)
+        {
+            _hint = new PendingHint(
+                new TypoHint(hint.AsTyped, hint.Suggestion, hint.Language), hint.TokenText, hint.Word, hint.TargetLayout, focus.Id, _buffer.Previous.Keys.ToArray());
+            PublishHint(_hint.Hint);
+        }
     }
 
     /// <summary>
     /// Ends the typo hint, if one is pending (ticket 085), and publishes that none is. An ignored hint, ended by the next
-    /// token's first key with its word still as typed, is counted; the third of one word records a typo exception (source
-    /// <c>ignored</c>, ADR-0035).
+    /// token's first key with its word still as typed, is counted once that token is decided without it (<see cref="CountIgnoredHint"/>).
     /// </summary>
     private void EndHint(bool ignored)
     {
@@ -2210,9 +2239,24 @@ public sealed class Engine
 
         _hint = null;
         PublishHint(null);
-        if (ignored && _ignoredHints.Count(hint.Word))
+        if (ignored)
         {
-            _userData.AddTypoException(hint.Word.Language, hint.Word.Word, TypoExceptionSource.Ignored);
+            _ignoredHint = hint.Word;
+        }
+    }
+
+    /// <summary>Counts the ignored hint waiting, if one is; the third of one word records a typo exception (source <c>ignored</c>, ADR-0035).</summary>
+    private void CountIgnoredHint()
+    {
+        if (_ignoredHint is not { } word)
+        {
+            return;
+        }
+
+        _ignoredHint = null;
+        if (_ignoredHints.Count(word))
+        {
+            _userData.AddTypoException(word.Language, word.Word, TypoExceptionSource.Ignored);
         }
     }
 
@@ -2267,6 +2311,10 @@ public sealed class Engine
         }
 
         EndHint(ignored: false);
+
+        // It may have come with a conversion (ADR-0072), whose text it replaces.
+        CloseUndoWindow();
+        ForgetCorrectedWord();
         FocusSnapshot focus = _focusSnapshot;
         Token word = _buffer.Previous;
         if (focus.Id != hint.Focus || !_buffer.Current.Keys.IsEmpty || word.Boundary != BoundaryKind.Space || !word.Keys.SequenceEqual(hint.Keys)
@@ -2292,7 +2340,7 @@ public sealed class Engine
                 _diagnostics.Count(CorrectionOutcome.ManuallyConverted);
                 _lastWord = null;
                 _buffer.MarkManual(previous: true);
-                _buffer.ShowPrevious(hint.Hint.Suggestion);
+                _buffer.ShowPrevious(hint.TokenText);
                 bool switched = hint.TargetLayout is LayoutId target && await SwitchAsync(target);
                 if (hint.TargetLayout is not null && !switched)
                 {
@@ -2569,10 +2617,10 @@ public sealed class Engine
     }
 
     /// <summary>
-    /// A typo hint pending (ticket 085): what is published, the word it would name in a typo exception, the layout accepting it
+    /// A typo hint pending (ticket 085): what is published, what its suggestion has for the token itself, the word it would name in a typo exception, the layout accepting it
     /// switches to, and the focus and keys of the token it belongs to. Holds typed content: in memory only.
     /// </summary>
-    private sealed record PendingHint(TypoHint Hint, TypoWord Word, LayoutId? TargetLayout, FocusContextId Focus, Keystroke[] Keys);
+    private sealed record PendingHint(TypoHint Hint, string TokenText, TypoWord Word, LayoutId? TargetLayout, FocusContextId Focus, Keystroke[] Keys);
 
     /// <summary>No selection: the ports of an engine created without the selection's (ticket 029), which answer nothing.</summary>
     private sealed class NoSelection : ISelectionReader, IClipboardBridge

@@ -109,11 +109,12 @@ internal static class Evaluation
     /// <param name="realTypos">The real-typo documents; none by default.</param>
     /// <param name="phrases">The chat phrases; none by default.</param>
     /// <param name="messages">Whether the documents are typed as messages too (ADR-0062, <see cref="MessageMode"/>).</param>
+    /// <param name="typoPhrases">Whether runs of their words are typed with one typo too (ADR-0072, <see cref="TypoPhraseMode"/>).</param>
     /// <returns>The metrics and the timing.</returns>
     /// <exception cref="InvalidOperationException">
     /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
     /// </exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false)
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -210,7 +211,7 @@ internal static class Evaluation
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [] };
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [] };
     }
 
     /// <summary>
@@ -550,7 +551,7 @@ internal static class Evaluation
             Decisions.Add(decision switch
             {
                 Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),
-                Decision.Convert { Kind: CorrectionKind.Typo } => new TokenDecision(TokenChange.Typo),
+                Decision.Convert { ThresholdSet: ThresholdSetId.TypoAutoVerified or ThresholdSetId.TypoAutoUnverified } => new TokenDecision(TokenChange.Typo),
                 Decision.Convert { ThresholdSet: ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart } => new TokenDecision(TokenChange.ShortWord),
                 Decision.Convert => new TokenDecision(TokenChange.Layout),
                 Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion, hint.Reason),

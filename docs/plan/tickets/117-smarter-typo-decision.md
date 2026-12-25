@@ -41,6 +41,9 @@ with the ones that pay, accepted by the user before code.
 6. **The user's own typos:** a hint accepted N times for the same word is corrected automatically from then on. It stores what the user
    typed, so it needs ADR-0027's list of records amended: decision of the user.
 
+- **From 116 (ADR-0072):** the typo-phrase mode (`eval run --typo-phrases`) shows wrong fixes ru→uk 2.4 and uk→ru 5.2 per 1,000 phrases at session start: the typo set of the
+  current layout wins over the other Cyrillic language while no history tells it.
+
 **Out:** phrases (116); a network or a neural model (ADR-0011, and the perf budgets of ARCHITECTURE §11.2).
 
 ## References

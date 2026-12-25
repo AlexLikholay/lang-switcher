@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The JSON document of <see cref="Thresholds"/> (format 4, data/thresholds/README.md). Every member is nullable,
+/// The JSON document of <see cref="Thresholds"/> (format 5, data/thresholds/README.md). Every member is nullable,
 /// so that a missing or null one is reported by its path.
 /// </summary>
 internal sealed class ThresholdsDocument
@@ -22,12 +22,22 @@ internal sealed class ThresholdsDocument
 
     public TypoSetsDocument? Typo { get; init; }
 
-    public TypoSetsDocument? Combined { get; init; }
+    public CombinedSetsDocument? Combined { get; init; }
 
     public ProvenanceDocument? Provenance { get; init; }
 }
 
-/// <summary>The <c>typo</c> sets of a thresholds document (ticket 082), and the <c>combined</c> sets alike (ticket 083).</summary>
+/// <summary>The <c>combined</c> sets of a thresholds document (ticket 083), with <c>next</c> (ADR-0072).</summary>
+internal sealed class CombinedSetsDocument
+{
+    public ThresholdSetDocument? Hint { get; init; }
+
+    public ThresholdSetDocument? Next { get; init; }
+
+    public TypoAutoSetsDocument? Auto { get; init; }
+}
+
+/// <summary>The <c>typo</c> sets of a thresholds document (ticket 082).</summary>
 internal sealed class TypoSetsDocument
 {
     public ThresholdSetDocument? Hint { get; init; }

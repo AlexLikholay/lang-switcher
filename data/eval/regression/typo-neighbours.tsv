@@ -1,0 +1,29 @@
+# A word with a typo and its neighbours typed in the wrong layout (ticket 116, ADR-0072), from the manual round of 2026-12-23, with US, Russian and
+# Ukrainian installed. `день` is a word of Russian and Ukrainian typed alike: it names no language, and the mistyped word tells it. `lj,hq` is `добрй`,
+# one letter from `добрий` and from `добрый`: it stays. An English or unknown word before a converted one stays.
+id	typed	layout	setup	action	expected	expected_layout	reason
+typo-neighbours/zr-cghhfdb	zr␣cghhfdb	00000409	installed=00000409,00000419,00000422;typo=auto	space	як␣справи␣	00000422	Applied
+typo-neighbours/zr-cghhfdb-pair-off	zr␣cghhfdb	00000409	installed=00000409,00000419,00000422;typo=auto;retro=off	space	zr␣справи␣	00000422	Applied
+typo-neighbours/zr-cghhfdb-undo	zr␣cghhfdb	00000409	installed=00000409,00000419,00000422;typo=auto	undo	zr␣cghhfdb	00000409	Undone
+typo-neighbours/zr-cghhfdb-hint	zr␣cghhfdb	00000409	installed=00000409,00000419,00000422;typo=hint	space	zr␣cghhfdb␣	00000409	NoAction(NotEligible)
+typo-neighbours/zr-cghhfdb-accept	zr␣cghhfdb	00000409	installed=00000409,00000419,00000422;typo=hint	accept	як␣справи␣	00000422	ManuallyConverted
+typo-neighbours/zr-cghhfdb-manual	zr␣cghhfdb␣	00000409	installed=00000409,00000419,00000422;typo=hint	manual	як␣справи␣	00000422	ManuallyConverted
+typo-neighbours/zr-cghfbd	zr␣cghfbd	00000409	installed=00000409,00000419,00000422;typo=auto	space	zr␣cghfbd␣	00000409	NoAction(NotEligible)
+typo-neighbours/lj-hqb-ltym	lj,hqb␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	добрий␣день␣	00000422	NoAction(SharedWord)
+typo-neighbours/lj-bhq-ltym	lj,bhq␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	добрий␣день␣	00000422	Applied
+typo-neighbours/lj-bhq-ltym-pair-off	lj,bhq␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto;retro=off	space	добрий␣день␣	00000422	Applied
+typo-neighbours/lj-bhq-ltym-undo	lj,bhq␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	undo	lj,bhq␣ltym	00000409	Undone
+typo-neighbours/lj-bhq-ltym-hint	lj,bhq␣ltym	00000409	installed=00000409,00000419,00000422;typo=hint	space	lj,bhq␣день␣	00000409	Applied
+typo-neighbours/lj-bhq-ltym-accept	lj,bhq␣ltym	00000409	installed=00000409,00000419,00000422;typo=hint	accept	добрий␣день␣	00000422	ManuallyConverted
+typo-neighbours/lj-bhq-ltym-manual	lj,bhq␣ltym␣	00000409	installed=00000409,00000419,00000422;typo=hint	manual	добрий␣день␣	00000422	ManuallyConverted
+typo-neighbours/lj-bhq-ltym-off	lj,bhq␣ltym	00000409	installed=00000409,00000419,00000422;typo=off	space	lj,bhq␣день␣	00000409	Applied
+typo-neighbours/lj-hq-ltym	lj,hq␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	lj,hq␣день␣	00000409	Applied
+typo-neighbours/lj-hq-ltym-hint	lj,hq␣ltym	00000409	installed=00000409,00000419,00000422;typo=hint	accept	lj,hq␣день␣	00000409	Applied
+typo-neighbours/ghbdnt-rfr	ghbdnt␣rfr	00000409	installed=00000409,00000419,00000422;typo=auto	space	привет␣как␣	00000419	Applied
+typo-neighbours/config-ltym	config␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	config␣день␣	00000409	Applied
+typo-neighbours/kubectl-ltym	kubectl␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	kubectl␣день␣	00000409	Applied
+typo-neighbours/gitlab-ltym	gitlab␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	gitlab␣день␣	00000409	Applied
+typo-neighbours/getValue-ltym	getValue()␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	getValue()␣день␣	00000409	Applied
+typo-neighbours/schroeder-ltym	Schroeder␣ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	Schroeder␣день␣	00000409	Applied
+typo-neighbours/enter-between	lj,bhq⏎ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	lj,bhq⏎день␣	00000409	Applied
+typo-neighbours/click-between	lj,bhq␣{click}ltym	00000409	installed=00000409,00000419,00000422;typo=auto	space	lj,bhq␣день␣	00000409	Applied

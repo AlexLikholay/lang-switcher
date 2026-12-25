@@ -18,6 +18,11 @@ namespace LangSwitcher.Core;
 /// </param>
 internal sealed record ManualTarget(string Text, LayoutInfo Layout, Keystroke[] CoreKeys, string Word, TypoWord? Typo = null)
 {
+    /// <summary>
+    /// What <see cref="Text"/> has in place of the token itself, where the cycle replaces words before it too (ADR-0072): all of it by default.
+    /// </summary>
+    internal string TokenText { get; init; } = Text;
+
     /// <summary>A typo text or a layout text (the original counts as one).</summary>
     internal CorrectionKind Kind => Typo is null ? CorrectionKind.Layout : CorrectionKind.Typo;
 

@@ -1,6 +1,23 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4), the only format the reader now reads.
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4); ticket 116 (ADR-0072) `combined.next` (format 5), the only format the reader now reads.
+
+## Format 5 (ticket 116)
+
+The members of format 4 below, with `combined.next`:
+
+```json
+  "combined": {
+    "hint": { "act": 8, "margin": 1 },
+    "next": { "act": 16, "margin": 10 },
+    "auto": { "...": "as format 3" }
+  }
+```
+
+- `combined.next` (ADR-0072): a mistyped word corrected with the word after it, which converted exactly (ARCHITECTURE §5.7 step 9). Required; at least
+  `combined.hint`'s and at most `combined.auto.verified`'s, `act` and `margin` each. Chosen by hand on the measurement in ADR-0072: `EvalHarness calibrate`
+  does not search it and writes `combined.auto.verified`'s values, so set it again after a calibration.
+- Format 4 is not read any more: it has no such set.
 
 ## Format 4 (ticket 039)
 
@@ -121,9 +138,9 @@ Format 1 with one more member, `provenance`, required, after `pair`: where calib
 
 The reader is strict. It rejects, with an `InvalidDataException` that names the member at fault:
 
-- a format version other than 3; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
+- a format version other than 5; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
 - a weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
-- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s, the same of `combined`, and a `combined` threshold below the `typo` one of its use. Equal values are valid.
+- an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s, the same of `combined`, a `combined` threshold below the `typo` one of its use, and a `combined.next` threshold below `combined.hint`'s or above `combined.auto.verified`'s. Equal values are valid.
 
 ## Initial values
 
