@@ -1,6 +1,6 @@
 # ADR-0050: The second Backspace undoes a correction
 
-Status: Accepted · 2026-12-22 (ticket 105; decisions of the user) · Amends ADR-0014, ADR-0021, ADR-0025 · Amended by ADR-0051, ADR-0053
+Status: Accepted · 2026-12-22 (ticket 105; decisions of the user) · Amends ADR-0014, ADR-0021, ADR-0025 · Amended by ADR-0051, ADR-0053, ADR-0071
 
 ## Context
 At the end of a sentence the user deletes the Space a correction left, to type a full stop. Under ADR-0025 that Backspace

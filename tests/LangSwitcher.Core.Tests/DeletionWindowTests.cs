@@ -169,15 +169,28 @@ public sealed class DeletionWindowTests
 
     // What the text is checked against.
 
+    /// <summary>ADR-0071.</summary>
     [Fact]
-    public void WhereTheTextBeforeTheCaretIsAnother_TheBackspaceIsOrdinary()
+    public void WhereTheApplicationCapitalisedTheUndoneText_ItIsDeleted()
     {
         FakePlatform platform = OnTextField(Undone().Press(KeyKind.Backspace));
         platform.Surface.AutoCorrect = text => text == "ghbdtn" && _diagnostics.CountOf(CorrectionOutcome.Applied) == 1 ? "Ghbdtn" : text;
 
         Run(platform);
 
-        Assert.Equal("Ghbdt", platform.Surface.Text);
+        Assert.Equal(string.Empty, platform.Surface.Text);
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.UndoneTextDeleted));
+    }
+
+    [Fact]
+    public void WhereTheTextBeforeTheCaretIsAnother_TheBackspaceIsOrdinary()
+    {
+        FakePlatform platform = OnTextField(Undone().Press(KeyKind.Backspace));
+        platform.Surface.AutoCorrect = text => text == "ghbdtn" && _diagnostics.CountOf(CorrectionOutcome.Applied) == 1 ? "ghbdtN" : text;
+
+        Run(platform);
+
+        Assert.Equal("ghbdt", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
         Assert.Equal(0, _diagnostics.CountOf(CorrectionOutcome.UndoneTextDeleted));
     }

@@ -32,13 +32,13 @@ In Word, at the start of a sentence, the second Backspace undoes a correction as
 **Out:** any other change an application makes to the text: undo stays off there.
 
 ## References
-ADR-0008, 0025, 0028, 0044, 0050, 0051; ARCHITECTURE §5.5 step 2, §5.6; tickets 027, 034, 071, 098, 105, 109.
+ADR-0008, 0025, 0028, 0044, 0045, 0050, 0051, 0071; ARCHITECTURE §5.5 step 2, §5.6; tickets 027, 034, 071, 098, 105, 109.
 
 ## Projects and interfaces
 `Core` (`Engine`, `ITextVerifier`), `Platform.Windows` (`CaretTextComparison`), `Platform.Fake`.
 
 ## Acceptance criteria
-- [ ] The ADR.
+- [x] The ADR: ADR-0071, accepted by the user on 2026-12-25, before the code.
 - [ ] On the fake platform: `ghbdtn␣` that the application makes `Привет␣`, then two Backspaces, gives `ghbdtn` and the US layout; so does a word whose apostrophe the application changed.
 - [ ] Text that differs in anything else is still a mismatch, and the Backspace goes through.
 - [ ] Manual round in Word: first in a line, in the middle of a sentence, `don't`.

@@ -448,16 +448,52 @@ public sealed class UndoWindowTests
         Assert.Equal(["en"], engine.ContextHistories.LanguagesOf(FocusSnapshots.TextField.Id));
     }
 
+    /// <summary>ADR-0071: Word makes the first letter of a sentence a capital once the Space comes.</summary>
     [Fact]
-    public void WhenTheApplicationChangedTheCorrectedText_TheUndoMismatches_AndTheBackspaceIsOrdinary()
+    public void WhereTheApplicationCapitalisedTheCorrectedText_TheUndoRestoresTheTextAsTyped_AndTheLayout()
     {
-        // The application capitalises привет once the Space after it comes; the undo expects привет.
         FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
         platform.Surface.AutoCorrect = text => text.EndsWith("привет ", StringComparison.Ordinal) ? text[..^7] + "Привет " : text;
 
+        Run(platform);
+
+        Assert.Equal("ghbdtn", platform.Surface.Text);
+        Assert.Equal(Layouts.Us.Id, platform.Layouts.Current);
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
+        Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
+    /// <summary>ADR-0071: an application may type another apostrophe for the correction's.</summary>
+    [Theory]
+    [InlineData('\u2019')]
+    [InlineData('\u02BC')]
+    [InlineData('\u2018')]
+    public void WhereTheApplicationChangedTheApostrophe_TheUndoRestoresTheTextAsTyped(char apostrophe)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("вщтэе ", Layouts.Russian).Undo(), Layouts.Russian);
+        platform.Surface.AutoCorrect = text => text.Replace('\'', apostrophe);
+
+        Run(platform, new TestLexicons(("ru", ["привет"]), ("en", ["don't"])));
+
+        Assert.Equal("вщтэе", platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
+    }
+
+    [Theory]
+    [InlineData("превет ")]
+    [InlineData("привеТ ")]
+    [InlineData("ПРИВЕТ ")]
+    [InlineData("привет, ")]
+    [InlineData("ривет ")]
+    public void WhenTheApplicationChangedTheCorrectedText_TheUndoMismatches_AndTheBackspaceIsOrdinary(string changed)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us).Undo(), Layouts.Us);
+        platform.Surface.AutoCorrect = text => text == "привет " ? changed : text;
+
         Engine engine = Run(platform);
 
-        Assert.Equal("Приве", platform.Surface.Text);
+        Assert.Equal(changed[..^2], platform.Surface.Text);
         Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
         Assert.Empty(_userData.Exceptions);

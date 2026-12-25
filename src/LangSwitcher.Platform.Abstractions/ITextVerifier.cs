@@ -1,6 +1,9 @@
 namespace LangSwitcher.Platform.Abstractions;
 
-/// <summary>Reads the text before the caret to confirm a correction is safe (verification, ADR-0008).</summary>
+/// <summary>
+/// Reads the text before the caret to confirm a correction is safe (verification, ADR-0008). Every question compares it with the
+/// expected text as <see cref="EndsWith"/> does: what an application changes by itself does not count (ADR-0071).
+/// </summary>
 public interface ITextVerifier
 {
     /// <summary>Whether the text immediately before the caret ends with the expected text. Never throws for platform failures.</summary>
@@ -36,4 +39,48 @@ public interface ITextVerifier
     /// <param name="character">The character.</param>
     /// <returns>Whether it does.</returns>
     static bool IsLineBreak(char character) => character is '\n' or '\r' or '\v' or '\f' or '\u0085' or '\u2028' or '\u2029';
+
+    /// <summary>
+    /// Whether a text ends with the expected one, but for what an application changes by itself (ADR-0071): the case of the expected
+    /// text's first letter, and which apostrophe it has (<c>'</c>, <c>’</c>, <c>ʼ</c> or <c>‘</c>). Each is one character for one, so
+    /// that the lengths are the same.
+    /// </summary>
+    /// <param name="text">The text.</param>
+    /// <param name="expected">The expected text.</param>
+    /// <returns>Whether it does.</returns>
+    static bool EndsWith(ReadOnlySpan<char> text, ReadOnlySpan<char> expected)
+    {
+        if (text.Length < expected.Length)
+        {
+            return false;
+        }
+
+        ReadOnlySpan<char> end = text[^expected.Length..];
+        bool isBeforeFirstLetter = true;
+        for (int i = 0; i < expected.Length; i++)
+        {
+            (char shown, char wanted) = (end[i], expected[i]);
+            if (IsApostrophe(wanted))
+            {
+                // U+02BC is a letter to Unicode: it is no first letter.
+                if (!IsApostrophe(shown))
+                {
+                    return false;
+                }
+
+                continue;
+            }
+
+            bool isFirstLetter = isBeforeFirstLetter && char.IsLetter(wanted);
+            isBeforeFirstLetter &= !isFirstLetter;
+            if (shown != wanted && !(isFirstLetter && char.ToLowerInvariant(shown) == char.ToLowerInvariant(wanted)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsApostrophe(char character) => character is '\'' or '\u2019' or '\u02BC' or '\u2018';
 }

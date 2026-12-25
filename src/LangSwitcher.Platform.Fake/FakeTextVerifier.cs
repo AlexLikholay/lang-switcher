@@ -42,7 +42,7 @@ public sealed class FakeTextVerifier(FakeTextSurface surface, FakeTimeProvider t
     public Task<VerifyResult> TextBeforeCaretEndsWithAsync(string expected, TimeSpan timeout)
     {
         ArgumentNullException.ThrowIfNull(expected);
-        return Answer(before => before.EndsWith(expected, StringComparison.Ordinal), timeout);
+        return Answer(before => ITextVerifier.EndsWith(before, expected), timeout);
     }
 
     /// <inheritdoc/>
@@ -52,7 +52,7 @@ public sealed class FakeTextVerifier(FakeTextSurface surface, FakeTimeProvider t
     {
         ArgumentException.ThrowIfNullOrEmpty(expected);
         return Answer(
-            before => before.EndsWith(expected, StringComparison.Ordinal)
+            before => ITextVerifier.EndsWith(before, expected)
                 && (before.Length == expected.Length || char.IsWhiteSpace(before[^(expected.Length + 1)])),
             timeout);
     }
@@ -64,7 +64,7 @@ public sealed class FakeTextVerifier(FakeTextSurface surface, FakeTimeProvider t
     {
         ArgumentException.ThrowIfNullOrEmpty(expected);
         return Answer(
-            before => !before.EndsWith(expected, StringComparison.Ordinal) ? TextPlace.Elsewhere
+            before => !ITextVerifier.EndsWith(before, expected) ? TextPlace.Elsewhere
                 : before.Length == expected.Length ? TextPlace.TextStart
                 : ITextVerifier.IsLineBreak(before[^(expected.Length + 1)]) ? TextPlace.LineStart
                 : TextPlace.Elsewhere,

@@ -343,6 +343,19 @@ public sealed class ManualConversionTests
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
     }
 
+    /// <summary>ADR-0071.</summary>
+    [Fact]
+    public void WhereTheApplicationCapitalisedTheText_TheTokenIsConverted()
+    {
+        FakePlatform platform = OnTextField(DoubleRightCtrl(new KeystrokeScript().Type("ghbdtn", Layouts.Us)), Layouts.Us);
+        platform.Surface.AutoCorrect = text => text == "ghbdtn" ? "Ghbdtn" : text;
+
+        Run(platform);
+
+        Assert.Equal("привет", platform.Surface.Text);
+        Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
     [Fact]
     public void WhereTheFocusCannotReadItsText_TheVerifierIsNotAsked_AndTheTokenIsConverted()
     {

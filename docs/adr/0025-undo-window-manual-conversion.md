@@ -1,6 +1,6 @@
 # ADR-0025: Undo window and manual conversion details
 
-Status: Accepted · 2026-11-27 (planning session) · Amends ADR-0014
+Status: Accepted · 2026-11-27 (planning session) · Amends ADR-0014 · Amended by ADR-0071
 
 ## Context
 Enter sends messages in chat apps and Tab moves focus: undoing or re-typing after them can send a second message or type into another field. An undo window without a time limit turns the common "Backspace to delete the space and add a comma" into an undo plus an exception. Manual conversion's layout behaviour and selection handling were unspecified.

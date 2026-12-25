@@ -314,15 +314,28 @@ public sealed class SelectionConversionTests
     {
         FakePlatform platform = OnTextField("ghbdtn vbh", DoubleRightCtrl(DoubleRightCtrl(SelectAll("ghbdtn vbh"))), Layouts.Us, Layouts.Us, Layouts.Russian);
 
-        // The application capitalises the first letter of what is typed.
-        platform.Surface.AutoCorrect = text => text.Length > 0 && char.IsLower(text[0]) && text != "ghbdtn vbh" ? char.ToUpperInvariant(text[0]) + text[1..] : text;
+        // The application capitalises the second word of what is typed.
+        platform.Surface.AutoCorrect = text => text == "привет мир" ? "привет Мир" : text;
         var injector = new SpyInjector(platform.Injector);
 
         Run(platform, injector: injector);
 
         Assert.Single(injector.Plans);
-        Assert.Equal("Привет мир", platform.Surface.Text);
+        Assert.Equal("привет Мир", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
+    /// <summary>ADR-0071.</summary>
+    [Fact]
+    public void ALaterPress_GoesOn_WhereTheApplicationCapitalisedTheFirstLetter()
+    {
+        FakePlatform platform = OnTextField("ghbdtn vbh", DoubleRightCtrl(DoubleRightCtrl(SelectAll("ghbdtn vbh"))), Layouts.Us, Layouts.Us, Layouts.Russian);
+        platform.Surface.AutoCorrect = text => text == "привет мир" ? "Привет мир" : text;
+
+        Run(platform);
+
+        Assert.Equal("ghbdtn vbh", platform.Surface.Text);
+        Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
     }
 
     [Fact]

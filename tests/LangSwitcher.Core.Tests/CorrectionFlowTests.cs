@@ -74,6 +74,48 @@ public sealed class CorrectionFlowTests
         Assert.Empty(engine.Journal.Entries);
     }
 
+    /// <summary>ADR-0071: Word capitalises a sentence's first word at a comma key, and types another apostrophe for a <c>'</c>.</summary>
+    [Theory]
+    [InlineData("cgfcb,j ", "cgfcb,", "Cgfcb,", "спасибо ")]
+    [InlineData("gj'njve ", "gj'", "gj\u2019", "поэтому ")]
+    public void AWordTheApplicationCapitalised_OrWhoseApostropheItChanged_IsCorrected(string typed, string from, string to, string expected)
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type(typed, Layouts.Us), Layouts.Us);
+        platform.Surface.AutoCorrect = text => text == from ? to : text;
+
+        Run(platform, new TestLexicons(("ru", ["спасибо", "поэтому", "это"]), ("en", ["hello"])));
+
+        Assert.Equal(expected, platform.Surface.Text);
+        Assert.Equal(Layouts.Russian.Id, platform.Layouts.Current);
+        Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
+    /// <summary>ADR-0071: Word types an opening quote for a <c>'</c> that starts a word, as in a pair with <c>это</c>.</summary>
+    [Fact]
+    public void APair_WhoseLeadingApostropheTheApplicationChanged_IsCorrected()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("'nj ghbdtn ", Layouts.Us), Layouts.Us);
+        platform.Surface.AutoCorrect = text => text == "'" ? "\u2018" : text;
+
+        Run(platform, new TestLexicons(("ru", ["это", "привет"]), ("en", ["hello"])), settings: new EngineSettings { RetroactivePairCorrection = true });
+
+        Assert.Equal("это привет ", platform.Surface.Text);
+        Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
+    /// <summary>ADR-0045 holds for a text the application changed as well.</summary>
+    [Fact]
+    public void ACapitalisedWord_JoinedToOtherText_IsLeftAsItIs()
+    {
+        FakePlatform platform = OnTextField(new KeystrokeScript().Type("ghbdtn ", Layouts.Us), Layouts.Us);
+        platform.Surface.AutoCorrect = text => text == "ghbdtn" ? "xGhbdtn" : text;
+
+        Run(platform);
+
+        Assert.Equal("xGhbdtn ", platform.Surface.Text);
+        Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
     [Fact]
     public void AMismatchedCorrection_RecordsNoLanguageInTheContextHistory()
     {

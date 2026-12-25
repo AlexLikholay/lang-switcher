@@ -1,6 +1,6 @@
 # ADR-0008: Safe injection — input gate, verification, app profiles
 
-Status: Accepted · 2026-11-26
+Status: Accepted · 2026-11-26 · Amended by ADR-0071
 
 ## Context
 While we send Backspaces and new text, the user keeps typing (race). The app may have changed the text itself (autocomplete, autocorrect). UIA text access is unavailable in some apps (some Electron/Java/Win32/games).
