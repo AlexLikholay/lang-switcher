@@ -377,9 +377,10 @@ public sealed class TrayViewModelTests : IDisposable
         TrayViewModel viewModel = Create();
 
         viewModel.AddLastWordCommand.Execute(null);
+        viewModel.AddSelectionCommand.Execute(null);
         viewModel.ExitCommand.Execute(null);
 
-        Assert.Equal(["add last word"], _host.Asked);
+        Assert.Equal(["add last word", "add selection"], _host.Asked);
         Assert.Equal(1, _exits);
     }
 
@@ -393,8 +394,8 @@ public sealed class TrayViewModelTests : IDisposable
 
         Assert.Equal("Lang Switcher\nВключён\nРаскладка: EN", viewModel.ToolTip);
         Assert.Equal(
-            ["Приостановить", "Добавить последнее слово в словарь", "Журнал исправлений", "Настройки", "Выход"],
-            [viewModel.PauseText, viewModel.AddLastWordText, viewModel.JournalText, viewModel.SettingsText, viewModel.ExitText]);
+            ["Приостановить", "Добавить последнее слово в словарь", "Добавить выделенное слово в словарь", "Журнал исправлений", "Настройки", "Выход"],
+            [viewModel.PauseText, viewModel.AddLastWordText, viewModel.AddSelectionText, viewModel.JournalText, viewModel.SettingsText, viewModel.ExitText]);
     }
 
     [Theory]

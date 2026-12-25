@@ -63,6 +63,7 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         // While no language is enabled the app holds the engine paused (ticket 093): the settings window resumes it.
         TogglePauseCommand = new RelayCommand(TogglePause, () => _host.Settings.EnabledLanguages.Count > 0);
         AddLastWordCommand = new RelayCommand(_host.AddLastWordToDictionary);
+        AddSelectionCommand = new RelayCommand(_host.AddSelectionToDictionary);
         OpenJournalCommand = new RelayCommand(openJournal);
         OpenSettingsCommand = new RelayCommand(openSettings);
         ExitCommand = new RelayCommand(exit);
@@ -86,6 +87,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
     /// <summary>The item that adds the last word to the user lexicon.</summary>
     public string AddLastWordText { get; private set => SetProperty(ref field, value); } = string.Empty;
 
+    /// <summary>The item that adds the selected word to the user lexicon.</summary>
+    public string AddSelectionText { get; private set => SetProperty(ref field, value); } = string.Empty;
+
     /// <summary>The correction journal's item.</summary>
     public string JournalText { get; private set => SetProperty(ref field, value); } = string.Empty;
 
@@ -100,6 +104,9 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
 
     /// <summary>Adds the last word to the user lexicon.</summary>
     public IRelayCommand AddLastWordCommand { get; }
+
+    /// <summary>Adds the word selected in the window the user came from to the user lexicon (ticket 115).</summary>
+    public IRelayCommand AddSelectionCommand { get; }
 
     /// <summary>Opens the correction journal's window.</summary>
     public IRelayCommand OpenJournalCommand { get; }
@@ -174,6 +181,7 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         ToolTip = string.Join('\n', texts[TextKey.AppName], status);
         PauseText = texts[state == EngineState.Paused ? TextKey.MenuResume : TextKey.MenuPause];
         AddLastWordText = texts[TextKey.MenuAddLastWord];
+        AddSelectionText = texts[TextKey.MenuAddSelection];
         JournalText = texts[TextKey.MenuJournal];
         SettingsText = texts[TextKey.MenuSettings];
         ExitText = texts[TextKey.MenuExit];

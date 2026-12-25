@@ -53,4 +53,7 @@ internal interface ITrayHost
 
     /// <summary>Adds the last word to the user lexicon.</summary>
     void AddLastWordToDictionary();
+
+    /// <summary>Adds the word selected in the window the user came from to the user lexicon (ADR-0073, ticket 115).</summary>
+    void AddSelectionToDictionary();
 }

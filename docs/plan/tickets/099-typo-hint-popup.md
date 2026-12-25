@@ -25,6 +25,9 @@ app's own by the tray shows it, so the user need not hover over the icon. It hid
   - sits by the tray, as the journal does (092).
 - A checkbox on the settings' Correction page, applied live; texts in en/ru/uk.
 
+- **From 115 (2026-12-25, ADR-0073):** the addition window is such a popup already: `AdditionWindow` (no focus, no taskbar, closes by
+  itself) and `ByTheTray` (its place and style). Decide what happens where both are to be shown.
+
 **Out:** accepting the hint by clicking the popup (a later decision); a hint shown elsewhere than by the tray.
 
 ## References

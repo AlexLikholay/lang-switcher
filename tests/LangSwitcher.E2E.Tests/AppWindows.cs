@@ -34,12 +34,18 @@ internal static unsafe partial class AppWindows
     internal static nint[] VisibleUiWindows(int processId) =>
         [.. WindowsOf(processId).Where(window => IsWindowVisible(window) && ClassOf(window).StartsWith("Avalonia-", StringComparison.Ordinal))];
 
+    /// <summary>Counts the clipboard's changes.</summary>
+    internal static uint ClipboardSequence() => GetClipboardSequenceNumber();
+
     /// <summary>The middle of a window, in pixels.</summary>
-    internal static (int X, int Y) MiddleOf(nint window)
+    internal static (int X, int Y) MiddleOf(nint window) => PointIn(window, 0.5);
+
+    /// <summary>The point of a window's vertical middle line at a share of its height, in pixels.</summary>
+    internal static (int X, int Y) PointIn(nint window, double height)
     {
         TestInterop.Rectangle bounds;
         Assert.True(TestInterop.GetWindowRect(window, &bounds), $"The window has no rectangle ({Marshal.GetLastPInvokeError()}).");
-        return ((bounds.Left + bounds.Right) / 2, (bounds.Top + bounds.Bottom) / 2);
+        return ((bounds.Left + bounds.Right) / 2, bounds.Top + (int)((bounds.Bottom - bounds.Top) * height));
     }
 
     /// <summary>Closes a window as its close button does.</summary>
@@ -116,6 +122,9 @@ internal static unsafe partial class AppWindows
     [LibraryImport("user32.dll", EntryPoint = "PostMessageW")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool PostMessage(nint window, uint message, nint wParam, nint lParam);
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetClipboardSequenceNumber();
 
     [LibraryImport("shell32.dll")]
     private static partial int Shell_NotifyIconGetRect(NotifyIconIdentifier* identifier, out Rectangle location);

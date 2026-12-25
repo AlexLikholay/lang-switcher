@@ -54,6 +54,9 @@
   <data name="MenuAddLastWord" xml:space="preserve">
     <value>Add last word to dictionary</value>
   </data>
+  <data name="MenuAddSelection" xml:space="preserve">
+    <value>Add selected word to dictionary</value>
+  </data>
   <data name="MenuJournal" xml:space="preserve">
     <value>Correction journal</value>
   </data>
@@ -62,6 +65,33 @@
   </data>
   <data name="MenuExit" xml:space="preserve">
     <value>Exit</value>
+  </data>
+  <data name="AdditionAdded" xml:space="preserve">
+    <value>“{0}” was added to the dictionary: {1}</value>
+  </data>
+  <data name="AdditionLanguageNeeded" xml:space="preserve">
+    <value>Which language is “{0}”?</value>
+  </data>
+  <data name="AdditionAlreadyAdded" xml:space="preserve">
+    <value>“{0}” is already in the dictionary: {1}</value>
+  </data>
+  <data name="AdditionNothingSelected" xml:space="preserve">
+    <value>No selected text found. Select a word and try again.</value>
+  </data>
+  <data name="AdditionSeveralWords" xml:space="preserve">
+    <value>Several words are selected. Select one word.</value>
+  </data>
+  <data name="AdditionNoWord" xml:space="preserve">
+    <value>The selection is not a word of a language that is turned on.</value>
+  </data>
+  <data name="AdditionNotAllowedHere" xml:space="preserve">
+    <value>Lang Switcher reads nothing in this field or application.</value>
+  </data>
+  <data name="AdditionNotReadable" xml:space="preserve">
+    <value>The selection could not be read here. From the tray menu this does not work in every application; try the hotkey.</value>
+  </data>
+  <data name="AdditionCancel" xml:space="preserve">
+    <value>Cancel</value>
   </data>
   <data name="JournalTabLayout" xml:space="preserve">
     <value>Layout</value>

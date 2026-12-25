@@ -44,6 +44,7 @@ internal static class HotkeyBindings
                 (Hotkey.Pause, hotkeys.Pause),
                 (Hotkey.AddLastWord, hotkeys.AddLastWord),
                 (Hotkey.AcceptTypoFix, hotkeys.AcceptTypoFix),
+                (Hotkey.AddSelection, hotkeys.AddSelection),
             ])
         {
             if (chord is not null)

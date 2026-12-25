@@ -3,8 +3,11 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
+using LangSwitcher.App.Additions;
 using LangSwitcher.App.Journal;
+using LangSwitcher.App.Localization;
 using LangSwitcher.App.Settings;
+using LangSwitcher.Core;
 using LangSwitcher.Platform.Windows;
 
 namespace LangSwitcher.App.Tray;
@@ -44,6 +47,10 @@ internal static class TrayUi
             })
             .SetupWithLifetime(lifetime);
 
+        // Whatever asked for it, the hotkey or the menu, the user sees what became of the word (ADR-0073).
+        app.Engine.WordAdditionChanged += (_, addition) =>
+            Dispatcher.UIThread.Post(() => AdditionWindow.ShowLatest(lifetime.Windows, () => Addition(app, addition)));
+
         // Stopped here, not once the loop has ended: at a sign-out Windows may end the process as soon as this returns.
         lifetime.Exit += (_, _) =>
         {
@@ -68,6 +75,13 @@ internal static class TrayUi
     /// </summary>
     internal static nint[] UserWindows(IReadOnlyList<Window> windows) =>
         [.. windows.Where(window => window.GetType().Assembly == typeof(TrayUi).Assembly).Select(window => window.TryGetPlatformHandle()?.Handle ?? 0)];
+
+    private static AdditionWindow Addition(AppHost app, WordAddition addition) => new(new AdditionViewModel(
+        addition,
+        UiTexts.For(app.Settings.Current.UiLanguage, CultureInfo.CurrentUICulture),
+        language => app.Engine.AddWordToDictionary(addition, language),
+        action => Dispatcher.UIThread.Post(action),
+        TimeProvider.System));
 
     private static JournalWindow Journal(AppHost app)
     {

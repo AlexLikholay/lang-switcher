@@ -47,6 +47,9 @@ public enum SettingsField
     /// <summary><c>hotkeys.acceptTypoFix</c>.</summary>
     AcceptTypoFixHotkey,
 
+    /// <summary><c>hotkeys.addSelection</c>.</summary>
+    AddSelectionHotkey,
+
     /// <summary><c>profileOverrides</c>.</summary>
     ProfileOverrides,
 

@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 
@@ -11,15 +10,8 @@ namespace LangSwitcher.App.Journal;
 /// </summary>
 internal sealed partial class JournalWindow : Window
 {
-    /// <summary>
-    /// <c>WS_EX_NOACTIVATE</c>, and <c>WS_EX_APPWINDOW</c>, without which such a window is neither on the taskbar nor in Alt+Tab.
-    /// An answer of <c>MA_NOACTIVATE</c> to the press comes too late: Windows has taken the foreground from the user's window by
-    /// then (measured).
-    /// </summary>
-    private const uint NoMouseActivation = 0x08000000 | 0x00040000;
-
-    /// <summary>The distance to the screen's edge, in device-independent pixels.</summary>
-    private const double ScreenEdge = 16;
+    /// <summary><c>WS_EX_APPWINDOW</c>, without which a window that no click activates is neither on the taskbar nor in Alt+Tab.</summary>
+    private const uint AppWindow = 0x00040000;
 
     private readonly IDisposable _owned;
 
@@ -52,13 +44,7 @@ internal sealed partial class JournalWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
-
-        // By the tray, where the menu was, so that it covers little of the text it is about. The screens are known once it is open.
-        if ((Screens.ScreenFromWindow(this) ?? Screens.Primary) is { } screen && FrameSize is { } frame)
-        {
-            var size = PixelSize.FromSize(new Size(frame.Width + ScreenEdge, frame.Height + ScreenEdge), screen.Scaling);
-            Position = screen.WorkingArea.BottomRight - new PixelPoint(size.Width, size.Height);
-        }
+        ByTheTray.Place(this);
     }
 
     /// <inheritdoc/>
@@ -70,5 +56,5 @@ internal sealed partial class JournalWindow : Window
         _owned.Dispose();
     }
 
-    private static (uint Style, uint ExtendedStyle) WithoutMouseActivation(uint style, uint extendedStyle) => (style, extendedStyle | NoMouseActivation);
+    private static (uint Style, uint ExtendedStyle) WithoutMouseActivation(uint style, uint extendedStyle) => (style, extendedStyle | ByTheTray.NoMouseActivation | AppWindow);
 }

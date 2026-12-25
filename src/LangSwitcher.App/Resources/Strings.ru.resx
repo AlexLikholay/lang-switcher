@@ -54,6 +54,9 @@
   <data name="MenuAddLastWord" xml:space="preserve">
     <value>Добавить последнее слово в словарь</value>
   </data>
+  <data name="MenuAddSelection" xml:space="preserve">
+    <value>Добавить выделенное слово в словарь</value>
+  </data>
   <data name="MenuJournal" xml:space="preserve">
     <value>Журнал исправлений</value>
   </data>
@@ -62,6 +65,33 @@
   </data>
   <data name="MenuExit" xml:space="preserve">
     <value>Выход</value>
+  </data>
+  <data name="AdditionAdded" xml:space="preserve">
+    <value>«{0}» добавлено в словарь: {1}</value>
+  </data>
+  <data name="AdditionLanguageNeeded" xml:space="preserve">
+    <value>Какого языка слово «{0}»?</value>
+  </data>
+  <data name="AdditionAlreadyAdded" xml:space="preserve">
+    <value>«{0}» уже есть в словаре: {1}</value>
+  </data>
+  <data name="AdditionNothingSelected" xml:space="preserve">
+    <value>Выделенный текст не найден. Выделите слово и попробуйте ещё раз.</value>
+  </data>
+  <data name="AdditionSeveralWords" xml:space="preserve">
+    <value>Выделено несколько слов. Выделите одно слово.</value>
+  </data>
+  <data name="AdditionNoWord" xml:space="preserve">
+    <value>Выделенное не похоже на слово ни одного из включённых языков.</value>
+  </data>
+  <data name="AdditionNotAllowedHere" xml:space="preserve">
+    <value>В этом поле или приложении Lang Switcher ничего не читает.</value>
+  </data>
+  <data name="AdditionNotReadable" xml:space="preserve">
+    <value>Не удалось прочитать выделенное. Из меню в трее это работает не во всех приложениях, попробуйте горячую клавишу.</value>
+  </data>
+  <data name="AdditionCancel" xml:space="preserve">
+    <value>Отмена</value>
   </data>
   <data name="JournalTabLayout" xml:space="preserve">
     <value>Раскладка</value>

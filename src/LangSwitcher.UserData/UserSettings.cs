@@ -136,6 +136,9 @@ public sealed record HotkeySettings
     /// <summary>The <i>accept typo fix</i> chord (ADR-0035); unassigned by default.</summary>
     public string? AcceptTypoFix { get; init; }
 
+    /// <summary>The "add selected word" chord (ADR-0073); unassigned by default.</summary>
+    public string? AddSelection { get; init; }
+
     /// <summary>The shortest double-tap interval the settings accept.</summary>
     public static TimeSpan MinDoubleTapInterval { get; } = TimeSpan.FromMilliseconds(150);
 

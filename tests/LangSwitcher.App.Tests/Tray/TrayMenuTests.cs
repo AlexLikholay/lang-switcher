@@ -29,9 +29,9 @@ public sealed class TrayMenuTests(TrayUiFixture ui)
                 TrayUiFixture.Exits);
         });
 
-        Assert.Equal(["Pause", "Add last word to dictionary", "-", "Correction journal", "Settings", "-", "Exit"], headers);
-        Assert.Equal([true, true, true, true, true], enabled);
-        Assert.Equal(["pause", "add last word", "open journal", "open settings"], asked);
+        Assert.Equal(["Pause", "Add last word to dictionary", "Add selected word to dictionary", "-", "Correction journal", "Settings", "-", "Exit"], headers);
+        Assert.Equal([true, true, true, true, true, true], enabled);
+        Assert.Equal(["pause", "add last word", "add selection", "open journal", "open settings"], asked);
         Assert.Equal(1, exits);
     }
 

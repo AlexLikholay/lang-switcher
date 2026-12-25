@@ -33,6 +33,27 @@ internal sealed record SelectionSettled(long Settling) : EngineInput;
 /// <summary>The "add last word to dictionary" command (ARCHITECTURE §5.6, ticket 028), from the tray menu or a hotkey.</summary>
 internal sealed record AddLastWordCommand : EngineInput;
 
+/// <summary>The "add selected word to dictionary" command of the tray's menu (ADR-0073, ticket 115).</summary>
+internal sealed record AddSelectionCommand : EngineInput;
+
+/// <summary>The user chose the language of a selected word (ADR-0073, ticket 115).</summary>
+/// <param name="Word">The word.</param>
+/// <param name="Language">Its language.</param>
+internal sealed record AddWordCommand(string Word, string Language) : EngineInput
+{
+    /// <summary>A content-free description.</summary>
+    /// <returns>The description.</returns>
+    public override string ToString() => $"AddWordCommand {{ Language = {Language} }}";
+}
+
+/// <summary>The focus has been back for a moment in the field a word addition of the tray reads (ADR-0073).</summary>
+/// <param name="Addition">Which addition, by the order they were asked for in.</param>
+internal sealed record TrayAdditionSettled(long Addition) : EngineInput;
+
+/// <summary>A word addition of the tray has had its second (ADR-0073).</summary>
+/// <param name="Addition">Which addition, by the order they were asked for in.</param>
+internal sealed record TrayAdditionExpired(long Addition) : EngineInput;
+
 /// <summary>The explicit "convert selection" command (ARCHITECTURE §5.6, ticket 029), from its hotkey through the platform (ticket 074).</summary>
 internal sealed record ConvertSelectionCommand : EngineInput;
 

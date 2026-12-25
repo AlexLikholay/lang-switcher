@@ -39,6 +39,8 @@ internal sealed class FakeTrayHost : ITrayHost
 
     public void AddLastWordToDictionary() => Asked.Add("add last word");
 
+    public void AddSelectionToDictionary() => Asked.Add("add selection");
+
     internal void Set(EngineState? state = null, UserSettings? settings = null)
     {
         State = state ?? State;

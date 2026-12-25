@@ -42,6 +42,10 @@ Every hotkey is re-assignable with conflict detection (ADR-0014).
   the focus, so a key capture opened from it takes the keys from it too; the engine sees the window as any other focus
   (no built-in profile for the app itself yet).
 
+- **From 115 (2026-12-25, ADR-0073):** one chord more, *add selection* (`UserSettings.Hotkeys.AddSelection`, `Hotkey.AddSelection`,
+  unassigned by default): it adds the selected word to the user lexicon. Until this page it can be assigned only in `settings.json`
+  (`hotkeys.addSelection`), though the addition window already names the hotkey where the tray's entry cannot read a selection.
+
 **Out:** onboarding (097).
 
 ## References

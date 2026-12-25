@@ -20,4 +20,7 @@ public enum Hotkey
 
     /// <summary>Accepts the typo hint (ADR-0035).</summary>
     AcceptTypoFix,
+
+    /// <summary>Adds the selected word to the user lexicon (ADR-0073, ticket 115).</summary>
+    AddSelection,
 }

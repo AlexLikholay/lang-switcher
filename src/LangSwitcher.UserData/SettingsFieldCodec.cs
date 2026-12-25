@@ -45,6 +45,7 @@ internal sealed record SettingsFieldCodec(
         Chord(SettingsField.PauseHotkey, "pause", h => h.Pause, (h, c) => h with { Pause = c }),
         Chord(SettingsField.AddLastWordHotkey, "addLastWord", h => h.AddLastWord, (h, c) => h with { AddLastWord = c }),
         Chord(SettingsField.AcceptTypoFixHotkey, "acceptTypoFix", h => h.AcceptTypoFix, (h, c) => h with { AcceptTypoFix = c }),
+        Chord(SettingsField.AddSelectionHotkey, "addSelection", h => h.AddSelection, (h, c) => h with { AddSelection = c }),
         new(SettingsField.ProfileOverrides, null, "profileOverrides",
             (node, s) => node switch
             {

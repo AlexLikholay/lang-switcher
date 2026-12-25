@@ -20,6 +20,7 @@ internal static class SettingsFiles
             Pause = "Ctrl+Alt+P",
             AddLastWord = "F9",
             AcceptTypoFix = "Win+Space",
+            AddSelection = "Ctrl+Shift+D",
         },
         ProfileOverrides = Overrides,
         Feedback = new FeedbackSettings { Flash = false, Sound = true },
@@ -45,7 +46,8 @@ internal static class SettingsFiles
             "convertSelection": "Ctrl+Shift+K",
             "pause": "Ctrl+Alt+P",
             "addLastWord": "F9",
-            "acceptTypoFix": "Win+Space"
+            "acceptTypoFix": "Win+Space",
+            "addSelection": "Ctrl+Shift+D"
           },
           "profileOverrides": {{Overrides}},
           "feedback": { "flash": false, "sound": true },
@@ -99,6 +101,7 @@ internal static class SettingsFiles
         SettingsField.PauseHotkey => settings with { Hotkeys = settings.Hotkeys with { Pause = null } },
         SettingsField.AddLastWordHotkey => settings with { Hotkeys = settings.Hotkeys with { AddLastWord = null } },
         SettingsField.AcceptTypoFixHotkey => settings with { Hotkeys = settings.Hotkeys with { AcceptTypoFix = null } },
+        SettingsField.AddSelectionHotkey => settings with { Hotkeys = settings.Hotkeys with { AddSelection = null } },
         SettingsField.ProfileOverrides => settings with { ProfileOverrides = null },
         SettingsField.FeedbackFlash => settings with { Feedback = settings.Feedback with { Flash = FeedbackSettings.Default.Flash } },
         SettingsField.FeedbackSound => settings with { Feedback = settings.Feedback with { Sound = FeedbackSettings.Default.Sound } },

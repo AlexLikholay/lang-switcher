@@ -169,6 +169,49 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
         Assert.Empty(Search(scan, session, start, allowKeySequenceIn: _ => false));
     }
 
+    /// <summary>
+    /// The tray menu's "add selected word" (ADR-0073, ticket 115), with the app in a process of its own: the menu takes the
+    /// foreground, the user's window gets it back, and the word selected there is on disk as the user-lexicon entry alone.
+    /// </summary>
+    [Fact]
+    public async Task TheSentinel_SelectedAndAddedFromTheTray_IsOnDiskOnlyAsTheUserLexiconEntry()
+    {
+        DateTime start = DateTime.UtcNow.AddSeconds(-1);
+        await using AppSession session = AppSession.Start(startApp: false);
+
+        // The entry holds the word itself, so it takes the as-typed text's place in the search, which one file may have.
+        var scan = new FileScan(SentinelOnUs, Sentinel, session.KeysOnUs(SentinelOnUs));
+        using ChildApp app = ChildApp.Start(session);
+        _ = app.WaitReady();
+        string userDatabase = UserDatabaseOf(session);
+        session.Window.SetEditText(Sentinel);
+
+        // A cold reading may end at its deadline: the user would ask again.
+        for (int attempt = 0; attempt < 5 && !HasEntry(); attempt++)
+        {
+            session.Window.EnsureForeground();
+            session.Window.SelectEditText(0, Sentinel.Length);
+            nint menu = await TrayMenu.ClickAsync(app, TrayMenu.AddSelection);
+            Assert.True(
+                SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Any(window => window != menu), _timeout),
+                $"The addition window did not open. Windows: {AppWindows.Describe(app.Id)}.");
+            Assert.True(TestInterop.GetForegroundWindow() == session.Window.Handle, "The user's window does not have the foreground.");
+            _ = SpinWait.SpinUntil(HasEntry, TimeSpan.FromSeconds(2));
+        }
+
+        Assert.Equal(AppProcess.ExitCodes.Stopped, app.Stop());
+        string log = File.ReadAllText(Path.Combine(session.DataDirectory, "logs", "langswitcher.log"));
+        Assert.True(HasEntry(), $"The word was not added. {log}");
+        Assert.Contains("WordAdditionOutcome.Added", log, StringComparison.Ordinal);
+        Assert.Equal(Sentinel, session.Window.EditText);
+        Assert.Empty(Search(scan, session, start, allowKeySequenceIn: _ => false, allowAsTypedIn: file => IsSame(file, userDatabase)));
+        using SqliteUserStore store = SqliteUserStore.Open(session.DataDirectory, new RecordingSink(), TimeProvider.System);
+        UserLexiconEntry word = Assert.Single(store.Words());
+        Assert.Equal(("ru", Sentinel, UserLexiconSource.Manual), (word.Language, word.Word, word.Source));
+
+        bool HasEntry() => scan.Findings([userDatabase], _ => false).Count > 0;
+    }
+
     private static string UserDatabaseOf(AppSession session) => Path.Combine(session.DataDirectory, SqliteUserStore.FileName);
 
     private static bool IsSame(string file, string other) => string.Equals(file, other, StringComparison.OrdinalIgnoreCase);

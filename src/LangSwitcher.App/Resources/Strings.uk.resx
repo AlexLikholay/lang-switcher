@@ -54,6 +54,9 @@
   <data name="MenuAddLastWord" xml:space="preserve">
     <value>Додати останнє слово до словника</value>
   </data>
+  <data name="MenuAddSelection" xml:space="preserve">
+    <value>Додати виділене слово до словника</value>
+  </data>
   <data name="MenuJournal" xml:space="preserve">
     <value>Журнал виправлень</value>
   </data>
@@ -62,6 +65,33 @@
   </data>
   <data name="MenuExit" xml:space="preserve">
     <value>Вийти</value>
+  </data>
+  <data name="AdditionAdded" xml:space="preserve">
+    <value>«{0}» додано до словника: {1}</value>
+  </data>
+  <data name="AdditionLanguageNeeded" xml:space="preserve">
+    <value>Якої мови слово «{0}»?</value>
+  </data>
+  <data name="AdditionAlreadyAdded" xml:space="preserve">
+    <value>«{0}» уже є в словнику: {1}</value>
+  </data>
+  <data name="AdditionNothingSelected" xml:space="preserve">
+    <value>Виділений текст не знайдено. Виділіть слово і спробуйте ще раз.</value>
+  </data>
+  <data name="AdditionSeveralWords" xml:space="preserve">
+    <value>Виділено кілька слів. Виділіть одне слово.</value>
+  </data>
+  <data name="AdditionNoWord" xml:space="preserve">
+    <value>Виділене не схоже на слово жодної з увімкнених мов.</value>
+  </data>
+  <data name="AdditionNotAllowedHere" xml:space="preserve">
+    <value>У цьому полі чи застосунку Lang Switcher нічого не читає.</value>
+  </data>
+  <data name="AdditionNotReadable" xml:space="preserve">
+    <value>Не вдалося прочитати виділене. З меню в треї це працює не в усіх застосунках, спробуйте гарячу клавішу.</value>
+  </data>
+  <data name="AdditionCancel" xml:space="preserve">
+    <value>Скасувати</value>
   </data>
   <data name="JournalTabLayout" xml:space="preserve">
     <value>Розкладка</value>

@@ -52,6 +52,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Null(defaults.Hotkeys.Pause);
         Assert.Null(defaults.Hotkeys.AddLastWord);
         Assert.Null(defaults.Hotkeys.AcceptTypoFix);
+        Assert.Null(defaults.Hotkeys.AddSelection);
         Assert.Null(defaults.ProfileOverrides);
         Assert.True(defaults.Feedback.Flash);
         Assert.False(defaults.Feedback.Sound);
@@ -117,7 +118,7 @@ public sealed class SettingsStoreTests : IDisposable
             ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules", "undo", "journalSize"],
             document.Select(member => member.Key));
         Assert.Equal(
-            ["manualConversion", "doubleTapIntervalMs", "convertSelection", "pause", "addLastWord", "acceptTypoFix"],
+            ["manualConversion", "doubleTapIntervalMs", "convertSelection", "pause", "addLastWord", "acceptTypoFix", "addSelection"],
             document["hotkeys"]!.AsObject().Select(member => member.Key));
         Assert.Equal([SettingsStore.FileName], _directory.FileNames);
     }
@@ -182,6 +183,7 @@ public sealed class SettingsStoreTests : IDisposable
         { SettingsField.PauseHotkey, "hotkeys.pause", "\"Shift+P\"" },
         { SettingsField.AddLastWordHotkey, "hotkeys.addLastWord", "\"Ctrl+\"" },
         { SettingsField.AcceptTypoFixHotkey, "hotkeys.acceptTypoFix", "\"ctrl+K\"" },
+        { SettingsField.AddSelectionHotkey, "hotkeys.addSelection", "\"D\"" },
         { SettingsField.ProfileOverrides, "profileOverrides", "\"text\"" },
         { SettingsField.ProfileOverrides, "profileOverrides", """{ "format": 1, "profiles": [{ "processes": ["a.exe"], "mode": "bogus" }] }""" },
         { SettingsField.FeedbackFlash, "feedback.flash", "\"yes\"" },

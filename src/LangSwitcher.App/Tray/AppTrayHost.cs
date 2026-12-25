@@ -87,6 +87,9 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     /// <inheritdoc/>
     public void AddLastWordToDictionary() => _app.Engine.AddLastWordToDictionary();
 
+    /// <inheritdoc/>
+    public void AddSelectionToDictionary() => _app.Engine.AddSelectionToDictionary();
+
     /// <summary>
     /// Whether a window is the tray's: the taskbar of the main or another monitor, the overflow of hidden icons on Windows 10
     /// or 11, or the tray's menu, an Avalonia window of the process that is none of the user's (tickets 093, 036).
