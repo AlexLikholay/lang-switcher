@@ -34,7 +34,9 @@ Packs built with the counts put in as a second list, committed thresholds, gate 
 - The other directions move by at most 3 words (en→uk 3 fewer, en→ru 1 more). Authored sets: no false positive in any column.
 - **Every form tried converts:** 34 contractions and possessives, each also with a capital where it starts with a small letter, first in a field from both layouts; ten of them after four Russian or Ukrainian words too.
 - **No Russian or Ukrainian word has the keys of such a form:** of wordfreq's ru and uk lists only 12 fragments no lexicon has (`шэд`, `цєі`) do.
-- Not measured yet: `normal.verified` on the gate split, and a calibration on these packs.
+- `normal.verified`: ru→en 1,294 and uk→en 1,302 words more (raw recall 83.82 → 84.28 %, 82.08 → 82.55 %); false positives 4, 5, 9 and wrong conversions 3, 0, 15, 0, 17, 2 as before. `eval gate` passes with both sets.
+- `eval calibrate-short` on these packs: the replay decides every token of the calibration split as the engine did, and `short.verified` comes out as committed (17.5 / 30).
+- **The full `eval calibrate` could not be run:** at its second recording the replay differs from the engine in 7 decisions and it stops. It does the same on today's packs, so this is no effect of the counts.
 
 ## Consequences
 - `вщтэе␣` → `don't␣`, `шеэы␣` → `it's␣`, `Шэь␣` → `I'm␣`, and from the Ukrainian layout (`вщтєе␣`).
@@ -44,6 +46,6 @@ Packs built with the counts put in as a second list, committed thresholds, gate 
 - A form neither list has, as a rare name's possessive, stays in class 0.
 
 ## Alternatives
-- **wordfreq for the whole en pack.** More typo recall, but it is a change of every English class: with the committed thresholds it fails 14 regression cases (`the` first in a Ukrainian text, `lt`, `dbl`). Not measured yet: the same with thresholds calibrated for it.
+- **wordfreq for the whole en pack.** More typo recall, but it is a change of every English class: with the committed thresholds it fails 14 regression cases (`the` first in a Ukrainian text, `lt`, `dbl`). It needs new thresholds, and `eval calibrate` does not finish (above).
 - **Counts from the halves.** `'s` belongs to `it's`, `what's`, `let's` and every possessive alike, and the list does not say how much to which.
 - **Counts scaled to the OpenSubtitles list's size.** The exact classes, for more code in the join; the gate split differs by 13 of 6,623 typo fixes and a handful of words.
