@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 105, 118 |
 | Blocks | 104 |
 
@@ -32,25 +32,43 @@ In Word, at the start of a sentence, the second Backspace undoes a correction as
 **Out:** any other change an application makes to the text: undo stays off there.
 
 ## References
-ADR-0008, 0025, 0028, 0044, 0050, 0051; ARCHITECTURE §5.5 step 2, §5.6; tickets 027, 034, 071, 098, 105, 109.
+ADR-0008, 0025, 0028, 0044, 0045, 0050, 0051, 0071; ARCHITECTURE §5.5 step 2, §5.6; tickets 027, 034, 071, 098, 105, 109.
 
 ## Projects and interfaces
 `Core` (`Engine`, `ITextVerifier`), `Platform.Windows` (`CaretTextComparison`), `Platform.Fake`.
 
 ## Acceptance criteria
-- [ ] The ADR.
-- [ ] On the fake platform: `ghbdtn␣` that the application makes `Привет␣`, then two Backspaces, gives `ghbdtn` and the US layout; so does a word whose apostrophe the application changed.
-- [ ] Text that differs in anything else is still a mismatch, and the Backspace goes through.
-- [ ] Manual round in Word: first in a line, in the middle of a sentence, `don't`.
+- [x] The ADR: ADR-0071, accepted by the user on 2026-12-25, before the code.
+- [x] On the fake platform: `ghbdtn␣` that the application makes `Привет␣`, then two Backspaces, gives `ghbdtn` and the US layout; so does a word whose apostrophe the application changed. `UndoWindowTests.WhereTheApplicationCapitalisedTheCorrectedText_…`, `…ChangedTheApostrophe_…` (3); golden `undo/application-capitalised-it`.
+- [x] Text that differs in anything else is still a mismatch, and the Backspace goes through. `UndoWindowTests.WhenTheApplicationChangedTheCorrectedText_…` (5); `CaretTextComparisonTests.AnyOtherChange_Differs` (8).
+- [x] Manual round in Word: first in a line, in the middle of a sentence, `don't` (below).
 
 ## Test plan
 Core tests with the text surface's autocorrect hook; `CaretTextComparison` tests with repeated runs (`docs/TEST-STABILITY.md` §2); the manual round in Word.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#126`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#126`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-25)
+- **Decisions of the user** (ADR-0071): the tolerance holds wherever verification is asked, automatic corrections included; `‘` (U+2018) counts as an apostrophe too.
+- **What changed:** one comparison, `ITextVerifier.EndsWith` in `Platform.Abstractions`, used by `CaretTextComparison` and `FakeTextVerifier`. No engine code, threshold or plan changed.
+- **`'nj` alone** still stays: the decision leaves it, as its `'` may open a quotation. In a pair (`'nj ltkfnm`) it converts.
+- **Changed expectations of older tests,** each by ADR-0071; each keeps its mismatch with another difference, and the capital has a test of its own: the undo's mismatch (`UndoWindowTests`), the third Backspace's
+  (`DeletionWindowTests`), a selection's later press (`SelectionConversionTests`), the fake verifier's (`FakeTextVerifierTests`).
+- **Tests:** 5548 on Windows in 11 projects (5503 before), none failed or skipped, `RequiresDesktop` included. 29 of the new cases failed before the change.
+- **Checked by mutation:** 5 in the comparison, each failing a test.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): the new tests compare strings or run on fake time; no check applies. **Repeated runs** (§2): the changed classes of Core.Tests and Platform.Fake.Tests 10 of 10 each, side by side;
+  `CaretTextComparisonTests` 50 `windows-latest` runs, 0 failures ([51815856360](https://github.com/AlexLikholay/lang-switcher/actions/runs/51815856360)).
+- **Manual round in Word** (the user, Windows 11, Release build of this branch, packs of its CI run), every line as expected: `ghbdtn␣` first in a line gives `Привет␣`, and two Backspaces restore `ghbdtn` and EN; the same after
+  `hello␣`; `вщтэе␣` gives `don't␣`, and two Backspaces restore it and RU; `cgfcb,j␣` first in a line gives `Спасибо␣`; `gj'njve␣` in the middle gives `поэтому␣`.
+- **CI:** [run 51815854243](https://github.com/AlexLikholay/lang-switcher/actions/runs/51815854243) (push) on `e9f9fae`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate);
+  5548 tests in 11 projects on `windows-latest`, 4432 in 8 on `ubuntu-latest`, none failed or skipped.
+
+### Open for later tickets
+- 098: whether an application that capitalises while typing gives the capital back after a correction.

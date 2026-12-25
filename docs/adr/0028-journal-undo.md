@@ -1,6 +1,6 @@
 # ADR-0028: Undo from the correction journal only when verified
 
-Status: Accepted · 2026-11-27 · Amends ARCHITECTURE §10, ADR-0014
+Status: Accepted · 2026-11-27 · Amends ARCHITECTURE §10, ADR-0014 · Amended by ADR-0071
 
 ## Context
 ARCHITECTURE §10 offers **Undo** in the correction journal. By the time the user opens the journal the caret has usually moved, so blindly sending backspaces and re-typing could damage unrelated text — an unwanted change, which the governing principle forbids.

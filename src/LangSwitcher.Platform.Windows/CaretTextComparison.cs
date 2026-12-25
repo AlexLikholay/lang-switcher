@@ -31,7 +31,7 @@ internal enum CaretTextRule
     StartsALine,
 }
 
-/// <summary>Compares the text read before the caret with the expected text, ordinally (ticket 071).</summary>
+/// <summary>Compares the text read before the caret with the expected text (ticket 071), as <see cref="ITextVerifier.EndsWith"/> does (ADR-0071).</summary>
 internal static class CaretTextComparison
 {
     /// <summary>Compares the text before the caret with the token.</summary>
@@ -41,7 +41,7 @@ internal static class CaretTextComparison
     /// <returns>How they compare.</returns>
     internal static CaretTextMatch Compare(string textBeforeCaret, string expected, CaretTextRule rule = CaretTextRule.EndsWith)
     {
-        if (textBeforeCaret.EndsWith(expected, StringComparison.Ordinal))
+        if (ITextVerifier.EndsWith(textBeforeCaret, expected))
         {
             bool allowed = textBeforeCaret.Length == expected.Length || rule switch
             {
@@ -54,7 +54,7 @@ internal static class CaretTextComparison
 
         for (int shown = expected.Length - 1; shown > 0; shown--)
         {
-            if (textBeforeCaret.AsSpan().EndsWith(expected.AsSpan(0, shown), StringComparison.Ordinal))
+            if (ITextVerifier.EndsWith(textBeforeCaret, expected.AsSpan(0, shown)))
             {
                 return CaretTextMatch.LastKeysMissing;
             }

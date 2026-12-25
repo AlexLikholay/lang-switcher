@@ -1,6 +1,6 @@
 # ADR-0045: A token is converted only where it is known to stand alone
 
-Status: Accepted · 2026-12-20 (decisions of the user) · Amends ADR-0008 and ADR-0043, decision 3, and the decision of 2026-12-01
+Status: Accepted · 2026-12-20 (decisions of the user) · Amends ADR-0008 and ADR-0043, decision 3, and the decision of 2026-12-01 · Amended by ADR-0071
 on the token after a buffer reset trigger (ticket 021)
 
 ## Context

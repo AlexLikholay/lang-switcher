@@ -62,11 +62,24 @@ public sealed class FakeTextVerifierTests
         Assert.Equal(VerifyResult.Unavailable, await verifier.WordBeforeCaretIsAsync("ghbdtn", _timeout));
     }
 
+    /// <summary>ADR-0071: all three questions take the first letter in the other case and any apostrophe.</summary>
+    [Theory]
+    [InlineData("It\u2019s", "it's")]
+    [InlineData("(\u041f\u0440\u0438", "(\u043f\u0440\u0438")]
+    public async Task ATextTheApplicationCapitalised_OrWhoseApostropheItChanged_IsTheExpectedText(string text, string expected)
+    {
+        var verifier = new FakeTextVerifier(new FakeTextSurface(text), _time);
+
+        Assert.Equal(VerifyResult.Ok, await verifier.TextBeforeCaretEndsWithAsync(expected, _timeout));
+        Assert.Equal(VerifyResult.Ok, await verifier.WordBeforeCaretIsAsync(expected, _timeout));
+        Assert.Equal(TextPlace.TextStart, await verifier.PlaceBeforeCaretAsync(expected, _timeout));
+    }
+
     [Fact]
     public async Task Mismatch_WhenTheApplicationCorrectedTheText()
     {
         var surface = new FakeTextSurface();
-        surface.AutoCorrect = before => before == "ghbdtn" ? "Ghbdtn" : before;
+        surface.AutoCorrect = before => before == "ghbdtn" ? "ghbdtN" : before;
         surface.Apply(new ReplacementPlan(0, "ghbdtn", BoundaryKind.None, targetLayout: null, string.Empty));
         var verifier = new FakeTextVerifier(surface, _time);
 

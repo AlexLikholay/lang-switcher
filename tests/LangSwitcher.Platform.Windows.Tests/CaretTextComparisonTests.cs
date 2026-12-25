@@ -11,8 +11,47 @@ public sealed class CaretTextComparisonTests
     public void TextThatEndsWithTheToken_EndsWithIt(string read, string expected) =>
         Assert.Equal(CaretTextMatch.EndsWithToken, CaretTextComparison.Compare(read, expected));
 
+    /// <summary>ADR-0071: the first letter in the other case, and any apostrophe, are what an application may have changed.</summary>
+    [Theory]
+    [InlineData("Ghbdtn", "ghbdtn")]
+    [InlineData("ghbdtn", "Ghbdtn")]
+    [InlineData("x \u041f\u0440\u0438 ", "\u043f\u0440\u0438 ")]
+    [InlineData("(Ghbdtn", "(ghbdtn")]
+    [InlineData("don\u2019t", "don't")]
+    [InlineData("don\u02BCt", "don't")]
+    [InlineData("\u2018nj", "'nj")]
+    [InlineData("don't", "don\u2019t")]
+    [InlineData("\u2018Nj", "'nj")]
+    [InlineData("\u2019Nj", "\u02BCnj")]
+    public void TheFirstLettersCase_AndTheApostrophe_DoNotCount(string read, string expected) =>
+        Assert.Equal(CaretTextMatch.EndsWithToken, CaretTextComparison.Compare(read, expected));
+
+    /// <summary>ADR-0071: nothing else may differ.</summary>
+    [Theory]
+    [InlineData("gHbdtn", "ghbdtn")]
+    [InlineData("ghbdtN", "ghbdtn")]
+    [InlineData("(ghBdtn", "(ghbdtn")]
+    [InlineData("Rhbdtn", "ghbdtn")]
+    [InlineData("don`t", "don't")]
+    [InlineData("don\u201Dt", "don't")]
+    [InlineData("Dont", "don't")]
+    [InlineData("a B", "a b")]
+    public void AnyOtherChange_Differs(string read, string expected) =>
+        Assert.Equal(CaretTextMatch.Differs, CaretTextComparison.Compare(read, expected));
+
+    /// <summary>ADR-0071: what must be right before the token stays as it is.</summary>
+    [Theory]
+    [InlineData("\nGhbdtn", "StartsALine", "EndsWithToken")]
+    [InlineData(" Ghbdtn", "StartsALine", "Differs")]
+    [InlineData(" Ghbdtn", "StandsAlone", "EndsWithToken")]
+    [InlineData("xGhbdtn", "StandsAlone", "Differs")]
+    public void ACapitalisedToken_StandsWhereItMust(string read, string rule, string match) =>
+        Assert.Equal(Enum.Parse<CaretTextMatch>(match), CaretTextComparison.Compare(read, "ghbdtn", Enum.Parse<CaretTextRule>(rule)));
+
     [Theory]
     [InlineData("x ghbdt", "ghbdtn")]
+    [InlineData("x Ghbdt", "ghbdtn")]
+    [InlineData("don\u2019", "don't")]
     [InlineData("ghbd", "ghbdtn")]
     [InlineData("x g", "ghbdtn")]
     [InlineData("xa", "aa")]

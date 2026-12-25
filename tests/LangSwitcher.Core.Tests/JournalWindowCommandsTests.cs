@@ -120,6 +120,19 @@ public sealed class JournalWindowCommandsTests
         Assert.All(engine.JournalItems, item => Assert.False(item.CanUndo));
     }
 
+    /// <summary>ADR-0071.</summary>
+    [Fact]
+    public void WhereTheApplicationCapitalisedTheCorrection_ItCanBeUndone()
+    {
+        FakePlatform platform = On(Corrected().Wait(Settled).Wait(200));
+        platform.Surface.AutoCorrect = text => text == "привет " ? "Привет " : text;
+
+        _ = Run(platform, onChanged: UndoOnce());
+
+        Assert.Equal("ghbdtn ", platform.Surface.Text);
+        Assert.Equal(1, _diagnostics.CountOf(CorrectionOutcome.Undone));
+    }
+
     [Fact]
     public void AClickOnTheWindow_KeepsTheUndo_AndTheWordTypedNextIsConverted()
     {

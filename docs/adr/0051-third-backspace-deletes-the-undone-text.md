@@ -1,6 +1,6 @@
 # ADR-0051: A third Backspace deletes the undone text
 
-Status: Accepted · 2026-12-22 (ticket 109; decisions of the user) · Amends ADR-0050
+Status: Accepted · 2026-12-22 (ticket 109; decisions of the user) · Amends ADR-0050 · Amended by ADR-0071
 
 ## Context
 A user who undid a correction often wants the word gone, to type it anew. After the undo's second Backspace (ADR-0050) every

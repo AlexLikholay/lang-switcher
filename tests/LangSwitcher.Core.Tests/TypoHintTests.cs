@@ -235,6 +235,16 @@ public sealed class TypoHintTests
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
     }
 
+    /// <summary>ADR-0071.</summary>
+    [Fact]
+    public void TheAcceptCommand_ReplacesAWordTheApplicationCapitalised()
+    {
+        FakePlatform platform = Run(TypoMode.Hint, Typed("пирвет ").PressHotkey(Hotkey.AcceptTypoFix), autoCorrect: text => text == "пирвет " ? "Пирвет " : text);
+
+        Assert.Equal("привет ", platform.Surface.Text);
+        Assert.Equal(0, _diagnostics.CountOf(NoActionReason.VerifyMismatch));
+    }
+
     [Fact]
     public void ACombinedHint_IsAcceptedInItsLayout()
     {

@@ -266,3 +266,5 @@ forbidden/run-enter-between	z⏎yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:
 forbidden/run-click-between	z␣{click}yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	z␣не␣буду␣	00000419	Applied
 forbidden/run-focus-between	z␣{focus other}yt␣,ele	00000409	retro=on;word=ru:я,ru:в,ru:то,ru:и	space	z␣не␣буду␣	00000419	Applied
 forbidden/run-joined-after-a-click	{click}z␣yt␣,ele	00000409	surface=config;retro=on;word=ru:я,ru:в,ru:то,ru:и	space	configz␣yt␣,ele␣	00000409	NoAction(VerifyMismatch)
+undo/application-capitalised-it	ghbdtn	00000409	autocorrect=привет>Привет	undo	ghbdtn	00000409	Undone
+en-ru/application-capitalised-it	ghbdtn	00000409	autocorrect=ghbdtn>Ghbdtn	space	привет␣	00000419	Applied
