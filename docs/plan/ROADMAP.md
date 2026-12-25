@@ -203,7 +203,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
 | [123](tickets/123-english-words-that-outweigh-cyrillic-ones.md) | English abbreviations and rare words that outweigh common Cyrillic ones | M7 | cloud | M | 120 | Done |
 | [124](tickets/124-messages-sent-with-the-mouse-in-slack.md) | The end of a message sent with the mouse, where the field shows a line break | M7 | win | S | 120, 121 | Done |
-| [125](tickets/125-the-and-buv-first-in-a-message.md) | `The` and `був` as the first word of a message | M7 | cloud | S | 118, 119, 123 | Todo |
+| [125](tickets/125-the-and-buv-first-in-a-message.md) | `The` and `був` as the first word of a message | M7 | cloud | S | 118, 119, 123 | In progress |
 | [126](tickets/126-undo-where-the-application-changed-the-word.md) | Undo where the application changed the corrected word | M7 | win | S | 105, 118 | Todo |
 | [127](tickets/127-a-twin-word-gives-way-in-the-other-language.md) | A word gives way to its twin in a message of the other language | M7 | cloud | M | 120, 123 | Todo |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
