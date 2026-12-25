@@ -119,9 +119,10 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056AndAdr0060()
+    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056Adr0060AndAdr0069()
     {
-        Assert.Empty(ManifestOf("en").SentenceStartWords);
+        Assert.Equal(["ru", "uk"], Assert.Single(ManifestOf("en").SentenceStartWords, word => word.Key == "the").Value);
+        Assert.Single(ManifestOf("en").SentenceStartWords);
         Assert.Equal(["en"], Assert.Single(ManifestOf("ru").SentenceStartWords, word => word.Key == "мы").Value);
         Assert.Equal(["en"], Assert.Single(ManifestOf("uk").SentenceStartWords, word => word.Key == "ми").Value);
         Assert.Single(ManifestOf("ru").SentenceStartWords);
@@ -132,12 +133,13 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedPreferredTwins_AreThoseOfAdr0063()
+    public void TheCommittedPreferredTwins_AreThoseOfAdr0063AndAdr0069()
     {
         Assert.Empty(ManifestOf("en").PreferredTwins);
         Assert.Equal(["en", "uk"], Assert.Single(ManifestOf("ru").PreferredTwins, word => word.Key == "добрый").Value);
         Assert.Single(ManifestOf("ru").PreferredTwins);
-        Assert.Empty(ManifestOf("uk").PreferredTwins);
+        Assert.Equal(["en"], Assert.Single(ManifestOf("uk").PreferredTwins, word => word.Key == "був").Value);
+        Assert.Single(ManifestOf("uk").PreferredTwins);
     }
 
     private static Dictionary<string, string[]> ShortWordsOf(string language) =>

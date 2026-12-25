@@ -353,6 +353,27 @@ public sealed class SourceManifestTests
     }
 
     [Fact]
+    public void ASentenceStartWord_MayHaveMoreThanTwoLetters()
+    {
+        // ADR-0069.
+        JsonObject json = Fixture.Manifest();
+        json["sentenceStartWords"] = new JsonObject { ["був"] = new JsonArray("en") };
+
+        Assert.Equal(["en"], Assert.Single(SourceManifest.Parse(json.Text(), "uk.json").SentenceStartWords, word => word.Key == "був").Value);
+    }
+
+    [Theory]
+    [InlineData("м")]
+    [InlineData("Був")]
+    public void ASentenceStartWordOfOneLetterOrWithACapital_Fails(string word)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["sentenceStartWords"] = new JsonObject { [word] = new JsonArray("en") };
+
+        Assert.Equal($"uk.json: 'sentenceStartWords': '{word}' is not two lower-case letters or more of the alphabet.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
     public void PreferredTwins_AreRead()
     {
         JsonObject json = Fixture.Manifest();

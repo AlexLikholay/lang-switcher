@@ -84,7 +84,7 @@ public sealed partial class SourceManifest
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ShortWords { get; }
 
     /// <summary>
-    /// The manifest's <c>sentenceStartWords</c> (ADR-0056, ticket 112), in the form of <see cref="ShortWords"/>: the words that
+    /// The manifest's <c>sentenceStartWords</c> (ADR-0056, ticket 112), in the form of <see cref="ShortWords"/>, but each word of two letters or more (ADR-0069): the words that
     /// may convert on their own at a sentence start. No word is in both. May be empty.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> SentenceStartWords { get; }
@@ -190,7 +190,7 @@ public sealed partial class SourceManifest
         }
         else if (!string.IsNullOrWhiteSpace(file.Alphabet))
         {
-            problems.AddRange(ListProblemsOf(IsTwoLetters, "two lower-case letters", file.SentenceStartWords, file.Alphabet, file.Language, sentenceStartWords)
+            problems.AddRange(ListProblemsOf(IsTwoLettersOrMore, "two lower-case letters or more", file.SentenceStartWords, file.Alphabet, file.Language, sentenceStartWords)
                 .Concat(sentenceStartWords.Keys.Where(shortWords.ContainsKey).Select(word => $"'{word}' is in 'shortWords' too"))
                 .Select(problem => $"{origin}: 'sentenceStartWords': {problem}."));
         }
@@ -340,6 +340,8 @@ public sealed partial class SourceManifest
     }
 
     private static bool IsTwoLetters(string? word, string alphabet) => word?.Length == 2 && AreLetters(word, alphabet);
+
+    private static bool IsTwoLettersOrMore(string? word, string alphabet) => word?.Length >= 2 && AreLetters(word, alphabet);
 
     private static bool IsThreeLettersOrMore(string? word, string alphabet) => word?.Length >= 3 && AreLetters(word, alphabet);
 

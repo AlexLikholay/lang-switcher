@@ -22,7 +22,7 @@ namespace LangSwitcher.LanguagePacks;
 /// without it lists none; <see langword="null"/> here is none.
 /// </param>
 /// <param name="SentenceStartWords">
-/// The sentence-start words (ADR-0056, ticket 112), as <paramref name="ShortWords"/> in every respect; no word is in both.
+/// The sentence-start words (ADR-0056, ticket 112), as <paramref name="ShortWords"/> but each word of 2 letters or more (ADR-0069); no word is in both.
 /// </param>
 /// <param name="PreferredTwins">
 /// The preferred twins (ADR-0063, ticket 120), as <paramref name="ShortWords"/> but each word of 3 letters or more.

@@ -1,6 +1,6 @@
 # Words the current layout's lexicon keeps, or another enabled language's, that give way to a text of another script (ADR-0066, ticket 123): only where that leads by
-# 17.5, the languages of the message counted. `the` typed on a Cyrillic layout is `еру`, `but` is `иге`, `in` is `шт`. First in a message `еру` stays while Ukrainian is
-# enabled: it is a Ukrainian word too, led by 17.3. Then what must stay: technical and chat English, Lt. Smith, and Russian
+# 17.5, the languages of the message counted. `the` typed on a Cyrillic layout is `еру`, `but` is `иге`, `in` is `шт`. At a sentence start `the`
+# is listed (ADR-0069): it gives way there by the margin, where no word before it is labelled Russian or Ukrainian. Then what must stay: technical and chat English, Lt. Smith, and Russian
 # and Ukrainian words that are led less. The last cases are the known cost: correct but rare words that change.
 id	typed	layout	setup	action	expected	expected_layout	reason
 blocked-words/the-on-russian-after-english	hello␣{switch 00000419}еру	00000409	installed=00000409,00000419,00000422	space	hello␣the␣	00000409	Applied
@@ -18,7 +18,14 @@ blocked-words/undo	иге	00000419	installed=00000409,00000419,00000422	undo	и�
 blocked-words/stays-the-db-is-down	the␣db␣is␣down	00000409	installed=00000409,00000419,00000422	space	the␣db␣is␣down␣	00000409	NoAction(Veto)
 blocked-words/stays-db-is-down	db␣is␣down	00000409	installed=00000409,00000419,00000422	space	db␣is␣down␣	00000409	NoAction(Veto)
 blocked-words/stays-db-before-ukrainian-after-english	restart␣db␣gjnsv	00000409	installed=00000409,00000419,00000422	space	restart␣db␣потім␣	00000422	Applied
-blocked-words/stays-eru-first	еру	00000419	installed=00000409,00000419,00000422	space	еру␣	00000419	NoAction(SharedWord)
+blocked-words/the-first-on-russian	еру	00000419	installed=00000409,00000419,00000422	space	the␣	00000409	Applied
+blocked-words/the-first-capital-on-russian	Еру	00000419	installed=00000409,00000419,00000422	space	The␣	00000409	Applied
+blocked-words/the-first-on-ukrainian	еру	00000422	installed=00000409,00000419,00000422	space	the␣	00000409	Applied
+blocked-words/the-first-capital-on-ukrainian	Еру	00000422	installed=00000409,00000419,00000422	space	The␣	00000409	Applied
+blocked-words/the-first-meeting	Еру␣ьууештп	00000419	installed=00000409,00000419,00000422	space	The␣meeting␣	00000409	NoAction(Veto)
+blocked-words/stays-era-after-ukrainian-sentence	привіт.␣Еру	00000422	installed=00000409,00000419,00000422	space	привіт.␣Еру␣	00000422	NoAction(SharedWord)
+blocked-words/stays-era-after-russian-sentence	привет.␣Еру	00000419	installed=00000409,00000419,00000422	space	привет.␣Еру␣	00000419	NoAction(SharedWord)
+blocked-words/stays-five-eras	5␣еру	00000422	installed=00000409,00000419,00000422	space	5␣еру␣	00000422	NoAction(SharedWord)
 blocked-words/stays-tot	tot	00000409	installed=00000409,00000419,00000422	space	tot␣	00000409	NoAction(Veto)
 blocked-words/stays-tot-up	tot␣up␣the␣numbers	00000409	installed=00000409,00000419,00000422	space	tot␣up␣the␣numbers␣	00000409	NoAction(Veto)
 blocked-words/stays-uhf-radio	uhf␣radio	00000409	installed=00000409,00000419,00000422	space	uhf␣radio␣	00000409	NoAction(Veto)
@@ -37,3 +44,4 @@ blocked-words/stays-luze	в␣лузе␣шар	00000419	installed=00000409,0000
 blocked-words/stays-ige-after-russian	привет␣иге	00000419	installed=00000409,00000419,00000422	space	привет␣иге␣	00000419	NoAction(Veto)
 blocked-words/cost-dbl-first	dbl␣check	00000409	installed=00000409,00000419,00000422	space	вид␣check␣	00000409	NoAction(Veto)
 blocked-words/cost-iru-first	Іру	00000422	installed=00000409,00000419,00000422	space	She␣	00000409	Applied
+blocked-words/cost-era-first	Еру␣технологій	00000422	installed=00000409,00000419,00000422	space	The␣технологій␣	00000422	Applied

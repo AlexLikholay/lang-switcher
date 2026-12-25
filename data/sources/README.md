@@ -53,9 +53,9 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   one the sources hold only in another case is added in lower case with that form's class (en `OK` → `ok`). It goes into
   the pack's manifest as `shortWords`. Committed: ADR-0049's lists and uk `де` from en (ADR-0063).
 - `sentenceStartWords` (ticket 112, ADR-0056; may be `{}`): the *sentence-start words* (CONTEXT), in the form and under the rules of
-  `shortWords`, no word in both. It goes into the pack's manifest too. Committed: ru `мы` and uk `ми`, from en.
+  `shortWords`, but each of two letters or more (ADR-0069), no word in both. It goes into the pack's manifest too. Committed: ru `мы` and uk `ми`, from en; en `the`, from ru and uk.
 - `preferredTwins` (ticket 120, ADR-0063; may be `{}`): the *preferred twins* (CONTEXT), in the form and under the rules of `shortWords`, but each of three
-  letters or more. It goes into the pack's manifest too. Committed: ru `добрый`, from en and uk.
+  letters or more. It goes into the pack's manifest too. Committed: ru `добрый`, from en and uk; uk `був`, from en (ADR-0069).
 - `notWords` (ticket 112, ADR-0056, ADR-0060; may be `[]`): forms the sources hold that are no words, each two or three lower-case letters of
   `alphabet`, none twice, none in the three lists above. The merge normalisation drops them in every case. It does not go into the pack's
   manifest. Committed: en `kb nb pf ult wt yb zr`.

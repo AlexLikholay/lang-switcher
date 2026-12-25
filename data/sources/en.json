@@ -13,7 +13,7 @@
     "ok": ["ru", "uk"], "on": ["ru", "uk"], "or": ["ru", "uk"], "so": ["ru", "uk"], "to": ["ru", "uk"], "up": ["ru", "uk"],
     "us": ["ru"]
   },
-  "sentenceStartWords": {},
+  "sentenceStartWords": { "the": ["ru", "uk"] },
   "preferredTwins": {},
   "notWords": ["kb", "nb", "pf", "ult", "wt", "yb", "zr"],
   "sources": [

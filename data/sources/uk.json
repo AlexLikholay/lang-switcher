@@ -12,7 +12,7 @@
     "ці": ["ru"], "ця": ["en"], "чи": ["en"]
   },
   "sentenceStartWords": { "ми": ["en"] },
-  "preferredTwins": {},
+  "preferredTwins": { "був": ["en"] },
   "notWords": [],
   "sources": [
     {

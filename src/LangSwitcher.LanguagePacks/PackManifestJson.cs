@@ -109,7 +109,7 @@ internal static class PackManifestJson
                 Sources: [.. Array(root, "sources").Select(Source)],
                 Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))],
                 ShortWords: WordList(root, "shortWords", alphabet, language, length => length == 2),
-                SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language, length => length == 2),
+                SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language, length => length >= 2),
                 PreferredTwins: WordList(root, "preferredTwins", alphabet, language, length => length >= 3));
             if (manifest.SentenceStartWords.Keys.Any(manifest.ShortWords.ContainsKey))
             {
