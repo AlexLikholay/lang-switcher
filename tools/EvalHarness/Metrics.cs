@@ -266,6 +266,9 @@ internal sealed record CorpusResult(
 
     /// <summary>The documents typed as messages of one field; empty where not asked for (ADR-0062).</summary>
     internal IReadOnlyList<MessageMetrics> Messages { get; init; } = [];
+
+    /// <summary>The phrases with one typo, by direction; empty where not asked for (ADR-0072).</summary>
+    internal IReadOnlyList<TypoPhraseMetrics> TypoPhrases { get; init; } = [];
 }
 
 /// <summary>Short word changes in ordinal order of their text, then of what they became: a deterministic report.</summary>

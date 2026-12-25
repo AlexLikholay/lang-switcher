@@ -166,6 +166,7 @@ internal static class ReportWriter
             Typos(json, "realTypo", report.Corpus.RealTypo, real: true);
             Phrases(json, report.Corpus.Phrases);
             Messages(json, report.Corpus.Messages);
+            TypoPhrases(json, report.Corpus.TypoPhrases);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -291,6 +292,7 @@ internal static class ReportWriter
         RealTypos(md, report.Corpus);
         Phrases(md, report.Corpus.Phrases);
         Messages(md, report.Corpus.Messages);
+        TypoPhrases(md, report.Corpus.TypoPhrases);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -502,6 +504,54 @@ internal static class ReportWriter
         foreach (MessageMetrics messages in runs)
         {
             Line(md, $"| {messages.From}→{messages.To} | {messages.Beside} | {messages.LastManual ?? "none"} | {N(messages.Messages)} | {N(messages.Words)} | {N(messages.Wrong)} | {R(PerTenThousand(messages.Wrong, messages.Words))} | {R(Percent(messages.CorrectableCorrected, messages.Correctable))} |");
+        }
+    }
+
+    /// <summary>The phrases with one typo as JSON (ADR-0072); an empty array where they were not typed.</summary>
+    private static void TypoPhrases(Utf8JsonWriter json, IReadOnlyList<TypoPhraseMetrics> runs)
+    {
+        json.WriteStartArray("typoPhrases");
+        foreach (TypoPhraseMetrics phrases in runs)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", phrases.From);
+            json.WriteString("to", phrases.To);
+            json.WriteNumber("phrases", phrases.Phrases);
+            json.WriteNumber("phrasesCorrected", phrases.PhrasesCorrected);
+            Rate(json, "phrasesCorrectedPercent", Percent(phrases.PhrasesCorrected, phrases.Phrases));
+            json.WriteNumber("typoCorrected", phrases.TypoCorrected);
+            Rate(json, "typoRecallPercent", Percent(phrases.TypoCorrected, phrases.Phrases));
+            json.WriteNumber("wrongFixes", phrases.WrongFixes);
+            Rate(json, "wrongFixesPer1k", PerThousand(phrases.WrongFixes, phrases.Phrases));
+            json.WriteNumber("shortBefore", phrases.ShortBefore);
+            json.WriteNumber("shortBeforeCorrected", phrases.ShortBeforeCorrected);
+            Rate(json, "shortBeforePercent", Percent(phrases.ShortBeforeCorrected, phrases.ShortBefore));
+            json.WriteNumber("otherWords", phrases.OtherWords);
+            json.WriteNumber("otherWrong", phrases.OtherWrong);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The phrases with one typo of the Markdown report (ADR-0072); no section where they were not typed.</summary>
+    private static void TypoPhrases(StringBuilder md, IReadOnlyList<TypoPhraseMetrics> runs)
+    {
+        if (runs.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "## Phrases with one typo");
+        Line(md);
+        Line(md, $"Runs of {TypoPhraseMode.WordsPerPhrase} words of the documents, one word with a synthetic typo, each typed in another layout in a field of its own. Typo recall over every phrase, its typo correctable or not; wrong fixes per 1,000 phrases; short words: those of 1–2 characters before the typo word; other wrong: words without a typo changed into a text that is not their own. Reported, not gated (ADR-0072).");
+        Line(md);
+        Line(md, "| Direction | Phrases | Right as a whole | % | Typo recall % | Wrong fixes | Wrong fixes / 1k | Short words before | Corrected % | Other words | Other wrong |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|---|---|");
+        foreach (TypoPhraseMetrics phrases in runs)
+        {
+            Line(md, $"| {phrases.From}→{phrases.To} | {N(phrases.Phrases)} | {N(phrases.PhrasesCorrected)} | {R(Percent(phrases.PhrasesCorrected, phrases.Phrases))} | {R(Percent(phrases.TypoCorrected, phrases.Phrases))} | {N(phrases.WrongFixes)} | {R(PerThousand(phrases.WrongFixes, phrases.Phrases))} | {N(phrases.ShortBefore)} | {R(Percent(phrases.ShortBeforeCorrected, phrases.ShortBefore))} | {N(phrases.OtherWords)} | {N(phrases.OtherWrong)} |");
         }
     }
 

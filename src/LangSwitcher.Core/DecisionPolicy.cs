@@ -268,7 +268,7 @@ internal sealed class DecisionPolicy(
             }
             else if (profile.TypoModeFor(_typoMode) is TypoMode.Hint or TypoMode.Auto)
             {
-                return DecideTypo(noAction, _typo, combinedLayouts, keys, own, asTypedCore, source, focus, profile, contextHistory, lastManualLayouts, token.Boundary);
+                return DecideTypo(noAction, _typo, combinedLayouts, keys, own, asTypedCore, source, focus, profile, contextHistory, lastManualLayouts, token.Boundary, previous, earlier, installed);
             }
         }
 
@@ -285,7 +285,8 @@ internal sealed class DecisionPolicy(
     /// a verified one, unverified where it is not or the core is in ALL CAPS; where the profile requires verification the
     /// text cannot give, the verified set, which the engine's verification then stops (§5.5 step 2). The layout is switched as
     /// a conversion switches it (§5.4 step 8): to the one layout the text's layouts narrow to, unless it is the current one.
-    /// The undo of a combined correction records the layout exceptions of its candidate layouts (§5.6).
+    /// The undo of a combined correction records the layout exceptions of its candidate layouts (§5.6). A combined correction and its hint take the short words before the token, where
+    /// the pair is on (ADR-0072).
     /// </summary>
     private Decision DecideTypo(
         Decision.NoAction noAction,
@@ -299,7 +300,10 @@ internal sealed class DecisionPolicy(
         AppProfile profile,
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
-        BoundaryKind boundary)
+        BoundaryKind boundary,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        IReadOnlyList<LayoutInfo> installed)
     {
         string language = source.Layout.Language;
         TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source);
@@ -322,19 +326,36 @@ internal sealed class DecisionPolicy(
         (ScoredLayout[] layouts, string? targetLanguage) = _scored.LayoutsOfTypo(best, _thresholds.Weights, contextHistory, lastManualLayouts);
         LayoutId? targetLayout = layouts is [var only] && only.Layout != source.Layout.Id ? only.Layout : null;
         var word = new TypoWord(language, asTypedCore);
-        if (choice is not TypoChoice.Auto || profile.TypoModeFor(_typoMode) != TypoMode.Auto)
+        bool corrects = choice is TypoChoice.Auto && profile.TypoModeFor(_typoMode) == TypoMode.Auto;
+        bool combined = _scored.IsCombined(best);
+        ThresholdSetId set = !combined ? _scored.Set : unverified ? ThresholdSetId.CombinedAutoUnverified : ThresholdSetId.CombinedAutoVerified;
+        var conversion = new Decision.Convert(
+            targetLanguage,
+            new ReplacementPlan(asTyped.Length, typos.Texts[best], boundary, targetLayout, expectedText: asTyped),
+            set,
+            Kind: CorrectionKind.Typo,
+            CombinedExceptions: combined ? CombinedExceptionsOf(typos.Candidates[best], keys, language) : null,
+            TypoException: word);
+        if (combined && _retroactivePair)
         {
-            return new Decision.Hint(noAction.Reason, asTyped, typos.Texts[best], targetLanguage, targetLayout, word);
+            // The short words before it (ADR-0072). The observer's are those of the layout conversions.
+            int judged = _pairs.Count;
+            conversion = WithPair(conversion, new ScoreChoice.Convert(best, layouts, targetLanguage), previous, earlier, source, installed, focus, profile, contextHistory, provenOnly: !corrects);
+            _pairs.RemoveRange(judged, _pairs.Count - judged);
         }
 
-        var plan = new ReplacementPlan(asTyped.Length, typos.Texts[best], boundary, targetLayout, expectedText: asTyped);
-        if (!_scored.IsCombined(best))
-        {
-            return new Decision.Convert(targetLanguage, plan, _scored.Set, Kind: CorrectionKind.Typo, TypoException: word);
-        }
+        return corrects ? conversion : HintOf(noAction.Reason, conversion, conversion.Plan.ExpectedText, conversion.Plan.TargetLayout);
+    }
 
+    /// <summary>A correction as a typo hint: accepting it types the plan's text in place of what is on screen, its short words and mistyped word included.</summary>
+    private static Decision.Hint HintOf(NoActionReason reason, Decision.Convert correction, string onScreen, LayoutId? targetLayout) =>
+        new(reason, onScreen, correction.Plan.Text, correction.TargetLanguage, targetLayout, correction.TypoException!) { TokenText = correction.TokenText };
+
+    /// <summary>The layout exceptions of a combined text (ticket 083): the core keys of each candidate layout of it, from the current language to its own.</summary>
+    private static List<UndoException> CombinedExceptionsOf(List<TypoText> candidates, ReadOnlySpan<Keystroke> keys, string language)
+    {
         List<UndoException> exceptions = [];
-        foreach (TypoText candidate in typos.Candidates[best])
+        foreach (TypoText candidate in candidates)
         {
             if (candidate.Combined is { } layout && !Holds(exceptions, keys[layout.Reading.Core], layout.Layout.Language))
             {
@@ -342,8 +363,7 @@ internal sealed class DecisionPolicy(
             }
         }
 
-        ThresholdSetId set = unverified ? ThresholdSetId.CombinedAutoUnverified : ThresholdSetId.CombinedAutoVerified;
-        return new Decision.Convert(targetLanguage, plan, set, Kind: CorrectionKind.Typo, CombinedExceptions: exceptions, TypoException: word);
+        return exceptions;
     }
 
     /// <summary>
@@ -553,7 +573,7 @@ internal sealed class DecisionPolicy(
         if (list is not ShortWordList.SentenceStart)
         {
             // Step 9, after a listed short word too (ADR-0059).
-            return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
+            return WithWordsBefore(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory);
         }
 
         return token.SentenceStart == SentenceStart.WhereNothingIsBefore
@@ -678,7 +698,7 @@ internal sealed class DecisionPolicy(
 
         _scored = twin;
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, twin.Set);
-        return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
+        return WithWordsBefore(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory);
     }
 
     /// <summary>
@@ -866,7 +886,7 @@ internal sealed class DecisionPolicy(
         }
 
         Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
-        return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
+        return WithWordsBefore(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory);
     }
 
     /// <summary>
@@ -972,8 +992,164 @@ internal sealed class DecisionPolicy(
         (list == ShortWordList.Short ? candidate.Pack.Facts.ShortWords : candidate.Pack.Facts.SentenceStartWords).TryGetValue(candidate.Word.ToLowerInvariant(), out IReadOnlySet<string>? from) && from.Contains(source.Layout.Language);
 
     /// <summary>
+    /// Extends a conversion of the token to the words before it: the short-word run (step 9), where the pair is on; else the mistyped word right
+    /// before it (ADR-0072), with the short words before that one. Where that word meets <c>combined.next</c> and the typo mode is
+    /// <see cref="TypoMode.Auto"/>, it is corrected with the token, unless the text read shows that it joins other text; else the token converts by itself and the
+    /// hint for both comes back with it.
+    /// </summary>
+    /// <returns>The conversion extended, or as it was.</returns>
+    private Decision.Convert WithWordsBefore(
+        Decision.Convert conversion,
+        ScoreChoice.Convert choice,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        Source source,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory)
+    {
+        Token before = earlier.Count > 0 ? earlier[0].Token : default;
+        if (MistypedWordOf(choice, previous, before, source, installed, focus, profile, contextHistory) is not { } mistyped)
+        {
+            return _retroactivePair
+                ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory)
+                : conversion;
+        }
+
+        ReplacementPlan plan = conversion.Plan;
+        Decision.Convert both = conversion with
+        {
+            TargetLanguage = mistyped.Choice.TargetLanguage,
+            Plan = new ReplacementPlan(
+                mistyped.AsTyped.Length + 1 + plan.Backspaces, $"{mistyped.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(mistyped.Choice), $"{mistyped.AsTyped} {plan.ExpectedText}"),
+            Pair = new RetroactivePair(conversion.TokenText, mistyped.Exceptions, ShortWords: 0, previous.IsUnproved),
+            Kind = CorrectionKind.Typo,
+            TypoException = mistyped.Word,
+            Otherwise = conversion,
+            Place = RequiredPlace.StandsAlone,
+        };
+        if (_retroactivePair && earlier.Count > 0)
+        {
+            int judged = _pairs.Count;
+            both = WithPair(both, mistyped.Choice, before, [.. earlier.Skip(1)], source, installed, focus, profile, contextHistory, provenOnly: !mistyped.IsCorrected);
+            _pairs.RemoveRange(judged, _pairs.Count - judged);
+        }
+
+        if (mistyped.IsCorrected)
+        {
+            return both;
+        }
+
+        // On screen are then the words before as typed and the token's conversion, in the layout that one switched to.
+        string onScreen = both.Plan.ExpectedText![..^plan.ExpectedText!.Length] + plan.Text;
+        LayoutId? targetLayout = both.Plan.TargetLayout == plan.TargetLayout ? null : both.Plan.TargetLayout;
+        return conversion with { HintAfter = HintOf(NoActionReason.NotEligible, both, onScreen, targetLayout) };
+    }
+
+    /// <summary>
+    /// The word right before a converted token that was left as typed for a typo (ADR-0072, ticket 116): complete, one Space away, not converted, undone nor converted
+    /// manually, not in ALL CAPS, where the text can be read and the typo mode hints or corrects. Every hard rule of the typo stage holds for it. Its best typo text, over every
+    /// other one, must be a combined one in the direction of the conversion: each layout the conversion left types it; or, where the conversion names no language, it is of a single
+    /// language and tells that, as a short word does (ADR-0055). The token before it (<c>before</c>) tells the sentence start.
+    /// </summary>
+    /// <returns>The word with its fix, where it meets <c>combined.next</c> or <c>combined.hint</c>; else <see langword="null"/>.</returns>
+    private MistypedWord? MistypedWordOf(
+        ScoreChoice.Convert choice, Token word, Token before, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory)
+    {
+        TypoMode mode = profile.TypoModeFor(_typoMode);
+        ReadOnlySpan<Keystroke> keys = word.Keys;
+        if (mode is not (TypoMode.Hint or TypoMode.Auto)
+            || !focus.CanReadText
+            || word.Boundary != BoundaryKind.Space
+            || word.IsManual
+            || word.IsUndone
+            || word.IsConverted
+            || keys.IsEmpty
+            || !word.IsAutoConvertibleIn(source.Layout.Map)
+            || Segmentation.Interpret(keys, source.Layout.Map) is not { } own)
+        {
+            return null;
+        }
+
+        string core = Rendering.Render(keys[own.Core], source.Layout.Map)!;
+        if (Scalars(core) < TypoMinLetters || TokenFilter.IsAllCaps(core))
+        {
+            return null;
+        }
+
+        // What §5.4 found of it when it ended: whether it is a word, and whether a layout types an eligible one with its keys.
+        string asTyped = Rendering.Render(keys, source.Layout.Map)!;
+        var filter = new TokenFilter(keys, source.Layout.Map, PacksOf(installed));
+        bool isWord = IsWordOf(source, core) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, core);
+        bool exactCandidate = false;
+        List<Candidate> candidates = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (CandidateOf(layout, keys, source, asTyped) is { } candidate)
+            {
+                candidates.Add(candidate);
+                exactCandidate |= filter.Judge(layout.Map, candidate.Pack.Facts) is null && Judge(candidate, keys, source) is null;
+            }
+        }
+
+        List<Candidate> combinedLayouts = [];
+        TypoStage stage = TypoStageOf(keys, core, source, filter, focus, isWord, exactCandidate, before, candidates, combinedLayouts);
+        if (stage.Reason is not null)
+        {
+            return null;
+        }
+
+        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, core, source);
+        var scored = new ScoredToken(source.Layout.Language, [TermsOf(core, source.Layout.Language, source.Pack)], [], ThresholdSetId.TypoAutoVerified)
+        {
+            Typos = [.. typos.Scored.Select(text => text.ToArray())],
+        };
+        (int best, double evidence, double margin) = scored.AnalyseTypos(_thresholds.Weights, contextHistory);
+        bool corrected = mode == TypoMode.Auto && Reaches(_thresholds.CombinedNext);
+        if ((!corrected && !Reaches(_thresholds.Combined.Hint)) || InDirectionOf(choice, scored.Typos[best]) is not { } narrowed)
+        {
+            return null;
+        }
+
+        return new MistypedWord(
+            asTyped,
+            typos.Texts[best],
+            new TypoWord(source.Layout.Language, core),
+            narrowed,
+            CombinedExceptionsOf(typos.Candidates[best], keys, source.Layout.Language),
+            corrected);
+
+        bool Reaches(ThresholdSet set) => evidence >= set.Act && margin >= set.Margin;
+    }
+
+    /// <summary>A conversion as a typo text before it leaves it (ADR-0072): as it was where every layout it left types the text, narrowed to the text's language where that alone tells one; else none.</summary>
+    private static ScoreChoice.Convert? InDirectionOf(ScoreChoice.Convert choice, ScoredTypo[] text)
+    {
+        ScoredLayout[] left = choice.Layouts;
+        string language = text[0].Layout.Language;
+        if (choice.TargetLanguage is null && Array.TrueForAll(text, typo => typo.Layout.Language == language))
+        {
+            left = Array.FindAll(left, layout => layout.Language == language);
+            choice = choice with { Layouts = left, TargetLanguage = language };
+        }
+
+        return left.Length > 0 && Array.TrueForAll(left, layout => Array.Exists(text, typo => typo.Combined && typo.Layout.Layout == layout.Layout)) ? choice : null;
+    }
+
+    /// <summary>A mistyped word that joins the conversion of the token after it (ADR-0072). Holds typed content: in memory only.</summary>
+    /// <param name="AsTyped">The token as typed.</param>
+    /// <param name="Text">Its fix, edges kept.</param>
+    /// <param name="Word">Its as-typed core, which a typo exception names.</param>
+    /// <param name="Choice">The token's conversion, narrowed where the word tells its language.</param>
+    /// <param name="Exceptions">The layout exceptions an undo records for it.</param>
+    /// <param name="IsCorrected">Whether it is corrected; its hint comes back otherwise.</param>
+    private sealed record MistypedWord(string AsTyped, string Text, TypoWord Word, ScoreChoice.Convert Choice, List<UndoException> Exceptions, bool IsCorrected);
+
+    /// <summary>
     /// Step 9, the retroactive pair correction, where the setting is on: extends a conversion to the short-word run before the
-    /// token (ADR-0057, ticket 113), the nearest word first, up to the first that <see cref="TakesShortWord"/> does not take.
+    /// token (ADR-0057, ticket 113), the nearest word first, up to the first that <see cref="TakesShortWord"/> does not take. With
+    /// <c>provenOnly</c>, for a hint, which reads nothing, a word whose place only reading the text tells ends the run.
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
     private Decision.Convert WithPair(
@@ -985,12 +1161,13 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<LayoutInfo> installed,
         FocusSnapshot focus,
         AppProfile profile,
-        IReadOnlyList<string> contextHistory)
+        IReadOnlyList<string> contextHistory,
+        bool provenOnly = false)
     {
-        bool taken = TakesShortWord(ref conversion, ref choice, previous, source, installed, focus, profile, contextHistory);
+        bool taken = TakesShortWord(ref conversion, ref choice, previous, source, installed, focus, profile, contextHistory, provenOnly);
         for (int i = 0; taken && i < earlier.Count; i++)
         {
-            taken = TakesShortWord(ref conversion, ref choice, earlier[i].Token, source, installed, focus, profile, contextHistory);
+            taken = TakesShortWord(ref conversion, ref choice, earlier[i].Token, source, installed, focus, profile, contextHistory, provenOnly);
         }
 
         return conversion;
@@ -1018,7 +1195,7 @@ internal sealed class DecisionPolicy(
     /// </summary>
     /// <returns>Whether the word was taken: the conversion and the choice are then the extended ones, and as they were otherwise.</returns>
     private bool TakesShortWord(
-        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory)
+        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory, bool provenOnly)
     {
         // (a) complete, or incomplete only until the text read proves its place (ADR-0058).
         bool followsDeletion = previous.IsIncomplete && previous.FollowsDeletion;
@@ -1099,6 +1276,16 @@ internal sealed class DecisionPolicy(
             return false;
         }
 
+        // Only the start of a line lets a word of the current language join, unless it would join anywhere as a blocked word (ADR-0066).
+        bool first = word && !blocked && previous.SentenceStart == SentenceStart.WhereNothingIsBefore
+            && !(MayGiveWay(source.Layout.Language, asTypedCore, focus, profile)
+                && IsOfAnotherScript(pair.Candidates[0], source, asTypedCore)
+                && (scored with { Pair = WithoutBoost(scored.Pair) }).Passes(_thresholds.Weights, blockedPair, contextHistory));
+        if (provenOnly && (first || followsDeletion))
+        {
+            return false;
+        }
+
         List<UndoException> exceptions = [.. conversion.Pair?.UndoExceptions ?? []];
         foreach (Candidate candidate in pair.Candidates)
         {
@@ -1110,19 +1297,13 @@ internal sealed class DecisionPolicy(
 
         ReplacementPlan plan = conversion.Plan;
         choice = scored.Narrow(choice);
-
-        // Only the start of a line lets a word of the current language join, unless it would join anywhere as a blocked word (ADR-0066).
-        bool first = word && !blocked && previous.SentenceStart == SentenceStart.WhereNothingIsBefore
-            && !(MayGiveWay(source.Layout.Language, asTypedCore, focus, profile)
-                && IsOfAnotherScript(pair.Candidates[0], source, asTypedCore)
-                && (scored with { Pair = WithoutBoost(scored.Pair) }).Passes(_thresholds.Weights, blockedPair, contextHistory));
         conversion = conversion with
         {
             TargetLanguage = choice.TargetLanguage,
             Plan = new ReplacementPlan(
                 asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(choice), $"{asTyped} {plan.ExpectedText}"),
             Pair = new RetroactivePair(conversion.TokenText, exceptions, (conversion.Pair?.ShortWords ?? 0) + 1, previous.IsUnproved),
-            Otherwise = first || followsDeletion ? conversion : null,
+            Otherwise = first || followsDeletion ? conversion : conversion.Otherwise,
             Place = first ? RequiredPlace.StartsALine : RequiredPlace.StandsAlone,
         };
         return true;

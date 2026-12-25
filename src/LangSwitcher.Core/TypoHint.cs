@@ -7,7 +7,7 @@ namespace LangSwitcher.Core;
 /// engine publishes for the tray (<see cref="Engine.TypoHintChanged"/>). Holds typed content: never logged or persisted,
 /// and <see cref="ToString"/> prints lengths only.
 /// </summary>
-/// <param name="AsTyped">The word as typed, the whole token with its edges.</param>
+/// <param name="AsTyped">The word as it stands on screen, the whole token with its edges; with the words before it that the suggestion replaces too (ADR-0072).</param>
 /// <param name="Suggestion">What accepting the hint types in its place.</param>
 /// <param name="Language">
 /// The suggestion's language; <see langword="null"/> where the layouts that type it are of several languages.

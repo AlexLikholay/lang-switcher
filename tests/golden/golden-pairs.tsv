@@ -268,3 +268,11 @@ forbidden/run-focus-between	z␣{focus other}yt␣,ele	00000409	retro=on;word=ru
 forbidden/run-joined-after-a-click	{click}z␣yt␣,ele	00000409	surface=config;retro=on;word=ru:я,ru:в,ru:то,ru:и	space	configz␣yt␣,ele␣	00000409	NoAction(VerifyMismatch)
 undo/application-capitalised-it	ghbdtn	00000409	autocorrect=привет>Привет	undo	ghbdtn	00000409	Undone
 en-ru/application-capitalised-it	ghbdtn	00000409	autocorrect=ghbdtn>Ghbdtn	space	привет␣	00000419	Applied
+# A typo and its neighbours (ticket 116, ADR-0072): a combined correction takes the short words before it, and a converted word the mistyped one before it.
+typo/z-gbhdtn-auto	z␣gbhdtn	00000409	typo=auto;word=ru:я	space	я␣привет␣	00000419	Applied
+typo/z-gbhdtn-pair-off	z␣gbhdtn	00000409	typo=auto;retro=off;word=ru:я	space	z␣привет␣	00000419	Applied
+typo/z-gbhdtn-hint-accept	z␣gbhdtn	00000409	typo=hint;word=ru:я	accept	я␣привет␣	00000419	ManuallyConverted
+typo/z-gbhdtn-hint-manual	z␣gbhdtn␣	00000409	typo=hint;word=ru:я	manual	я␣привет␣	00000419	ManuallyConverted
+typo/z-gbhdtn-undo	z␣gbhdtn	00000409	typo=auto;word=ru:я	undo	z␣gbhdtn	00000409	Undone
+forbidden/typo-config-before	config␣vbh	00000409	typo=auto;word=en:config	space	config␣мир␣	00000419	Applied
+forbidden/typo-unknown-name-before	kubectl␣vbh	00000409	typo=auto	space	kubectl␣мир␣	00000419	Applied

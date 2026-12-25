@@ -45,6 +45,12 @@ internal abstract record Decision
     /// <param name="Word">The as-typed core and its language, which an ignored hint counts and a typo exception names.</param>
     internal sealed record Hint(NoActionReason Reason, string AsTyped, string Suggestion, string? Language, LayoutId? TargetLayout, TypoWord Word) : Decision
     {
+        /// <summary>
+        /// What the suggestion has in place of the token itself: all of it, or the end of it where the hint covers words before the
+        /// token too (ADR-0072).
+        /// </summary>
+        internal string TokenText { get; init; } = Suggestion;
+
         /// <summary>A content-free description: the reason, the lengths and the language, never the texts.</summary>
         /// <returns>The description.</returns>
         public override string ToString() => string.Create(
@@ -94,7 +100,13 @@ internal abstract record Decision
         Decision? Otherwise = null,
         RequiredPlace Place = RequiredPlace.StartsALine) : Decision
     {
-        /// <summary>The text the token converts to: the plan's text, less a retroactive pair's short words and Spaces (ticket 030).</summary>
+        /// <summary>
+        /// The typo hint that comes back with the conversion (ADR-0072): of the mistyped word right before the token, for both;
+        /// <see langword="null"/> where there is none.
+        /// </summary>
+        internal Hint? HintAfter { get; init; }
+
+        /// <summary>The text the token converts to: the plan's text, less the words before it and their Spaces (tickets 030, 116).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 
         /// <summary>Whether a verified set decided, so that the conversion needs verification to go on.</summary>

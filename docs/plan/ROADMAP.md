@@ -169,7 +169,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [087](tickets/087-tray-typo-hint.md) | Typo hint in the tray | M9 | win | S | 085, 091 | Done |
 | [088](tickets/088-real-typo-corpora.md) | Real-typo corpora in EvalHarness | M9 | cloud | M | 080 | Done |
 | [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Done (typo recall 32–41 %, reported) |
-| [116](tickets/116-neighbouring-words-with-a-typo.md) | A typo in one word keeps its neighbour from converting | M9 | cloud | M | 083, 085, 113 | Todo |
+| [116](tickets/116-neighbouring-words-with-a-typo.md) | A typo in one word keeps its neighbour from converting | M9 | cloud | M | 083, 085, 113 | Done |
 | [117](tickets/117-smarter-typo-decision.md) | A smarter choice between typo fixes | M9 | cloud | M | 084, 088, 089 | Todo |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Done |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Done |
@@ -290,6 +290,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0069 `The` first in a message; `був` wherever English does not come before it | 125 |
 | 0070 A word gives way to its twin in a message of the other language | 127 |
 | 0071 A capital first letter and a typographic apostrophe are still the same text | 126, 098 |
+| 0072 A word with a typo and its neighbours convert together | 116, 098, 117 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
