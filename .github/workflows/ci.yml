@@ -112,6 +112,19 @@ jobs:
       # in the script: form counts (in the job summary), spot forms, every form checked by Hunspell itself (its rejections
       # must be the explained ones in expected-rejects.txt), and a 1,000-entry sample compared with unmunch, each
       # difference judged by Hunspell. Linux only: the reference tools come from Ubuntu's packages.
+      # Ticket 128: the dictionaries are kept between runs (the script checks each one's SHA-256 whatever the cache gives).
+      - name: Cache the reference dictionaries
+        if: runner.os == 'Linux'
+        uses: actions/cache@v6
+        with:
+          path: |
+            ${{ runner.temp }}/hunspell-reference/ru_RU.aff
+            ${{ runner.temp }}/hunspell-reference/ru_RU.dic
+            ${{ runner.temp }}/hunspell-reference/uk_UA.aff
+            ${{ runner.temp }}/hunspell-reference/uk_UA.dic
+          key: hunspell-reference-${{ hashFiles('tools/LangPackBuilder/HunspellReference/compare.sh') }}
+          restore-keys: hunspell-reference-
+
       - name: Hunspell expansion against Hunspell and unmunch
         if: runner.os == 'Linux'
         run: |
@@ -154,11 +167,15 @@ jobs:
         with:
           path: data/downloads
           key: pack-sources-${{ hashFiles('data/sources/*.json') }}
+          # Ticket 128: a changed manifest downloads only the files it changed; every cached file is found by its SHA-256.
+          restore-keys: pack-sources-
 
       # Each build appends its stats report (ticket 045: forms, coverage of the 50,000 most frequent corpus entries, the
       # spot words' classes) to the job summary and writes <lang>.lspack and <lang>.attribution.txt (the text for About).
+      # Ticket 128: pipefail, or a build that fails before `tee` passes and the next step fails for it.
       - name: Build the language packs
         run: |
+          set -o pipefail
           dotnet build tools/LangPackBuilder -c Release -warnaserror
           spot="привет,привіт,дякую,люблю,п'ять,пʼять,ещё,еще,hello,don't"
           for lang in en ru uk; do

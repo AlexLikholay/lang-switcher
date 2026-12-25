@@ -29,7 +29,8 @@ export LC_ALL=C.UTF-8
 mkdir -p "$work"
 for file in "${!pins[@]}"; do
   if ! echo "${pins[$file]}  $work/$file" | sha256sum --check --status 2>/dev/null; then
-    curl --fail --silent --show-error --location --retry 3 --output "$work/$file" "$base/${file%%.*}/$file"
+    # Ticket 128: 7 retries after 1, 2, 4 ... 64 seconds outlast an outage of the server of about two minutes.
+    curl --fail --silent --show-error --location --retry 7 --retry-connrefused --output "$work/$file" "$base/${file%%.*}/$file"
     echo "${pins[$file]}  $work/$file" | sha256sum --check --quiet
   fi
 done
