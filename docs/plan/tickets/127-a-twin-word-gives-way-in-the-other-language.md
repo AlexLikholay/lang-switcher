@@ -72,3 +72,5 @@ Core tests; regression cases on the real packs; the gate split with both sets; `
 - **Checked by mutation:** 17. Seven survived at first: two showed conditions that changed nothing (removed), five got tests.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), beside each other: Core.Tests `TwinWordTests`,
   EvalHarness.Tests `CalibrationTests`: 10 of 10 each.
+- **CI:** [run 51807097333](https://github.com/AlexLikholay/lang-switcher/actions/runs/51807097333) (push) on `b6b3578`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5503 tests in 11
+  projects on `windows-latest`, 4411 in 8 on `ubuntu-latest`, none failed or skipped.
