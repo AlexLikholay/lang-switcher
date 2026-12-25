@@ -1,6 +1,6 @@
 # ADR-0068: Counts for English words with an apostrophe from wordfreq
 
-Status: Proposed · 2026-12-25 (ticket 118) · Amends ADR-0012, ADR-0037; ARCHITECTURE §7.2, §7.3
+Status: Accepted · 2026-12-25 (ticket 118; decision of the user on the measurement below) · Amends ADR-0012, ADR-0037; ARCHITECTURE §7.2, §7.3
 
 ## Context
 The en frequencies come from the OpenSubtitles list, whose tokens are split at the apostrophe: `don` (4,158,644), `'t` (9,628,970), `'s` (14,291,013), and no `don't`. So every English
@@ -20,7 +20,7 @@ wordfreq's large en list (the list ADR-0037 uses for ru and uk, same commit and 
 ## Measurement before acceptance
 Packs built with the counts put in as a second list, committed thresholds, gate split, set `pair`.
 
-| | Today | **Proposed: apostrophe forms only** | wordfreq for the whole en pack |
+| | Today | **Accepted: apostrophe forms only** | wordfreq for the whole en pack |
 |---|---|---|---|
 | Correctable recall ru→en / uk→en, % | 99.33 / 99.33 | **99.995 / 99.9995** | 99.996 / 100 |
 | Raw recall ru→en / uk→en, % | 91.08 / 90.83 | **91.60 / 91.41** | 91.84 / 91.66 |
@@ -42,7 +42,7 @@ Packs built with the counts put in as a second list, committed thresholds, gate 
 - `вщтэе␣` → `don't␣`, `шеэы␣` → `it's␣`, `Шэь␣` → `I'm␣`, and from the Ukrainian layout (`вщтєе␣`).
 - Possessives gain as the contractions do (`today's`, class 16).
 - **The halves stay counted:** `don` keeps class 23, mostly `don't`'s, and the corpus counts about 2 % more tokens, so 1 word in 27 of the 50,000 most frequent is one class lower. The gate split shows no effect of it.
-- The en pack has a second frequency source, in its ledger and in About; `raw.githubusercontent.com` stays the host.
+- The en pack has a second frequency source, in its ledger and in About, where the authors of SUBTLEX, a part of the en list, must be credited; `raw.githubusercontent.com` stays the host.
 - A form neither list has, as a rare name's possessive, stays in class 0.
 
 ## Alternatives

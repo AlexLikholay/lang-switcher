@@ -195,7 +195,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [112](tickets/112-short-words-the-english-lexicon-blocks.md) | Short words an English abbreviation blocks, at a sentence start | M7 | cloud | M | 037, 039, 108 | Done |
 | [113](tickets/113-several-short-words-before-a-long-one.md) | Several short words before the corrected word | M7 | cloud | M | 108, 112 | Done |
 | [114](tickets/114-ukrainian-greetings-and-chat-phrases.md) | Ukrainian greetings at the start, and chat phrases in evaluation | M7 | win | M | 039, 071, 108 | Done |
-| [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Todo |
+| [118](tickets/118-english-words-with-an-apostrophe.md) | English words with an apostrophe typed on a Cyrillic layout | M7 | cloud | M | 114 | Done |
 | [119](tickets/119-words-that-start-with-the-comma-key.md) | Words that start with the comma key | M7 | cloud | M | 114 | Done |
 | [120](tickets/120-dobryi-and-de.md) | Russian `добрый` against Ukrainian `добрій`, and Ukrainian `де` | M7 | cloud | M | 114 | Done |
 | [121](tickets/121-history-ends-with-the-message.md) | The context history ends with the message | M7 | cloud | M | 114 | Done |
@@ -282,6 +282,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0065 A line break before the field is not the field's | 124 |
 | 0066 A word gives way to one of another script that leads it far enough | 123 |
 | 0067 A comma or semicolon key right before a word may be its first letter | 119 |
+| 0068 Counts for English words with an apostrophe from wordfreq | 118 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

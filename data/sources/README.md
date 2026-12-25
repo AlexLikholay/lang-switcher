@@ -69,7 +69,8 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   themselves as two files; expanded into its word forms), `opencorpora` (ticket 045: the OpenCorpora dictionary's XML,
   plain or in a `.zip`), `wordfreq` (ticket 056, ADR-0037: one wordfreq data file, `large_<language>.msgpack.gz`, gzip
   of MessagePack format `cB` version 1; a word of bin `i`, frequency `10^(−i/100)`, counts `10^(9 − i/100)` rounded, its
-  frequency per 10⁹ tokens).
+  frequency per 10⁹ tokens), `wordfreq-apostrophes` (ticket 118, ADR-0068: the same file, only its words with an
+  apostrophe inside; for en, whose OpenSubtitles list splits `don't`).
 - Language facts of the committed manifests (ticket 045): `alphabet` holds the letters a form may consist of, and
   `inWordChars` the characters it may have inside, never at its edges; any other form of a source is dropped by the
   merge normalisation (CONTEXT). `minVetoFreq` is 0 for every language: every form of the lexicon vetoes, those in no
@@ -103,7 +104,7 @@ Hosts the committed source manifests download from (a test keeps this list compl
 
 - `raw.githubusercontent.com`: the Hunspell dictionaries en_US (SCOWL), ru_RU (Lebedev) and uk_UA (dict_uk) from the
   LibreOffice dictionaries repository, pinned by commit, the OpenSubtitles 2018 frequency list of en
-  (hermitdave/FrequencyWords) and the wordfreq large lists of ru and uk (rspeer/wordfreq, pinned by commit; ADR-0037)
+  (hermitdave/FrequencyWords) and the wordfreq large lists of ru, uk and en (rspeer/wordfreq, pinned by commit; ADR-0037, ADR-0068)
 - `downloads.sourceforge.net`: SCOWL's en_GB-ise Hunspell dictionary (speller release 2026.02.25, ticket 089), the British
   spellings beside en_US; the host redirects to a mirror, the SHA-256 pins the bytes
 

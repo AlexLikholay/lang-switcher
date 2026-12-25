@@ -114,6 +114,25 @@ public sealed class WordfreqAdapterTests : IDisposable
     public void TheAdapter_IsRegisteredAsWordfreq() =>
         Assert.IsType<WordfreqAdapter>(SourceAdapters.Default.Frequencies["wordfreq"]);
 
+    [Fact]
+    public void TheApostrophesAdapter_GivesOnlyTheWordsWithAnApostropheInside_WithTheSameCounts()
+    {
+        // Ticket 118 (ADR-0068): the en list's own words (don, the, well-known) keep the OpenSubtitles counts.
+        string path = WriteData(Header(), [new object[] { "a", "the", "it's" }, new object[] { "don", "don’t", "well-known", "'s", "boys'" }, new object[] { "o'clock" }]);
+
+        Assert.Equal(
+            [("it's", 1_000_000_000L), ("don’t", 977_237_221L), ("o'clock", 954_992_586L)],
+            new WordfreqAdapter(apostrophesOnly: true).ReadCounts([path]));
+    }
+
+    [Fact]
+    public void TheApostrophesAdapter_IsRegisteredAsWordfreqApostrophes()
+    {
+        string path = WriteData(Header(), [new object[] { "don", "don't" }]);
+
+        Assert.Equal([("don't", 1_000_000_000L)], SourceAdapters.Default.Frequencies["wordfreq-apostrophes"].ReadCounts([path]));
+    }
+
     private static Dictionary<string, object> Header() => new() { ["format"] = "cB", ["version"] = 1 };
 
     private string WriteData(Dictionary<string, object> header, object?[] bins)

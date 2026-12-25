@@ -16,15 +16,15 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,829,526 | 129,371 | 1,302,282 | 1,524,774 | 4.3 ms | 2.83 MB | 16.9 KB |
-| ru | 0.1.0 | 7,682,650 | 1,437,349 | 5,007,040 | 2,673,762 | 10.1 ms | 7.68 MB | 11.0 KB |
-| uk | 0.1.0 | 12,054,726 | 3,530,514 | 7,453,924 | 4,598,950 | 15.5 ms | 12.06 MB | 11.9 KB |
+| en | 0.1.0 | 2,882,814 | 129,371 | 1,354,710 | 1,524,774 | 3.6 ms | 2.88 MB | 18.6 KB |
+| ru | 0.1.0 | 7,682,650 | 1,437,349 | 5,007,040 | 2,673,762 | 12.0 ms | 7.68 MB | 11.0 KB |
+| uk | 0.1.0 | 12,054,726 | 3,530,514 | 7,453,924 | 4,598,950 | 18.8 ms | 12.06 MB | 11.9 KB |
 
 ## SHA-256 of the pack files
 
 | Language | SHA-256 |
 |---|---|
-| en | `8b65fc5a393bceb0bc71f36914516f5f5435741aa6121908246efe443d457d9d` |
+| en | `2f44c79cea41a3641fd4b34628beeb697c5615d30a33d73554f77bc5c01c2456` |
 | ru | `5904f310df6d15e5ae4219ee12b06d20db4abe02e49888c99fafeae04bdd4392` |
 | uk | `ba16f97fffe8818b40605bb2ad98678feb02e5234ab3684ede7a6bbee48dfba6` |
 
@@ -39,8 +39,8 @@ Each found through the provider, as the engine looks words up.
 | Language | Word | Class |
 |---|---|---|
 | en | hello | 20 |
-| en | don't | 0 |
-| en | colour | 15 |
+| en | don't | 22 |
+| en | colour | 14 |
 | en | favourite | 15 |
 | en | centre | 15 |
 | en | travelling | 14 |
@@ -75,6 +75,7 @@ Licences: CC-BY-SA-4.0, LicenseRef-SCOWL.
 | Hunspell en_US (SCOWL) | 2025.04.01 (SCOWL size 60; LibreOffice/dictionaries 79195b0) | LicenseRef-SCOWL | en_US Hunspell dictionary from SCOWL (http://wordlist.aspell.net), Copyright 2000-2018 by Kevin Atkinson, with the copyrights of its sources; affix file derived from Geoff Kuenning's Ispell (BSD licence). Expanded into word forms. |
 | Hunspell en_GB-ise (SCOWL) | 2026.02.25 (SCOWL size 60, British -ise spelling; speller release of wordlist.aspell.net) | LicenseRef-SCOWL | en_GB-ise Hunspell dictionary from SCOWL (https://wordlist.aspell.net), Copyright 2000-2026 by Kevin Atkinson, with the copyrights of its sources; affix file derived from Geoff Kuenning's Ispell (BSD licence). Expanded into word forms; adds the British spellings to en_US's. |
 | OpenSubtitles 2018 frequency list (en) | 2018 (hermitdave/FrequencyWords, en_full) | CC-BY-SA-4.0 | FrequencyWords by Hermit Dave (https://github.com/hermitdave/FrequencyWords), CC BY-SA 4.0, from the OpenSubtitles 2018 corpus (http://www.opensubtitles.org, via OPUS). |
+| wordfreq large word list (en), words with an apostrophe | 3.2 (rspeer/wordfreq 42233e6, data through 2021) | CC-BY-SA-4.0 | Word frequencies from wordfreq by Robyn Speer (https://github.com/rspeer/wordfreq, doi:10.5281/zenodo.7199437), CC BY-SA 4.0, derived from Wikipedia, OPUS OpenSubtitles 2018, SUBTLEX, news, Google Books Ngrams, web text, Twitter and Reddit; OpenSubtitles data from the OpenSubtitles project (http://www.opensubtitles.org/) via OPUS; SUBTLEX-US and SUBTLEX-UK by Marc Brysbaert et al., freely available at http://crr.ugent.be/programs-data/subtitle-frequencies; Google Books Ngram Viewer (http://books.google.com/ngrams); Wikipedia, the free encyclopedia (http://www.wikipedia.org). Only the words with an apostrophe, quantized into frequency classes. |
 
 ### ru
 

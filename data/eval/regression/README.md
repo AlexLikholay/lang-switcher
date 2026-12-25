@@ -30,3 +30,5 @@ lists each case that ends otherwise than it expects in its report.
   chat English, Russian and Ukrainian that must stay, and the known cost (`Іру` → `She`).
 - `leading-letter-key.tsv` (ticket 119, ADR-0067): words that start with the comma or the semicolon key on US (`,elm` → `будь`, `;bd` → `жив`), English words after a stray comma and
   HTML tags that must stay, and the known cost (`:bd` → `Жив`).
+- `apostrophes.tsv` (ticket 118, ADR-0068): English words with an apostrophe typed on a Cyrillic layout (`вщтэе` → `don't`, `Шєь` → `I'm`), first and after words of
+  that layout's language, and letters with `э` or `є` between them that must stay.
