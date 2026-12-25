@@ -40,7 +40,10 @@ internal enum ThresholdSetId
 
     /// <summary>
     /// The act of <c>short.verified</c> with the margin of <c>normal.verified</c>: a blocked word that gives way to a text of another
-    /// script, where the text can be read (ADR-0066; <see cref="Thresholds.BlockedOf"/>).
+    /// script, where the text can be read (ADR-0066; <see cref="Thresholds.BlockedOf"/>), and a short rest after a leading letter key typed with Shift (ADR-0067).
     /// </summary>
     BlockedWord,
+
+    /// <summary><c>normal.verified</c>, for a token whose leading letter key is the first letter of the word in a layout of another script, where the text can be read (ADR-0067).</summary>
+    LeadingLetterKey,
 }

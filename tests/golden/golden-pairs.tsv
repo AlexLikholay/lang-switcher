@@ -45,8 +45,11 @@ ru-uk/nfr-in-the-next-message	ghbdsn⏎{switch 00000409}nfr	00000409	installed=0
 ru-uk/nfr-after-a-text-deleted-whole	дякую␣⌫⌫⌫⌫⌫⌫{switch 00000409}nfr	00000422	installed=00000409,00000419,00000422	space	так␣	00000409	Applied
 ru-uk/nfr-after-switch-to-ukrainian	{switch 00000422}{switch 00000409}nfr	00000409	installed=00000409,00000419,00000422	space	так␣	00000422	Applied
 ru-uk/nfr-after-the-message-of-the-switch	{switch 00000422}{switch 00000409}hello⏎nfr	00000409	installed=00000409,00000419,00000422	space	hello⏎так␣	00000409	Applied
+en-ru/sk-leading-comma	,sk	00000409	-	space	был␣	00000419	Applied
+en-ru/sk-leading-comma-unreadable	hello␣,sk	00000409	focus=unreadable	space	hello␣,sk␣	00000409	NoAction(ShortWord)
 pair/yt-ele	yt␣,ele	00000409	retro=on	space	не␣буду␣	00000419	Applied
-pair/sk-ltkfnm	,sk␣ltkfnm	00000409	retro=on	space	был␣делать␣	00000419	Applied
+pair/sk-ltkfnm	,sk␣ltkfnm	00000409	retro=on	space	был␣делать␣	00000419	NoAction(Veto)
+pair/quote-nj-ltkfnm	'nj␣ltkfnm	00000409	retro=on;word=ru:это	space	это␣делать␣	00000419	Applied
 pair/ds-ele	ds␣,ele	00000409	retro=on	space	вы␣буду␣	00000419	Applied
 pair/off	yt␣,ele	00000409	retro=off	space	yt␣буду␣	00000419	Applied
 pair/ds-with-ukrainian-vi	ds␣,ele	00000409	installed=00000409,00000419,00000422;retro=on;word=uk:ві	space	вы␣буду␣	00000419	Applied

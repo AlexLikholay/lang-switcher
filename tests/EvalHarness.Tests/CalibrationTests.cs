@@ -114,6 +114,38 @@ public sealed class CalibrationTests
     }
 
     [Theory]
+    [InlineData(20, true)]
+    [InlineData(2, false)]
+    public void TheReplay_DecidesALeadingLetterKey_AsTheEngine_WithTheMainSet(byte frequencyClass, bool converts)
+    {
+        // ADR-0067: `,elm` is `будь`, and `elm` an English word whose veto labels the history where it stays.
+        TestLexicons lexicons = new TestLexicons(("en", ["elm"]), ("ru", ["был"]), ("uk", ["будь"])) { FrequencyClass = 2 }.WithClass("uk", "будь", frequencyClass);
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Uniform(new ThresholdSet(2, 1)) })
+        {
+            RecordedCorpus corpus = Recording.Record([new("uk", "будь будь")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+
+            Assert.Equal(0, Replay.Mismatches(corpus, recordedWith));
+        }
+
+        RecordedCorpus lowest = Recording.Record([new("uk", "будь")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons);
+        RecordedDecision fromUs = lowest.Runs.Single(run => !run.Clean && lowest.Directions[run.Group].From == "en").Decisions.Single();
+        Assert.Equal(converts, fromUs.Recorded.Converted);
+        Assert.Equal(ThresholdSetId.LeadingLetterKey, fromUs.Scored!.Set);
+    }
+
+    [Fact]
+    public void AWordAfterALeadingLetterKey_ThatNoRuleKept_IsRecordedWithTheMainSet()
+    {
+        // `,skj` is `было`: `skj` is long and no word, so the token is decided as any other, here for too little Evidence.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["было"])) { FrequencyClass = 2 };
+
+        RecordedCorpus corpus = Recording.Record([new("ru", "было")], [], [Layouts.Us, Layouts.Russian], lexicons, Uniform(new ThresholdSet(1_000, 1)));
+
+        RecordedDecision decision = corpus.Runs.Single(run => !run.Clean).Decisions.Single();
+        Assert.Equal((ThresholdSetId.NormalVerified, NoActionReason.InsufficientEvidence), (decision.Scored!.Set, decision.Recorded.Reason));
+    }
+
+    [Theory]
     [InlineData("ru", "и мама так")]
     [InlineData("uk", "і мама так")]
     [InlineData("ru", "я мама так")]
@@ -284,6 +316,25 @@ public sealed class CalibrationTests
         Assert.Equal(new ThresholdSet(6, 30), result.NormalVerified.Set);
         Assert.Equal((true, 1.0), (result.NormalVerified.Score.Feasible, result.NormalVerified.Score.MinimumRecall));
         Assert.Equal([3L], result.NormalVerified.Metrics.FalsePositives);
+    }
+
+    [Fact]
+    public void TheSearch_TakesALeadingLetterKeysToken_AsAnyOther()
+    {
+        // ADR-0067: it converts by the act and the margin of normal.verified, not by the margin alone as a preferred twin.
+        RecordedCorpus plain = Synthetic(clean: [1, 2, 3, 4, 5, 6], correctable: [4, 6, 8, 10], wrong: []);
+        RecordedCorpus leading = plain with
+        {
+            Runs = [.. plain.Runs.Select(run => run with
+            {
+                Decisions = [.. run.Decisions.Select(decision => decision with { Scored = decision.Scored! with { Set = ThresholdSetId.LeadingLetterKey, Vetoed = NoActionReason.ShortWord } })],
+            })],
+        };
+
+        WeightResult expected = Calibrator.AtWeights(plain, ThresholdGrid.Default, _weights);
+        WeightResult result = Calibrator.AtWeights(leading, ThresholdGrid.Default, _weights);
+
+        Assert.Equal((expected.Stricter.Set, expected.NormalVerified.Set), (result.Stricter.Set, result.NormalVerified.Set));
     }
 
     [Fact]

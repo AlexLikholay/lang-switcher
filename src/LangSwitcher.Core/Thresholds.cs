@@ -209,7 +209,7 @@ public sealed class Thresholds
     /// <param name="id">The set.</param>
     internal ThresholdSet this[ThresholdSetId id] => id switch
     {
-        ThresholdSetId.NormalVerified or ThresholdSetId.ShortAtSentenceStart => NormalVerified,
+        ThresholdSetId.NormalVerified or ThresholdSetId.ShortAtSentenceStart or ThresholdSetId.LeadingLetterKey => NormalVerified,
         ThresholdSetId.ShortVerified => ShortVerified,
         ThresholdSetId.BlockedWord => BlockedOf(ShortVerified, NormalVerified),
         ThresholdSetId.NormalUnverified => NormalUnverified,

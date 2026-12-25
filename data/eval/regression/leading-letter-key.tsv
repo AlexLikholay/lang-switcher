@@ -1,0 +1,40 @@
+# Words whose first letter is on the comma or the semicolon key, typed on US (ADR-0067, ticket 119): `,elm` is `будь`, `,sk` is `был`, with Shift `<elm` is `Будь`.
+# The English text after the key still weighs: `,the` stays, and `,ed` becomes `був` only after Ukrainian. Then English and technical text that must stay, and the known
+# cost: a command of vim.
+id	typed	layout	setup	action	expected	expected_layout	reason
+leading-letter-key/bud-laska	,elm␣kfcrf	00000409	installed=00000409,00000419,00000422	space	будь␣ласка␣	00000409	Applied
+leading-letter-key/bud-laska-capital	<elm␣kfcrf	00000409	installed=00000409,00000419,00000422	space	Будь␣ласка␣	00000409	Applied
+leading-letter-key/byl	,sk	00000409	installed=00000409,00000419,00000422	space	был␣	00000419	Applied
+leading-letter-key/byl-capital	<sk	00000409	installed=00000409,00000419,00000422	space	Был␣	00000419	Applied
+leading-letter-key/bez	,tp	00000409	installed=00000409,00000419,00000422	space	без␣	00000409	Applied
+leading-letter-key/zhil-after-russian	привет␣{switch 00000409};bk	00000419	installed=00000409,00000419,00000422	space	привет␣жил␣	00000419	Applied
+leading-letter-key/zhiv	;bd	00000409	installed=00000409,00000419,00000422	space	жив␣	00000409	Applied
+leading-letter-key/buv-after-ukrainian	привіт␣{switch 00000409},ed	00000422	installed=00000409,00000419,00000422	space	привіт␣був␣	00000422	Applied
+leading-letter-key/stays-buv-first	,ed	00000409	installed=00000409,00000419,00000422	space	,ed␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-the	word␣,the␣next	00000409	installed=00000409,00000419,00000422	space	word␣,the␣next␣	00000409	NoAction(Veto)
+leading-letter-key/stays-the-first	,the	00000409	installed=00000409,00000419,00000422	space	,the␣	00000409	NoAction(Veto)
+leading-letter-key/stays-then	hello␣,then	00000409	installed=00000409,00000419,00000422	space	hello␣,then␣	00000409	NoAction(Veto)
+leading-letter-key/stays-her	hello␣,her	00000409	installed=00000409,00000419,00000422	space	hello␣,her␣	00000409	NoAction(Veto)
+leading-letter-key/stays-here	hello␣,here	00000409	installed=00000409,00000419,00000422	space	hello␣,here␣	00000409	NoAction(Veto)
+leading-letter-key/stays-fire	hello␣,fire	00000409	installed=00000409,00000419,00000422	space	hello␣,fire␣	00000409	NoAction(Veto)
+leading-letter-key/stays-fine	hello␣,fine	00000409	installed=00000409,00000419,00000422	space	hello␣,fine␣	00000409	NoAction(Veto)
+leading-letter-key/stays-eye	hello␣,eye	00000409	installed=00000409,00000419,00000422	space	hello␣,eye␣	00000409	NoAction(Veto)
+leading-letter-key/stays-sure	hello␣,sure	00000409	installed=00000409,00000419,00000422	space	hello␣,sure␣	00000409	NoAction(Veto)
+leading-letter-key/stays-The	hello␣,The	00000409	installed=00000409,00000419,00000422	space	hello␣,The␣	00000409	NoAction(Veto)
+leading-letter-key/stays-and-but	this␣;and␣that␣;but	00000409	installed=00000409,00000419,00000422	space	this␣;and␣that␣;but␣	00000409	NoAction(Veto)
+leading-letter-key/stays-smiles	hello␣:D␣;D␣:P␣:)	00000409	installed=00000409,00000419,00000422	space	hello␣:D␣;D␣:P␣:)␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-br	<br	00000409	installed=00000409,00000419,00000422	space	<br␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-tr	<tr	00000409	installed=00000409,00000419,00000422	space	<tr␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-td	<td	00000409	installed=00000409,00000419,00000422	space	<td␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-li	<li	00000409	installed=00000409,00000419,00000422	space	<li␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-ul	<ul	00000409	installed=00000409,00000419,00000422	space	<ul␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-ol	<ol	00000409	installed=00000409,00000419,00000422	space	<ol␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-hr	<hr	00000409	installed=00000409,00000419,00000422	space	<hr␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-em	<em	00000409	installed=00000409,00000419,00000422	space	<em␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-h1	<h1	00000409	installed=00000409,00000419,00000422	space	<h1␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-div	<div	00000409	installed=00000409,00000419,00000422	space	<div␣	00000409	NoAction(Veto)
+leading-letter-key/stays-tag-img	<img	00000409	installed=00000409,00000419,00000422	space	<img␣	00000409	NoAction(NotEligible)
+leading-letter-key/stays-tag-br-after-english	table␣<br	00000409	installed=00000409,00000419,00000422	space	table␣<br␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-vim-wq	:wq	00000409	installed=00000409,00000419,00000422	space	:wq␣	00000409	NoAction(ShortWord)
+leading-letter-key/stays-tag-th	<th	00000409	installed=00000409,00000419,00000422	space	<th␣	00000409	NoAction(ShortWord)
+leading-letter-key/cost-vim-bd	:bd	00000409	installed=00000409,00000419,00000422	space	Жив␣	00000409	Applied

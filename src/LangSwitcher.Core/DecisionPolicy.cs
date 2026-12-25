@@ -252,6 +252,10 @@ internal sealed class DecisionPolicy(
         List<Candidate> candidates = [];
         Decision decision = DecideRendered(
             token, asTypedCore, source, filter, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier, candidates, out bool word, out bool exactCandidate);
+        if (decision is Decision.NoAction { Reason: NoActionReason.ShortWord or NoActionReason.Veto or NoActionReason.SharedWord or NoActionReason.OtherLanguageWord } stays)
+        {
+            decision = DecideLeadingLetterKey(stays, token, asTypedCore, source, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+        }
 
         // Typo correction (ARCHITECTURE §5.7, tickets 081 and 083) where §5.4 left the token alone.
         if (decision is Decision.NoAction noAction)
@@ -638,12 +642,86 @@ internal sealed class DecisionPolicy(
             }
         }
 
+        return DecideToGiveWay(reason, ThresholdSetId.BlockedWord, texts, candidateLanguages, token, asTypedCore, asTyped, source, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+    }
+
+    /// <summary>
+    /// A token whose first key is a leading letter key (ADR-0067, ticket 119), one that types <c>,</c>, <c>&lt;</c>, <c>;</c> or <c>:</c> and in a layout of another script
+    /// the first letter of the word (<c>,elm</c> is <c>будь</c>): the rule that kept the token judged only what is left after that key, so such a layout's candidate is judged
+    /// by its own keys, and converts by <c>normal.verified</c>, after a key typed with Shift a short rest by a blocked word's set, under the conditions of <see cref="MayGiveWay"/>. What is left still weighs: the as-typed text scores as the best
+    /// of its readings, with the key and without it, so that <c>,the</c> never becomes <c>беру</c>. A word in an odd case (<c>бЕру</c>) is none.
+    /// </summary>
+    /// <returns>The conversion, or <c>stays</c>.</returns>
+    private Decision DecideLeadingLetterKey(
+        Decision.NoAction stays,
+        Token token,
+        string asTypedCore,
+        Source source,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
+        string asTyped = Rendering.Render(token.Keys, source.Layout.Map)!;
+        if (asTyped is not [',' or '<' or ';' or ':', ..] || !MayGiveWay(source.Layout.Language, asTypedCore, focus, profile))
+        {
+            return stays;
+        }
+
+        List<TextCandidate> texts = [];
+        List<ScoredTwin> candidateLanguages = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (CandidateOf(layout, token.Keys, source, asTyped) is not { } candidate)
+            {
+                continue;
+            }
+
+            candidateLanguages.Add(new ScoredTwin(layout.Language, candidate.Pack.Facts.Script));
+            if (IsOfAnotherScript(candidate, source, asTyped[0] + asTypedCore)
+                && !TokenFilter.IsCamelOrPascalCase([.. candidate.Word.EnumerateRunes()])
+                && Judge(candidate, token.Keys, source) is null)
+            {
+                AddTo(texts, candidate);
+            }
+        }
+
+        // `<br` and `<th` are tags, and `бик` and `бер` words: a short rest after the key with Shift needs what a blocked word does.
+        ThresholdSetId set = asTyped[0] is '<' or ':' && IsShort(asTypedCore) ? ThresholdSetId.BlockedWord : ThresholdSetId.LeadingLetterKey;
+        return DecideToGiveWay(
+            stays.Reason, set, texts, candidateLanguages, token, asTypedCore, asTyped, source, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
+    }
+
+    /// <summary>
+    /// Scores the texts a token may give way to (ADR-0066, ADR-0067) against its as-typed core's best reading in every enabled language that has it, each with its context
+    /// prior, and converts to the one the threshold set lets through; else the token stays for the reason given.
+    /// </summary>
+    private Decision DecideToGiveWay(
+        NoActionReason reason,
+        ThresholdSetId set,
+        List<TextCandidate> texts,
+        List<ScoredTwin> candidateLanguages,
+        Token token,
+        string asTypedCore,
+        string asTyped,
+        Source source,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
         if (texts.Count == 0 || OtherReadingsOf(source, asTypedCore) is not { } otherReadings)
         {
             return NoAction(reason);
         }
 
-        _scored = ScoredTokenOf(asTypedCore, source, texts, ThresholdSetId.BlockedWord) with
+        _scored = ScoredTokenOf(asTypedCore, source, texts, set) with
         {
             Texts = [.. texts.Select(text => WithoutBoost(ScoredLayoutsOf(text)))],
             Twins = TwinsOf(candidateLanguages, texts),
@@ -651,12 +729,12 @@ internal sealed class DecisionPolicy(
             OtherReadings = otherReadings,
             Vetoed = reason,
         };
-        if (_scored.Choose(_thresholds.Weights, _thresholds[ThresholdSetId.BlockedWord], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
+        if (_scored.Choose(_thresholds.Weights, _thresholds[set], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
         {
             return NoAction(reason);
         }
 
-        Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, ThresholdSetId.BlockedWord);
+        Decision.Convert conversion = ConvertTo(texts[choice.Text], choice, asTyped, token.Boundary, set);
         return _retroactivePair ? WithPair(conversion, choice, previous, earlier, source, installed, focus, profile, contextHistory) : conversion;
     }
 
@@ -667,7 +745,10 @@ internal sealed class DecisionPolicy(
     private bool MayGiveWay(string language, string asTypedCore, FocusSnapshot focus, AppProfile profile) =>
         profile.Mode == ProfileMode.Normal && focus.CanReadText && !TokenFilter.IsAllCaps(asTypedCore) && !_userData.ContainsWord(language, asTypedCore);
 
-    /// <summary>Whether a candidate types the as-typed core's own keys in another script than the current layout's: what a blocked word may give way to (ADR-0066).</summary>
+    /// <summary>
+    /// Whether a candidate types the as-typed core's own keys, or those with the leading letter key, in another script than the current layout's: what a blocked word
+    /// (ADR-0066) or the rest after that key (ADR-0067) may give way to.
+    /// </summary>
     private static bool IsOfAnotherScript(Candidate candidate, Source source, string asTypedCore) =>
         candidate.Pack.Facts.Script != source.Pack.Facts.Script && candidate.AsTypedCore == asTypedCore;
 
@@ -1176,7 +1257,7 @@ internal sealed class DecisionPolicy(
         var source = new Source(currentLayout, currentPack);
         var filter = new TokenFilter(keys, currentLayout.Map, PacksOf(installed));
 
-        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056); the veto did not keep a preferred twin's either (ADR-0063), nor any word's from a text of another script (ADR-0066).
+        // A short word converted by its list: neither the length rule nor, at a sentence start, the veto kept it (ADR-0049, ADR-0056); the veto did not keep a preferred twin's either (ADR-0063), nor any word's from a text of another script (ADR-0066), nor either rule a leading letter key's (ADR-0067).
         bool shortWord = Segmentation.Interpret(keys, currentLayout.Map) is { } own && IsShort(Rendering.Render(keys[own.Core], currentLayout.Map)!);
         List<UndoException> exceptions = [];
         foreach (LayoutInfo layout in installed)

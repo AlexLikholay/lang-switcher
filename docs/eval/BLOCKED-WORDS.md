@@ -8,6 +8,8 @@ The list ticket 123 asked for: every blocked word (CONTEXT) that wins back 5 tok
   (ADR-0056) and `Де` (ADR-0063) give way alone at a sentence start, and any short word blocked by its own layout's language joins the pair there by the `pair` set.
 - *Clean:* tokens of the typed word in clean text, in this case.
 - No word became a not-word, and none was listed: the rule replaces both.
+- *Since ADR-0067* (ticket 119) a word whose only punctuation key is its first one, the comma or semicolon key (`,elm`, `<elm`, `;bk`), is no blocked word of this table's rule: it converts by its Evidence of 10.75 or
+  more with the context, so `будь`, `Будь`, `жил` give way, `був` after Ukrainian, and `беру` and `берут` never. The rows are ticket 123's.
 
 ## en→ru
 
