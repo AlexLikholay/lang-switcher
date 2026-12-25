@@ -69,6 +69,8 @@ LangPackBuilder tests; regression cases on the real packs; EvalHarness gate spli
   ticket does not touch: a burst of load on the cloud container. The next full run passed, and the test alone 5 of 5 (8 to 10 ms).
 - **Checked by mutation:** 4 in the adapter and its registration, each failing a test.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): the new tests read files; no thread, timer or wall clock: no check applies. **Repeated runs** (§2): `WordfreqAdapterTests` and `RepositorySourcesTests`, 10 of 10 with EvalHarness.Tests beside them.
+- **CI:** [run 51752034150](https://github.com/AlexLikholay/lang-switcher/actions/runs/51752034150) (push) on `bec51cb`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5424 tests in 11
+  projects on `windows-latest`, 4332 in 8 on `ubuntu-latest`, none failed or skipped.
 
 ### Open for later tickets
 - **`eval calibrate` does not finish on `master`:** at its second recording the replay differs from the engine in 7 decisions, with the packs before this ticket too. Not diagnosed; no ticket yet.
