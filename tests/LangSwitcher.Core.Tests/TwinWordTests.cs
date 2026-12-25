@@ -137,9 +137,10 @@ public sealed class TwinWordTests
     [Fact]
     public void AShortWord_StaysAlone()
     {
+        // `ds` is listed, so that the word is judged at all (ADR-0049).
         FakePlatform platform = AfterRussian(4, "ві ");
 
-        Run(platform, Words(("uk", "ві", 1)));
+        Run(platform, Words(("uk", "ві", 1), ("en", "ds", 1)).WithShortWord("en", "ds", "uk"));
 
         Assert.EndsWith("ві ", platform.Surface.Text, StringComparison.Ordinal);
     }
@@ -165,6 +166,69 @@ public sealed class TwinWordTests
         Run(platform, Words().WithPreferredTwin("ru", "добрый", "en", "uk"));
 
         Assert.Equal(Repeat("привет ", 4) + "добрый ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void ATextOfAnotherScript_NeedsABlockedWordsLead()
+    {
+        // `туче` is `next`: it leads by 7, and by 13 after English; ADR-0066 asks for 17.5.
+        string before = Repeat("hello ", 4);
+        FakePlatform platform = On(Layouts.Us, new KeystrokeScript().Type(before, Layouts.Us).SwitchLayout(Layouts.Russian.Id).Type("туче ", Layouts.Russian));
+
+        Run(platform, Words(("ru", "туче", 10), ("en", "next", 17)));
+
+        Assert.Equal(before + "туче ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void ATextOfMoreKeysThanTheWord_IsNoTwin()
+    {
+        // The key left of Z types ґ in Ukrainian and \ in Russian: `мілоґ` is a word of other keys than `мыло`.
+        string before = Repeat("привіт ", 4);
+        FakePlatform platform = On(Layouts.Ukrainian, new KeystrokeScript().Type(before, Layouts.Ukrainian).SwitchLayout(Layouts.Russian.Id).Type("мілоґ ", Layouts.Ukrainian));
+
+        Run(platform, Words(("uk", "мілоґ", 40)));
+
+        Assert.Equal(before + "мыло\\ ", platform.Surface.Text);
+    }
+
+    [Fact]
+    public void AnotherLayoutOfTheSameLanguage_TypesNoTwin()
+    {
+        // A second Ukrainian layout that types ы where the first types і, as a phonetic layout types other letters.
+        var second = new LayoutInfo(new LayoutId("test:uk-second"), "uk", Layouts.Russian.Map);
+        var platform = new FakePlatform([Layouts.Us, Layouts.Ukrainian, second], Layouts.Ukrainian.Id, new KeystrokeScript().Type(Repeat("привіт ", 4) + "букві ", Layouts.Ukrainian));
+        platform.Focus.Publish(FocusSnapshots.TextField);
+
+        Run(platform, Words(("uk", "буквы", 40)));
+
+        Assert.EndsWith("букві ", platform.Surface.Text, StringComparison.Ordinal);
+    }
+
+    // What the observer sees, which EvalHarness's replay decides again.
+
+    [Fact]
+    public void WhereABlockedWordsRuleScoredTheWordToo_TheObserverSeesTheTwinThatConverts()
+    {
+        // `міло` is `vskj` on US, a word here, which leads too little.
+        var observer = new RecordingObserver();
+        FakePlatform platform = AfterRussian(4, "міло ");
+
+        Run(platform, Words(("uk", "міло", 1), ("ru", "мыло", 9), ("en", "vskj", 9)), observer: observer);
+
+        Assert.EndsWith("мыло ", platform.Surface.Text, StringComparison.Ordinal);
+        Assert.Equal(ThresholdSetId.TwinWord, observer.Last!.Set);
+    }
+
+    [Fact]
+    public void WhereAPreferredTwinConvertsAtASentenceStart_TheObserverSeesThatToken()
+    {
+        var observer = new RecordingObserver();
+        FakePlatform platform = AfterRussian(4, "добрій ");
+
+        Run(platform, Words().WithPreferredTwin("ru", "добрый", "en", "uk"), observer: observer);
+
+        Assert.Equal(ThresholdSetId.NormalVerified, observer.Last!.Set);
     }
 
     // The conditions of ADR-0066.
@@ -255,7 +319,7 @@ public sealed class TwinWordTests
         return platform;
     }
 
-    private void Run(FakePlatform platform, TestLexicons lexicons, AppProfiles? profiles = null, bool pairOn = true)
+    private void Run(FakePlatform platform, TestLexicons lexicons, AppProfiles? profiles = null, bool pairOn = true, IDecisionObserver? observer = null)
     {
         var engine = new Engine(
             platform.Keyboard,
@@ -271,7 +335,17 @@ public sealed class TwinWordTests
             TestThresholds.Committed,
             _diagnostics,
             platform.Time,
-            new EngineSettings { UndosBeforeException = 1, RetroactivePairCorrection = pairOn, Profiles = profiles ?? AppProfiles.BuiltIn });
+            new EngineSettings { UndosBeforeException = 1, RetroactivePairCorrection = pairOn, Profiles = profiles ?? AppProfiles.BuiltIn, Observer = observer });
         EngineThread.RunUntilStopped(engine);
+    }
+
+    /// <summary>Keeps the last token as the scores saw it.</summary>
+    private sealed class RecordingObserver : IDecisionObserver
+    {
+        internal ScoredToken? Last { get; private set; }
+
+        public void Decided(
+            Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts) =>
+            Last = scored;
     }
 }

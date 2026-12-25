@@ -644,11 +644,12 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
-        if (veto != NoActionReason.Veto || IsShort(asTypedCore) || !MayGiveWay(source.Layout.Language, asTypedCore, focus, profile))
+        if (!MayGiveWay(source.Layout.Language, asTypedCore, focus, profile))
         {
             return NoAction(veto);
         }
 
+        // The judgement of the candidate keeps a short word (step 2) and a word of the twin's language too, a shared one (ADR-0036).
         List<TextCandidate> texts = [];
         foreach (Candidate candidate in candidates)
         {
