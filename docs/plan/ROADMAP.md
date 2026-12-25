@@ -202,14 +202,17 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [122](tickets/122-the-pair-on-by-default.md) | Short words convert with the next word by default | M7 | cloud | S | 114 | Done |
 | [123](tickets/123-english-words-that-outweigh-cyrillic-ones.md) | English abbreviations and rare words that outweigh common Cyrillic ones | M7 | cloud | M | 120 | Done |
 | [124](tickets/124-messages-sent-with-the-mouse-in-slack.md) | The end of a message sent with the mouse, where the field shows a line break | M7 | win | S | 120, 121 | Done |
+| [125](tickets/125-the-and-buv-first-in-a-message.md) | `The` and `був` as the first word of a message | M7 | cloud | S | 118, 119, 123 | Todo |
+| [126](tickets/126-undo-where-the-application-changed-the-word.md) | Undo where the application changed the corrected word | M7 | win | S | 105, 118 | Todo |
+| [127](tickets/127-a-twin-word-gives-way-in-the-other-language.md) | A word gives way to its twin in a message of the other language | M7 | cloud | M | 120, 123 | Todo |
 | [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
-| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109, 112, 113, 114, 115, 116, 117, 124 | Todo |
+| [104](tickets/104-release-readiness.md) | v1 release readiness | M8 | win | S | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109, 112, 113, 114, 115, 116, 117, 124, 126 | Todo |
 | [103](tickets/103-signing-winget.md) | Code signing and winget | M8 | win | S | 101, 104 | Todo |
 
-111 tickets: 71 cloud, 40 win (124 on 2026-12-24, found in the manual check of 120; 123 on 2026-12-24, found in 120 with `Lt`, wish of the user; 121, 122 on 2026-12-24, wishes of the user after the same round; 120 on 2026-12-24, from the manual round of 114, wishes of the user; 118, 119 on 2026-12-23, found by the chat phrases of 114; 116, 117 on 2026-12-23, typos in the same round; 112–115 on 2026-12-23, from the manual round after 108, wishes of the user; 111 on 2026-12-22, a background collection in the perf timing, found in 110, decision of the user; 110 on 2026-12-22, `Perf gate` failing on a maximum of one sample, seen in 109, decision of the user; 109 on 2026-12-22, deleting the undone word with a third Backspace, wish of the user; 108 on 2026-12-21, found in 037: the pair with Russian and Ukrainian both installed, decision of the user; 036–039, 099, 105–107 on 2026-12-21, from 093's manual round, decisions of the user; 035 on 2026-12-20, the join after a click that ADR-0043 left open, decision of the user; 033 and 034 on 2026-12-20, from 091's manual round, decision of the user; 019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
+114 tickets: 73 cloud, 41 win (125, 126, 127 on 2026-12-25, from the manual round of 118, 119 and 123, wishes of the user and undo in Word; 124 on 2026-12-24, found in the manual check of 120; 123 on 2026-12-24, found in 120 with `Lt`, wish of the user; 121, 122 on 2026-12-24, wishes of the user after the same round; 120 on 2026-12-24, from the manual round of 114, wishes of the user; 118, 119 on 2026-12-23, found by the chat phrases of 114; 116, 117 on 2026-12-23, typos in the same round; 112–115 on 2026-12-23, from the manual round after 108, wishes of the user; 111 on 2026-12-22, a background collection in the perf timing, found in 110, decision of the user; 110 on 2026-12-22, `Perf gate` failing on a maximum of one sample, seen in 109, decision of the user; 109 on 2026-12-22, deleting the undone word with a third Backspace, wish of the user; 108 on 2026-12-21, found in 037: the pair with Russian and Ukrainian both installed, decision of the user; 036–039, 099, 105–107 on 2026-12-21, from 093's manual round, decisions of the user; 035 on 2026-12-20, the join after a click that ADR-0043 left open, decision of the user; 033 and 034 on 2026-12-20, from 091's manual round, decision of the user; 019 on 2026-12-19, a dump left by the forced-crash test at 090's merge, decision of the user; 018 on 2026-12-16, intermittent Perf gate failures on unchanged code, seen at 088's merge, decision of the user; 089 on 2026-12-15, the English gaps of typo correction 084 found, decision of the user; 088 on 2026-12-13, split from 080: real-typo data found, decision of the user; 009 on 2026-12-13, the intermittent failures left after 008, seen in 075's and the merges' flake-rate runs; 008 on 2026-12-12, the intermittent failures 007 found but did not cause; 007 on 2026-12-11, intermittent desktop failures after 074's merge; 058 and M9 added on 2026-12-08, ADR-0035; 059 on 2026-12-08 after 056; 005 on 2026-12-09, intermittent CI failures found in 058's session; 006 split from 005 on 2026-12-09, decision of the user). 077 was conditional on the outcome of 017; spike 017 dropped the fallback, so it is closed as not needed (ADR-0034).
 
 ## Traceability: ADR → tickets
 
@@ -252,19 +255,19 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0035 Typo correction | 058, 080–089, 061, 074, 092–098, 104, 116, 117 |
 | 0036 Word of another enabled language | 055 |
 | 0037 wordfreq frequencies for ru and uk | 056, 118 |
-| 0038 Shared words, unseen twins, calibration headroom | 059, 054 |
+| 0038 Shared words, unseen twins, calibration headroom | 059, 054, 127 |
 | 0039 Perf gate against a reference measured in the same job | 054, 018, 110, 111 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
 | 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
 | 0042 No typo candidate for a word whose apostrophe was left out | 089 |
 | 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093, 114 |
-| 0044 The deletion rule ignores the case of the word's first letter | 034 |
+| 0044 The deletion rule ignores the case of the word's first letter | 034, 126 |
 | 0045 A token is converted only where it is known to stand alone | 035, 098, 114 |
 | 0046 Typed text in the tray tooltip only where Windows does not keep it | 087, 104, 099 |
 | 0047 One-letter words: a list per pack, and none converted into Latin text by the pair | 037, 039, 108 |
 | 0048 One-letter words pair into Latin text too; EvalHarness lists the pair's short words | 037, 039, 108 |
 | 0049 Listed short words convert on their own; the gate holds from 2 printable keys | 039, 104, 112, 114 |
-| 0050 The second Backspace undoes a correction | 105, 106, 109 |
+| 0050 The second Backspace undoes a correction | 105, 106, 109, 126 |
 | 0051 A third Backspace deletes the undone text | 109, 106 |
 | 0052 The perf gate compares a maximum by its lowest process | 110, 111 |
 | 0053 The user sets the length of the undo window | 106 |
@@ -280,8 +283,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0063 A preferred twin; `де` as a listed short word; none after a hyphen | 120, 123 |
 | 0064 The start of a line is a sentence start | 120, 124 |
 | 0065 A line break before the field is not the field's | 124 |
-| 0066 A word gives way to one of another script that leads it far enough | 123 |
-| 0067 A comma or semicolon key right before a word may be its first letter | 119 |
+| 0066 A word gives way to one of another script that leads it far enough | 123, 125, 127 |
+| 0067 A comma or semicolon key right before a word may be its first letter | 119, 125 |
 | 0068 Counts for English words with an apostrophe from wordfreq | 118 |
 
 ## Traceability: ARCHITECTURE section → tickets

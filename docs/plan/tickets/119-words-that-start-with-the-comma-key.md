@@ -77,5 +77,5 @@ Core tests and golden cases; regression cases on the real packs; EvalHarness gat
   Core.Tests `LeadingLetterKeyTests`, `BlockedWordTests`, `GoldenSuiteTests`; EvalHarness.Tests `CalibrationTests`: 10 of 10 each.
 - **CI:** [run 51682992766](https://github.com/AlexLikholay/lang-switcher/actions/runs/51682992766) (push) on `e254f99`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5421 tests in 11
   projects on `windows-latest`, 4329 in 8 on `ubuntu-latest`, none failed or skipped.
-- **Not checked:** no manual round in a real application on Windows.
+- **Manual round** (the user, 2026-12-25): with 118 and 123, in the notes of 118. `:bd` → `Жив` is accepted; `,ed` first in a message is ticket 125.
 - **Open for later tickets:** the quote key (`'nj`, `это`) and a punctuation key at the end (`vs;`, `між`; `to``, `ещё`) still keep their words (`docs/eval/BLOCKED-WORDS.md`).

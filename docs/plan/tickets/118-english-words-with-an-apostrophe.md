@@ -75,4 +75,20 @@ LangPackBuilder tests; regression cases on the real packs; EvalHarness gate spli
 ### Open for later tickets
 - **`eval calibrate` does not finish on `master`:** at its second recording the replay differs from the engine in 7 decisions, with the packs before this ticket too. Not diagnosed; no ticket yet.
 - `don` keeps class 23, mostly `don't`'s. No effect was found.
-- Not checked: no manual round in a real application on Windows.
+- `Еру` first in a message, `,ed` (ticket 125), undo in Word (126) and `букві` (127), from the manual round below.
+
+### Manual round of 118, 119 and 123 (the user, 2026-12-25; Windows 11, Release build of `a4fdd8a`)
+A checklist of 50 lines whose expected texts were first replayed on the same packs. The user named these; of the other lines no difference was reported:
+
+| Line | Seen | Outcome |
+|---|---|---|
+| `Еру` first stays (123, ADR-0066) | as decided | the user wants `The`: ticket 125 |
+| `dbl check` → `вид check`, `Іру бачив` → `She бачив` (123) | as decided | the user accepts the cost |
+| `,ed` first stays (119, ADR-0067) | as decided | the user wants `був`: ticket 125 |
+| `:bd` → `Жив` (119) | as decided | the user accepts the cost |
+| Undo in Word | the second Backspace deletes a letter | not of these tickets: Word had made the first letter a capital; ticket 126 |
+
+- `Ghbdtn` left in Word: with a typo (`ghbdn`, `ghbtdn`) the engine only hints and Word adds the capital; `Ghbdtn` spelled right converts on the same packs. Where it stayed in Word all the same, the likely cause is a reading
+  over 30 ms (2 `VerifyUnavailable` in the log); not proved.
+- The build was run with the user's own profile, not the empty one of the archive.
+- A free test of everyday typing is left for the pre-release build before 104 (decision of the user).
