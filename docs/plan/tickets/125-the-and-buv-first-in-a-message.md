@@ -70,3 +70,5 @@ Core tests, regression cases on the real packs, the gate split with both sets, t
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), four projects beside each other: Core.Tests
   `BlockedWordTests`, `LeadingLetterKeyTests`; EvalHarness.Tests `CalibrationTests`; LangPackBuilder.Tests `SourceManifestTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`: 10 of 10 each.
 - **Known cost:** `Еру технологій` first in a message becomes `The технологій`; `I ,ed` becomes `I був` (ADR-0069).
+- **CI:** [run 51794260115](https://github.com/AlexLikholay/lang-switcher/actions/runs/51794260115) (push) on `2952172`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5468 tests in 11
+  projects on `windows-latest`, 4376 in 8 on `ubuntu-latest`, none failed or skipped.
