@@ -105,6 +105,6 @@ EvalHarness tests of the measurement; Core tests if a rule changes; regression c
   `ShortWordsTests`; LanguagePacks.Tests `LexiconTests`: 10 of 10 each.
 - **What stays by design:** `The` first in a message (`Еру`, 17.3) while Ukrainian is enabled; `tot`, `uhf` first; `ви` alone; `Ye`, `jr`, `her`, `here`; words with a punctuation key at the edge (`був` as `,ed`, `будь` as `,elm`: ticket 119).
 - **The known cost:** `Іру` first in a Ukrainian message becomes `She`, `иге` becomes `but`, `dbl` first becomes `вид` (ADR-0066).
-- **Not checked:** no manual round in a real application on Windows.
+- **Manual round** (the user, 2026-12-25): with 118 and 119, in the notes of 118. `dbl` → `вид` and `Іру` → `She` are accepted; `The` first in a message is ticket 125.
 - **CI:** [run 51670527575](https://github.com/AlexLikholay/lang-switcher/actions/runs/51670527575) (push) on `4a457f7`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5369 tests in 11
   projects on `windows-latest`, 4277 in 8 on `ubuntu-latest`, none failed or skipped. The run before it, on `5171d82`, failed on a 503 while the Hunspell reference dictionaries were downloaded.

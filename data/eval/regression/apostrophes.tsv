@@ -1,0 +1,35 @@
+# English words with an apostrophe typed on a Cyrillic layout (ADR-0068, ticket 118): first in a message, with a capital, after words of the layout's language, and in a
+# phrase. Then what must stay: letters with э or є between them that type no English word, and Russian and Ukrainian words with э or є inside.
+id	typed	layout	setup	action	expected	expected_layout	reason
+apostrophes/don-t-on-russian	вщтэе	00000419	installed=00000409,00000419,00000422	space	don't␣	00000409	Applied
+apostrophes/it-s-on-russian	шеэы	00000419	installed=00000409,00000419,00000422	space	it's␣	00000409	Applied
+apostrophes/can-t-on-russian	сфтэе	00000419	installed=00000409,00000419,00000422	space	can't␣	00000409	Applied
+apostrophes/I-m-on-russian	Шэь	00000419	installed=00000409,00000419,00000422	space	I'm␣	00000409	Applied
+apostrophes/let-s-on-russian	дуеэы	00000419	installed=00000409,00000419,00000422	space	let's␣	00000409	Applied
+apostrophes/what-s-on-russian	црфеэы	00000419	installed=00000409,00000419,00000422	space	what's␣	00000409	Applied
+apostrophes/you-re-on-russian	нщгэку	00000419	installed=00000409,00000419,00000422	space	you're␣	00000409	Applied
+apostrophes/Don-t-on-russian	Вщтэе	00000419	installed=00000409,00000419,00000422	space	Don't␣	00000409	Applied
+apostrophes/It-s-on-russian	Шеэы	00000419	installed=00000409,00000419,00000422	space	It's␣	00000409	Applied
+apostrophes/didn-t-on-russian	вшвтэе	00000419	installed=00000409,00000419,00000422	space	didn't␣	00000409	Applied
+apostrophes/today-s-on-russian	ещвфнэы	00000419	installed=00000409,00000419,00000422	space	today's␣	00000409	Applied
+apostrophes/don-t-after-russian	сегодня␣хорошая␣погода␣вщтэе	00000419	installed=00000409,00000419,00000422	space	сегодня␣хорошая␣погода␣don't␣	00000409	Applied
+apostrophes/I-m-after-russian	сегодня␣хорошая␣погода␣Шэь	00000419	installed=00000409,00000419,00000422	space	сегодня␣хорошая␣погода␣I'm␣	00000409	Applied
+apostrophes/stays-no-word-russian	чйэял	00000419	installed=00000409,00000419,00000422	space	чйэял␣	00000419	NoAction(NotEligible)
+apostrophes/stays-russian-1	поэт	00000419	installed=00000409,00000419,00000422	space	поэт␣	00000419	NoAction(Veto)
+apostrophes/stays-russian-2	дуэль	00000419	installed=00000409,00000419,00000422	space	дуэль␣	00000419	NoAction(Veto)
+apostrophes/don-t-on-ukrainian	вщтєе	00000422	installed=00000409,00000419,00000422	space	don't␣	00000409	Applied
+apostrophes/it-s-on-ukrainian	шеєі	00000422	installed=00000409,00000419,00000422	space	it's␣	00000409	Applied
+apostrophes/can-t-on-ukrainian	сфтєе	00000422	installed=00000409,00000419,00000422	space	can't␣	00000409	Applied
+apostrophes/I-m-on-ukrainian	Шєь	00000422	installed=00000409,00000419,00000422	space	I'm␣	00000409	Applied
+apostrophes/let-s-on-ukrainian	дуеєі	00000422	installed=00000409,00000419,00000422	space	let's␣	00000409	Applied
+apostrophes/what-s-on-ukrainian	црфеєі	00000422	installed=00000409,00000419,00000422	space	what's␣	00000409	Applied
+apostrophes/you-re-on-ukrainian	нщгєку	00000422	installed=00000409,00000419,00000422	space	you're␣	00000409	Applied
+apostrophes/Don-t-on-ukrainian	Вщтєе	00000422	installed=00000409,00000419,00000422	space	Don't␣	00000409	Applied
+apostrophes/It-s-on-ukrainian	Шеєі	00000422	installed=00000409,00000419,00000422	space	It's␣	00000409	Applied
+apostrophes/didn-t-on-ukrainian	вшвтєе	00000422	installed=00000409,00000419,00000422	space	didn't␣	00000409	Applied
+apostrophes/today-s-on-ukrainian	ещвфнєі	00000422	installed=00000409,00000419,00000422	space	today's␣	00000409	Applied
+apostrophes/don-t-after-ukrainian	сьогодні␣гарний␣настрій␣вщтєе	00000422	installed=00000409,00000419,00000422	space	сьогодні␣гарний␣настрій␣don't␣	00000409	Applied
+apostrophes/I-m-after-ukrainian	сьогодні␣гарний␣настрій␣Шєь	00000422	installed=00000409,00000419,00000422	space	сьогодні␣гарний␣настрій␣I'm␣	00000409	Applied
+apostrophes/stays-no-word-ukrainian	чйєял	00000422	installed=00000409,00000419,00000422	space	чйєял␣	00000422	NoAction(NotEligible)
+apostrophes/stays-ukrainian-1	моєму	00000422	installed=00000409,00000419,00000422	space	моєму␣	00000422	NoAction(Veto)
+apostrophes/stays-ukrainian-2	твоєї	00000422	installed=00000409,00000419,00000422	space	твоєї␣	00000422	NoAction(Veto)
