@@ -54,3 +54,5 @@ ADR-0012, 0018; ARCHITECTURE §7.3; `data/sources/README.md`; tickets 043, 044, 
 - **Checked by mutation:** 4 in `SourceCache`, each failing a test. By hand: `curl` got its file after four 503 of a local server; without `pipefail` a failing build before `tee` went on, with it the script ends.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): the tests give the cache a wait that returns at once; no timer, thread or wall clock: no check applies. **Repeated runs** (§2): LangPackBuilder.Tests 10 of 10 with
   EvalHarness.Tests beside them.
+- **CI:** [run 51783883185](https://github.com/AlexLikholay/lang-switcher/actions/runs/51783883185) (push) on `a549115`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 5428 tests in 11 projects on
+  `windows-latest`, 4336 in 8 on `ubuntu-latest`, none failed or skipped. It saved the first cache of the reference dictionaries. `master` with ticket 118 was merged after it; the pull request's run covers the two together.

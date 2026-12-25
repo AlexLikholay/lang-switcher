@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.IO.Compression;
 using System.Text;
+using LangSwitcher.Core;
 
 namespace LangPackBuilder;
 
@@ -11,9 +12,11 @@ namespace LangPackBuilder;
 /// <c>10^(−i/100)</c> (i centibels below 1). wordfreq gives frequencies, not counts: a word's count is its frequency per
 /// 10⁹ tokens, rounded (<c>10^Zipf</c>), so the rarest bin of a large list (Zipf 1) counts 10 and a lexicon form without
 /// a count keeps a character-model weight of 1 below every listed word. Only the MessagePack types such a file holds are
-/// read (arrays, maps, strings, small non-negative integers); any other fails the build.
+/// read (arrays, maps, strings, small non-negative integers); any other fails the build. As <c>wordfreq-apostrophes</c>
+/// (ticket 118, ADR-0068) it gives only the words with an apostrophe inside, beside a list that splits them there.
 /// </summary>
-public sealed class WordfreqAdapter : IFrequencyAdapter
+/// <param name="apostrophesOnly">Whether only the words with an apostrophe inside are given; every word by default.</param>
+public sealed class WordfreqAdapter(bool apostrophesOnly = false) : IFrequencyAdapter
 {
     /// <summary>The corpus size the counts are relative to: 10⁹ tokens, as Zipf values are.</summary>
     private const double Tokens = 1e9;
@@ -35,8 +38,12 @@ public sealed class WordfreqAdapter : IFrequencyAdapter
             throw new BuildException($"{path}: expected a gzip file.", exception);
         }
 
-        return Read(path, data);
+        List<(string Form, long Count)> counts = Read(path, data);
+        return apostrophesOnly ? counts.Where(entry => HasApostropheInside(entry.Form)) : counts;
     }
+
+    private static bool HasApostropheInside(string form) =>
+        form.Length > 2 && LexiconForms.Canonicalize(form)[1..^1].Contains('\'', StringComparison.Ordinal);
 
     private static List<(string Form, long Count)> Read(string path, byte[] data)
     {

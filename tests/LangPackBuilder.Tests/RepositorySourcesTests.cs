@@ -64,6 +64,17 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
+    public void TheEnglishFrequencies_AreOpenSubtitles_WithWordfreqForTheWordsWithAnApostrophe()
+    {
+        // Ticket 118 (ADR-0068): the OpenSubtitles list splits don't at its apostrophe.
+        string path = Path.Combine(_directory, "en.json");
+        SourceEntry[] frequencies = [.. SourceManifest.Parse(File.ReadAllText(path), path).Sources.Where(source => SourceAdapters.Default.Frequencies.ContainsKey(source.Adapter))];
+
+        Assert.Equal(["frequency-list", "wordfreq-apostrophes"], frequencies.Select(source => source.Adapter));
+        Assert.Equal("CC-BY-SA-4.0", frequencies[1].License);
+    }
+
+    [Fact]
     public void TheCommittedSpellingVariants_AreYoToYeInRussian_GheToGInUkrainian_AndNoneInEnglish()
     {
         Assert.Equal(new Dictionary<char, char> { ['ё'] = 'е' }, VariantsOf("ru"));
