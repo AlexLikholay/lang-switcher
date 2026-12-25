@@ -100,3 +100,5 @@ Core tests and golden streams on the fake platform; regression cases on the real
   ticket as after it: the current layout's own fix wins while no history tells the language.
 - **Known limits:** `zr cghfbd␣` and `lj,hq ltym␣` stay (ADR-0072); a mistyped word typed right after a deletion takes no part; so does a capitalised first word of a field (117, idea 4).
 - **Not checked:** no manual round in a real application on Windows; 098 has a note.
+- **CI:** [run 51834477764](https://github.com/AlexLikholay/lang-switcher/actions/runs/51834477764) (push) on `c35c373`: all 9 jobs green (both test jobs, packs, the five quality gates, perf
+  gate); on `windows-latest` 5,635 tests in 11 projects, on `ubuntu-latest` 4,519 in 8, none failed or skipped. The commits after it change docs only.
