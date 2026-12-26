@@ -8,7 +8,8 @@ namespace LangSwitcher.Core;
 /// <summary>
 /// The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024),
 /// as a thresholds document holds them: data/thresholds/thresholds.json, whose format data/thresholds/README.md
-/// describes. Valid by construction: every weight and threshold is a positive finite number, each threshold of an
+/// describes. Valid by construction: every weight and threshold is a positive finite number, but for the weights of a mistyped word's length and
+/// capital, which may be 0 (ADR-0074), each threshold of an
 /// unverified set is at least that of its mode's verified set, and each threshold of a strict set at least that of the
 /// normal set of its path; of the typo sets (ticket 082), each auto set's at least the hint set's and the unverified one's
 /// at least the verified one's; of the combined sets (ticket 083) the same, and each at least the typo set of its use. Immutable, so safe to share between threads.
@@ -16,11 +17,12 @@ namespace LangSwitcher.Core;
 public sealed class Thresholds
 {
     /// <summary>
-    /// The version of the format (ticket 116, ADR-0072): format 4's members (ticket 039: format 3's, the edit weight, the typo and the
-    /// combined sets, and a provenance where the values are calibrated, with <c>short.verified</c>) with <c>combined.next</c>.
+    /// The version of the format (ticket 117, ADR-0074): format 5's members (ticket 116: format 4's with <c>combined.next</c>; ticket 039: format 3's, the edit
+    /// weight, the typo and the combined sets, and a provenance where the values are calibrated, with <c>short.verified</c>) with
+    /// <c>weights.length</c> and <c>weights.capital</c>.
     /// <see cref="Parse"/> reads it alone.
     /// </summary>
-    public const int FormatVersion = 5;
+    public const int FormatVersion = 6;
 
     private static readonly ThresholdsJsonContext _json = new(new JsonSerializerOptions
     {
@@ -154,7 +156,9 @@ public sealed class Thresholds
         json.Append(Invariant($"    \"charModel\": {Number(Weights.CharModel)},\n"));
         json.Append(Invariant($"    \"contextPrior\": {Number(Weights.ContextPrior)},\n"));
         json.Append(Invariant($"    \"userLexicon\": {Number(Weights.UserLexicon)},\n"));
-        json.Append(Invariant($"    \"edit\": {Number(Weights.Edit)}\n"));
+        json.Append(Invariant($"    \"edit\": {Number(Weights.Edit)},\n"));
+        json.Append(Invariant($"    \"length\": {Number(Weights.Length)},\n"));
+        json.Append(Invariant($"    \"capital\": {Number(Weights.Capital)}\n"));
         json.Append("  },\n");
         foreach ((string mode, ThresholdSet verified, ThresholdSet unverified) in (ReadOnlySpan<(string, ThresholdSet, ThresholdSet)>)
             [("normal", NormalVerified, NormalUnverified), ("strict", StrictVerified, StrictUnverified)])
@@ -273,7 +277,9 @@ public sealed class Thresholds
             Required(weights.CharModel, "weights.charModel"),
             Required(weights.ContextPrior, "weights.contextPrior"),
             Required(weights.UserLexicon, "weights.userLexicon"),
-            Required(weights.Edit, "weights.edit"));
+            Required(weights.Edit, "weights.edit"),
+            Required(weights.Length, "weights.length"),
+            Required(weights.Capital, "weights.capital"));
         ProfileModeDocument normal = Required(document.Normal, "normal");
         ThresholdSet normalVerified = SetOf(normal.Verified, "normal.verified");
         ThresholdSet normalUnverified = SetOf(normal.Unverified, "normal.unverified");
@@ -350,6 +356,14 @@ public sealed class Thresholds
             if (!(double.IsFinite(value) && value > 0))
             {
                 return Invariant($"{path} is {value}; it must be a positive finite number.");
+            }
+        }
+
+        foreach ((string path, double value) in (ReadOnlySpan<(string, double)>)[("weights.length", weights.Length), ("weights.capital", weights.Capital)])
+        {
+            if (!(double.IsFinite(value) && value >= 0))
+            {
+                return Invariant($"{path} is {value}; it must be a finite number, 0 or more.");
             }
         }
 

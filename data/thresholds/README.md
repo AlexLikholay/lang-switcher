@@ -1,6 +1,26 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4); ticket 116 (ADR-0072) `combined.next` (format 5), the only format the reader now reads.
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4); ticket 116 (ADR-0072) `combined.next` (format 5); ticket 117 (ADR-0074) `weights.length` and `weights.capital` (format 6), the only format the reader now reads.
+
+## Format 6 (ticket 117)
+
+The members of format 5 below, with two more weights:
+
+```json
+  "weights": {
+    "...": "as format 5",
+    "edit": 1,
+    "length": 1.25,
+    "capital": 5
+  }
+```
+
+- `weights.edit` now scales a value for each kind of edit, in units of the frequency class (ADR-0074; ARCHITECTURE §5.7 step 3), no longer 0 and −1.
+- `weights.length`: what the Evidence of a typo text gains with each letter of its core over 5, up to 12. `weights.capital`: what it loses where the core is in Title case. Both required, finite and 0 or
+  more; 0 leaves the term out.
+- `EvalHarness calibrate-typo` calibrates the three weights and the typo and combined sets on the layout sets of the file given and keeps the rest; it writes `combined.auto.verified`'s values as `combined.next`, so
+  set that by hand again. The provenance's `typo` names its calibrator; `harness`, `packs` and `corpora` are those of the layout sets.
+- Format 5 is not read any more: it has no such weights.
 
 ## Format 5 (ticket 116)
 
@@ -138,8 +158,8 @@ Format 1 with one more member, `provenance`, required, after `pair`: where calib
 
 The reader is strict. It rejects, with an `InvalidDataException` that names the member at fault:
 
-- a format version other than 5; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
-- a weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
+- a format version other than 6; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
+- a `weights.length` or `weights.capital` that is not a finite number of 0 or more, and any other weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
 - an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s, the same of `combined`, a `combined` threshold below the `typo` one of its use, and a `combined.next` threshold below `combined.hint`'s or above `combined.auto.verified`'s. Equal values are valid.
 
 ## Initial values

@@ -17,8 +17,8 @@ public sealed class ThresholdsTests
     /// <summary>A valid document whose numbers all differ, so that a mix-up shows.</summary>
     private const string Valid = """
         {
-          "format": 5,
-          "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5 },
+          "format": 6,
+          "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5, "length": 6.5, "capital": 7.5 },
           "normal": {
             "verified": { "act": 10, "margin": 2 },
             "unverified": { "act": 11, "margin": 3 }
@@ -54,7 +54,7 @@ public sealed class ThresholdsTests
     {
         Thresholds thresholds = Thresholds.Parse(Valid);
 
-        Assert.Equal(new ScoringWeights(LexiconFrequency: 1.5, CharModel: 2.5, ContextPrior: 3.5, UserLexicon: 4.5, Edit: 5.5), thresholds.Weights);
+        Assert.Equal(new ScoringWeights(LexiconFrequency: 1.5, CharModel: 2.5, ContextPrior: 3.5, UserLexicon: 4.5, Edit: 5.5, Length: 6.5, Capital: 7.5), thresholds.Weights);
         Assert.Equal(new ThresholdSet(Act: 10, Margin: 2), thresholds.NormalVerified);
         Assert.Equal(new ThresholdSet(Act: 11, Margin: 3), thresholds.NormalUnverified);
         Assert.Equal(new ThresholdSet(Act: 12, Margin: 4), thresholds.StrictVerified);
@@ -98,7 +98,7 @@ public sealed class ThresholdsTests
         Assert.NotNull(thresholds.Provenance);
 
         // Ticket 082 committed provisional typo values; ticket 084 calibrates them, and the provenance says so.
-        Assert.StartsWith("calibrated (ticket 084", thresholds.Provenance.Typo, StringComparison.Ordinal);
+        Assert.StartsWith("calibrated by 117.1 (ticket 117", thresholds.Provenance.Typo, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -143,6 +143,8 @@ public sealed class ThresholdsTests
     [InlineData("weights.contextPrior")]
     [InlineData("weights.userLexicon")]
     [InlineData("weights.edit")]
+    [InlineData("weights.length")]
+    [InlineData("weights.capital")]
     [InlineData("normal")]
     [InlineData("normal.verified")]
     [InlineData("normal.unverified")]
@@ -369,6 +371,18 @@ public sealed class ThresholdsTests
         Assert.Throws<ArgumentException>(() => new Thresholds(weights, set, set, set, set, set, typo, typo with { Hint = set with { Margin = 1 } }));
     }
 
+    [Theory]
+    [InlineData("weights.length")]
+    [InlineData("weights.capital")]
+    public void TheWeightsOfAMistypedWordsShape_MayBeZero_AndNotLess(string path)
+    {
+        // ADR-0074: 0 leaves the term out, as no other weight can.
+        Assert.NotNull(Thresholds.Parse(Set(Valid, path, 0)));
+        InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, path, -1)));
+
+        Assert.Contains(path, error.Message, StringComparison.Ordinal);
+    }
+
     // The format.
 
     [Theory]
@@ -376,10 +390,11 @@ public sealed class ThresholdsTests
     [InlineData(2)]
     [InlineData(3)]
     [InlineData(4)]
-    [InlineData(6)]
+    [InlineData(5)]
+    [InlineData(7)]
     public void AnotherFormatVersion_IsRejected(int format)
     {
-        // Format 5 (ticket 116) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, and the next one is not known.
+        // Format 6 (ticket 117) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, 5 no weights of a typo's length and capital, and the next one is not known.
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", format)));
 
         Assert.Contains(Invariant($"format {format} is not supported"), error.Message, StringComparison.Ordinal);
@@ -530,13 +545,15 @@ public sealed class ThresholdsTests
         Assert.Equal(
             """
             {
-              "format": 5,
+              "format": 6,
               "weights": {
                 "lexiconFrequency": 1.5,
                 "charModel": 0.30000000000000004,
                 "contextPrior": 3.5,
                 "userLexicon": 4.5,
-                "edit": 5.5
+                "edit": 5.5,
+                "length": 6.5,
+                "capital": 7.5
               },
               "normal": {
                 "verified": { "act": 10, "margin": 2 },

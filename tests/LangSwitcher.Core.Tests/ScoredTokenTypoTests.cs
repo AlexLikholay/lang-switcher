@@ -52,13 +52,13 @@ public sealed class ScoredTokenTypoTests
     [InlineData(1)]
     public void ANeighbouringKey_ScoresAboveADistantOne_ByTheEditWeight(int neighbour)
     {
-        // Equal but for the edit term: the Margin is w5 (2), enough for typo.auto.verified's 2.
+        // Equal but for the edit term, −4: the Margin is 4 times w5, 2 at 0.5, enough for typo.auto.verified's 2.
         var near = Typo(new ScoreTerms(14, -2, false));
-        var far = near with { Edit = TypoEditTerm.Distant };
+        var far = near with { Edit = TypoEditTerm.WrongDistantLetter };
         ScoredToken token = neighbour == 0 ? TokenOf(ThresholdSetId.TypoAutoVerified, near, far) : TokenOf(ThresholdSetId.TypoAutoVerified, far, near);
 
-        Assert.Equal(new TypoChoice.Auto(neighbour), token.ChooseTypo(_ones with { Edit = 2 }, _sets, _sets, []));
-        Assert.Equal(new TypoChoice.Hint(neighbour), token.ChooseTypo(_ones with { Edit = 1.5 }, _sets, _sets, []));
+        Assert.Equal(new TypoChoice.Auto(neighbour), token.ChooseTypo(_ones with { Edit = 0.5 }, _sets, _sets, []));
+        Assert.Equal(new TypoChoice.Hint(neighbour), token.ChooseTypo(_ones with { Edit = 0.4 }, _sets, _sets, []));
     }
 
     [Fact]
@@ -76,6 +76,39 @@ public sealed class ScoredTokenTypoTests
         ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(14, double.NaN, false)));
 
         Assert.Equal(new TypoChoice.None(TypoReason.InsufficientEvidence), token.ChooseTypo(_ones, _sets, _sets, []));
+    }
+
+    // ADR-0074 (ticket 117): a long unknown word is hardly a word of its own, a capitalised one is often a name.
+
+    [Theory]
+    [InlineData(5, 11)]
+    [InlineData(6, 12.25)]
+    [InlineData(9, 16)]
+    [InlineData(12, 19.75)]
+    [InlineData(20, 19.75)] // No more from 12 letters on.
+    public void TheEvidence_GrowsWithTheLettersOverFive(int letters, double expected)
+    {
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(10, -2, false)) with { Letters = letters });
+
+        Assert.Equal((0, expected, double.PositiveInfinity), token.AnalyseTypos(_ones with { Length = 1.25 }, []));
+    }
+
+    [Fact]
+    public void TheEvidence_FallsForATitleCaseCore()
+    {
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(10, -2, false)) with { TitleCase = true });
+
+        Assert.Equal(6, token.AnalyseTypos(_ones with { Capital = 5 }, []).Evidence);
+    }
+
+    [Fact]
+    public void TheWordsShape_ChangesNoMargin_AndNotWhichTextIsBest()
+    {
+        // The second text's core is longer (another layout's rendering): the first still leads it by its score alone.
+        ScoredTypo best = Typo(new ScoreTerms(12, -2, false)) with { TitleCase = true };
+        ScoredTypo other = Typo(new ScoreTerms(10, -2, false), combined: true) with { Letters = 12 };
+
+        Assert.Equal((0, 8.0, 2.0), TokenOf(ThresholdSetId.TypoAutoVerified, best, other).AnalyseTypos(_ones with { Length = 1.25, Capital = 5 }, []));
     }
 
     // Ticket 083: combined candidates, in another layout's language, decide with the combined sets; identical texts are one.

@@ -1,11 +1,13 @@
 {
-  "format": 5,
+  "format": 6,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 1,
     "contextPrior": 1,
     "userLexicon": 10,
-    "edit": 2
+    "edit": 0.5,
+    "length": 0,
+    "capital": 0
   },
   "normal": {
     "verified": { "act": 8, "margin": 3 },

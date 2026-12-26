@@ -79,6 +79,10 @@ internal sealed class ScoringWeightsDocument
     public double? UserLexicon { get; init; }
 
     public double? Edit { get; init; }
+
+    public double? Length { get; init; }
+
+    public double? Capital { get; init; }
 }
 
 /// <summary>The threshold sets of a profile mode, <c>normal</c> or <c>strict</c>, in a thresholds document.</summary>

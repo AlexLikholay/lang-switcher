@@ -4,20 +4,22 @@ namespace LangSwitcher.Core;
 
 /// <summary>
 /// A typo candidate as the scores see it (ARCHITECTURE §5.7 step 3, tickets 082 and 083): its layout, with its language,
-/// script and the terms of its word there, and its edit term (<see cref="TypoEditTerm"/>), judged in that layout's map.
+/// script and the terms of its word there, and its edit term (<see cref="TypoEditTerm"/>), judged in that layout's map, and the shape of the core that was edited.
 /// Numbers only, content-free.
 /// </summary>
 /// <param name="Layout">
 /// The layout whose rendering was edited, with the terms of the candidate's word in its language: the current layout for a
 /// typo of the current language, a candidate layout for a combined candidate.
 /// </param>
-/// <param name="Edit">Its edit term: 0 for a plausible edit, −1 for a distant key.</param>
+/// <param name="Edit">Its edit term: the value of its kind of edit (ADR-0074).</param>
 /// <param name="Combined">Whether it is a combined candidate (ticket 083): another layout's rendering edited.</param>
 /// <param name="Candidate">
 /// The index of the stage's candidate it stands for (ticket 084): among <see cref="TypoStage.Candidates"/>, then
 /// <see cref="TypoStage.Combined"/> after them; so that calibration can tell which text a token's own is.
 /// </param>
-internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false, int Candidate = 0);
+/// <param name="Letters">The letters of the core that was edited, in Unicode scalars (ADR-0074).</param>
+/// <param name="TitleCase">Whether that core is in Title case (ADR-0074).</param>
+internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false, int Candidate = 0, int Letters = 5, bool TitleCase = false);
 
 /// <summary>
 /// The terms of a word's score that do not depend on its context (ARCHITECTURE §5.4 step 6, ticket 052): its frequency
@@ -84,7 +86,10 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <summary>The smallest share of the history's labels of an unseen twin's language that keeps a conversion from happening (ADR-0038).</summary>
     internal const double TwinShare = 0.75;
 
-    /// <summary>The token's unseen twins (ADR-0038); none by default.</summary>
+    /// <summary>
+    /// The token's unseen twins (ADR-0038); none by default. Of a token with typo texts: the other enabled languages of the installed layouts that no typo text
+    /// has a layout of (ADR-0074).
+    /// </summary>
     internal ScoredTwin[] Twins { get; init; } = [];
 
     /// <summary>
@@ -118,6 +123,12 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// </summary>
     internal ScoredTypo[][] Typos { get; init; } = [];
 
+    /// <summary>
+    /// The fixes in another enabled language whose layout types the as-typed text with the same keys (ADR-0074, decision 8), but for those that are one of
+    /// <see cref="Typos"/>: rivals of every typo text, and never a correction themselves. None by default.
+    /// </summary>
+    internal ScoredTypo[] TypoRivals { get; init; } = [];
+
     /// <summary>Whether a typo text is combined (ticket 083): a candidate of it edits another layout's rendering.</summary>
     /// <param name="typo">The text's index among <see cref="Typos"/>.</param>
     /// <returns>Whether its sets are the combined ones.</returns>
@@ -126,7 +137,8 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <summary>
     /// What the scores decide of the typo texts (ARCHITECTURE §5.7 steps 3–4, ADR-0035, tickets 082 and 083): each scores as
     /// its best candidate, a word of its layout's language with that language's context prior, plus <c>w5</c> times its edit
-    /// term. The best text's Evidence is its score less the as-typed text's; its Margin its score less every other text's,
+    /// term. The best text's Evidence is its score less the as-typed text's, more for a longer core and less for one in Title case
+    /// (ADR-0074), which no Margin counts; its Margin its score less every other text's,
     /// typo text or text candidate (+∞ with none), so that a combined text and a typo of the current language compete. Its
     /// sets are the combined ones where it is combined (<see cref="IsCombined"/>), else the typo ones. It is a correction
     /// where both reach the auto set of the path the token's <see cref="Set"/> names, a hint where both reach the hint set,
@@ -175,8 +187,28 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
             margin = Math.Min(margin, scores[best] - context.ScoreOf(text));
         }
 
-        return (best, scores[best] - context.ScoreOfAsTyped(AsTyped, CurrentLanguage), margin);
+        // A fix in the language that types the same letters is as good a guess (ADR-0074); one in a message of a language that has none is no guess (ADR-0038).
+        foreach (ScoredTypo rival in TypoRivals)
+        {
+            margin = Math.Min(margin, scores[best] - ScoreOf([rival], context));
+        }
+
+        if (HasStrongTwin([.. Typos[best].Select(candidate => candidate.Layout)], context))
+        {
+            margin = double.NegativeInfinity;
+        }
+
+        // A long unknown word one letter from a known one is hardly a word of its own, a capitalised one is often a name (ADR-0074).
+        ScoredTypo typo = Typos[best][0];
+        double shape = (weights.Length * (Math.Min(typo.Letters, LongLetters) - ShortLetters)) - (typo.TitleCase ? weights.Capital : 0);
+        return (best, scores[best] - context.ScoreOfAsTyped(AsTyped, CurrentLanguage) + shape, margin);
     }
+
+    /// <summary>The letters of the shortest core with typo candidates, whose length adds nothing to the Evidence (ADR-0074).</summary>
+    private const int ShortLetters = 5;
+
+    /// <summary>The letters from which on a longer core adds no more (ADR-0074).</summary>
+    private const int LongLetters = 12;
 
     /// <summary>
     /// A typo text's score (ticket 083): the best of its candidates, each its word's score in its layout's language with that

@@ -27,14 +27,23 @@ internal static class CalibrationTargets
     /// <summary>Every set: 80 % of 1 wrong-language conversion per 10,000 words of each direction.</summary>
     internal const double WrongLanguage = Headroom / 10_000;
 
-    /// <summary><c>typo.auto.*</c> (ticket 084, ADR-0035): 80 % of 1 typo correction of clean text per 30,000 words.</summary>
-    internal const double Typo = Headroom / 30_000;
+    /// <summary><c>typo.auto.*</c> (ADR-0035): 60 % (ADR-0074) of 1 typo correction of clean text per 30,000 words.</summary>
+    internal const double Typo = 0.6 / 30_000;
 
     /// <summary><c>combined.auto.*</c> (ticket 084, ADR-0035): 80 % of 1 combined correction of clean text per 100,000 words.</summary>
     internal const double Combined = Headroom / 100_000;
 
-    /// <summary>The auto sets (ticket 084, ADR-0035): 80 % of 1 wrong fix per 1,000 typo tokens of each language and direction.</summary>
-    internal const double WrongFix = Headroom / 1_000;
+    /// <summary>The auto sets (ADR-0035): 1 wrong fix per 1,000 typo tokens of each language and direction, the whole of the target.</summary>
+    internal const double WrongFix = 1.0 / 1_000;
+
+    /// <summary>In typo mode, with those layout conversions make (ADR-0038): 80 % of <see cref="WrongFix"/>.</summary>
+    internal const double WrongFixWithConversions = Headroom * WrongFix;
+
+    /// <summary>In typo mode, the ones <c>typo.auto.*</c> makes itself (ADR-0074): 40 % of <see cref="WrongFix"/>.</summary>
+    internal const double TypoWrongFix = 0.4 * WrongFix;
+
+    /// <summary>Every auto set in combined mode (ADR-0074): 60 % of <see cref="WrongFix"/>, so that the words <c>combined.next</c> corrects have room.</summary>
+    internal const double CombinedWrongFix = 0.6 * WrongFix;
 
     /// <summary><c>typo.hint</c>, <c>combined.hint</c> (ticket 084, ADR-0035): 80 % of 1 hint per 1,000 clean words.</summary>
     internal const double Hint = Headroom / 1_000;

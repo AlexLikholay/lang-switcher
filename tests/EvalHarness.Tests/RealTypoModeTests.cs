@@ -43,10 +43,10 @@ public sealed class RealTypoModeTests
     [Fact]
     public void ItsTypoTokens_AreClassified_AndCorrectedInAuto()
     {
-        // Every typo of привет scores its class 15 and −2 per symbol against −4.5 per symbol: Evidence 18.5, less 2 for a
-        // distant key, over the fixture's typo.auto.verified (14).
+        // `пирвет` scores its class 15 and −2 per symbol against −4.5 per symbol: Evidence 18.5, over the fixture's typo.auto.verified (14). `привт`, `привкт` and
+        // `привот` are one letter from Ukrainian `привіт` of the same class too, whose layout types the same letters (ADR-0074, decision 8): they stay.
         Assert.Equal(RealTypo.TypoTokens, RealTypo.Correctable + RealTypo.NotCorrectable.Values.Sum());
-        Assert.Equal((4, 4, 4, 0), (RealTypo.Correctable, RealTypo.Corrected, RealTypo.CorrectableCorrected, RealTypo.WrongFixes));
+        Assert.Equal((4, 1, 1, 0), (RealTypo.Correctable, RealTypo.Corrected, RealTypo.CorrectableCorrected, RealTypo.WrongFixes));
     }
 
     [Fact]

@@ -57,8 +57,8 @@ public sealed class DecisionPolicyTypoScoringTests
     [Fact]
     public void TwoTyposWithEqualScores_AreAmbiguous()
     {
-        // пирвет is привет with и and р swapped, and пирует with у typed as в (neighbouring keys): both plausible.
-        var lexicons = new TestLexicons(("ru", ["привет", "пирует"])) { UnlistedPerSymbol = 0 }.WithClass("ru", "привет", 20).WithClass("ru", "пирует", 20);
+        // пирвет is привет with и and р swapped, and пирует with у typed as в (neighbouring keys: −2 times w5's 2, ADR-0074), which class 24 makes up for.
+        var lexicons = new TestLexicons(("ru", ["привет", "пирует"])) { UnlistedPerSymbol = 0 }.WithClass("ru", "привет", 20).WithClass("ru", "пирует", 24);
 
         Decided decided = Decide(lexicons, "пирвет", TypoMode.Auto);
 
@@ -115,8 +115,22 @@ public sealed class DecisionPolicyTypoScoringTests
         ScoredToken scored = Assert.IsType<ScoredToken>(decided.Scored);
         Assert.Empty(scored.Texts);
         ScoredTypo typo = Assert.Single(Assert.Single(scored.Typos));
-        Assert.Equal(new ScoredTypo(new ScoredLayout(Layouts.Russian.Id, "ru", "Cyrillic", new ScoreTerms(20, 0, false)), TypoEditTerm.Plausible), typo);
+        Assert.Equal(new ScoredTypo(new ScoredLayout(Layouts.Russian.Id, "ru", "Cyrillic", new ScoreTerms(20, 0, false)), TypoEditTerm.Plausible, Letters: 6), typo);
         Assert.Equal(new ScoreTerms(0, 0, false), Assert.Single(scored.AsTyped));
+    }
+
+    [Theory]
+    [InlineData("пирвет.", 6, false)] // The core's letters, not the token's.
+    [InlineData("ПИРВЕТ", 6, false)]
+    [InlineData("Пирвет", 6, true)]
+    public void TheObserver_SeesTheLengthAndCaseOfTheCore(string typed, int letters, bool titleCase)
+    {
+        // ADR-0074: after Enter, so that a capitalised word is looked at.
+        var previous = new Token(Typing.Keys(Layouts.Russian, "мир"), BoundaryKind.Enter, isIncomplete: false);
+
+        ScoredTypo typo = Assert.Single(Assert.Single(Decide(Privet(20), typed, TypoMode.Hint, previous: previous).Scored!.Typos));
+
+        Assert.Equal((letters, titleCase), (typo.Letters, typo.TitleCase));
     }
 
     [Fact]
@@ -214,7 +228,7 @@ public sealed class DecisionPolicyTypoScoringTests
 
     private static TestLexicons Privet(byte frequencyClass) => new TestLexicons(("ru", ["привет"])).WithClass("ru", "привет", frequencyClass);
 
-    private static Decided Decide(TestLexicons lexicons, string typed, TypoMode mode, FocusSnapshot? focus = null, AppProfile? profile = null)
+    private static Decided Decide(TestLexicons lexicons, string typed, TypoMode mode, FocusSnapshot? focus = null, AppProfile? profile = null, Token previous = default)
     {
         var diagnostics = new RecordingDiagnostics();
         var observer = new RecordingObserver();
@@ -233,7 +247,8 @@ public sealed class DecisionPolicyTypoScoringTests
             focus ?? FocusSnapshots.TextField,
             profile ?? AppProfile.Default,
             contextHistory: [],
-            ManualLayouts.None);
+            ManualLayouts.None,
+            previous);
         return new Decided(decision, Assert.Single(observer.Scored), diagnostics);
     }
 

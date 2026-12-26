@@ -21,7 +21,7 @@ namespace EvalHarness;
 internal static class CalibrationCommand
 {
     /// <summary>The calibrator's version, in the provenance: the ticket and a revision of its method.</summary>
-    internal const string Version = "084.1";
+    internal const string Version = "117.1";
 
     /// <summary>The most recordings of the corpus.</summary>
     internal const int MaxRecordings = 4;
@@ -93,17 +93,11 @@ internal static class CalibrationCommand
             }
 
             // Ticket 084: the typo modes, recorded with the layout sets found.
-            output.WriteLine($"Recording the typo modes of {documents.Count} corpus and {authored.Count} authored documents of the calibration split.");
-            RecordedTypoCorpus typoCorpus = TypoRecording.Record(documents, authored, installed, packs, thresholds, corpusTypos);
-            long typoMismatches = TypoRecording.Mismatches(typoCorpus, TypoRecording.ThresholdsFor(thresholds));
-            if (typoMismatches > 0)
+            if (CalibrateTypos(documents, authored, installed, packs, thresholds, corpusTypos, output, error) is not var (typoCorpus, typoResult))
             {
-                error.WriteLine($"The typo replay decides {typoMismatches} tokens otherwise than the engine: no calibration.");
                 return 1;
             }
 
-            output.WriteLine($"{typoCorpus.Tokens.Count} tokens scored by the typo stage; the typo replay decides each as the engine did. Calibrating the typo sets.");
-            TypoCalibrationResult typoResult = TypoCalibrator.Calibrate(typoCorpus, ThresholdGrid.Default, thresholds.Weights);
             Thresholds calibrated = typoResult.With(thresholds);
 
             Directory.CreateDirectory(outDirectory);
@@ -196,7 +190,7 @@ internal static class CalibrationCommand
         Line(md);
         Line(md, $"Recorded: {corpus.Tokens.Count:N0} tokens scored by the typo stage in clean, typo and combined mode (the typo mode `hint`, the layout sets above); replayed under the recording's typo sets, every one is decided as the engine decided it. The replay keeps the recording's context history: a typo correction's history label is not replayed (`eval run` measures the engine). A typo correction of a listed corpus misspelling into its word is a corpus typo fix, no false positive (ADR-0041).");
         Line(md);
-        Line(md, $"Edit weight `w5`: {N(chosen.EditWeight)}. Targets under 80 % (ADR-0038): typo corrections of clean text ≤ 1 / 30,000 words, combined ones ≤ 1 / 100,000, hints ≤ 1 / 1,000 per language; wrong fixes ≤ 1 / 1,000 typo tokens per language and direction.{(chosen.CombinedAtBounds ? " **The combined auto sets meet no target at any cell: they are set at the grid's bound, so that combined corrections stay hints (ADR-0035).**" : string.Empty)}");
+        Line(md, $"Weights (ADR-0074): edit `w5` {N(chosen.Weights.Edit)}, length {N(chosen.Weights.Length)}, capital {N(chosen.Weights.Capital)}. Targets: typo corrections of clean text under 60 % of 1 / 30,000 words, combined ones under 80 % of 1 / 100,000, hints under 80 % of 1 / 1,000 per language; wrong fixes under 80 % of 1 / 1,000 typo tokens per language, 40 % without those of layout conversions, 60 % per combined direction (the whole where layout conversions alone fill that).{(chosen.CombinedAtBounds ? " **The combined auto sets meet no target at any cell: they are set at the grid's bound, so that combined corrections stay hints (ADR-0035).**" : string.Empty)}");
         Line(md);
         Line(md, "| Set | act | margin | Targets met on the calibration split | Lowest recall % |");
         Line(md, "|---|---|---|---|---|");
@@ -241,23 +235,23 @@ internal static class CalibrationCommand
         Line(md, "|---|---|---|---|---|---|---|");
         for (int l = 0; l < corpus.Languages.Length; l++)
         {
-            Line(md, $"| {corpus.Languages[l]} typo | {corpus.TypoTokens[l]:N0} | {corpus.TypoCorrectable[l]:N0} | {metrics.TypoCorrected[l]:N0} | {Percent(Share(metrics.TypoCorrected[l], corpus.TypoCorrectable[l]))} | {metrics.TypoWrong[l]} | {N(Math.Round(CalibrationTargets.WrongFix * corpus.TypoTokens[l], 2))} |");
+            Line(md, $"| {corpus.Languages[l]} typo | {corpus.TypoTokens[l]:N0} | {corpus.TypoCorrectable[l]:N0} | {metrics.TypoCorrected[l]:N0} | {Percent(Share(metrics.TypoCorrected[l], corpus.TypoCorrectable[l]))} | {metrics.TypoWrong[l]} | {N(Math.Round(CalibrationTargets.WrongFixWithConversions * corpus.TypoTokens[l], 2))} |");
         }
 
         for (int d = 0; d < corpus.Directions.Length; d++)
         {
             (string from, string to) = corpus.Directions[d];
-            Line(md, $"| {from}→{to} combined | {corpus.CombinedTokens[d]:N0} | {corpus.CombinedCorrectable[d]:N0} | {metrics.CombinedCorrected[d]:N0} | {Percent(Share(metrics.CombinedCorrected[d], corpus.CombinedCorrectable[d]))} | {metrics.CombinedWrong[d]} | {N(Math.Round(CalibrationTargets.WrongFix * corpus.CombinedTokens[d], 2))} |");
+            Line(md, $"| {from}→{to} combined | {corpus.CombinedTokens[d]:N0} | {corpus.CombinedCorrectable[d]:N0} | {metrics.CombinedCorrected[d]:N0} | {Percent(Share(metrics.CombinedCorrected[d], corpus.CombinedCorrectable[d]))} | {metrics.CombinedWrong[d]} | {N(Math.Round(CalibrationTargets.CombinedWrongFix * corpus.CombinedTokens[d], 2))} |");
         }
 
         Line(md);
-        Line(md, "### The edit-weight grid");
+        Line(md, "### The weight grid");
         Line(md);
-        Line(md, "| w5 | typo.auto.verified | Targets met | Lowest typo recall % | combined.auto.verified | Targets met | Lowest combined recall % |");
-        Line(md, "|---|---|---|---|---|---|---|");
+        Line(md, "| edit | length | capital | typo.auto.verified | Targets met | Lowest typo recall % | combined.auto.verified | Targets met | Lowest combined recall % |");
+        Line(md, "|---|---|---|---|---|---|---|---|---|");
         foreach (TypoPoint point in result.Points)
         {
-            Line(md, $"| {N(point.EditWeight)} | {N(point.TypoVerified.Set.Act)} / {N(point.TypoVerified.Set.Margin)} | {YesNo(point.TypoVerified.Score.Feasible)} | {Percent(point.TypoVerified.Score.MinimumRecall)} | {N(point.CombinedVerified.Set.Act)} / {N(point.CombinedVerified.Set.Margin)} | {YesNo(point.CombinedVerified.Score.Feasible)}{(point.CombinedAtBounds ? " (at bounds)" : string.Empty)} | {Percent(point.CombinedVerified.Score.MinimumRecall)} |");
+            Line(md, $"| {N(point.Weights.Edit)} | {N(point.Weights.Length)} | {N(point.Weights.Capital)} | {N(point.TypoVerified.Set.Act)} / {N(point.TypoVerified.Set.Margin)} | {YesNo(point.TypoVerified.Score.Feasible)} | {Percent(point.TypoVerified.Score.MinimumRecall)} | {N(point.CombinedVerified.Set.Act)} / {N(point.CombinedVerified.Set.Margin)} | {YesNo(point.CombinedVerified.Score.Feasible)}{(point.CombinedAtBounds ? " (at bounds)" : string.Empty)} | {Percent(point.CombinedVerified.Score.MinimumRecall)} |");
         }
 
         return md.ToString();
@@ -336,6 +330,71 @@ internal static class CalibrationCommand
         }
 
         Line(md);
+    }
+
+    /// <summary>
+    /// Records the typo modes of the calibration split with the layout sets given and calibrates the typo and combined sets on them (ticket 084);
+    /// <see langword="null"/>, its reason written, where the replay decides a token otherwise than the engine.
+    /// </summary>
+    private static (RecordedTypoCorpus Corpus, TypoCalibrationResult Result)? CalibrateTypos(
+        IReadOnlyList<CorpusDocument> documents, IReadOnlyList<CorpusDocument> authored, LayoutInfo[] installed, PackLexiconProvider packs, Thresholds layout, CorpusTypoList corpusTypos, TextWriter output, TextWriter error)
+    {
+        output.WriteLine($"Recording the typo modes of {documents.Count} corpus and {authored.Count} authored documents of the calibration split.");
+        RecordedTypoCorpus corpus = TypoRecording.Record(documents, authored, installed, packs, layout, corpusTypos);
+        long mismatches = TypoRecording.Mismatches(corpus, TypoRecording.ThresholdsFor(layout));
+        if (mismatches > 0)
+        {
+            error.WriteLine($"The typo replay decides {mismatches} tokens otherwise than the engine: no calibration.");
+            return null;
+        }
+
+        output.WriteLine($"{corpus.Tokens.Count} tokens scored by the typo stage; the typo replay decides each as the engine did. Calibrating the typo sets.");
+        return (corpus, TypoCalibrator.Calibrate(corpus, ThresholdGrid.Default, layout.Weights));
+    }
+
+    /// <summary>
+    /// <c>calibrate-typo</c> (ticket 117): calibrates the typo and combined sets and their weights alone, on the layout sets of the thresholds given,
+    /// which are kept with their provenance; writes <c>thresholds.json</c> and <c>typo-calibration.md</c>.
+    /// </summary>
+    internal static int RunTypo(string corpusDirectory, string authoredDirectory, string packDirectory, string thresholdsFile, string outDirectory, string? corpusTyposDirectory, TextWriter output, TextWriter error)
+    {
+        try
+        {
+            Thresholds given = Thresholds.Parse(File.ReadAllText(thresholdsFile));
+            Dictionary<string, string> packFiles = Directory.GetFiles(packDirectory, "*.lspack")
+                .ToDictionary(file => Path.GetFileNameWithoutExtension(file), StringComparer.Ordinal);
+            using PackLexiconProvider packs = PackLexiconProvider.Load(packFiles, new PackSectionReaders(), NoDiagnostics.Instance);
+            if (packs.LoadFailures.Count > 0)
+            {
+                error.WriteLine($"Packs rejected: {string.Join(", ", packs.LoadFailures.OrderBy(failure => failure.Key, StringComparer.Ordinal).Select(failure => $"{failure.Key} ({failure.Value})"))}.");
+                return 1;
+            }
+
+            LayoutInfo[] installed = [.. new[] { Layouts.Us, Layouts.Russian, Layouts.Ukrainian }.Where(layout => packFiles.ContainsKey(layout.Language))];
+            IReadOnlyList<CorpusDocument> documents = Corpus.Read(corpusDirectory, CorpusSplit.Calibration);
+            IReadOnlyList<CorpusDocument> authored = Corpus.Read(authoredDirectory, CorpusSplit.Calibration);
+            CorpusTypoList corpusTypos = corpusTyposDirectory is null ? CorpusTypoList.Empty : CorpusTypoList.Load(corpusTyposDirectory);
+            if (CalibrateTypos(documents, authored, installed, packs, given, corpusTypos, output, error) is not var (corpus, result))
+            {
+                return 1;
+            }
+
+            Directory.CreateDirectory(outDirectory);
+            File.WriteAllText(Path.Combine(outDirectory, "thresholds.json"), result.With(given).ToJson());
+            var md = new StringBuilder();
+            Line(md, "# Calibration of the typo sets");
+            Line(md);
+            Line(md, $"Calibrator {Version}, calibration split, the layout weights and sets as given (tickets 084, 117). Packs: {string.Join(", ", packFiles.OrderBy(pack => pack.Key, StringComparer.Ordinal).Select(pack => $"{pack.Key} `{Cli.Sha256(pack.Value)}`"))}.{(corpusTyposDirectory is null ? string.Empty : $" Corpus typo list `{corpusTypos.Sha256}`.")}");
+            Line(md);
+            File.WriteAllText(Path.Combine(outDirectory, "typo-calibration.md"), md + TypoReport(corpus, result));
+            output.WriteLine($"Calibrated typo sets written to {outDirectory}.");
+            return 0;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or FormatException or InvalidOperationException or ArgumentException or InvalidDataException)
+        {
+            error.WriteLine(exception.Message);
+            return 1;
+        }
     }
 
     /// <summary>

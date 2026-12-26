@@ -489,11 +489,13 @@ public sealed class CalibrationTests
     [Fact]
     public void TheCommittedTypoValues_AreCalibrated()
     {
-        // Ticket 084 replaces ticket 082's and 083's provisional typo values by calibrated ones, which the provenance says.
+        // Ticket 084 replaces ticket 082's and 083's provisional typo values by calibrated ones, which the provenance says; ticket 117 calibrated them alone, on
+        // the layout sets of 084's calibration, so each part names its calibrator.
         Thresholds committed = Thresholds.Parse(File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "thresholds", "thresholds.json")));
 
         Assert.Equal(TypoCalibrationResult.Provenance, committed.Provenance!.Typo);
-        Assert.Equal(CalibrationCommand.Version, committed.Provenance.Harness);
+        Assert.Contains(CalibrationCommand.Version, committed.Provenance.Typo, StringComparison.Ordinal);
+        Assert.Equal("084.1", committed.Provenance.Harness);
     }
 
     private static RecordedCorpus Record(Thresholds thresholds) =>

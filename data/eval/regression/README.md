@@ -34,3 +34,5 @@ lists each case that ends otherwise than it expects in its report.
   that layout's language, and letters with `э` or `є` between them that must stay.
 - `twin-word.tsv` (ticket 127, ADR-0070): a word that gives way to its twin in a message of the other Cyrillic language (`букві` → `буквы` after eight Russian words), Ukrainian text, first words
   and quotations that must stay, and the known cost (`Милій` → `Милый`).
+- `typo-evidence.tsv` (ticket 117, ADR-0074): typos corrected in the mode `auto` (`пирвет`, `gbhdtn`, `активированый`, the first word of a field), and what must stay: two close
+  fixes (`человке`), an unknown short word (`upsert`), names, a capitalised word that is not first.
