@@ -42,11 +42,24 @@ public sealed class CorpusTypoListTests
     [InlineData("пирвет\tпривет\nпирвет\tпривед\n")] // listed twice
     [InlineData("пирвет,\tпривет\n")] // not a core
     [InlineData("\tпривет\n")]
+    [InlineData("приве ткак\tпривет\n")] // a Space is moved, never added or taken out
+    [InlineData("приве  ткак\tпривет как\n")]
+    [InlineData("а б в\tаб в г\n")]
     public void AMalformedList_IsRejectedWithItsLine(string text)
     {
         FormatException error = Assert.Throws<FormatException>(() => CorpusTypoList.Parse(new Dictionary<string, string>(StringComparer.Ordinal) { ["ru"] = text }));
         Assert.Contains("ru", error.Message, StringComparison.Ordinal);
         Assert.Contains("line", error.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>ADR-0076: a slip of the corpora with its Space one key early or late.</summary>
+    [Fact]
+    public void TwoWordsWithAMovedSpace_AreAnEntry()
+    {
+        CorpusTypoList list = CorpusTypoList.Parse(new Dictionary<string, string>(StringComparer.Ordinal) { ["en"] = "lik eneedle\tlike needle\n" });
+
+        Assert.True(list.IsFix("en", "lik eneedle,", "like needle,"));
+        Assert.False(list.IsFix("en", "lik eneedle", "li keneedle"));
     }
 
     [Fact]

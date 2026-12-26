@@ -400,7 +400,7 @@ internal sealed record TypoCalibrationResult(IReadOnlyList<TypoPoint> Points, Ty
 {
     /// <summary>The provenance of calibrated typo values.</summary>
     internal const string Provenance =
-        $"calibrated by {CalibrationCommand.Version} (ticket 117, ADR-0074): the weights of the edit, the length and the capital and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed; combined.next (ADR-0072) and weights.together (ADR-0075) by hand";
+        $"calibrated by {CalibrationCommand.Version} (ticket 117, ADR-0074): the weights of the edit, the length and the capital and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed; combined.next (ADR-0072) and weights.together (ADR-0075) and space.auto (ADR-0076) by hand";
 
     /// <summary>The layout thresholds given, with the chosen weights and typo and combined sets and the typo provenance.</summary>
     internal Thresholds With(Thresholds layout) =>
@@ -414,7 +414,8 @@ internal sealed record TypoCalibrationResult(IReadOnlyList<TypoPoint> Points, Ty
             Chosen.Typo,
             Chosen.Combined,
             layout.Provenance is { } provenance ? provenance with { Typo = Provenance } : null,
-            layout.ShortVerified);
+            layout.ShortVerified,
+            spaceAuto: layout.SpaceAuto);
 }
 
 /// <summary>

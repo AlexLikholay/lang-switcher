@@ -17,12 +17,12 @@ namespace LangSwitcher.Core;
 public sealed class Thresholds
 {
     /// <summary>
-    /// The version of the format (ticket 129, ADR-0075): format 6's members (ticket 117, ADR-0074: format 5's members (ticket 116: format 4's with <c>combined.next</c>; ticket 039: format 3's, the edit
+    /// The version of the format (ticket 131, ADR-0076): format 7's members (ticket 129, ADR-0075: format 6's members (ticket 117, ADR-0074: format 5's members (ticket 116: format 4's with <c>combined.next</c>; ticket 039: format 3's, the edit
     /// weight, the typo and the combined sets, and a provenance where the values are calibrated, with <c>short.verified</c>) with
-    /// <c>weights.length</c> and <c>weights.capital</c>) with <c>weights.together</c>.
+    /// <c>weights.length</c> and <c>weights.capital</c>) with <c>weights.together</c>) with <c>space.auto</c>.
     /// <see cref="Parse"/> reads it alone.
     /// </summary>
-    public const int FormatVersion = 7;
+    public const int FormatVersion = 8;
 
     private static readonly ThresholdsJsonContext _json = new(new JsonSerializerOptions
     {
@@ -45,6 +45,7 @@ public sealed class Thresholds
     /// <param name="provenance">Where calibrated values come from (ticket 052); none for values not calibrated.</param>
     /// <param name="shortVerified"><c>short.verified</c> (ADR-0049); <paramref name="normalVerified"/> by default.</param>
     /// <param name="combinedNext"><c>combined.next</c> (ADR-0072); <c>combined.auto.verified</c> by default.</param>
+    /// <param name="spaceAuto"><c>space.auto</c> (ADR-0076); by default one no score reaches, so that no Space is moved.</param>
     /// <exception cref="ArgumentException">A weight or threshold breaks a rule; the message names it by its path in the file.</exception>
     internal Thresholds(
         ScoringWeights weights,
@@ -57,11 +58,13 @@ public sealed class Thresholds
         TypoThresholdSets combined,
         ThresholdsProvenance? provenance = null,
         ThresholdSet? shortVerified = null,
-        ThresholdSet? combinedNext = null)
+        ThresholdSet? combinedNext = null,
+        ThresholdSet? spaceAuto = null)
     {
         ThresholdSet shortSet = shortVerified ?? normalVerified;
         ThresholdSet nextSet = combinedNext ?? combined.AutoVerified;
-        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, combined, shortSet, nextSet) ?? RuleBrokenBy(provenance)) is { } error)
+        ThresholdSet spaceSet = spaceAuto ?? new ThresholdSet(double.MaxValue, double.MaxValue);
+        if ((RuleBrokenBy(weights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, combined, shortSet, nextSet, spaceSet) ?? RuleBrokenBy(provenance)) is { } error)
         {
             throw new ArgumentException(error);
         }
@@ -76,6 +79,7 @@ public sealed class Thresholds
         Typo = typo;
         Combined = combined;
         CombinedNext = nextSet;
+        SpaceAuto = spaceSet;
         Provenance = provenance;
     }
 
@@ -102,7 +106,7 @@ public sealed class Thresholds
     /// <returns>The thresholds.</returns>
     /// <exception cref="ArgumentException">The set is below <c>normal.verified</c>.</exception>
     internal Thresholds WithShortVerified(ThresholdSet shortVerified) =>
-        new(Weights, NormalVerified, NormalUnverified, StrictVerified, StrictUnverified, Pair, Typo, Combined, Provenance, shortVerified, CombinedNext);
+        new(Weights, NormalVerified, NormalUnverified, StrictVerified, StrictUnverified, Pair, Typo, Combined, Provenance, shortVerified, CombinedNext, SpaceAuto);
 
     /// <summary>The weights of the score's terms.</summary>
     internal ScoringWeights Weights { get; }
@@ -136,6 +140,9 @@ public sealed class Thresholds
     /// <c>combined.hint</c> and <c>combined.auto.verified</c>.
     /// </summary>
     internal ThresholdSet CombinedNext { get; }
+
+    /// <summary><c>space.auto</c> (ADR-0076): a Space typed one key early or late, moved.</summary>
+    internal ThresholdSet SpaceAuto { get; }
 
     /// <summary>Where calibrated values come from (ticket 052); <see langword="null"/> for values not calibrated.</summary>
     internal ThresholdsProvenance? Provenance { get; }
@@ -184,7 +191,8 @@ public sealed class Thresholds
         json.Append("    \"auto\": {\n");
         json.Append(Invariant($"      \"verified\": {SetJson(Combined.AutoVerified)},\n"));
         json.Append(Invariant($"      \"unverified\": {SetJson(Combined.AutoUnverified)}\n"));
-        json.Append("    }\n  }");
+        json.Append("    }\n  },\n");
+        json.Append(Invariant($"  \"space\": {{\n    \"auto\": {SetJson(SpaceAuto)}\n  }}"));
         if (Provenance is { } provenance)
         {
             json.Append(",\n  \"provenance\": {\n");
@@ -235,6 +243,7 @@ public sealed class Thresholds
         ThresholdSetId.TypoAutoUnverified => Typo.AutoUnverified,
         ThresholdSetId.CombinedAutoVerified => Combined.AutoVerified,
         ThresholdSetId.CombinedAutoUnverified => Combined.AutoUnverified,
+        ThresholdSetId.SpaceAuto => SpaceAuto,
         _ => throw new ArgumentOutOfRangeException(nameof(id), id, "An unknown threshold set."),
     };
 
@@ -300,10 +309,11 @@ public sealed class Thresholds
         TypoAutoSetsDocument combinedAuto = Required(combinedSets.Auto, "combined.auto");
         var combined = new TypoThresholdSets(
             combinedHint, SetOf(combinedAuto.Verified, "combined.auto.verified"), SetOf(combinedAuto.Unverified, "combined.auto.unverified"));
+        ThresholdSet spaceAuto = SetOf(Required(document.Space, "space").Auto, "space.auto");
         ThresholdsProvenance? provenance = document.Provenance is { } present ? ProvenanceOf(present) : null;
         try
         {
-            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, combined, provenance, shortVerified, combinedNext);
+            return new Thresholds(scoringWeights, normalVerified, normalUnverified, strictVerified, strictUnverified, pair, typo, combined, provenance, shortVerified, combinedNext, spaceAuto);
         }
         catch (ArgumentException e)
         {
@@ -329,7 +339,8 @@ public sealed class Thresholds
         TypoThresholdSets typo,
         TypoThresholdSets combined,
         ThresholdSet shortVerified,
-        ThresholdSet combinedNext)
+        ThresholdSet combinedNext,
+        ThresholdSet spaceAuto)
     {
         // A threshold of 0 would convert a text that scores no higher than the as-typed text, or than another text.
         (string Path, double Value)[] numbers =
@@ -352,6 +363,7 @@ public sealed class Thresholds
             .. Numbers("combined.next", combinedNext),
             .. Numbers("combined.auto.verified", combined.AutoVerified),
             .. Numbers("combined.auto.unverified", combined.AutoUnverified),
+            .. Numbers("space.auto", spaceAuto),
         ];
         foreach ((string path, double value) in numbers)
         {

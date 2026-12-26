@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress: ADR-0076 waits for the user |
+| Status | Done |
 | Blocked by | 117 |
 | Blocks | – |
 
@@ -29,20 +29,20 @@ ADR-0035, 0045, 0072, 0074; ARCHITECTURE §5.7; tickets 116, 117.
 `EvalHarness`, `Core` (`DecisionPolicy`, `TokenBuffer`).
 
 ## Acceptance criteria
-- [ ] The measurement, and the decision of the user.
+- [x] The measurement, and the decision of the user. ADR-0076, accepted on 2026-12-26 before the code.
 
 ## Test plan
 EvalHarness on both splits; Core tests if something is built.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#131`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#131`
+- [x] Report: what was done, test counts, deferred items, open questions
 
 ## Measurement (2026-12-26)
 - **Result:** ADR-0076 (proposed), with the table of the kinds. A Space one key early or late pays; a missed, added or doubled one does not as an automatic correction.
@@ -51,3 +51,15 @@ EvalHarness on both splits; Core tests if something is built.
 - **The shares under *Found*:** most of the real corrections that differ in Spaces are not slips. In Ukrainian most are Spaces around punctuation or grammar (`то ж`, `не зважаючи`); in Russian they are misspellings (`вобщем`, `небыло`, `тоесть`).
 - **KeyRecs** (Zenodo 7886743, CC BY 4.0, as in ticket 129) gave how often each slip stays in a text. It does not enter the repository.
 - **Baseline** before any change: 4,707 tests in 8 projects on Linux, none failed or skipped.
+
+## Implementation notes (2026-12-26)
+- **Core:** `DecisionPolicy.DecideMovedSpace` (`DecisionPolicy.MovedSpace.cs`), after the typo stage; `ThresholdSetId.SpaceAuto`; thresholds format 8 (`space.auto` 20 / 5, by hand). `TokenBuffer` keeps the text on screen of the previous token, in memory only.
+- **EvalHarness:** `eval run --space-slips`, `spaceCorrections`, both limits in the gate, corpus typo entries of two words (3 in en). CI passes `--space-slips` for `pair`.
+- **Numbers and the rules added while building:** ADR-0076, *Found while building it*. Clean text and authored sets: no Space moved wrongly in any language. Regression set 426 cases (15 new, `moved-space.tsv`), 0 failures.
+- **Found by the runs, not by the first tests:** a fault where the word before is punctuation as typed (`,` is `б`), now a test.
+- **Speed** (cloud container, five pairs against the commit before): decision p50 about +9 %, p99 unchanged within the noise. The perf gate decides in CI.
+- **Tests first:** Core.Tests 2,683 → 2,746, EvalHarness.Tests 523 → 534; the behaviour tests seen failing with the stage switched off.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes replayed on fake time, documents typed by the harness; no thread, timer, wall clock or session state of their own: no check applies. **Repeated runs** (§2): the new and changed classes of Core.Tests (488 tests) and EvalHarness.Tests (96 tests), 10 of 10 each, beside each other.
+- **Linux:** 4,781 tests in 8 projects, none failed or skipped (4,707 before).
+- **Open for later tickets:** a hint for a missed Space (`вобщем`, `тоесть`), ADR-0076, *Alternatives*.
+- **Not checked:** no manual round in a real application on Windows; 098 has a note.

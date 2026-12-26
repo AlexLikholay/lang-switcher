@@ -1,6 +1,6 @@
 # ADR-0076: A Space typed one key early or late
 
-Status: Proposed · 2026-12-26 (ticket 131; no code before the user accepts it) · Would amend ADR-0035, ADR-0072; ARCHITECTURE §5.7, §11.1
+Status: Accepted · 2026-12-26 (ticket 131; accepted by the user before the code) · Amends ADR-0035, ADR-0072; ARCHITECTURE §5.7, §11.1
 
 ## Context
 Typo correction looks at one word at a time, so a Space in the wrong place is out of its reach: `приве ткак` stays, or becomes `привет ткак`. Ticket 131 measured each kind of
@@ -23,7 +23,7 @@ the corrections of the real-typo sources that differ in Spaces alone. Values wer
   under 5 letters. That is about one more correction in 4,400 words.
 - **Edited text does not show them:** the real-typo sources have 46 moved Spaces, nearly all around punctuation or between two real words. So for Russian and Ukrainian the benefit rests on synthetic slips.
 
-## Proposed decision
+## Decision
 1. **The fix.** A token and the one before it, one Space apart, are corrected together where moving one letter across the Space makes both words of one language's lexicon.
 2. **Hard rules.** At least one of the two as typed is no word of any enabled language; the longer of the new words has 5 letters or more; no punctuation at the Space; an exact conversion of the
    token comes first; no fix for a Title-case first word that is not at a known sentence start. The rules of ADR-0035 on password fields, the token filter, engine states and typo exceptions hold. Only where the text can be read, as in ADR-0072.
@@ -35,11 +35,38 @@ the corrections of the real-typo sources that differ in Spaces alone. Values wer
 7. **A word the engine has just corrected alone** (`приве` → `привет`, then `ткак`) is replaced from what is on the screen. Today that half fix happens to 3 to 24 % of such pairs in the layout typed in.
 8. One plan, one undo, one journal entry of kind typo.
 
+## Found while building it
+The engine itself (`eval run`, set `pair`, gate split), en / ru / uk:
+
+| | Before | After | Limit |
+|---|---|---|---|
+| Clean words: Spaces moved wrongly | – | 0 / 0 / 0 (3 slips of the English corpus put right) | 1 per 100,000 |
+| Space one key early, right, % (own layout) | 0 to 1 | 63.7 / 78.4 / 78.8 | |
+| One key late | 0 to 1 | 61.9 / 74.2 / 74.4 | |
+| The same after a conversion, lowest and highest | | 50.5 and 81.0 | |
+| Wrong fixes of those slips, every direction | | 0 | 1 per 1,000 |
+| Wrong fixes of one-letter typos per 1,000 | 0.11 / 0.59 / 0.44 | 0.18 / 0.64 / 0.44 | 1 |
+| Combined, the highest (ru→uk) | 0.92 | 0.92 | 1 |
+
+These rules were added on the way, each only stopping fixes. The first two showed on the gate split, the third on the calibration split; each was then tried on the calibration split:
+- **The Evidence is also over the same letters with the Space where it is, in the fix's own layout.** Compared with the text on the screen alone, any reading in another layout looked good: `last sa` (typed `дфые ыф`) became `lasts a`.
+  Wrong fixes ru→en 1.8 → 0 per 1,000, for 3 to 6 points of recall there.
+- **A typo in the first word is a rival too:** `раздалм им` is `раздали им` as well as `раздал мим`. Without it combined ru→uk broke the limit (1.35).
+- **A message strongly of the other Cyrillic language keeps both words,** as decision 8 of ADR-0074 has it.
+
+A fourth rule came from the authored sets, where `кривошеев от` became `кривошее вот`: both new words must have been seen in the frequency corpus (class 1 or more). It costs up to 2 points of recall; raising `space.auto` to 24 would have cost 2 to 6.
+
+Two more keep the usual text cheap: beside a word of the layout typed in only layouts of its script are looked at, and one key before such a word is left alone (2 to 4 points of recall ru→en; decision p50 +9 % against +16 %).
+
+ru→uk stands near its limit, as before (13 wrong of 14,124). Every metric of layout conversion is the same as before.
+
 ## Consequences
-- Synthetic recall in the wrong layout 67 to 81 %, wrong fixes at most 0.45 per 1,000 (0.88 on the calibration split).
-- Clean words changed by any typo correction would go from 20 to 25 in 780,000; 3 of the 5 new ones are real slips, for the corpus typo list.
+- The three English slips joined the corpus typo list, whose entries may now be two words.
+- `thresholds.json` becomes format 8 (`space.auto`), chosen by hand: no calibration searches it.
+- An undo after a half fix (decision 7) brings back what was on the screen, `привет ткак`.
 - A correction may replace a word the user has already left behind, as ADR-0072 does. It is one undo away.
-- **Not measured yet:** the engine itself. The numbers come from scoring outside it, so `eval run` has to confirm them; if a limit breaks, the set goes up or the fix stays a hint.
+- `eval run --space-slips` types such slips; CI runs it for the set `pair`, and the quality gate holds both limits.
+- **Not checked:** real slips in Russian and Ukrainian, of which no corpus was found.
 
 ## Alternatives
 - **Do nothing:** the gain is small, about 1 correction in 4,400 words of a fast typist.

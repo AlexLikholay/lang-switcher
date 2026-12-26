@@ -279,5 +279,13 @@ typo/z-gbhdtn-pair-off	z␣gbhdtn	00000409	typo=auto;retro=off;word=ru:я	space	
 typo/z-gbhdtn-hint-accept	z␣gbhdtn	00000409	typo=hint;word=ru:я	accept	я␣привет␣	00000419	ManuallyConverted
 typo/z-gbhdtn-hint-manual	z␣gbhdtn␣	00000409	typo=hint;word=ru:я	manual	я␣привет␣	00000419	ManuallyConverted
 typo/z-gbhdtn-undo	z␣gbhdtn	00000409	typo=auto;word=ru:я	undo	z␣gbhdtn	00000409	Undone
+typo/приве-ткак-auto	приве␣ткак	00000419	typo=auto	space	привет␣как␣	00000419	Applied
+typo/приветк-ак-auto	приветк␣ак	00000419	typo=auto	space	привет␣как␣	00000419	Applied
+typo/приве-ткак-undo	приве␣ткак	00000419	typo=auto	undo	привет␣ткак	00000419	Undone
+typo/приве-ткак-accept	приве␣ткак	00000419	typo=hint	accept	привет␣как␣	00000419	ManuallyConverted
+typo/ghbdt-nrfr-auto	ghbdt␣nrfr	00000409	typo=auto	space	привет␣как␣	00000419	Applied
 forbidden/typo-config-before	config␣vbh	00000409	typo=auto;word=en:config	space	config␣мир␣	00000419	Applied
 forbidden/typo-unknown-name-before	kubectl␣vbh	00000409	typo=auto	space	kubectl␣мир␣	00000419	Applied
+forbidden/space-hint	приве␣ткак	00000419	typo=hint	space	приве␣ткак␣	00000419	NoAction(NotEligible)
+forbidden/space-unreadable	␣приве␣ткак	00000419	typo=auto;focus=unreadable	space	␣привет␣ткак␣	00000419	NoAction(NotEligible)
+forbidden/space-ткбв	приве␣ткбв	00000419	typo=auto	space	привет␣ткбв␣	00000419	NoAction(NotEligible)

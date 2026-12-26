@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The JSON document of <see cref="Thresholds"/> (format 7, data/thresholds/README.md). Every member is nullable,
+/// The JSON document of <see cref="Thresholds"/> (format 8, data/thresholds/README.md). Every member is nullable,
 /// so that a missing or null one is reported by its path.
 /// </summary>
 internal sealed class ThresholdsDocument
@@ -24,7 +24,15 @@ internal sealed class ThresholdsDocument
 
     public CombinedSetsDocument? Combined { get; init; }
 
+    public SpaceSetsDocument? Space { get; init; }
+
     public ProvenanceDocument? Provenance { get; init; }
+}
+
+/// <summary>The <c>space</c> sets of a thresholds document (ADR-0076): <c>auto</c> alone.</summary>
+internal sealed class SpaceSetsDocument
+{
+    public ThresholdSetDocument? Auto { get; init; }
 }
 
 /// <summary>The <c>combined</c> sets of a thresholds document (ticket 083), with <c>next</c> (ADR-0072).</summary>

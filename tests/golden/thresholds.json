@@ -1,5 +1,5 @@
 {
-  "format": 7,
+  "format": 8,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 1,
@@ -36,5 +36,8 @@
       "verified": { "act": 16, "margin": 7 },
       "unverified": { "act": 16, "margin": 8 }
     }
+  },
+  "space": {
+    "auto": { "act": 20, "margin": 5 }
   }
 }
