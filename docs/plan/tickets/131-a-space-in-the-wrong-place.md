@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | In progress: ADR-0076 waits for the user |
 | Blocked by | 117 |
 | Blocks | – |
 
@@ -43,3 +43,11 @@ EvalHarness on both splits; Core tests if something is built.
 - [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [ ] Docs updated; commit message references `#131`
 - [ ] Report: what was done, test counts, deferred items, open questions
+
+## Measurement (2026-12-26)
+- **Result:** ADR-0076 (proposed), with the table of the kinds. A Space one key early or late pays; a missed, added or doubled one does not as an automatic correction.
+- **How:** a throwaway command, not committed, scored every token and pair of neighbours of both splits outside the engine (1 pair in 8 with a slip of each kind, in each layout); a second one played such slips through today's engine
+  in `auto` (every 8th pair of some 600 documents a language). It gets 0 to 1 % of the moved Spaces fully right in the layout typed in.
+- **The shares under *Found*:** most of the real corrections that differ in Spaces are not slips. In Ukrainian most are Spaces around punctuation or grammar (`то ж`, `не зважаючи`); in Russian they are misspellings (`вобщем`, `небыло`, `тоесть`).
+- **KeyRecs** (Zenodo 7886743, CC BY 4.0, as in ticket 129) gave how often each slip stays in a text. It does not enter the repository.
+- **Baseline** before any change: 4,707 tests in 8 projects on Linux, none failed or skipped.
