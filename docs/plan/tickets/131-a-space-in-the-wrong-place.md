@@ -63,3 +63,5 @@ EvalHarness on both splits; Core tests if something is built.
 - **Linux:** 4,781 tests in 8 projects, none failed or skipped (4,707 before).
 - **Open for later tickets:** a hint for a missed Space (`вобщем`, `тоесть`), ADR-0076, *Alternatives*.
 - **Not checked:** no manual round in a real application on Windows; 098 has a note.
+- **CI:** [run 51953509742](https://github.com/AlexLikholay/lang-switcher/actions/runs/51953509742) (push) on `82237cb`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 5,914 tests in 11 projects, on
+  `ubuntu-latest` 4,781 in 8, none failed or skipped. The commits after it change docs only.
