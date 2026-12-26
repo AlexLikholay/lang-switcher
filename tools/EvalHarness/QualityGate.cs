@@ -57,7 +57,10 @@ internal static class QualityGate
     /// <summary>The fewest clean words per listed short word changed in clean text (ADR-0049).</summary>
     internal const int WordsPerShortWordConversion = 100_000;
 
-    /// <summary>The most wrong fixes per 1,000 typo tokens (ADR-0035).</summary>
+    /// <summary>The clean words per moved Space, at least (ADR-0076).</summary>
+    internal const int WordsPerMovedSpace = 100_000;
+
+    /// <summary>The most wrong fixes per 1,000 typo tokens (ADR-0035), and per 1,000 Spaces typed one key early or late (ADR-0076).</summary>
     internal const int MaxWrongFixesPer1k = 1;
 
     /// <summary>The lowest typo recall, in percent (<c>typo.auto</c>, ADR-0035; gated since ticket 130).</summary>
@@ -114,6 +117,7 @@ internal static class QualityGate
         rows.Add(new GateRow(Corpora, "Regression failures", "all", failures.ToString(CultureInfo.InvariantCulture), "0", failures == 0));
         rows.AddRange(TypoCorrections(Corpora, corpus.RootElement));
         rows.AddRange(TypoModes(corpus.RootElement, languages));
+        rows.AddRange(SpaceSlips(corpus.RootElement));
         rows.AddRange(FalsePositives(Authored, authored.RootElement));
         rows.AddRange(TypoCorrections(Authored, authored.RootElement));
         return new GateResult(set, rows);
@@ -130,6 +134,8 @@ internal static class QualityGate
             long combined = clean.GetProperty("combinedCorrections").GetInt64();
             yield return new GateRow(name, "Typo FP per 10k", language, Value(clean, "typoCorrectionsPer10k"), "≤ 1 / 30,000", words > 0 && typo * WordsPerTypoCorrection <= words);
             yield return new GateRow(name, "Combined FP per 10k", language, Value(clean, "combinedCorrectionsPer10k"), "≤ 1 / 100,000", words > 0 && combined * WordsPerCombinedCorrection <= words);
+            long moved = clean.GetProperty("spaceCorrections").GetInt64();
+            yield return new GateRow(name, "Moved-Space FP per 100k", language, Value(clean, "spaceCorrectionsPer100k"), "≤ 1 / 100,000", words > 0 && moved * WordsPerMovedSpace <= words);
             yield return new GateRow(name, "Typo hints per 1k", language, Value(clean, "typoHintsPer1k"), Reported, Passed: true, Gated: false);
             long shortWords = clean.GetProperty("shortWordConversions").GetInt64();
             yield return new GateRow(name, "Short-word FP per 100k", language, Value(clean, "shortWordConversionsPer100k"), "≤ 1 / 100,000", words > 0 && shortWords * WordsPerShortWordConversion <= words);
@@ -168,6 +174,18 @@ internal static class QualityGate
         yield return minRecallPercent is int min
             ? new GateRow(Corpora, $"{name} recall %", scope, Value(mode, "recallPercent"), $"≥ {min}", correctable > 0 && corrected * 100 >= min * correctable)
             : new GateRow(Corpora, $"{name} recall %", scope, Value(mode, "recallPercent"), Reported, Passed: true, Gated: false);
+    }
+
+    /// <summary>The Spaces typed one key early or late per direction, where the report has them (ADR-0076): wrong fixes.</summary>
+    private static IEnumerable<GateRow> SpaceSlips(JsonElement report)
+    {
+        foreach (JsonElement slips in report.GetProperty("spaceSlips").EnumerateArray())
+        {
+            (string from, string to) = (slips.GetProperty("from").GetString()!, slips.GetProperty("to").GetString()!);
+            long wrong = slips.GetProperty("wrongFixes").GetInt64();
+            yield return new GateRow(
+                Corpora, "Moved-Space wrong fixes per 1k", from == to ? to : $"{from}→{to}", Value(slips, "wrongFixesPer1k"), $"≤ {MaxWrongFixesPer1k}", wrong * 1_000 <= MaxWrongFixesPer1k * slips.GetProperty("slips").GetInt64());
+        }
     }
 
     /// <summary>The gate's verdict as Markdown, for the job summary.</summary>

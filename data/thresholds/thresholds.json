@@ -1,5 +1,5 @@
 {
-  "format": 7,
+  "format": 8,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 2,
@@ -37,6 +37,9 @@
       "unverified": { "act": 23, "margin": 13.25 }
     }
   },
+  "space": {
+    "auto": { "act": 20, "margin": 5 }
+  },
   "provenance": {
     "harness": "084.1",
     "split": "calibration",
@@ -50,6 +53,6 @@
       "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed",
       "corpusTypos": "47e1e586af9c110f06ddaab3b00cdadb4c5c00ebb5681c887c4019593db1091c"
     },
-    "typo": "calibrated by 117.1 (ticket 117, ADR-0074): the weights of the edit, the length and the capital and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed; combined.next (ADR-0072) and weights.together (ADR-0075) by hand"
+    "typo": "calibrated by 117.1 (ticket 117, ADR-0074): the weights of the edit, the length and the capital and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed; combined.next (ADR-0072) and weights.together (ADR-0075) and space.auto (ADR-0076) by hand"
   }
 }

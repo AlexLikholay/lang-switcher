@@ -393,7 +393,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     }
 
     /// <summary>Whether the history is strongly a language's (ADR-0038): at least <see cref="TwinLabels"/> of its labels and <see cref="TwinShare"/> of them.</summary>
-    private static bool IsStrong(string language, ScoreContext context) =>
+    internal static bool IsStrong(string language, ScoreContext context) =>
         context.LabelsOf(language) is int labels && labels >= TwinLabels && labels >= TwinShare * context.History.Count;
 
     /// <summary>Whether the message is in a language (ADR-0070): the history is strongly the language's and its newest label is one of it.</summary>
@@ -524,7 +524,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// and of those to the last manual layout of its script, if it is one of them and still tells the language, or they are of one
     /// language (ADR-0062). The language is named where the layouts left share one.
     /// </summary>
-    private static (ScoredLayout[] Layouts, string? TargetLanguage) Narrow(
+    internal static (ScoredLayout[] Layouts, string? TargetLanguage) Narrow(
         ScoredLayout[] layouts, ScoreContext context, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
     {
         if (context.PreferredAmong(layouts) is { } language)

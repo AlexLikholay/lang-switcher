@@ -223,6 +223,7 @@ public sealed class TypoCalibrationTests
         Assert.Equal(1, result.Chosen.Weights.Length);
         Assert.Equal((20, 1.0), (result.Chosen.TypoVerified.Set.Act, result.Chosen.TypoVerified.Score.MinimumRecall));
         Assert.Equal(1, result.With(Fixture.Thresholds).Weights.Length);
+        Assert.Equal(Fixture.Thresholds.SpaceAuto, result.With(Fixture.Thresholds).SpaceAuto); // by hand, so kept (ADR-0076)
     }
 
     [Fact]

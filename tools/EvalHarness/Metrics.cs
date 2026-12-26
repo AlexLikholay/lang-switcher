@@ -90,6 +90,9 @@ internal sealed class CleanMetrics(string language)
     /// <summary>The false positives that are combined corrections (ticket 084): changed by a correction of the combined sets.</summary>
     internal int CombinedCorrections { get; set; }
 
+    /// <summary>The moved Spaces (ADR-0076), each two false positives; a listed slip's left out.</summary>
+    internal int SpaceCorrections { get; set; }
+
     /// <summary>
     /// The typo corrections of listed misspellings into their word (ADR-0041, ticket 084): corpus typo fixes, no false
     /// positives.
@@ -272,6 +275,9 @@ internal sealed record CorpusResult(
 
     /// <summary>The extra neighbouring letters typed with key times, by direction; empty where not asked for (ADR-0075).</summary>
     internal IReadOnlyList<KeyTimeMetrics> KeyTimes { get; init; } = [];
+
+    /// <summary>The Spaces typed one key early or late, by direction; empty where not asked for (ADR-0076).</summary>
+    internal IReadOnlyList<SpaceSlipMetrics> SpaceSlips { get; init; } = [];
 }
 
 /// <summary>Short word changes in ordinal order of their text, then of what they became: a deterministic report.</summary>

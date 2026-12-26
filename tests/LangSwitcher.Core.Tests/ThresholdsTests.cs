@@ -17,7 +17,7 @@ public sealed class ThresholdsTests
     /// <summary>A valid document whose numbers all differ, so that a mix-up shows.</summary>
     private const string Valid = """
         {
-          "format": 7,
+          "format": 8,
           "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5, "length": 6.5, "capital": 7.5, "together": 8.5 },
           "normal": {
             "verified": { "act": 10, "margin": 2 },
@@ -45,6 +45,9 @@ public sealed class ThresholdsTests
               "verified": { "act": 19, "margin": 11 },
               "unverified": { "act": 20, "margin": 12 }
             }
+          },
+          "space": {
+            "auto": { "act": 22, "margin": 14 }
           }
         }
         """;
@@ -68,6 +71,7 @@ public sealed class ThresholdsTests
         Assert.Equal(new ThresholdSet(Act: 18.5, Margin: 10.5), thresholds.CombinedNext);
         Assert.Equal(new ThresholdSet(Act: 19, Margin: 11), thresholds.Combined.AutoVerified);
         Assert.Equal(new ThresholdSet(Act: 20, Margin: 12), thresholds.Combined.AutoUnverified);
+        Assert.Equal(new ThresholdSet(Act: 22, Margin: 14), thresholds.SpaceAuto);
     }
 
     [Fact]
@@ -84,6 +88,7 @@ public sealed class ThresholdsTests
         Assert.Equal(thresholds.Typo.AutoUnverified, thresholds[ThresholdSetId.TypoAutoUnverified]);
         Assert.Equal(thresholds.Combined.AutoVerified, thresholds[ThresholdSetId.CombinedAutoVerified]);
         Assert.Equal(thresholds.Combined.AutoUnverified, thresholds[ThresholdSetId.CombinedAutoUnverified]);
+        Assert.Equal(thresholds.SpaceAuto, thresholds[ThresholdSetId.SpaceAuto]);
     }
 
     [Fact]
@@ -173,6 +178,9 @@ public sealed class ThresholdsTests
     [InlineData("typo.auto.unverified.act")]
     [InlineData("combined")]
     [InlineData("combined.hint")]
+    [InlineData("space")]
+    [InlineData("space.auto")]
+    [InlineData("space.auto.act")]
     [InlineData("combined.next")]
     [InlineData("combined.next.margin")]
     [InlineData("combined.auto")]
@@ -326,6 +334,7 @@ public sealed class ThresholdsTests
     [InlineData("typo.auto.unverified.margin", 0)]
     [InlineData("combined.hint.act", 0)]
     [InlineData("combined.next.margin", 0)]
+    [InlineData("space.auto.act", 0)]
     public void ANumberThatIsNotPositive_IsRejected(string path, double value)
     {
         // A threshold of 0 would convert a candidate that scores no higher than the as-typed text, or than another text.
@@ -394,10 +403,11 @@ public sealed class ThresholdsTests
     [InlineData(4)]
     [InlineData(5)]
     [InlineData(6)]
-    [InlineData(8)]
+    [InlineData(7)]
+    [InlineData(9)]
     public void AnotherFormatVersion_IsRejected(int format)
     {
-        // Format 7 (ticket 129) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, 5 no weights of a typo's length and capital, 6 none of keys pressed together, and the next one is not known.
+        // Format 8 (ticket 131) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, 5 no weights of a typo's length and capital, 6 none of keys pressed together, 7 no set for a moved Space, and the next one is not known.
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", format)));
 
         Assert.Contains(Invariant($"format {format} is not supported"), error.Message, StringComparison.Ordinal);
@@ -548,7 +558,7 @@ public sealed class ThresholdsTests
         Assert.Equal(
             """
             {
-              "format": 7,
+              "format": 8,
               "weights": {
                 "lexiconFrequency": 1.5,
                 "charModel": 0.30000000000000004,
@@ -585,6 +595,9 @@ public sealed class ThresholdsTests
                   "verified": { "act": 19, "margin": 11 },
                   "unverified": { "act": 20, "margin": 12 }
                 }
+              },
+              "space": {
+                "auto": { "act": 22, "margin": 14 }
               },
               "provenance": {
                 "harness": "052.1",

@@ -40,6 +40,9 @@ internal enum TokenChange
 
     /// <summary>A listed short word converted on its own (ADR-0049: <c>short.verified</c>).</summary>
     ShortWord,
+
+    /// <summary>A Space moved between the token and the one before it (ADR-0076: <c>space.auto</c>).</summary>
+    Space,
 }
 
 /// <summary>What the engine decided of a played token (ticket 084): the change, a hint's suggestion, and why nothing converted.</summary>
@@ -118,11 +121,12 @@ internal static class Evaluation
     /// <param name="messages">Whether the documents are typed as messages too (ADR-0062, <see cref="MessageMode"/>).</param>
     /// <param name="typoPhrases">Whether runs of their words are typed with one typo too (ADR-0072, <see cref="TypoPhraseMode"/>).</param>
     /// <param name="keyTimes">Whether the extra neighbouring letters are typed with key times too (ADR-0075, <see cref="KeyTimesMode"/>).</param>
+    /// <param name="spaceSlips">Whether Spaces are typed one key early or late too (ADR-0076, <see cref="SpaceSlipMode"/>).</param>
     /// <returns>The metrics and the timing.</returns>
     /// <exception cref="InvalidOperationException">
     /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
     /// </exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false, bool keyTimes = false)
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false, bool keyTimes = false, bool spaceSlips = false)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -219,7 +223,7 @@ internal static class Evaluation
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [], KeyTimes = keyTimes ? KeyTimesMode.Run(documents, setup) : [] };
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [], KeyTimes = keyTimes ? KeyTimesMode.Run(documents, setup) : [], SpaceSlips = spaceSlips ? SpaceSlipMode.Run(documents, setup) : [] };
     }
 
     /// <summary>
@@ -576,6 +580,7 @@ internal static class Evaluation
                 Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),
                 Decision.Convert { ThresholdSet: ThresholdSetId.TypoAutoVerified or ThresholdSetId.TypoAutoUnverified } => new TokenDecision(TokenChange.Typo),
                 Decision.Convert { ThresholdSet: ThresholdSetId.ShortVerified or ThresholdSetId.ShortAtSentenceStart } => new TokenDecision(TokenChange.ShortWord),
+                Decision.Convert { ThresholdSet: ThresholdSetId.SpaceAuto } => new TokenDecision(TokenChange.Space),
                 Decision.Convert => new TokenDecision(TokenChange.Layout),
                 Decision.Hint hint => new TokenDecision(TokenChange.Hint, hint.Suggestion, hint.Reason),
                 Decision.NoAction noAction => new TokenDecision(TokenChange.None, Reason: noAction.Reason),
@@ -609,6 +614,18 @@ internal static class Evaluation
 
             if (!changed)
             {
+                continue;
+            }
+
+            // A moved Space changes two tokens and is decided at the second (ADR-0076).
+            int second = decision.Change == TokenChange.Space ? i : i + 1 < tokens.Count && decisions[i + 1].Change == TokenChange.Space && surface[i + 1] != tokens[i + 1].Text ? i + 1 : -1;
+            if (second > 0)
+            {
+                bool listed = corpusTypos.IsFix(layout.Language, $"{tokens[second - 1].Text} {tokens[second].Text}", $"{surface[second - 1]} {surface[second]}");
+                metrics.CorpusTypoFixes += listed && second == i ? 1 : 0;
+                metrics.SpaceCorrections += !listed && second == i ? 1 : 0;
+                metrics.FalsePositives += listed ? 0 : 1;
+                metrics.CapitalisedFalsePositives += !listed && capitalised ? 1 : 0;
                 continue;
             }
 

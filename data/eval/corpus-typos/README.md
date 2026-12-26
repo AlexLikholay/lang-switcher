@@ -9,6 +9,8 @@ A typo correction of a clean token from a listed misspelling into its word is a 
 false positive, in every rate (CONTEXT *Corpus typo fix*). Every other change of clean text stays a false positive,
 a listed misspelling corrected into another word included.
 
+Since ticket 131 (ADR-0076) an entry may be two words with the Space between them typed one key early or late (`lik eneedle\tlike needle`), as many Spaces on both sides of the tab.
+
 ## How entries are added
 
 - Only by review, each entry in its sentence. List a form only where it is plainly a misspelling of the word given.

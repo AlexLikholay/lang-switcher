@@ -471,7 +471,7 @@ public sealed class AppHostTests(ITestOutputHelper output)
     [Fact]
     public async Task AnInvalidThresholdsFile_RunsDegraded_TypingIsUnaffected_AndManualConversionWorks()
     {
-        await using AppSession session = AppSession.Start(thresholds: """{ "format": 7, "weights": {} }""");
+        await using AppSession session = AppSession.Start(thresholds: """{ "format": 8, "weights": {} }""");
 
         session.Type("ghbdtn ");
 
