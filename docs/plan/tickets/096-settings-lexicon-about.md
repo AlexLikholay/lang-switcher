@@ -52,6 +52,12 @@ Users can review and manage everything the app stores about them, and see all li
   for the ones loaded whole): About can list them and their attributions whether enabled or not. "Delete all my data" raises
   `SettingsStore.Changed` with the defaults, which the window shows and the engine applies (every language enabled again).
 
+- **From 115 (2026-12-25, decision of the user):** the manual round of "add the selected word" is made with this ticket, once the words
+  added can be seen in the list. In Notepad, a browser (a field and the page's own text), Word and an application whose selection cannot
+  be read (VS Code): the hotkey and the tray's entry, opened by a real right click on the icon; a word of Russian and Ukrainian letters
+  (the question, each answer, Cancel, no answer); several words; a password field; the selection and the clipboard afterwards; the
+  added word then stays as typed, and is converted to.
+
 **Out:** —
 
 - **From 090:** "Delete all my data" is `AppHost.DeleteAllMyData()`: it closes the diagnostics log, calls `UserDataEraser.DeleteAll` and opens the log again (`DeleteAllResult.EntriesLeft` counts what could not be deleted). Pack load failures: `AppHost.PackFailures`.

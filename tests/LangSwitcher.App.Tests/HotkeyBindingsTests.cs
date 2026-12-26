@@ -45,7 +45,7 @@ public sealed class HotkeyBindingsTests
     [Fact]
     public void EachAssignedChord_IsBoundToItsHotkey()
     {
-        var settings = HotkeySettings.Default with { ConvertSelection = "Ctrl+Shift+K", Pause = "Win+F13", AddLastWord = "Ctrl+Alt+Delete", AcceptTypoFix = "F9" };
+        var settings = HotkeySettings.Default with { ConvertSelection = "Ctrl+Shift+K", Pause = "Win+F13", AddLastWord = "Ctrl+Alt+Delete", AcceptTypoFix = "F9", AddSelection = "Ctrl+Shift+D" };
 
         IReadOnlyList<HotkeyBinding> bindings = HotkeyBindings.For(settings).Bindings;
 
@@ -55,6 +55,7 @@ public sealed class HotkeyBindingsTests
                 new HotkeyBinding(Hotkey.Pause, new KeyChord(ModifierState.Win, new ScanCode(0x64, false))),
                 new HotkeyBinding(Hotkey.AddLastWord, new KeyChord(ModifierState.Ctrl | ModifierState.Alt, new ScanCode(0x53, true))),
                 new HotkeyBinding(Hotkey.AcceptTypoFix, new KeyChord(ModifierState.None, new ScanCode(0x43, false))),
+                new HotkeyBinding(Hotkey.AddSelection, new KeyChord(ModifierState.Ctrl | ModifierState.Shift, new ScanCode(0x20, false))),
             ],
             bindings);
     }

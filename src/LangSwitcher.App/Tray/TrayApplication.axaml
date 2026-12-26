@@ -21,6 +21,7 @@
           <NativeMenu>
             <NativeMenuItem Header="{Binding PauseText}" Command="{Binding TogglePauseCommand}" />
             <NativeMenuItem Header="{Binding AddLastWordText}" Command="{Binding AddLastWordCommand}" />
+            <NativeMenuItem Header="{Binding AddSelectionText}" Command="{Binding AddSelectionCommand}" />
             <NativeMenuItemSeparator />
             <NativeMenuItem Header="{Binding JournalText}" Command="{Binding OpenJournalCommand}" />
             <NativeMenuItem Header="{Binding SettingsText}" Command="{Binding OpenSettingsCommand}" />

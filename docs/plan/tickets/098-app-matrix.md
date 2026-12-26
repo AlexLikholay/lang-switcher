@@ -41,6 +41,9 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   - **Word** capitalises a word at a sentence start (`Ghbdtn`), so the probe's exact text did not match there; the reader and the bridge read it.
   - **Embedded terminals** (VS Code's, JetBrains', the Claude app's) are not detected as consoles: the selection reader and the bridge treat them as text fields; check what a selection's conversion does there.
 
+- **From 115 (2026-12-25, ADR-0073):** in each application: whether the hotkey *add selection* and the tray's entry read the selected
+  word, and whether a copy with nothing selected gives the caret's line (a line break in it is what tells).
+
 **Out:** UI polish (091–097).
 
 - **From 090:** run the composed app with the real packs: copy CI's `language-packs` artifact to `packs\` next to `LangSwitcher.App.exe` (or `--packs-dir <folder>`), its diagnostics log is `%LOCALAPPDATA%\LangSwitcher\logs\langswitcher.log` (counts and durations every 10 minutes and at the stop: `FocusDiagnostic`, `VerificationDiagnostic`, `SelectionDiagnostic`, `ClipboardDiagnostic`, `KeyboardHookDiagnostic`, `KeyboardHookMetric`, `EngineMetric`, …), which answers 070's, 071's and 072's questions on real use.

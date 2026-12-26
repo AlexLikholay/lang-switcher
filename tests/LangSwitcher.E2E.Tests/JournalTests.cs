@@ -134,21 +134,7 @@ public sealed class JournalTests(ITestOutputHelper output)
         _ = app.WaitReady();
         session.Window.EnsureForeground();
 
-        AppWindows.RightClickTheTrayIcon(AppWindows.TrayOwnerOf(app.Id));
-        nint menu = TheOnlyWindow(app, "The menu did not open");
-
-        // The journal's item is the middle one: two items and a separator above it, the same below.
-        // The menu is placed once it was laid out, after it was shown.
-        (int x, int y) = AppWindows.MiddleOf(menu);
-        for (int unmoved = 0; unmoved < 5;)
-        {
-            await Task.Delay(50, TestContext.Current.CancellationToken);
-            (int X, int Y) now = AppWindows.MiddleOf(menu);
-            unmoved = now == (x, y) ? unmoved + 1 : 0;
-            (x, y) = now;
-        }
-
-        TestInput.ClickAt(menu, x, y);
+        nint menu = await TrayMenu.ClickAsync(app, TrayMenu.Journal);
         Assert.True(
             SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id) is [var only] && only != menu, _timeout),
             $"The journal did not open. Windows: {AppWindows.Describe(app.Id)}.");
@@ -186,13 +172,6 @@ public sealed class JournalTests(ITestOutputHelper output)
 
         Assert.True(session.Window.EditText == "привет ", session.Describe());
         WaitFor(() => session.App.Engine.JournalItems.Count == 1, "the correction was not journalled", session);
-    }
-
-    private static nint TheOnlyWindow(ChildApp app, string otherwise)
-    {
-        Assert.True(
-            SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Length == 1, _timeout), $"{otherwise}. Windows: {AppWindows.Describe(app.Id)}.");
-        return AppWindows.VisibleUiWindows(app.Id)[0];
     }
 
     private static void WaitFor(JournalWindow window, Func<bool> condition, string otherwise, AppSession session) =>

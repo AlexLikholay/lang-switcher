@@ -206,7 +206,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [125](tickets/125-the-and-buv-first-in-a-message.md) | `The` and `був` as the first word of a message | M7 | cloud | S | 118, 119, 123 | Done |
 | [126](tickets/126-undo-where-the-application-changed-the-word.md) | Undo where the application changed the corrected word | M7 | win | S | 105, 118 | Done |
 | [127](tickets/127-a-twin-word-gives-way-in-the-other-language.md) | A word gives way to its twin in a message of the other language | M7 | cloud | M | 120, 123 | Done |
-| [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Todo |
+| [115](tickets/115-add-the-selection-to-the-dictionary.md) | Add the selected word to the dictionary | M7 | win | S | 033, 072, 093 | Done |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
@@ -232,7 +232,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0011 Privacy, offline | 002, 031, 090, 104, 099, 107 |
 | 0012 Language packs | 040–046 |
 | 0013 User data, learning | 028, 060, 061, 062, 115 |
-| 0014 Manual controls, undo | 027, 028, 074, 094, 097 |
+| 0014 Manual controls, undo | 027, 028, 074, 094, 097, 115 |
 | 0028 Journal undo only when verified | 092 |
 | 0029 WER opt-out, content-free crash log | 090, 019, 104, 107 |
 | 0015 Quality gate, performance | 050–054, 075, 091, 100 |
@@ -291,6 +291,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0070 A word gives way to its twin in a message of the other language | 127 |
 | 0071 A capital first letter and a typographic apostrophe are still the same text | 126, 098 |
 | 0072 A word with a typo and its neighbours convert together | 116, 098, 117 |
+| 0073 The selected word joins the user lexicon; its language asked where several fit | 115, 094, 096, 098, 099 |
 
 ## Traceability: ARCHITECTURE section → tickets
 
@@ -306,13 +307,13 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 5.3 | Decision trigger | 012, 014, 026 |
 | 5.4 | Decision algorithm | 021, 022, 023, 024, 025, 030, 031, 037, 039, 108, 113, 119, 125 |
 | 5.5 | Applying a correction | 013, 015, 017, 026, 071, 073, 098 |
-| 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097, 105, 106, 109 |
+| 5.6 | Undo, manual conversion, hotkeys, onboarding | 027, 028, 029, 072, 074, 094, 097, 105, 106, 109, 115 |
 | 5.7 | Typo correction | 080–087 |
 | 6 | Focus context, exclusions, profiles | 031, 070, 095, 121 |
 | 7 | Language packs, sources, builder | 040–046, 058 |
 | 8 | User data | 060, 061, 062, 086, 096 |
 | 9 | Privacy and diagnostics | 002, 031, 090, 104 |
-| 10 | Feedback and UI | 087, 091–096, 036, 099, 106, 107 |
+| 10 | Feedback and UI | 087, 091–096, 036, 099, 106, 107, 115 |
 | 11 | EvalHarness, budgets, test layers | 020, 032, 050–054, 075, 080, 084, 088 |
 | 12 | Phase-2 seams | 004 (ports), 040 (section 0x10), 074 (conditional swallow) |
 | 13 | macOS readiness | 002, 004 |

@@ -57,6 +57,12 @@ public sealed class Engine
     /// </summary>
     private static readonly TimeSpan _clipboardTimeout = TimeSpan.FromMilliseconds(100);
 
+    /// <summary>How long the selection of a word addition may take to read (ADR-0073): the user waits for it, no key does.</summary>
+    private static readonly TimeSpan _additionTimeout = TimeSpan.FromMilliseconds(100);
+
+    /// <summary>How long the tray's menu may take to give the focus back to the field a word addition reads (ADR-0073).</summary>
+    private static readonly TimeSpan _trayAdditionTimeout = TimeSpan.FromSeconds(1);
+
     /// <summary>
     /// How long until the text before the caret is read again for the journal's window where the last reading gave no answer
     /// (ticket 092): a field that does not answer costs the engine 30 ms of each such time at most.
@@ -184,6 +190,18 @@ public sealed class Engine
 
     /// <summary>The conversion cycle of a selection, while one is open (ticket 029); never open with <see cref="_cycle"/>.</summary>
     private SelectionCycle? _selectionCycle;
+
+    /// <summary>
+    /// The last focus followed whose selection could be read (ADR-0073): the field the user came from when the tray's menu,
+    /// which has none, asks for its selected word.
+    /// </summary>
+    private FocusContextId _lastSelectableFocus;
+
+    /// <summary>The word addition asked for from the tray's menu, until it ends (ADR-0073).</summary>
+    private TrayAddition? _trayAddition;
+
+    /// <summary>How many word additions the tray asked for: the last one's number.</summary>
+    private long _trayAdditions;
 
     /// <summary>The last word (CONTEXT): the last finished token as it stands on screen; null where that is unknown.</summary>
     private LastWord? _lastWord;
@@ -372,6 +390,42 @@ public sealed class Engine
     /// is unknown. Safe to call from any thread: the command is an engine input, handled in order on the engine thread.
     /// </summary>
     public void AddLastWordToDictionary() => _ = _inputs.Writer.TryWrite(new AddLastWordCommand());
+
+    /// <summary>
+    /// The "add selected word to dictionary" command of the tray's menu (ADR-0073, ticket 115): once the focus is back in the
+    /// last field whose selection could be read, within 1 s, the one word selected there joins the user lexicon (source
+    /// <c>manual</c>); <see cref="WordAdditionChanged"/> tells what became of it. Safe to call from any thread: the command is
+    /// an engine input, handled in order on the engine thread. The hotkey comes as <see cref="HotkeyPressed"/> among the keys
+    /// and reads the selection at once.
+    /// </summary>
+    public void AddSelectionToDictionary() => _ = _inputs.Writer.TryWrite(new AddSelectionCommand());
+
+    /// <summary>
+    /// The user's answer to a word addition that needs its language (ADR-0073, ticket 115): the word joins the user lexicon of
+    /// that language. Safe to call from any thread: the command is an engine input, handled in order on the engine thread.
+    /// </summary>
+    /// <param name="addition">The addition, as published.</param>
+    /// <param name="language">One of its languages.</param>
+    /// <exception cref="ArgumentNullException">An argument is null.</exception>
+    /// <exception cref="ArgumentException">The addition needs no language, or the language is none of its.</exception>
+    public void AddWordToDictionary(WordAddition addition, string language)
+    {
+        ArgumentNullException.ThrowIfNull(addition);
+        ArgumentNullException.ThrowIfNull(language);
+        if (addition is not { Outcome: WordAdditionOutcome.LanguageNeeded, Word: { } word } || !addition.Languages.Contains(language, StringComparer.Ordinal))
+        {
+            throw new ArgumentException("The addition does not ask for that language.", nameof(language));
+        }
+
+        _ = _inputs.Writer.TryWrite(new AddWordCommand(word, language));
+    }
+
+    /// <summary>
+    /// Raised on the engine thread each time a word addition ends or needs the word's language (ADR-0073, ticket 115). A
+    /// handler must return at once, as the engine waits for it; one that throws is counted
+    /// (<see cref="NoActionReason.InternalError"/>) and the engine goes on. It holds typed content: never log it.
+    /// </summary>
+    public event EventHandler<WordAddition>? WordAdditionChanged;
 
     /// <summary>
     /// The explicit "convert selection" command (ARCHITECTURE §5.6, ADR-0014, ticket 029): converts the selection the
@@ -805,6 +859,21 @@ public sealed class Engine
                 AddLastWord();
                 return Task.CompletedTask;
 
+            case AddSelectionCommand:
+                AddSelectionFromTheTray();
+                return Task.CompletedTask;
+
+            case TrayAdditionSettled { Addition: var addition }:
+                return ReadForTheTrayAsync(addition);
+
+            case TrayAdditionExpired { Addition: var addition }:
+                ExpireTrayAddition(addition);
+                return Task.CompletedTask;
+
+            case AddWordCommand { Word: var word, Language: var language }:
+                AddWord(word, [language]);
+                return Task.CompletedTask;
+
             case ConvertSelectionCommand:
                 return ConvertSelectionAsync();
 
@@ -933,6 +1002,9 @@ public sealed class Engine
             case Hotkey.AcceptTypoFix:
                 return AcceptTypoFixAsync();
 
+            case Hotkey.AddSelection:
+                return AddSelectionAsync();
+
             default:
                 return Task.CompletedTask;
         }
@@ -1012,6 +1084,11 @@ public sealed class Engine
         _buffer.Apply(snapshot, _states.FocusMayBuffer);
         PublishArming();
         PublishState();
+        if (MayConvert() && snapshot.CanReadSelection)
+        {
+            _lastSelectableFocus = snapshot.Id;
+            SettleTrayAddition();
+        }
     }
 
     /// <summary>
@@ -2212,6 +2289,161 @@ public sealed class Engine
     }
 
     /// <summary>
+    /// The hotkey <i>add selection</i> (ADR-0073, ticket 115): reads the selection where a manual conversion may run, through
+    /// the clipboard where the focus cannot read it, and adds its word. It types nothing, so the token, the undo window and a
+    /// hint stay as they are.
+    /// </summary>
+    private async Task AddSelectionAsync()
+    {
+        if (!MayConvert())
+        {
+            PublishAddition(_focusSnapshot.Id == default ? WordAdditionOutcome.NotReadable : WordAdditionOutcome.NotAllowedHere);
+            return;
+        }
+
+        if (_focusSnapshot.CanReadSelection)
+        {
+            AddWordOf(await _selection.GetSelectionAsync(_additionTimeout));
+            return;
+        }
+
+        // Editors copy the caret's whole line, its break included, when nothing is selected.
+        string? copied = await _clipboard.CopySelectionAsync(_clipboardTimeout);
+        AddWordOf(copied.AsSpan().ContainsAny('\r', '\n') ? null : copied);
+    }
+
+    /// <summary>
+    /// The tray's menu asks for the selected word (ADR-0073): the menu may still have the foreground, so the selection is read
+    /// once the focus has settled in the last field whose selection could be read, and only there.
+    /// </summary>
+    private void AddSelectionFromTheTray()
+    {
+        EndTrayAddition();
+        if (_lastSelectableFocus == default)
+        {
+            PublishAddition(WordAdditionOutcome.NotReadable);
+            return;
+        }
+
+        long number = ++_trayAdditions;
+        _trayAddition = new TrayAddition(
+            number,
+            _lastSelectableFocus,
+            _time.CreateTimer(_ => _inputs.Writer.TryWrite(new TrayAdditionSettled(number)), state: null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan),
+            _time.CreateTimer(_ => _inputs.Writer.TryWrite(new TrayAdditionExpired(number)), state: null, _trayAdditionTimeout, Timeout.InfiniteTimeSpan));
+        SettleTrayAddition();
+    }
+
+    /// <summary>Has the selection read for the tray's word addition, if one waits for the focus followed, once it has settled.</summary>
+    private void SettleTrayAddition()
+    {
+        if (_trayAddition is { } addition && MayReadFor(addition))
+        {
+            _ = addition.Settles.Change(_selectionSettles, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    private bool MayReadFor(TrayAddition addition) => addition.Focus == _focusSnapshot.Id && MayConvert() && _focusSnapshot.CanReadSelection;
+
+    /// <summary>
+    /// Reads the selection for the tray's word addition. A reading that gives nothing is made again until the addition's
+    /// second is over: the reader may still be at work on the focus that came back.
+    /// </summary>
+    private async Task ReadForTheTrayAsync(long number)
+    {
+        if (_trayAddition is not { } addition || addition.Number != number || !MayReadFor(addition))
+        {
+            return;
+        }
+
+        string? selection = await _selection.GetSelectionAsync(_additionTimeout);
+        if (string.IsNullOrEmpty(selection))
+        {
+            addition.WasRead = true;
+            SettleTrayAddition();
+            return;
+        }
+
+        EndTrayAddition();
+        AddWordOf(selection);
+    }
+
+    private void ExpireTrayAddition(long number)
+    {
+        if (_trayAddition is { } addition && addition.Number == number)
+        {
+            EndTrayAddition();
+            PublishAddition(addition.WasRead ? WordAdditionOutcome.NothingSelected : WordAdditionOutcome.NotReadable);
+        }
+    }
+
+    private void EndTrayAddition()
+    {
+        _trayAddition?.Settles.Dispose();
+        _trayAddition?.Expires.Dispose();
+        _trayAddition = null;
+    }
+
+    /// <summary>
+    /// Adds the word of a selection (ADR-0073): at once where one enabled language has every letter of it, else the user is
+    /// asked which of several it is of.
+    /// </summary>
+    private void AddWordOf(string? selection)
+    {
+        if (SelectedWord.Find(selection, out string word) is { } reason)
+        {
+            PublishAddition(reason);
+            return;
+        }
+
+        string[] languages =
+        [
+            .. _enabledLanguages
+                .Where(language => _lexicons.LanguageInfoFor(language) is { } facts && SelectedWord.Fits(word, facts))
+                .Order(StringComparer.Ordinal),
+        ];
+        if (languages.Length == 0)
+        {
+            PublishAddition(WordAdditionOutcome.NoWord);
+        }
+        else if (languages.Length == 1 || languages.All(language => _userData.ContainsWord(language, word)))
+        {
+            AddWord(word, languages);
+        }
+        else
+        {
+            PublishAddition(WordAdditionOutcome.LanguageNeeded, word, languages);
+        }
+    }
+
+    /// <summary>Adds a word to the user lexicon of a language (source <c>manual</c>), unless each language given has it.</summary>
+    private void AddWord(string word, string[] languages)
+    {
+        if (languages.All(language => _userData.ContainsWord(language, word)))
+        {
+            PublishAddition(WordAdditionOutcome.AlreadyAdded, word, languages);
+            return;
+        }
+
+        _userData.AddWord(languages[0], word, UserLexiconSource.Manual);
+        PublishAddition(WordAdditionOutcome.Added, word, languages);
+    }
+
+    /// <summary>Counts what became of a word addition and raises <see cref="WordAdditionChanged"/>; a handler's fault is counted and goes no further (ADR-0016).</summary>
+    private void PublishAddition(WordAdditionOutcome outcome, string? word = null, string[]? languages = null)
+    {
+        _diagnostics.Count(outcome);
+        try
+        {
+            WordAdditionChanged?.Invoke(this, new WordAddition(outcome, word, languages ?? []));
+        }
+        catch (Exception)
+        {
+            _diagnostics.Count(NoActionReason.InternalError);
+        }
+    }
+
+    /// <summary>
     /// Counts a typo hint and shows it (ticket 085): it replaces any hint pending and is published. It belongs to the last word while that can be replaced: never
     /// after Enter or Tab (ADR-0025, ADR-0035).
     /// </summary>
@@ -2659,6 +2891,15 @@ public sealed class Engine
         internal ITimer? Timer { get; init; }
 
         internal UndoStep Step { get; set; }
+    }
+
+    /// <summary>
+    /// A word addition the tray asked for (ADR-0073): the focus whose selection it reads, the timers that have it read and that
+    /// end it, and whether a reading gave nothing.
+    /// </summary>
+    private sealed record TrayAddition(long Number, FocusContextId Focus, ITimer Settles, ITimer Expires)
+    {
+        internal bool WasRead { get; set; }
     }
 
     /// <summary>

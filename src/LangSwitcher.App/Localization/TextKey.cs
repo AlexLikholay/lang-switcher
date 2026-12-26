@@ -48,6 +48,9 @@ internal enum TextKey
     /// <summary>Adds the last word to the user lexicon.</summary>
     MenuAddLastWord,
 
+    /// <summary>Adds the selected word to the user lexicon.</summary>
+    MenuAddSelection,
+
     /// <summary>Opens the correction journal.</summary>
     MenuJournal,
 
@@ -56,6 +59,33 @@ internal enum TextKey
 
     /// <summary>Stops the app.</summary>
     MenuExit,
+
+    /// <summary>A selected word joined the user lexicon; {0}: the word, {1}: its language.</summary>
+    AdditionAdded,
+
+    /// <summary>Asks which language a selected word is of; {0}: the word.</summary>
+    AdditionLanguageNeeded,
+
+    /// <summary>The user lexicon has a selected word already; {0}: the word, {1}: its languages.</summary>
+    AdditionAlreadyAdded,
+
+    /// <summary>No selected text was found.</summary>
+    AdditionNothingSelected,
+
+    /// <summary>Several words are selected.</summary>
+    AdditionSeveralWords,
+
+    /// <summary>The selection is no word of an enabled language.</summary>
+    AdditionNoWord,
+
+    /// <summary>The selection is in a password field, an excluded application or an elevated window.</summary>
+    AdditionNotAllowedHere,
+
+    /// <summary>The selection cannot be read, as from the tray in some applications.</summary>
+    AdditionNotReadable,
+
+    /// <summary>Adds nothing.</summary>
+    AdditionCancel,
 
     /// <summary>The journal's tab of layout conversions.</summary>
     JournalTabLayout,

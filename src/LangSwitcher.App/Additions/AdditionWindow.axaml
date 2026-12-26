@@ -1,0 +1,30 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:additions="using:LangSwitcher.App.Additions"
+        x:Class="LangSwitcher.App.Additions.AdditionWindow"
+        x:DataType="additions:AdditionViewModel"
+        Title="{Binding TitleText}"
+        Width="340" SizeToContent="Height" CanResize="False"
+        WindowDecorations="BorderOnly"
+        ShowActivated="False" ShowInTaskbar="False"
+        Topmost="True">
+
+  <StackPanel Margin="16" Spacing="12">
+    <TextBlock x:Name="Message" Text="{Binding Text}" FontSize="15" TextWrapping="Wrap" />
+    <StackPanel IsVisible="{Binding IsQuestion}" Orientation="Horizontal" Spacing="8">
+      <ItemsControl x:Name="Choices" ItemsSource="{Binding Choices}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate>
+            <StackPanel Orientation="Horizontal" Spacing="8" />
+          </ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="additions:AdditionChoice">
+            <Button Content="{Binding Text}" Command="{Binding Command}" />
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      <Button x:Name="Cancel" Content="{Binding CancelText}" Command="{Binding CancelCommand}" />
+    </StackPanel>
+  </StackPanel>
+</Window>
