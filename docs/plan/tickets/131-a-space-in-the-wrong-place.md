@@ -64,4 +64,7 @@ EvalHarness on both splits; Core tests if something is built.
 - **Open for later tickets:** a hint for a missed Space (`вобщем`, `тоесть`), ADR-0076, *Alternatives*.
 - **Not checked:** no manual round in a real application on Windows; 098 has a note.
 - **CI:** [run 51953509742](https://github.com/AlexLikholay/lang-switcher/actions/runs/51953509742) (push) on `82237cb`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 5,914 tests in 11 projects, on
-  `ubuntu-latest` 4,781 in 8, none failed or skipped. The commits after it change docs only.
+  `ubuntu-latest` 4,781 in 8, none failed or skipped.
+- **The perf gate failed on the pull request** ([run 51955122319](https://github.com/AlexLikholay/lang-switcher/actions/runs/51955122319)): decision p50 +23.2 % against the reference, limit 20 %; the same commit had passed at +16.7 %. The cause was this ticket's
+  look at every token, about 8 points over the +4 to +14 % of the nine runs before it. Now a quick look (`DecisionPolicy.MayMoveSpace`) ends most tokens after one look-up of a word. The reports of `eval run` on a quarter of the gate split and on the authored sets are byte-identical
+  before and after. [Run 51959447511](https://github.com/AlexLikholay/lang-switcher/actions/runs/51959447511) (pull request) and [run 51959443937](https://github.com/AlexLikholay/lang-switcher/actions/runs/51959443937) (push) on `b2751ad`: all 9 jobs green, p50 +14.4 and +11.5 %. The commits after it change docs only.
