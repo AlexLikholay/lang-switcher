@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 117 |
 | Blocks | – |
 
@@ -116,3 +116,5 @@ Core tests on scripted times; the calibration and the gate split.
   EvalHarness.Tests (36), beside each other and LangPackBuilder.Tests: 10 of 10 each.
 - **Linux:** 4,703 tests in 8 projects, none failed or skipped (4,661 before).
 - **Not checked:** no manual round on Windows; 098 has a note. No Russian or Ukrainian key times.
+- **CI:** [run 51929538347](https://github.com/AlexLikholay/lang-switcher/actions/runs/51929538347) (push) on `0dd24e0`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 5,836 tests in
+  11 projects, on `ubuntu-latest` 4,703 in 8, none failed or skipped. The commit after it changes docs only.
