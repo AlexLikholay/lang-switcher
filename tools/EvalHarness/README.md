@@ -262,8 +262,8 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
   failed regression case. Ticket 084 (ADR-0035, ADR-0041): typo corrections of clean text above 1 per 30,000 words or
   combined corrections above 1 per 100,000 in a language (corpora and authored sets), wrong fixes above 1 per 1,000 typo
   tokens in a language's typo mode or a combined direction (corpora). ADR-0049 (ticket 039): listed short words changed in
-  clean text above 1 per 100,000 words in a language (corpora and authored sets). Typo recall, combined recall, the typo
-  hints of clean text and the listed short words' recall per direction are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
+  clean text above 1 per 100,000 words in a language (corpora and authored sets). Ticket 130 (ADR-0035,
+  ADR-0041): typo recall below 60 % in a language (corpora). Combined recall, the typo hints of clean text and the listed short words' recall per direction are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
   with nothing counted fails.
   The golden suite's differences on the real packs are a review list (ticket 050), not a failure.
 - Writes the checks as a Markdown table (to `--out` and the output), for the job summary.

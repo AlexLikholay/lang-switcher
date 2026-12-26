@@ -172,7 +172,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [116](tickets/116-neighbouring-words-with-a-typo.md) | A typo in one word keeps its neighbour from converting | M9 | cloud | M | 083, 085, 113 | Done |
 | [117](tickets/117-smarter-typo-decision.md) | A smarter choice between typo fixes | M9 | cloud | M | 084, 088, 089 | Done |
 | [129](tickets/129-key-timing-of-a-slip.md) | The timing of the keys as a sign of a slip | M9 | cloud | M | 117 | Done |
-| [130](tickets/130-typo-recall-gate.md) | Typo recall is a gate again | M9 | cloud | S | 117 | Todo |
+| [130](tickets/130-typo-recall-gate.md) | Typo recall is a gate again | M9 | cloud | S | 117 | Done |
 | [131](tickets/131-a-space-in-the-wrong-place.md) | A Space missed, doubled or typed one key early | M9 | cloud | M | 117 | Todo |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Done |
 | [091](tickets/091-tray.md) | Tray icon, states, menu, localisation | M7 | win | M | 090 | Done |
@@ -262,7 +262,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0038 Shared words, unseen twins, calibration headroom | 059, 054, 127 |
 | 0039 Perf gate against a reference measured in the same job | 054, 018, 110, 111 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
-| 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
+| 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089, 130 |
 | 0042 No typo candidate for a word whose apostrophe was left out | 089 |
 | 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093, 114 |
 | 0044 The deletion rule ignores the case of the word's first letter | 034, 126 |

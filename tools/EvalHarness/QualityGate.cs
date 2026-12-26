@@ -32,9 +32,10 @@ internal sealed record GateResult(string Set, IReadOnlyList<GateRow> Rows)
 /// fails. The golden suite's differences on the real packs are a review list (ticket 050), not a failure. Ticket 084
 /// (ADR-0035, ADR-0041): on both reports, typo corrections of clean text at most 1 per 30,000 words (<c>typo.auto</c>) and
 /// combined corrections at most 1 per 100,000 (<c>combined.auto</c>) per language; on the corpora, wrong fixes at most 1 per
-/// 1,000 typo tokens per language (typo mode) and direction (combined mode); typo recall, combined recall and the typo hints
-/// of clean text are reported, not gated. ADR-0049: listed short words changed in clean text at most 1 per 100,000 words per
-/// language, on both reports; their recall per direction reported.
+/// 1,000 typo tokens per language (typo mode) and direction (combined mode), and since ticket 130 typo recall
+/// (<c>typo.auto</c>) at least 60 % per language; combined recall and the typo hints of clean text are reported, not gated.
+/// ADR-0049: listed short words changed in clean text at most 1 per 100,000 words per language, on both reports; their
+/// recall per direction reported.
 /// </summary>
 internal static class QualityGate
 {
@@ -58,6 +59,9 @@ internal static class QualityGate
 
     /// <summary>The most wrong fixes per 1,000 typo tokens (ADR-0035).</summary>
     internal const int MaxWrongFixesPer1k = 1;
+
+    /// <summary>The lowest typo recall, in percent (<c>typo.auto</c>, ADR-0035; gated since ticket 130).</summary>
+    internal const int MinTypoRecallPercent = 60;
 
     /// <summary>The sets gated, each at the same limits: with the retroactive pair correction off and on (ADR-0061).</summary>
     private static readonly string[] _gatedSets = ["normal.verified", "pair"];
@@ -132,13 +136,13 @@ internal static class QualityGate
         }
     }
 
-    /// <summary>The typo mode per language and the combined mode per direction: wrong fixes (gated), recall (reported).</summary>
+    /// <summary>The typo mode per language and the combined mode per direction: wrong fixes (gated), recall (gated in the typo mode, reported in the combined one).</summary>
     private static IEnumerable<GateRow> TypoModes(JsonElement report, string[] languages)
     {
         foreach (string language in languages)
         {
             JsonElement typo = Find(report, "typo", element => element.GetProperty("language").GetString() == language, $"{language} typo");
-            foreach (GateRow row in TypoMode(typo, "Typo", language))
+            foreach (GateRow row in TypoMode(typo, "Typo", language, MinTypoRecallPercent))
             {
                 yield return row;
             }
@@ -147,19 +151,23 @@ internal static class QualityGate
         foreach ((string from, string to) in languages.SelectMany(from => languages.Where(to => to != from).Select(to => (from, to))))
         {
             JsonElement combined = Find(report, "combined", element => element.GetProperty("from").GetString() == from && element.GetProperty("to").GetString() == to, $"{from}→{to} combined");
-            foreach (GateRow row in TypoMode(combined, "Combined", $"{from}→{to}"))
+            foreach (GateRow row in TypoMode(combined, "Combined", $"{from}→{to}", minRecallPercent: null))
             {
                 yield return row;
             }
         }
     }
 
-    private static IEnumerable<GateRow> TypoMode(JsonElement mode, string name, string scope)
+    private static IEnumerable<GateRow> TypoMode(JsonElement mode, string name, string scope, int? minRecallPercent)
     {
         long tokens = mode.GetProperty("typoTokens").GetInt64();
         long wrong = mode.GetProperty("wrongFixes").GetInt64();
         yield return new GateRow(Corpora, $"{name} wrong fixes per 1k", scope, Value(mode, "wrongFixesPer1k"), $"≤ {MaxWrongFixesPer1k}", tokens > 0 && wrong * 1_000 <= MaxWrongFixesPer1k * tokens);
-        yield return new GateRow(Corpora, $"{name} recall %", scope, Value(mode, "recallPercent"), Reported, Passed: true, Gated: false);
+        long corrected = mode.GetProperty("correctableCorrected").GetInt64();
+        long correctable = mode.GetProperty("correctable").GetInt64();
+        yield return minRecallPercent is int min
+            ? new GateRow(Corpora, $"{name} recall %", scope, Value(mode, "recallPercent"), $"≥ {min}", correctable > 0 && corrected * 100 >= min * correctable)
+            : new GateRow(Corpora, $"{name} recall %", scope, Value(mode, "recallPercent"), Reported, Passed: true, Gated: false);
     }
 
     /// <summary>The gate's verdict as Markdown, for the job summary.</summary>
@@ -170,7 +178,7 @@ internal static class QualityGate
         md.Append("# Quality gate\n\n");
         md.Append(result.Passed ? "**Passed.**" : "**Failed.**");
         md.Append(CultureInfo.InvariantCulture, $" `{result.Set}` on the gate split (ADR-0023, ADR-0039, ADR-0061)");
-        md.Append(": FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall, combined recall and typo hints reported. Listed short words (ADR-0049): changed in clean text ≤ 1 per 100,000 words per language, on both; their recall per direction reported.\n\n");
+        md.Append(": FP ≤ 1 per 10,000 clean words per language, wrong-language ≤ 1 per 10,000 broken words and correctable recall ≥ 90 % per direction, no failed regression case; the authored sets on FP alone. Typo correction (ADR-0035, ADR-0041): typo corrections of clean text ≤ 1 per 30,000 words and combined corrections ≤ 1 per 100,000 per language, on both; wrong fixes ≤ 1 per 1,000 typo tokens per language and combined direction; typo recall ≥ 60 % per language; combined recall and typo hints reported. Listed short words (ADR-0049): changed in clean text ≤ 1 per 100,000 words per language, on both; their recall per direction reported.\n\n");
         md.Append("| Corpus | Check | Scope | Value | Limit | Verdict |\n|---|---|---|---|---|---|\n");
         foreach (GateRow row in result.Rows)
         {

@@ -221,7 +221,8 @@ jobs:
   # ADR-0041): the same gate fails on typo corrections of clean text above 1 per 30,000 words, combined corrections above
   # 1 per 100,000 (corpora and authored sets, per language) or wrong fixes above 1 per 1,000 typo tokens (per language and
   # combined direction); a typo correction of a misspelling of the corpus text listed in data/eval/corpus-typos into its
-  # word is no false positive. Typo recall, combined recall and hints are reported. Ticket 114: every set also types the chat
+  # word is no false positive. Ticket 130: it fails on a typo recall below 60 % in a language (corpora). Combined recall and
+  # hints are reported. Ticket 114: every set also types the chat
   # phrases of data/eval/phrases; their recall is reported, not gated. Ticket 121 (ADR-0062): pair also types the
   # documents as messages of one field; reported, not gated. Ticket 116 (ADR-0072): so does it phrases with one typo.
   quality-gate:
