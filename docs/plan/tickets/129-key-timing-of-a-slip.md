@@ -43,7 +43,7 @@ Slips left in the text agree but are few (43 extra neighbouring letters, 18 swap
 
 **Expected:** about 1 to 2 points of synthetic typo recall (a rough estimate from the shares above), not the 14 to 18 of the upper bound.
 
-## Result of the measurement (2026-12-26, waits for the user's decision)
+## Result of the measurement (2026-12-26; the user then asked for the ADR)
 Throwaway code, not committed: every token the typo stage scored on both splits, decided again with a bonus. Without a bonus the replay gives ADR-0074's numbers (gate split 60.9 / 66.4 / 66.9 %, 7 / 8 / 5 clean words).
 
 **The sign.** An extra letter and a neighbouring key within 20 ms: 76 of 179 slips (42 %, 95 % interval 35 to 50), by 41 of 71 people, against 8 of 19,278 neighbouring pairs typed right (0.04 %).
@@ -80,17 +80,39 @@ ADR-0011, 0018, 0027, 0035, 0074; ARCHITECTURE §5.7; ticket 117.
 
 ## Acceptance criteria
 - [x] The design of the measurement, accepted by the user, and its result.
-- [ ] The ADR and the term, or the notes say with numbers why not.
+- [x] The ADR and the term, or the notes say with numbers why not. ADR-0075, accepted by the user before the code.
 
 ## Test plan
 Core tests on scripted times; the calibration and the gate split.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#129`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#129`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-26)
+- **Core:** `KeysTogether` (the pair of a core, and the fix it explains), `ScoredTypo.Together`, `ScoringWeights.Together`, added to the Evidence in `ScoredToken.AnalyseTypos`; so the hints, the corrections and `combined.next` have it alike.
+  Thresholds format 7. The edges of the token (a dot, a quote) are not the word's keys. Rivals have no sign, as it never counts in a Margin.
+- **EvalHarness:** `eval run --key-times`, reported, not in CI. The other runs type keys at one moment, so the sign never shows there.
+- **`eval run`, gate split, real packs,** beside `master` `3bfea8b` on the same packs: `report.json` of `normal.verified`, `pair` (messages and phrases with one typo included) and the authored set is the same but for the thresholds' hash
+  and the new `keyTimes`; golden and regression too. `eval gate` passes for both sets.
+- **The sign in the engine itself** (`--key-times`; the first column is what is corrected of the extra neighbouring letters):
+
+  | | Without | Keys together | Wrong fixes | Gain in typo recall, points (42 % have the sign) |
+  |---|---|---|---|---|
+  | en | 61.9 % | 87.0 % | 2 → 2 | +2.2 |
+  | ru | 69.9 % | 86.3 % | 2 → 2 | +1.4 |
+  | uk | 68.7 % | 84.2 % | 0 → 0 | +1.4 |
+  | combined, six directions | 60.8 to 89.8 % | 74.9 to 90.0 % | ru→uk 1 → 2, the others the same | up to +1.4 (uk→ru) |
+
+- **Hints on clean text** (open in the ADR): replayed on the gate split, 9 / 14 / 11 more words would be hinted if their neighbouring keys always went down together; with 0.04 % of them, under 0.01 words of some 250,000 per language.
+- **Tests first:** seen failing on stubs. Core.Tests 2,647 → 2,683, EvalHarness.Tests 513 → 519. One new example was wrong and was corrected: `п` and `р` are neighbours.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): scripted times on fake time; no thread, wall clock, allocation or session state: no check applies. **Repeated runs** (§2): the changed classes of Core.Tests (233 tests) and
+  EvalHarness.Tests (36), beside each other and LangPackBuilder.Tests: 10 of 10 each.
+- **Linux:** 4,703 tests in 8 projects, none failed or skipped (4,661 before).
+- **Not checked:** no manual round on Windows; 098 has a note. No Russian or Ukrainian key times.

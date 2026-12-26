@@ -33,7 +33,7 @@ A bonus of 3 gives +1.8 / +1.1 / +1.0 points, 8 gives +2.5 / +1.6 / +1.6: 5 take
 
 ## Consequences
 - **A small gain:** 1.4 to 2.2 points on synthetic typos, of which 20 % are extra neighbouring letters. Of the slips people left in KeyRecs' text they are 12 %, so rather 0.8 to 1.3 points in use. Misspellings gain nothing.
-- **The user sees it** in the mode `auto` as corrections that were hints before, and in `hint` as a few more hints. Hints on clean text were not measured; `eval run` checks their limit.
+- **The user sees it** in the mode `auto` as corrections that were hints before, and in `hint` as a few more hints. Hints on clean text were measured after acceptance (ticket 129): under 0.01 more words of some 250,000 per language.
 - **An assumption:** that slips on the Russian and Ukrainian layouts have the times of the English ones. They come from the hand, but no data show it.
 - **Windows** may give times in steps of about 16 ms. 20 ms then means the same step or the next: 43 % of the slips, 0.09 % of the right pairs.
 - **EvalHarness and the golden suite** type keys 0 to 1 ms apart, so decision 2 keeps the sign out of them and their numbers stay as they are. To check the sign in the engine itself, `eval run` gets a reported,
