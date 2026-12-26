@@ -94,3 +94,5 @@ Core tests of the terms; calibration tests on fixtures; EvalHarness on both spli
 - **Linux:** 4,661 tests in 8 projects, none failed or skipped (4,591 before).
 - **Known limits:** a mistyped word first in a field that is corrected with the next word only (ADR-0072) does not have the new sentence start; Russian stands at 8 clean corrections of 8 allowed.
 - **Not checked:** no manual round in a real application on Windows; 098 has a note.
+- **CI:** [run 51919902300](https://github.com/AlexLikholay/lang-switcher/actions/runs/51919902300) (push) on `75297d5`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); on
+  `windows-latest` 5,794 tests in 11 projects, on `ubuntu-latest` 4,661 in 8, none failed or skipped. The commits after it change docs only.
