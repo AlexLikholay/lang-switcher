@@ -88,9 +88,9 @@ Core tests of the terms; calibration tests on fixtures; EvalHarness on both spli
   word that needs the next one; `RealTypoModeTests` expects `привт` to stay beside `привіт`; four tests of ties and orders have new classes; the edit term's own tests.
 - **Corpus typo list:** 42 entries (en 12, ru 12, uk 18), reviewed in their sentences from the clean corrections of both splits at Evidence 17.5 and Margin 5. Names, slang, variants and dialect were left out.
 - **Speed** (cloud container, five pairs against the perf reference): passed; decision p50 +15.6 %, p99 +10.9 % (336 µs).
-- **Tests first:** Core.Tests 2,590 → 2,645, EvalHarness.Tests 500 → 513; each new one seen failing on stubs or the old behaviour, but for those that expect nothing to change.
+- **Tests first:** Core.Tests 2,590 → 2,647, EvalHarness.Tests 500 → 513; each new one seen failing on stubs or the old behaviour, but for those that expect nothing to change.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): fakes, fake time and synthetic recordings; no thread, wall clock or session state of their own: no check applies. The recording's parts run in parallel and are joined in order. **Repeated runs** (§2): the changed classes
   of Core.Tests (636 tests) and EvalHarness.Tests (111 tests), 10 of 10 each, beside each other and LanguagePacks.Tests.
-- **Linux:** 4,659 tests in 8 projects, none failed or skipped (4,591 before).
+- **Linux:** 4,661 tests in 8 projects, none failed or skipped (4,591 before).
 - **Known limits:** a mistyped word first in a field that is corrected with the next word only (ADR-0072) does not have the new sentence start; Russian stands at 8 clean corrections of 8 allowed.
 - **Not checked:** no manual round in a real application on Windows; 098 has a note.

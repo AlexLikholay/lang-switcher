@@ -26,6 +26,24 @@ public sealed class TypoOtherLanguageTests
         Assert.Equal(expected, Type("странкка ", lexicons));
     }
 
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)] // Labels of Ukrainian, from before its layout was removed.
+    public void WithoutTheOtherLayout_ItsLanguageIsNoRival_AndNoTwin(int labels)
+    {
+        string[] history = [.. Enumerable.Repeat("uk", labels)];
+
+        // One Cyrillic layout installed, though Ukrainian is enabled and has its pack: `привт` can only be the Russian word.
+        TestLexicons lexicons = new TestLexicons(("ru", ["привет"]), ("uk", ["привіт"]), ("en", ["hello"]));
+
+        ScoredToken alone = Decide("привт", lexicons, history, out Decision corrected, [Layouts.Us, Layouts.Russian]);
+        _ = Decide("привт", lexicons, history, out Decision kept);
+
+        Assert.Empty(alone.TypoRivals);
+        Assert.Equal("привет", Assert.IsType<Decision.Convert>(corrected).Plan.Text);
+        Assert.IsNotType<Decision.Convert>(kept);
+    }
+
     [Fact]
     public void ARivalIsNeverTheCorrection_AndIsSeenByTheObserver()
     {
@@ -91,14 +109,14 @@ public sealed class TypoOtherLanguageTests
         return platform.Surface.Text;
     }
 
-    private static ScoredToken Decide(string typed, TestLexicons lexicons, string[] history, out Decision decision)
+    private static ScoredToken Decide(string typed, TestLexicons lexicons, string[] history, out Decision decision, LayoutInfo[]? installed = null)
     {
         var observer = new Observer();
         var policy = new DecisionPolicy(lexicons, new TestUserData(), TestLanguages.Enabled, TestThresholds.Lowest, new RecordingDiagnostics(), observer: observer, typoMode: TypoMode.Auto);
         decision = policy.Decide(
             new Token(Typing.Keys(Layouts.Russian, typed), BoundaryKind.Space, isIncomplete: false),
             Layouts.Russian.Id,
-            _three,
+            installed ?? _three,
             FocusSnapshots.TextField,
             AppProfile.Default,
             history,

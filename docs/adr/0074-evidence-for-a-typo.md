@@ -70,7 +70,8 @@ The engine itself on the gate split (`eval run`, set `pair`), before → after, 
 - **More clean words change than before:** 20 against 3 in 780,000 by the same list of misspellings, about one in 39,000 (`findin` → `finding`, `comme` → `come`, `виступаючим` → `виступаючи`). It is still under the limit of one in 30,000, and one undo away. Russian stands at 8 of
   the 8 allowed: a change of its pack or corpora may need a new calibration.
 - Typo recall passes ADR-0035's 60 % in every language; ticket 130 makes it a gate again (ADR-0041).
-- With Russian and Ukrainian installed and no history, `привт` stays: it is one letter from `привет` and from `привіт`.
+- Decision 8 asks only the installed layouts of enabled languages: with one Cyrillic layout there is no such rival. `привт` stays either way: with Russian alone its best fix leads another Russian word by 7 to 9, under the
+  margin of 9.75, and with Ukrainian installed `привіт` brings the lead to 1 to 3.
 - The mode `auto` changes most; the default mode `hint` shows other hints, under the same limit.
 
 ## Left out, with numbers
