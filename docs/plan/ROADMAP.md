@@ -262,7 +262,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0038 Shared words, unseen twins, calibration headroom | 059, 054, 127 |
 | 0039 Perf gate against a reference measured in the same job | 054, 018, 110, 111 |
 | 0040 Hotkeys in the input event stream | 074, 085, 090, 094, 097 |
-| 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089 |
+| 0041 Corpus typo list; typo recall reported until the data allow a gate | 084, 088, 089, 130 |
 | 0042 No typo candidate for a word whose apostrophe was left out | 089 |
 | 0043 User words override Evidence; undo without an exception; optional exception rules | 033, 034, 093, 114 |
 | 0044 The deletion rule ignores the case of the word's first letter | 034, 126 |
