@@ -1,6 +1,6 @@
 # ADR-0074: What counts as evidence for a typo
 
-Status: Accepted · 2026-12-26 (ticket 117; accepted by the user, on the condition that decision 4 leaves layout conversion as it is; decision 8 and the changes under *Found while building it* came after that and wait for the user's word) · Amends ADR-0035, ADR-0041; ARCHITECTURE §5.7 steps 2–4, §11.1
+Status: Accepted · 2026-12-26 (ticket 117; accepted by the user, on the condition that decision 4 leaves layout conversion as it is; decision 8 and the changes under *Found while building it* came after that and were accepted the same day) · Amends ADR-0035, ADR-0041; ARCHITECTURE §5.7 steps 2–4, §11.1
 
 ## Context
 In the mode `auto` `пирвет␣` and `gbhdtn␣` give only a hint. `typo.auto` asks for an Evidence of 19.5 and a Margin of 17, and corrects 6 % (en), 16 % (ru) and 11 % (uk) of

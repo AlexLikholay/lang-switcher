@@ -54,7 +54,7 @@ ADR-0011, 0023, 0027, 0035, 0038, 0041; ARCHITECTURE §5.7, §11.1; `docs/eval/C
 
 ## Acceptance criteria
 - [x] A table: each idea alone and the chosen set, with typo recall (synthetic, real), wrong fixes, false positives and latency, per language. ADR-0074; latency for the chosen set only, as the ideas were replayed.
-- [x] The ADR, accepted by the user. ADR-0074 (2026-12-26, before the code). **Its decision 8 and the changed margins came while building and wait for the user's word.**
+- [x] The ADR, accepted by the user. ADR-0074 (2026-12-26, before the code). Its decision 8 and the changed margins came while building and were accepted the same day.
 - [x] `пирвет␣` and `gbhdtn␣` → `привет␣` in `auto` on the real packs: `data/eval/regression/typo-evidence.tsv`.
 - [x] Real typo recall rises in every language. No target of ADR-0023, 0035 or 0041 is loosened; the gates pass on the held-out split.
 - [x] Candidate generation stays under its budget (ARCHITECTURE §5.7, RISKS R29): p99 57 / 243 / 241 µs of 1 ms.
@@ -78,7 +78,7 @@ Core tests of the terms; calibration tests on fixtures; EvalHarness on both spli
   the typo counters, and so are the clean false positives that are no typo correction.
 - **How the ideas were measured:** a throwaway command dumped every token the typo stage scored on both splits with its candidates and terms; the ideas were replayed on that. Values from the calibration split, the gate split read after.
 - **The cause of the margin of 17** was one word (`депутатфы`), in ru→uk, where layout conversions alone fill the share of wrong fixes.
-- **Added while building (ADR-0074, decision 8), for the user's word:** a fix in the other Cyrillic language is a rival, and a history strongly of a language without a fix keeps the word. Without it CI's limit broke (ru→uk 1.06 per 1,000), and
+- **Added while building (ADR-0074, decision 8), accepted by the user:** a fix in the other Cyrillic language is a rival, and a history strongly of a language without a fix keeps the word. Without it CI's limit broke (ru→uk 1.06 per 1,000), and
   phrases at session start went into the wrong language more often than before: that was 116's note. Now uk→ru 15 → 0 and ru→uk 7 → 5 wrong of some 2,900 phrases.
 - **Other values than the ADR proposed:** `typo.auto` margin 9.75, not 11.5; `combined.auto` margin 13.25, not 12, both the calibration's. Clean words changed: 20, not 17.
 - **Core:** `TypoEditTerm` (a value per kind), `ScoredTypo.Letters` and `TitleCase`, `ScoringWeights.Length` and `Capital`, `ScoredToken.TypoRivals` and `Twins` in `AnalyseTypos`, the first word of a field by `Convert.Otherwise`. Thresholds format 6.
