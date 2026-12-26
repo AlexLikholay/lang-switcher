@@ -9,7 +9,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
   --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos] \
-  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages] [--typo-phrases]
+  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages] [--typo-phrases] [--key-times]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -54,6 +54,10 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   a synthetic typo, with their layout's keys in each other layout, each in a field of its own, in the typo mode `auto`. `report.json`
   (`typoPhrases`) and the section *Phrases with one typo* give per direction the phrases right as a whole, the typo recall, the wrong fixes and
   the short words before the typo word that were corrected. Reported, not gated; CI passes it for `pair`.
+- `--key-times` (ADR-0075, ticket 129): also types the documents with a synthetic extra neighbouring letter twice in each layout, in the typo mode `auto`: as typo
+  and combined mode do, and with times: that letter's key and its neighbour at one moment, every other key of the word 50 ms apart. `report.json` (`keyTimes`) and the section
+  *Keys pressed together* give per direction those tokens corrected without and with the times, the wrong fixes, and the *gain*: the points of typo recall the times
+  add, where 42 % of such slips have the sign (measured on KeyRecs, ticket 129). Reported, not gated; CI does not pass it.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 

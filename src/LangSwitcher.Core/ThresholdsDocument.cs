@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 namespace LangSwitcher.Core;
 
 /// <summary>
-/// The JSON document of <see cref="Thresholds"/> (format 5, data/thresholds/README.md). Every member is nullable,
+/// The JSON document of <see cref="Thresholds"/> (format 7, data/thresholds/README.md). Every member is nullable,
 /// so that a missing or null one is reported by its path.
 /// </summary>
 internal sealed class ThresholdsDocument
@@ -83,6 +83,8 @@ internal sealed class ScoringWeightsDocument
     public double? Length { get; init; }
 
     public double? Capital { get; init; }
+
+    public double? Together { get; init; }
 }
 
 /// <summary>The threshold sets of a profile mode, <c>normal</c> or <c>strict</c>, in a thresholds document.</summary>

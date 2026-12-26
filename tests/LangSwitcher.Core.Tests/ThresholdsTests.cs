@@ -17,8 +17,8 @@ public sealed class ThresholdsTests
     /// <summary>A valid document whose numbers all differ, so that a mix-up shows.</summary>
     private const string Valid = """
         {
-          "format": 6,
-          "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5, "length": 6.5, "capital": 7.5 },
+          "format": 7,
+          "weights": { "lexiconFrequency": 1.5, "charModel": 2.5, "contextPrior": 3.5, "userLexicon": 4.5, "edit": 5.5, "length": 6.5, "capital": 7.5, "together": 8.5 },
           "normal": {
             "verified": { "act": 10, "margin": 2 },
             "unverified": { "act": 11, "margin": 3 }
@@ -54,7 +54,7 @@ public sealed class ThresholdsTests
     {
         Thresholds thresholds = Thresholds.Parse(Valid);
 
-        Assert.Equal(new ScoringWeights(LexiconFrequency: 1.5, CharModel: 2.5, ContextPrior: 3.5, UserLexicon: 4.5, Edit: 5.5, Length: 6.5, Capital: 7.5), thresholds.Weights);
+        Assert.Equal(new ScoringWeights(LexiconFrequency: 1.5, CharModel: 2.5, ContextPrior: 3.5, UserLexicon: 4.5, Edit: 5.5, Length: 6.5, Capital: 7.5, Together: 8.5), thresholds.Weights);
         Assert.Equal(new ThresholdSet(Act: 10, Margin: 2), thresholds.NormalVerified);
         Assert.Equal(new ThresholdSet(Act: 11, Margin: 3), thresholds.NormalUnverified);
         Assert.Equal(new ThresholdSet(Act: 12, Margin: 4), thresholds.StrictVerified);
@@ -145,6 +145,7 @@ public sealed class ThresholdsTests
     [InlineData("weights.edit")]
     [InlineData("weights.length")]
     [InlineData("weights.capital")]
+    [InlineData("weights.together")]
     [InlineData("normal")]
     [InlineData("normal.verified")]
     [InlineData("normal.unverified")]
@@ -374,9 +375,10 @@ public sealed class ThresholdsTests
     [Theory]
     [InlineData("weights.length")]
     [InlineData("weights.capital")]
+    [InlineData("weights.together")]
     public void TheWeightsOfAMistypedWordsShape_MayBeZero_AndNotLess(string path)
     {
-        // ADR-0074: 0 leaves the term out, as no other weight can.
+        // ADR-0074, ADR-0075: 0 leaves the term out, as no other weight can.
         Assert.NotNull(Thresholds.Parse(Set(Valid, path, 0)));
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, path, -1)));
 
@@ -391,10 +393,11 @@ public sealed class ThresholdsTests
     [InlineData(3)]
     [InlineData(4)]
     [InlineData(5)]
-    [InlineData(7)]
+    [InlineData(6)]
+    [InlineData(8)]
     public void AnotherFormatVersion_IsRejected(int format)
     {
-        // Format 6 (ticket 117) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, 5 no weights of a typo's length and capital, and the next one is not known.
+        // Format 7 (ticket 129) is the only one read: formats 1 and 2 have no typo sets, 3 no short set, 4 no combined.next, 5 no weights of a typo's length and capital, 6 none of keys pressed together, and the next one is not known.
         InvalidDataException error = Assert.Throws<InvalidDataException>(() => Thresholds.Parse(Set(Valid, "format", format)));
 
         Assert.Contains(Invariant($"format {format} is not supported"), error.Message, StringComparison.Ordinal);
@@ -545,7 +548,7 @@ public sealed class ThresholdsTests
         Assert.Equal(
             """
             {
-              "format": 6,
+              "format": 7,
               "weights": {
                 "lexiconFrequency": 1.5,
                 "charModel": 0.30000000000000004,
@@ -553,7 +556,8 @@ public sealed class ThresholdsTests
                 "userLexicon": 4.5,
                 "edit": 5.5,
                 "length": 6.5,
-                "capital": 7.5
+                "capital": 7.5,
+                "together": 8.5
               },
               "normal": {
                 "verified": { "act": 10, "margin": 2 },

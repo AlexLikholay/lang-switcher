@@ -1,6 +1,14 @@
 # Thresholds
 
-The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4); ticket 116 (ADR-0072) `combined.next` (format 5); ticket 117 (ADR-0074) `weights.length` and `weights.capital` (format 6), the only format the reader now reads.
+The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4); ticket 116 (ADR-0072) `combined.next` (format 5); ticket 117 (ADR-0074) `weights.length` and `weights.capital` (format 6); ticket 129 (ADR-0075) `weights.together` (format 7), the only format the reader now reads.
+
+## Format 7 (ticket 129)
+
+The members of format 6 below, with one more weight, `"together": 5`, after `capital`:
+
+- `weights.together`: what the Evidence of a typo text gains where the extra letter its fix takes out went down together with a neighbouring key (ADR-0075; ARCHITECTURE §5.7 step 3). Required, finite and 0 or
+  more; 0 leaves the term out. Set by hand: the corpora have no key times, so no calibration finds it; `EvalHarness calibrate-typo` keeps it.
+- Format 6 is not read any more: it has no such weight.
 
 ## Format 6 (ticket 117)
 
@@ -158,8 +166,8 @@ Format 1 with one more member, `provenance`, required, after `pair`: where calib
 
 The reader is strict. It rejects, with an `InvalidDataException` that names the member at fault:
 
-- a format version other than 6; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
-- a `weights.length` or `weights.capital` that is not a finite number of 0 or more, and any other weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
+- a format version other than 7; a missing or null member; an unknown member, which would go unread (a misspelt `verifed`); a member given twice; a number written as a string; anything that is no JSON object;
+- a `weights.length`, `weights.capital` or `weights.together` that is not a finite number of 0 or more, and any other weight or threshold that is not a positive finite number: a threshold of 0 would convert a text that scores no higher than the as-typed text or than another text;
 - an unverified threshold below its mode's verified one, and a strict threshold below the normal one of its path, `act` and `margin` each; a `typo.auto` threshold below `typo.hint`'s, a `typo.auto.unverified` one below `typo.auto.verified`'s, the same of `combined`, a `combined` threshold below the `typo` one of its use, and a `combined.next` threshold below `combined.hint`'s or above `combined.auto.verified`'s. Equal values are valid.
 
 ## Initial values

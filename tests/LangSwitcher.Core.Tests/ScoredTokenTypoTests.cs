@@ -111,6 +111,30 @@ public sealed class ScoredTokenTypoTests
         Assert.Equal((0, 8.0, 2.0), TokenOf(ThresholdSetId.TypoAutoVerified, best, other).AnalyseTypos(_ones with { Length = 1.25, Capital = 5 }, []));
     }
 
+    // ADR-0075 (ticket 129): an extra letter that went down together with a neighbouring key is a slip.
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void TheEvidence_GrowsWhereTwoKeysWentDownTogether(bool combined)
+    {
+        ScoredToken token = TokenOf(ThresholdSetId.TypoAutoVerified, Typo(new ScoreTerms(10, -2, false), combined) with { Together = true });
+
+        Assert.Equal((0, 16.0, double.PositiveInfinity), token.AnalyseTypos(_ones with { Together = 5 }, []));
+        Assert.Equal(11, token.AnalyseTypos(_ones, []).Evidence);
+    }
+
+    [Fact]
+    public void KeysTogether_ChangeNoMargin_AndNotWhichTextIsBest()
+    {
+        // The second text has the sign: the first still leads it by its score alone, and gains nothing from the other's.
+        ScoredTypo best = Typo(new ScoreTerms(12, -2, false));
+        ScoredTypo other = Typo(new ScoreTerms(10, -2, false)) with { Together = true };
+
+        Assert.Equal((0, 13.0, 2.0), TokenOf(ThresholdSetId.TypoAutoVerified, best, other).AnalyseTypos(_ones with { Together = 5 }, []));
+        Assert.Equal((1, 18.0, 2.0), TokenOf(ThresholdSetId.TypoAutoVerified, other with { Together = false }, best with { Together = true }).AnalyseTypos(_ones with { Together = 5 }, []));
+    }
+
     // Ticket 083: combined candidates, in another layout's language, decide with the combined sets; identical texts are one.
 
     [Fact]

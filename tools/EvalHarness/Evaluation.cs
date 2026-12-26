@@ -89,7 +89,14 @@ public enum TypoOutcome
 /// <param name="Text">The token.</param>
 /// <param name="Keys">Its keys.</param>
 /// <param name="Layout">The layout whose keys they are.</param>
-internal sealed record TypedToken(string Text, Keystroke[] Keys, LayoutInfo Layout);
+internal sealed record TypedToken(string Text, Keystroke[] Keys, LayoutInfo Layout)
+{
+    /// <summary>
+    /// The first of two keys that go down together, every other key of the token <see cref="KeyTimesMode.ApartMs"/> from the next (ADR-0075); none by default:
+    /// every key goes down at one moment.
+    /// </summary>
+    internal int? Together { get; init; }
+}
 
 /// <summary>
 /// Replays a corpus through the real engine on the fake platform (ARCHITECTURE §11.1, ticket 050). Each document is typed
@@ -110,11 +117,12 @@ internal static class Evaluation
     /// <param name="phrases">The chat phrases; none by default.</param>
     /// <param name="messages">Whether the documents are typed as messages too (ADR-0062, <see cref="MessageMode"/>).</param>
     /// <param name="typoPhrases">Whether runs of their words are typed with one typo too (ADR-0072, <see cref="TypoPhraseMode"/>).</param>
+    /// <param name="keyTimes">Whether the extra neighbouring letters are typed with key times too (ADR-0075, <see cref="KeyTimesMode"/>).</param>
     /// <returns>The metrics and the timing.</returns>
     /// <exception cref="InvalidOperationException">
     /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
     /// </exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false)
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false, bool keyTimes = false)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -211,7 +219,7 @@ internal static class Evaluation
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [] };
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [], KeyTimes = keyTimes ? KeyTimesMode.Run(documents, setup) : [] };
     }
 
     /// <summary>
@@ -444,6 +452,21 @@ internal static class Evaluation
             {
                 script.SwitchLayout(token.Layout.Id);
                 active = token.Layout;
+            }
+
+            if (token.Together is { } together)
+            {
+                for (int i = 0; i < token.Text.Length; i++)
+                {
+                    script.Type(token.Text[i].ToString(), token.Layout);
+                    if (i != together)
+                    {
+                        script.Wait(KeyTimesMode.ApartMs);
+                    }
+                }
+
+                script.Type(" ", token.Layout);
+                continue;
             }
 
             script.Type(token.Text + " ", token.Layout);

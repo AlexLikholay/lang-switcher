@@ -171,7 +171,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [089](tickets/089-english-typo-gaps.md) | English gaps of typo correction: British spellings, contractions | M9 | cloud | M | 084 | Done (typo recall 32–41 %, reported) |
 | [116](tickets/116-neighbouring-words-with-a-typo.md) | A typo in one word keeps its neighbour from converting | M9 | cloud | M | 083, 085, 113 | Done |
 | [117](tickets/117-smarter-typo-decision.md) | A smarter choice between typo fixes | M9 | cloud | M | 084, 088, 089 | Done |
-| [129](tickets/129-key-timing-of-a-slip.md) | The timing of the keys as a sign of a slip | M9 | cloud | M | 117 | Todo |
+| [129](tickets/129-key-timing-of-a-slip.md) | The timing of the keys as a sign of a slip | M9 | cloud | M | 117 | Done |
 | [130](tickets/130-typo-recall-gate.md) | Typo recall is a gate again | M9 | cloud | S | 117 | Todo |
 | [131](tickets/131-a-space-in-the-wrong-place.md) | A Space missed, doubled or typed one key early | M9 | cloud | M | 117 | Todo |
 | [090](tickets/090-composition-root.md) | Composition root and lifecycle | M7 | win | M | 015, 026, 031, 046, 060, 061, 070–075 | Done |
@@ -296,6 +296,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0072 A word with a typo and its neighbours convert together | 116, 098, 117 |
 | 0073 The selected word joins the user lexicon; its language asked where several fit | 115, 094, 096, 098, 099 |
 | 0074 What counts as evidence for a typo | 117, 098, 129, 130, 131 |
+| 0075 Two keys pressed together are evidence of an extra letter | 129, 098 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

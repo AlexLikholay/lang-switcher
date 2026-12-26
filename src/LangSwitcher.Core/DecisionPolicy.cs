@@ -396,17 +396,20 @@ internal sealed class DecisionPolicy(
         string before = Rendering.Render(keys[..own.Leading], source.Layout.Map)!;
         string after = Rendering.Render(keys[(own.Length - own.Trailing)..], source.Layout.Map)!;
         TypoEditTerm editTerm = EditTermOf(source.Layout);
+        int pair = KeysTogether.PairIn(keys[own.Core], asTypedCore);
         for (int i = 0; i < stage.Candidates.Count; i++)
         {
             TypoCandidate candidate = stage.Candidates[i];
+            double edit = editTerm.Of(asTypedCore, candidate);
             typos.Add(
                 before + candidate.Word + after,
                 new ScoredTypo(
                     new ScoredLayout(source.Layout.Id, language, source.Pack.Facts.Script, TermsOf(candidate.Word, language, source.Pack)),
-                    editTerm.Of(asTypedCore, candidate),
+                    edit,
                     Candidate: i,
                     Letters: Scalars(asTypedCore),
-                    TitleCase: IsTitleCase(asTypedCore)),
+                    TitleCase: IsTitleCase(asTypedCore),
+                    Together: KeysTogether.Explains(candidate, edit, pair)),
                 new TypoText(source.Layout, own.Core, candidate.Word, Combined: null));
         }
 
@@ -414,6 +417,7 @@ internal sealed class DecisionPolicy(
         {
             (Candidate layout, TypoCandidate candidate) = (combinedLayouts[i], stage.Combined[i].Candidate);
             Interpretation reading = layout.Reading;
+            double edit = EditTermOf(layout.Layout).Of(layout.Word, candidate);
             string text = Rendering.Render(keys[..reading.Leading], layout.Layout.Map)
                 + candidate.Word
                 + Rendering.Render(keys[(reading.Length - reading.Trailing)..], layout.Layout.Map);
@@ -421,11 +425,12 @@ internal sealed class DecisionPolicy(
                 text,
                 new ScoredTypo(
                     new ScoredLayout(layout.Layout.Id, layout.Layout.Language, layout.Pack.Facts.Script, TermsOf(candidate.Word, layout.Layout.Language, layout.Pack)),
-                    EditTermOf(layout.Layout).Of(layout.Word, candidate),
+                    edit,
                     Combined: true,
                     Candidate: stage.Candidates.Count + i,
                     Letters: Scalars(layout.Word),
-                    TitleCase: IsTitleCase(layout.Word)),
+                    TitleCase: IsTitleCase(layout.Word),
+                    Together: KeysTogether.Explains(candidate, edit, KeysTogether.PairIn(keys[reading.Core], layout.Word))),
                 new TypoText(layout.Layout, reading.Core, candidate.Word, layout));
         }
 
