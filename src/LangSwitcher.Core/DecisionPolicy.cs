@@ -128,6 +128,9 @@ internal sealed class DecisionPolicy(
     /// <summary>What the typo stage found for the decision being made, for the observer (ticket 081).</summary>
     private TypoStage? _typo;
 
+    /// <summary>The index of the typo text the last typo decision was of, in <see cref="_scored"/>'s <see cref="ScoredToken.Typos"/>.</summary>
+    private int _bestTypo;
+
     /// <summary>The typo candidates' generator of each language, for its pack's facts (ticket 081).</summary>
     private readonly Dictionary<string, TypoCandidates> _typoCandidates = new(StringComparer.Ordinal);
 
@@ -261,19 +264,28 @@ internal sealed class DecisionPolicy(
         if (decision is Decision.NoAction noAction)
         {
             List<Candidate> combinedLayouts = [];
-            _typo = TypoStageOf(keys, asTypedCore, source, filter, focus, word, exactCandidate, previous, candidates, combinedLayouts);
+            // A capitalised word may be the first of its field or line, a sentence start (ADR-0074): only reading the text tells, and only a correction reads it.
+            bool mayStartALine = token.SentenceStart == SentenceStart.WhereNothingIsBefore && focus.CanReadText && profile.TypoModeFor(_typoMode) == TypoMode.Auto;
+            _typo = TypoStageOf(keys, asTypedCore, source, filter, focus, word, exactCandidate, previous, candidates, combinedLayouts, caseRule: !mayStartALine);
             if (_typo.Reason is { } reason)
             {
                 _diagnostics.Count(reason);
             }
             else if (profile.TypoModeFor(_typoMode) is TypoMode.Hint or TypoMode.Auto)
             {
-                return DecideTypo(noAction, _typo, combinedLayouts, keys, own, asTypedCore, source, focus, profile, contextHistory, lastManualLayouts, token.Boundary, previous, earlier, installed);
+                Decision typo = DecideTypo(noAction, _typo, combinedLayouts, keys, own, asTypedCore, source, focus, profile, contextHistory, lastManualLayouts, token.Boundary, previous, earlier, installed);
+                return !mayStartALine || !IsOfATitleCaseCore(typo) ? typo
+                    : typo is Decision.Convert correction ? correction with { Otherwise = noAction }
+                    : noAction;
             }
         }
 
         return decision;
     }
+
+    /// <summary>Whether a typo decision edits a core in Title case, which only a sentence start lets it (ADR-0035, ADR-0074).</summary>
+    private bool IsOfATitleCaseCore(Decision typo) =>
+        typo is Decision.Convert or Decision.Hint && _scored!.Typos[_bestTypo][0].TitleCase;
 
     /// <summary>
     /// Scores a token's typo texts (ARCHITECTURE §5.7 steps 3–5, tickets 082 and 083) and turns the best into what the typo mode
@@ -306,12 +318,14 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<LayoutInfo> installed)
     {
         string language = source.Layout.Language;
-        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source);
+        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source, installed);
         bool unverified = profile.ThresholdSetFor(focus.CanReadText, TokenFilter.IsAllCaps(asTypedCore))
             is ThresholdSetId.NormalUnverified or ThresholdSetId.StrictUnverified;
         _scored = new ScoredToken(language, [TermsOf(asTypedCore, language, source.Pack)], [], unverified ? ThresholdSetId.TypoAutoUnverified : ThresholdSetId.TypoAutoVerified)
         {
             Typos = [.. typos.Scored.Select(text => text.ToArray())],
+            TypoRivals = [.. typos.Rivals],
+            Twins = TypoTwinsOf(typos, language, installed),
         };
 
         TypoChoice choice = _scored.ChooseTypo(_thresholds.Weights, _thresholds.Typo, _thresholds.Combined, contextHistory);
@@ -322,6 +336,7 @@ internal sealed class DecisionPolicy(
         }
 
         int best = choice is TypoChoice.Auto auto ? auto.Typo : ((TypoChoice.Hint)choice).Typo;
+        _bestTypo = best;
         string asTyped = Rendering.Render(keys, source.Layout.Map)!;
         (ScoredLayout[] layouts, string? targetLanguage) = _scored.LayoutsOfTypo(best, _thresholds.Weights, contextHistory, lastManualLayouts);
         LayoutId? targetLayout = layouts is [var only] && only.Layout != source.Layout.Id ? only.Layout : null;
@@ -369,9 +384,12 @@ internal sealed class DecisionPolicy(
     /// <summary>
     /// A token's typo texts (tickets 082 and 083): each typo candidate types the whole token, its edges kept, in its layout:
     /// the current layout's for a typo of the current language, the candidate layout's for a combined candidate, whose edit
-    /// term is judged in that layout's map. Candidates that type one text are one text (ADR-0026), in the stage's order.
+    /// term is judged in that layout's map. Candidates that type one text are one text (ADR-0026), in the stage's order. With the
+    /// <paramref name="installed"/> layouts, their rivals too (ADR-0074): the fixes in another enabled language whose layout types the as-typed text, which is no candidate
+    /// layout, but for the texts already there.
     /// </summary>
-    private TypoTexts TypoTextsOf(TypoStage stage, List<Candidate> combinedLayouts, ReadOnlySpan<Keystroke> keys, Interpretation own, string asTypedCore, Source source)
+    private TypoTexts TypoTextsOf(
+        TypoStage stage, List<Candidate> combinedLayouts, ReadOnlySpan<Keystroke> keys, Interpretation own, string asTypedCore, Source source, IReadOnlyList<LayoutInfo> installed)
     {
         var typos = new TypoTexts();
         string language = source.Layout.Language;
@@ -386,7 +404,9 @@ internal sealed class DecisionPolicy(
                 new ScoredTypo(
                     new ScoredLayout(source.Layout.Id, language, source.Pack.Facts.Script, TermsOf(candidate.Word, language, source.Pack)),
                     editTerm.Of(asTypedCore, candidate),
-                    Candidate: i),
+                    Candidate: i,
+                    Letters: Scalars(asTypedCore),
+                    TitleCase: IsTitleCase(asTypedCore)),
                 new TypoText(source.Layout, own.Core, candidate.Word, Combined: null));
         }
 
@@ -403,12 +423,50 @@ internal sealed class DecisionPolicy(
                     new ScoredLayout(layout.Layout.Id, layout.Layout.Language, layout.Pack.Facts.Script, TermsOf(candidate.Word, layout.Layout.Language, layout.Pack)),
                     EditTermOf(layout.Layout).Of(layout.Word, candidate),
                     Combined: true,
-                    Candidate: stage.Candidates.Count + i),
+                    Candidate: stage.Candidates.Count + i,
+                    Letters: Scalars(layout.Word),
+                    TitleCase: IsTitleCase(layout.Word)),
                 new TypoText(layout.Layout, reading.Core, candidate.Word, layout));
+        }
+
+        string asTyped = before + asTypedCore + after;
+        foreach (LayoutInfo layout in installed)
+        {
+            if (layout.Language == language
+                || !enabledLanguages.Contains(layout.Language)
+                || typos.Rivals.Exists(rival => rival.Layout.Language == layout.Language)
+                || PackOf(layout.Language) is not { } pack
+                || Rendering.Render(keys, layout.Map) != asTyped
+                || Segmentation.Interpret(keys, layout.Map) is not { } reading)
+            {
+                continue;
+            }
+
+            string core = Rendering.Render(keys[reading.Core], layout.Map)!;
+            foreach (TypoCandidate candidate in GeneratorOf(layout.Language, pack.Facts).Of(core, pack.Lexicon, _userData, layout.Language))
+            {
+                string text = Rendering.Render(keys[..reading.Leading], layout.Map) + candidate.Word + Rendering.Render(keys[(reading.Length - reading.Trailing)..], layout.Map);
+                if (!typos.Texts.Contains(text))
+                {
+                    typos.Rivals.Add(new ScoredTypo(
+                        new ScoredLayout(layout.Id, layout.Language, pack.Facts.Script, TermsOf(candidate.Word, layout.Language, pack)),
+                        EditTermOf(layout).Of(core, candidate)));
+                }
+            }
         }
 
         return typos;
     }
+
+    /// <summary>The unseen twins of a token's typo texts (ADR-0074): the enabled languages of the installed layouts, other than the current one, that no text has a layout of.</summary>
+    private ScoredTwin[] TypoTwinsOf(TypoTexts typos, string language, IReadOnlyList<LayoutInfo> installed) =>
+        [.. installed
+            .Where(layout => layout.Language != language
+                && enabledLanguages.Contains(layout.Language)
+                && !typos.Scored.Exists(text => text.Exists(typo => typo.Layout.Language == layout.Language)))
+            .Select(layout => PackOf(layout.Language) is { } pack ? new ScoredTwin(layout.Language, pack.Facts.Script) : default)
+            .Where(twin => twin.Language is not null)
+            .Distinct()];
 
     /// <summary>The edit term of a layout's map (ticket 082), kept while the layout keeps its map.</summary>
     private TypoEditTerm EditTermOf(LayoutInfo layout)
@@ -1100,10 +1158,12 @@ internal sealed class DecisionPolicy(
             return null;
         }
 
-        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, core, source);
+        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, core, source, installed);
         var scored = new ScoredToken(source.Layout.Language, [TermsOf(core, source.Layout.Language, source.Pack)], [], ThresholdSetId.TypoAutoVerified)
         {
             Typos = [.. typos.Scored.Select(text => text.ToArray())],
+            TypoRivals = [.. typos.Rivals],
+            Twins = TypoTwinsOf(typos, source.Layout.Language, installed),
         };
         (int best, double evidence, double margin) = scored.AnalyseTypos(_thresholds.Weights, contextHistory);
         bool corrected = mode == TypoMode.Auto && Reaches(_thresholds.CombinedNext);
@@ -1703,7 +1763,8 @@ internal sealed class DecisionPolicy(
             return [];
         }
 
-        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source);
+        // The cycle offers its texts by score alone: no rivals.
+        TypoTexts typos = TypoTextsOf(stage, combinedLayouts, keys, own, asTypedCore, source, installed: []);
         var context = new ScoreContext(_thresholds.Weights, contextHistory);
         var typoWord = new TypoWord(shown.Language, asTypedCore);
         List<(ManualTarget Target, double Score)> texts = [];
@@ -2223,6 +2284,9 @@ internal sealed class DecisionPolicy(
         internal List<List<ScoredTypo>> Scored { get; } = [];
 
         internal List<List<TypoText>> Candidates { get; } = [];
+
+        /// <summary>The fixes in another language whose layout types the same letters (ADR-0074), none of them one of the texts.</summary>
+        internal List<ScoredTypo> Rivals { get; } = [];
 
         internal void Add(string text, ScoredTypo scored, TypoText candidate)
         {

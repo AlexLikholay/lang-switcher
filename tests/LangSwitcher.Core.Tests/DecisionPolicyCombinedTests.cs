@@ -94,8 +94,8 @@ public sealed class DecisionPolicyCombinedTests
     }
 
     [Theory]
-    [InlineData("ghndtn", TypoEditTerm.Plausible)] // пртвет: т typed for и, keys n and b, neighbours.
-    [InlineData("ghzdtn", TypoEditTerm.Distant)] // прявет: я typed for и, keys z and b, far apart.
+    [InlineData("ghndtn", TypoEditTerm.WrongNeighbouringLetter)] // пртвет: т typed for и, keys n and b, neighbours.
+    [InlineData("ghzdtn", TypoEditTerm.WrongDistantLetter)] // прявет: я typed for и, keys z and b, far apart.
     public void TheEditTerm_IsJudgedInTheCandidatesLayout(string typed, double edit)
     {
         // On US's map Cyrillic letters have no key: there the edit would be far whatever it is.
@@ -138,8 +138,8 @@ public sealed class DecisionPolicyCombinedTests
     [Fact]
     public void ACombinedCandidateAndATypoOfTheCurrentLanguage_CompeteInOneMargin()
     {
-        // gbhdtm: m typed for n, neighbouring keys; English class 20 as привет: equal scores.
-        Decided decided = Decide("gbhdtn", Lexicons(en: "gbhdtm", enClass: 20));
+        // gbhdtm: m typed for n, neighbouring keys: −2 times w5's 2 (ADR-0074), so of class 24 it scores as привет of class 20, letters swapped.
+        Decided decided = Decide("gbhdtn", Lexicons(en: "gbhdtm", enClass: 24));
 
         Assert.Equal(new Decision.NoAction(NoActionReason.NotEligible), decided.Decision);
         Assert.Equal(2, decided.Scored!.Typos.Length);

@@ -5,7 +5,7 @@
 | Milestone | M9 — Typo correction |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 084, 088, 089 |
 | Blocks | 104 |
 
@@ -53,22 +53,44 @@ ADR-0011, 0023, 0027, 0035, 0038, 0041; ARCHITECTURE §5.7, §11.1; `docs/eval/C
 `EvalHarness` (calibration, `misses`), `Core` (`TypoEditTerm`, `ScoredToken`, `DecisionPolicy`), `data/thresholds`; golden suite.
 
 ## Acceptance criteria
-- [ ] A table: each idea alone and the chosen set, with typo recall (synthetic, real), wrong fixes, false positives and latency, per language.
-- [ ] The ADR, accepted by the user.
-- [ ] `пирвет␣` and `gbhdtn␣` → `привет␣` in `auto` on the real packs, or the notes say with numbers why not.
-- [ ] Real typo recall rises in every language. No target of ADR-0023, 0035 or 0041 is loosened; the gates pass on the held-out split.
-- [ ] Candidate generation stays under its budget (ARCHITECTURE §5.7, RISKS R29).
-- [ ] An idea that pays but does not fit this session has its own ticket.
+- [x] A table: each idea alone and the chosen set, with typo recall (synthetic, real), wrong fixes, false positives and latency, per language. ADR-0074; latency for the chosen set only, as the ideas were replayed.
+- [x] The ADR, accepted by the user. ADR-0074 (2026-12-26, before the code). **Its decision 8 and the changed margins came while building and wait for the user's word.**
+- [x] `пирвет␣` and `gbhdtn␣` → `привет␣` in `auto` on the real packs: `data/eval/regression/typo-evidence.tsv`.
+- [x] Real typo recall rises in every language. No target of ADR-0023, 0035 or 0041 is loosened; the gates pass on the held-out split.
+- [x] Candidate generation stays under its budget (ARCHITECTURE §5.7, RISKS R29): p99 57 / 243 / 241 µs of 1 ms.
+- [x] An idea that pays but does not fit this session has its own ticket: 129, 131; 130 for the gate.
 
 ## Test plan
 Core tests of the terms; calibration tests on fixtures; EvalHarness on both splits, real typos included; perf gate.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#117`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#117`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-26)
+- **Decisions of the user:** ADR-0074 as a whole, on the condition that the first word of a field leaves layout conversion as it is. It does: `broken`, `phrases` and `messages` of `eval run` are the same before and after but for
+  the typo counters, and so are the clean false positives that are no typo correction.
+- **How the ideas were measured:** a throwaway command dumped every token the typo stage scored on both splits with its candidates and terms; the ideas were replayed on that. Values from the calibration split, the gate split read after.
+- **The cause of the margin of 17** was one word (`депутатфы`), in ru→uk, where layout conversions alone fill the share of wrong fixes.
+- **Added while building (ADR-0074, decision 8), for the user's word:** a fix in the other Cyrillic language is a rival, and a history strongly of a language without a fix keeps the word. Without it CI's limit broke (ru→uk 1.06 per 1,000), and
+  phrases at session start went into the wrong language more often than before: that was 116's note. Now uk→ru 15 → 0 and ru→uk 7 → 5 wrong of some 2,900 phrases.
+- **Other values than the ADR proposed:** `typo.auto` margin 9.75, not 11.5; `combined.auto` margin 13.25, not 12, both the calibration's. Clean words changed: 20, not 17.
+- **Core:** `TypoEditTerm` (a value per kind), `ScoredTypo.Letters` and `TitleCase`, `ScoringWeights.Length` and `Capital`, `ScoredToken.TypoRivals` and `Twins` in `AnalyseTypos`, the first word of a field by `Convert.Otherwise`. Thresholds format 6.
+- **EvalHarness:** `eval calibrate-typo`; a grid of three weights; the recording in parallel parts; a fix into the original's text is right whatever layout types it, as `eval run` counts.
+- **Gate split:** ADR-0074, *Found while building it*. Both gated sets pass. Golden cases that end otherwise on the real packs: 41 → 17, none of the 17 new. Regression set 411 cases, 0 failures.
+- **Expectations changed, each by the ADR:** golden `forbidden/typo-Пирвет` is now after another word, and first in a field the word is corrected (5 new golden cases); in `typo-neighbours.tsv` `lj,bhq` is corrected by itself, so six cases use `kexti ljvf` for the
+  word that needs the next one; `RealTypoModeTests` expects `привт` to stay beside `привіт`; four tests of ties and orders have new classes; the edit term's own tests.
+- **Corpus typo list:** 42 entries (en 12, ru 12, uk 18), reviewed in their sentences from the clean corrections of both splits at Evidence 17.5 and Margin 5. Names, slang, variants and dialect were left out.
+- **Speed** (cloud container, five pairs against the perf reference): passed; decision p50 +15.6 %, p99 +10.9 % (336 µs).
+- **Tests first:** Core.Tests 2,590 → 2,645, EvalHarness.Tests 500 → 513; each new one seen failing on stubs or the old behaviour, but for those that expect nothing to change.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): fakes, fake time and synthetic recordings; no thread, wall clock or session state of their own: no check applies. The recording's parts run in parallel and are joined in order. **Repeated runs** (§2): the changed classes
+  of Core.Tests (636 tests) and EvalHarness.Tests (111 tests), 10 of 10 each, beside each other and LanguagePacks.Tests.
+- **Linux:** 4,659 tests in 8 projects, none failed or skipped (4,591 before).
+- **Known limits:** a mistyped word first in a field that is corrected with the next word only (ADR-0072) does not have the new sentence start; Russian stands at 8 clean corrections of 8 allowed.
+- **Not checked:** no manual round in a real application on Windows; 098 has a note.

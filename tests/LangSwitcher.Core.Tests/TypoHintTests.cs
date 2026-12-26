@@ -321,8 +321,9 @@ public sealed class TypoHintTests
     public void TheCycle_GivesAtMostThreeTypoTexts()
     {
         // пирвет is one edit from each word: three typo texts, best first, then the layout text, then the original.
+        // By class and edit (ADR-0074): 9 and 0, 10 − 2, 11 − 4, 8 − 2.
         var lexicons = new TestLexicons(("ru", ["привет", "пирует", "пирвёт", "пилвет", "пиовет"]), ("en", ["hello"]))
-            .WithClass("ru", "привет", 9).WithClass("ru", "пирует", 8).WithClass("ru", "пилвет", 7).WithClass("ru", "пиовет", 6);
+            .WithClass("ru", "привет", 9).WithClass("ru", "пирует", 10).WithClass("ru", "пилвет", 11).WithClass("ru", "пиовет", 8);
         string[] texts = [.. Enumerable.Range(1, 5).Select(presses =>
         {
             KeystrokeScript script = Typed("пирвет");

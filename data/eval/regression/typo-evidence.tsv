@@ -1,0 +1,17 @@
+# What counts as evidence for a typo (ticket 117, ADR-0074), with US, Russian and Ukrainian installed: the words the user asked for, a long word and a missing half
+# of a double letter corrected, the first word of a field; and what stays: two close fixes (`человек`, `человеке`), an unknown short word, a name, a capitalised word
+# that is not first.
+id	typed	layout	setup	action	expected	expected_layout	reason
+typo-evidence/пирвет	пирвет	00000419	installed=00000409,00000419,00000422;typo=auto	space	привет␣	00000419	Applied
+typo-evidence/gbhdtn	gbhdtn	00000409	installed=00000409,00000419,00000422;typo=auto	space	привет␣	00000419	Applied
+typo-evidence/пирвет-hint	пирвет	00000419	installed=00000409,00000419,00000422;typo=hint	accept	привет␣	00000419	ManuallyConverted
+typo-evidence/gbhdtn-undo	gbhdtn	00000409	installed=00000409,00000419,00000422;typo=auto	undo	gbhdtn	00000409	Undone
+typo-evidence/gbhdsn	gbhdsn	00000409	installed=00000409,00000419,00000422;typo=auto	space	привіт␣	00000422	Applied
+typo-evidence/Gbhdtn-first	Gbhdtn	00000409	installed=00000409,00000419,00000422;typo=auto	space	Привет␣	00000419	Applied
+typo-evidence/Gbhdtn-mid	hello␣Gbhdtn	00000409	installed=00000409,00000419,00000422;typo=auto	space	hello␣Gbhdtn␣	00000409	NoAction(NotEligible)
+typo-evidence/активированый	активированый	00000419	installed=00000409,00000419,00000422;typo=auto	space	активированный␣	00000419	Applied
+typo-evidence/dispossesed	dispossesed	00000409	installed=00000409,00000419,00000422;typo=auto	space	dispossessed␣	00000409	Applied
+typo-evidence/человке	человке	00000419	installed=00000409,00000419,00000422;typo=auto	space	человке␣	00000419	NoAction(NotEligible)
+typo-evidence/upsert	upsert	00000409	installed=00000409,00000419,00000422;typo=auto	space	upsert␣	00000409	NoAction(NotEligible)
+typo-evidence/Boddy	Boddy	00000409	installed=00000409,00000419,00000422;typo=auto	space	Boddy␣	00000409	NoAction(NotEligible)
+typo-evidence/Туччи	Туччи	00000419	installed=00000409,00000419,00000422;typo=auto	space	Туччи␣	00000419	NoAction(NotEligible)

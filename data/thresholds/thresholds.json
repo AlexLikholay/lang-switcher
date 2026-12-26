@@ -1,11 +1,13 @@
 {
-  "format": 5,
+  "format": 6,
   "weights": {
     "lexiconFrequency": 1,
     "charModel": 2,
     "contextPrior": 6,
     "userLexicon": 10,
-    "edit": 8
+    "edit": 1,
+    "length": 1.25,
+    "capital": 5
   },
   "normal": {
     "verified": { "act": 10.75, "margin": 5.5 },
@@ -20,18 +22,18 @@
     "verified": { "act": 17.5, "margin": 30 }
   },
   "typo": {
-    "hint": { "act": 8, "margin": 1 },
+    "hint": { "act": 11.25, "margin": 1 },
     "auto": {
-      "verified": { "act": 19.5, "margin": 17 },
-      "unverified": { "act": 19.5, "margin": 17 }
+      "verified": { "act": 18.5, "margin": 9.75 },
+      "unverified": { "act": 18.5, "margin": 9.75 }
     }
   },
   "combined": {
-    "hint": { "act": 8, "margin": 1 },
-    "next": { "act": 16, "margin": 10 },
+    "hint": { "act": 11.25, "margin": 1 },
+    "next": { "act": 19, "margin": 11 },
     "auto": {
-      "verified": { "act": 21, "margin": 19.5 },
-      "unverified": { "act": 21, "margin": 19.5 }
+      "verified": { "act": 23, "margin": 13.25 },
+      "unverified": { "act": 23, "margin": 13.25 }
     }
   },
   "provenance": {
@@ -47,6 +49,6 @@
       "corpus": "0d66eb8db82e495b82c87b20e764d255aa3d9d72392ec18c2ba688627369b7ed",
       "corpusTypos": "47e1e586af9c110f06ddaab3b00cdadb4c5c00ebb5681c887c4019593db1091c"
     },
-    "typo": "calibrated (ticket 084, ADR-0041): the edit weight and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed"
+    "typo": "calibrated by 117.1 (ticket 117, ADR-0074): the weights of the edit, the length and the capital and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed; combined.next by hand (ADR-0072)"
   }
 }

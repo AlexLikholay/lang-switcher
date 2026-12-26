@@ -1,6 +1,6 @@
 # ADR-0074: What counts as evidence for a typo
 
-Status: Proposed · 2026-12-26 (ticket 117) · Amends ADR-0035, ADR-0041; ARCHITECTURE §5.7 steps 2–4, §11.1
+Status: Accepted · 2026-12-26 (ticket 117; accepted by the user, on the condition that decision 4 leaves layout conversion as it is; decision 8 and the changes under *Found while building it* came after that and wait for the user's word) · Amends ADR-0035, ADR-0041; ARCHITECTURE §5.7 steps 2–4, §11.1
 
 ## Context
 In the mode `auto` `пирвет␣` and `gbhdtn␣` give only a hint. `typo.auto` asks for an Evidence of 19.5 and a Margin of 17, and corrects 6 % (en), 16 % (ru) and 11 % (uk) of
@@ -21,10 +21,14 @@ real typos. Every token the typo stage scored was recorded on both splits and de
 2. **The Evidence of a typo text grows with the word:** +1.25 for each letter of the as-typed core over 5, up to 12 letters.
 3. **It falls by 5 for a Title-case core.**
 4. **The first word of a field is a known sentence start,** where the text read shows nothing or a line break before it (ADR-0064). Without that reading it stays as typed. In `auto` only.
-5. **The sets,** found by the calibration: `typo.auto` 18.5 / 11.5 and `combined.auto` 23 / 12. The hint sets and `combined.next` are calibrated again under their present limits.
-6. **The calibration keeps more distance from the limits:** clean typo corrections under 60 % of their cap (80 % today) and wrong fixes of `typo.auto` under 40 %. At 80 % it
-   found sets that broke the English limit on the held-out half (12 corrections, 9 allowed). Where layout conversions alone fill 80 % of the cap on wrong fixes, the combined sets may use the rest of the full cap.
-7. **The corpus typo list** (ADR-0041) gains the plain misspellings that the new terms bring up, about 40, each reviewed in its sentence.
+5. **The sets,** found by the calibration: `typo.auto` 18.5 / 9.75, `combined.auto` 23 / 13.25, both hint sets 11.25 / 1. A hint's margin is at least 1, as today. `combined.next` is
+   19 / 11, by hand on the calibration split, as ADR-0072 has it.
+6. **The calibration keeps more distance from the limits:** clean typo corrections under 60 % of their cap (80 % before), the wrong fixes `typo.auto` makes itself under 40 %, those of a combined direction
+   under 60 %. At 80 % it found sets that broke the English limit on the held-out half (12 corrections, 9 allowed). Where layout conversions alone fill a direction's share, the typo and combined
+   sets may use the rest of the full cap. A right fix is one into the original's text, whatever layout types it, as `eval run` counts it.
+7. **The corpus typo list** (ADR-0041) gains 42 plain misspellings that the new terms bring up, each reviewed in its sentence.
+8. **The other language is a rival too.** Russian and Ukrainian type most letters alike, so a mistyped word may be of either. Its fixes in a language whose layout types the same text count in the Margin, and
+   are never made themselves. And as for a conversion (ADR-0038), a history strongly of a language that has no fix for the word keeps it as typed. Both only stop corrections; the conversion cycle ignores them.
 
 No limit of ADR-0023, ADR-0035 or ADR-0041 changes. `thresholds.json` becomes format 6 (`weights.length`, `weights.capital`).
 
@@ -38,16 +42,35 @@ Replayed, held-out gate split; the values were chosen on the calibration split. 
 | Kinds of edits (idea 2) | 40 / 43 / 47 | 15 / 28 / 16 | 4 / 3 / 2 |
 | Length alone | 46 / 54 / 56 | 14 / 26 / 16 | 0 / 2 / 1 |
 | Capital letter alone | 31 / 35 / 40 | 6 / 16 / 11 | 0 / 2 / 1 |
-| **Decisions 1–3 and 5–7** | **59 / 65 / 66** | **37 / 44 / 27** | **5 / 7 / 5** |
+| **Decisions 1–3 and 5–7** (as proposed: 18.5 / 11.5, 23 / 12) | **59 / 65 / 66** | **37 / 44 / 27** | **5 / 7 / 5** |
 
-- **Wrong fixes** of synthetic typos: 0 / 7 / 2 of 28,020 / 39,113 / 34,237 (limits 28 / 39 / 34).
+- **Wrong fixes** of synthetic typos, without those of layout conversions: 0 / 7 / 2 of 28,020 / 39,113 / 34,237 (limits 28 / 39 / 34).
 - **The first word of a field** (decision 4, measured beside a close variant of the sets): 42 more real ru typos right of 933, 2 more in uk, none in en; no clean word changed on either half.
 - **Combined corrections** of real typos: ru→en 53 → 76 %, uk→en 51 → 75, en→ru 42 → 57, en→uk 37 → 52, ru→uk 28 → 41, uk→ru 18 → 33. Wrong fixes at most 0.85 per 1,000 (limit 1), without ADR-0072's words before.
 - **`пирвет` and `gbhdtn`** have a Margin of 14: both become `привет`. `человке` (`человек` or `человеке`, 5.6) stays a hint.
 
+## Found while building it
+The engine itself on the gate split (`eval run`, set `pair`), before → after, en / ru / uk:
+
+| | Before | After | Limit |
+|---|---|---|---|
+| Synthetic typos corrected, % | 31.5 / 35.9 / 40.8 | 60.9 / 66.5 / 67.0 | |
+| Real typos corrected, of 1,684 / 933 / 897 | 104 / 84 / 53 | 614 / 282 / 136 | |
+| Clean words changed by a typo correction | 0 / 4 / 1 (0 / 2 / 1 with the longer list) | 7 / 8 / 5 | 9 / 8 / 8 |
+| Wrong fixes per 1,000 | 0.04 / 0.38 / 0.35 | 0.11 / 0.59 / 0.44 | 1 |
+
+- **The proposed sets alone failed CI's limit** on wrong fixes ru→uk (1.06 per 1,000), and in phrases of four words in a field of their own a word went into the wrong Cyrillic language more often: uk→ru 28 (15 before),
+  ru→uk 23 (7 before). Decision 8 brought these to 0.92, 0 and 5. With it the calibration moved `typo.auto`'s margin from 11.5 to 9.75.
+- **Combined corrections,** recall % and wrong fixes per 1,000: ru→en 82.8, 0.79 → 79.8, 0.61; uk→en 82.6, 0.64 → 79.7, 0.54; en→ru 76.6, 0.82 → 75.6, 0.82; en→uk 76.3, 0.61 → 76.4, 0.67; ru→uk 67.3, 0.85 → 73.5, 0.92;
+  uk→ru 46.8, 0.33 → 56.1, 0.49. Synthetic combined typos lose up to 3 points: the generator makes only neighbouring-key slips, which the edit term now trusts less.
+- **The condition holds:** every metric of layout conversion, the chat phrases and the messages is the same as before, digit for digit, and so are the false positives that are no typo correction.
+- **Speed** against the perf reference, five pairs: decision p50 +16 %, p99 +11 % (336 µs of 5 ms).
+
 ## Consequences
-- **More clean words change than today:** 17 against 3 in 780,000, about one in 46,000 (`findin` → `finding`, `comme` → `come`, `виступаючим` → `виступаючи`). It is still under the limit of one in 30,000, and one undo away.
-- Typo recall passes ADR-0035's 60 % in ru and uk and misses it by a point in en, so it stays reported.
+- **More clean words change than before:** 20 against 3 in 780,000 by the same list of misspellings, about one in 39,000 (`findin` → `finding`, `comme` → `come`, `виступаючим` → `виступаючи`). It is still under the limit of one in 30,000, and one undo away. Russian stands at 8 of
+  the 8 allowed: a change of its pack or corpora may need a new calibration.
+- Typo recall passes ADR-0035's 60 % in every language; ticket 130 makes it a gate again (ADR-0041).
+- With Russian and Ukrainian installed and no history, `привт` stays: it is one letter from `привет` and from `привіт`.
 - The mode `auto` changes most; the default mode `hint` shows other hints, under the same limit.
 
 ## Left out, with numbers

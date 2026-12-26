@@ -166,6 +166,11 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
 - **`calibrate-short` (ticket 039).** `eval calibrate-short --corpus … --authored … --packs … --thresholds <file> --out <dir>`
   records the calibration split with the thresholds given, checks the replay, searches `short.verified` alone as above and
   writes those thresholds with it, every other value and the provenance kept, and `short-calibration.md`.
+- **`calibrate-typo` (ticket 117).** `eval calibrate-typo --corpus … --authored … --packs … --thresholds <file> --out <dir> [--corpus-typos <dir>]` does the typo
+  calibration below alone, on the layout weights and sets given, and writes the thresholds with the new typo values and `typo-calibration.md` (about 3.5 minutes on 4 vCPUs).
+- **Since ticket 117 (ADR-0074)** the grid is over `w5` (0.5 to 1.5), the length weight (0 to 1.5) and the capital weight (0 to 8). Clean typo corrections stay under 60 % of their target, wrong fixes of
+  typo mode under 80 % with those of layout conversions and 40 % without them, those of a combined direction under 60 %, or the whole target where layout conversions alone fill that; a hint set's margin is at least
+  1. A fix is right where its text is the original's, whatever layout types it.
 - **Typo calibration (ticket 084; ADR-0035, ADR-0041).** With the layout sets found, the calibration split is recorded once
   more (`TypoRecording`) in clean, typo and combined mode as `run` types it (the authored sets in clean mode), with the typo
   mode `Hint`, so that no typo decision changes what the engine sees, and the lowest typo sets: every token the typo stage
@@ -175,7 +180,7 @@ decides a token otherwise than the engine did. About 5 minutes a recording on 4 
   core) or a wrong fix in the typo modes. Replayed under the recording's sets, every token must be hinted or not as the
   engine did. The replay (`TypoReplay`) decides each token with `ScoredToken.AnalyseTypos` as `ChooseTypo` does in `Auto`;
   it keeps the recording's context history, so a typo correction's label is not replayed (`eval run` measures the engine).
-  For each edit weight `w5` of a grid (0.5 to 8), under 80 % of each target: `typo.auto.unverified` (every typo text
+  For each point of the weight grid, under the shares above (80 % before ticket 117): `typo.auto.unverified` (every typo text
   deciding with it), then `typo.auto.verified` at most it (ALL CAPS with the unverified set): typo corrections of clean text
   ≤ 1/30,000 words per language, the corpus's and the authored sets' each by their own words (as the gate checks them; at a
   few thousand authored words per language that is none, decision of the user of 2026-12-15), wrong fixes ≤ 1/1,000 typo tokens per language and combined direction (a layout

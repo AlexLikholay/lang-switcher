@@ -133,6 +133,11 @@ typo/пирвет-undo	пирвет	00000419	typo=auto	undo	пирвет	0000041
 typo/ПИРВЕТ-auto	ПИРВЕТ	00000419	typo=auto	space	ПРИВЕТ␣	00000419	Applied
 typo/пирвет-unreadable	␣пирвет	00000419	typo=auto;focus=unreadable	space	␣привет␣	00000419	Applied
 typo/пирвет-enter	пирвет	00000419	typo=auto	enter	привет⏎	00000419	Applied
+typo/Пирвет-first-in-field	Пирвет	00000419	typo=auto	space	Привет␣	00000419	Applied
+typo/Пирвет-first-in-line	⏎Пирвет	00000419	typo=auto	space	⏎Привет␣	00000419	Applied
+typo/Пирвет-first-hint	Пирвет	00000419	typo=hint	accept	Пирвет␣	00000419	NoAction(NotEligible)
+typo/Пирвет-first-unreadable	Пирвет	00000419	typo=auto;focus=unreadable	space	Пирвет␣	00000419	NoAction(NotEligible)
+typo/Gbhdtn-first-in-field	Gbhdtn	00000409	typo=auto	space	Привет␣	00000419	Applied
 typo/thats-left-out-apostrophe	thats	00000409	typo=auto;word=en:that's,en:that	space	thats␣	00000409	NoAction(NotEligible)
 typo/theres-left-out-apostrophe	theres	00000409	typo=auto;word=en:there's,en:there	space	theres␣	00000409	NoAction(NotEligible)
 typo/thats-without-contraction	thats	00000409	typo=auto;word=en:that	space	that␣	00000409	Applied
@@ -222,7 +227,7 @@ en-ru/ghbdtn-in-place-of-deleted-text	⌫ghbdtn	00000409	surface=x	space	при�
 forbidden/dead-key	{keys 00000409}don't	test:en-dead-apostrophe	installed=test:en-dead-apostrophe,00000419	space	dont␣	test:en-dead-apostrophe	NoAction(DeadKey)
 forbidden/no-pack	руддщ	00000422	installed=00000409,00000422;packs=en,ru;enabled=en,ru	space	руддщ␣	00000422	NoAction(NoPack)
 forbidden/not-rendered	ghbdtn{keys 00000419}₽	00000409	-	space	ghbdtn␣	00000409	NoAction(NotRendered)
-forbidden/typo-Пирвет	Пирвет	00000419	typo=auto	space	Пирвет␣	00000419	NoAction(NotEligible)
+forbidden/typo-Пирвет	мир␣Пирвет	00000419	typo=auto	space	мир␣Пирвет␣	00000419	NoAction(NotEligible)
 forbidden/typo-пирв	пирв	00000419	typo=auto	space	пирв␣	00000419	NoAction(NotEligible)
 forbidden/typo-unknown-allow	пирвет	00000419	typo=auto;focus=unknown;profile=passwordUnknown:allow	accept	пирвет␣	00000419	NoAction(NotEligible)
 forbidden/typo-unknown-allow-manual	пирвет␣	00000419	typo=hotkey;focus=unknown;profile=passwordUnknown:allow	manual	gbhdtn␣	00000409	ManuallyConverted

@@ -154,6 +154,35 @@ internal static class TypoRecording
         string[] languages = [.. documents.Concat(cleanOnly).Select(document => document.Language).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
         (string From, string To)[] directions =
             [.. languages.SelectMany(to => installed.Where(layout => layout.Language != to && documents.Any(document => document.Language == to)).Select(layout => (layout.Language, to)))];
+
+        // Each document is typed by engines of its own, so parts of the corpus are recorded at once and joined in their order.
+        (CorpusDocument Document, bool TyposToo)[][] parts =
+            [.. documents.Select(document => (document, true)).Concat(cleanOnly.Select(document => (document, false))).Chunk(PartDocuments)];
+        var recorded = new RecordedTypoCorpus[parts.Length];
+        Parallel.For(0, parts.Length, i => recorded[i] = RecordPart(parts[i], languages, directions, setup));
+        long[] Sum(int length, Func<RecordedTypoCorpus, long[]> counts) => [.. Enumerable.Range(0, length).Select(i => recorded.Sum(part => counts(part)[i]))];
+        return new RecordedTypoCorpus(
+            languages,
+            directions,
+            Sum(languages.Length, part => part.CleanWords),
+            Sum(languages.Length, part => part.AuthoredWords),
+            Sum(languages.Length, part => part.TypoTokens),
+            Sum(languages.Length, part => part.TypoCorrectable),
+            Sum(languages.Length, part => part.TypoBaseWrong),
+            Sum(directions.Length, part => part.CombinedTokens),
+            Sum(directions.Length, part => part.CombinedCorrectable),
+            Sum(directions.Length, part => part.CombinedBaseWrong),
+            [.. recorded.SelectMany(part => part.Tokens)]);
+    }
+
+    /// <summary>The documents of a part recorded at once.</summary>
+    private const int PartDocuments = 500;
+
+    private static RecordedTypoCorpus RecordPart((CorpusDocument Document, bool TyposToo)[] documents, string[] languages, (string From, string To)[] directions, EvalSetup setup)
+    {
+        IReadOnlyList<LayoutInfo> installed = setup.Installed;
+        ILexiconProvider lexicons = setup.Lexicons;
+        CorpusTypoList corpusTypos = setup.CorpusTypos;
         long[] cleanWords = new long[languages.Length];
         long[] authoredWords = new long[languages.Length];
         long[] typoTokens = new long[languages.Length];
@@ -165,7 +194,7 @@ internal static class TypoRecording
         List<RecordedTypo> tokens = [];
         var generators = installed.ToDictionary(layout => layout, layout => new TypoGenerator(layout, installed, lexicons));
         var timing = new EvalTiming();
-        foreach ((CorpusDocument document, bool typosToo) in documents.Select(document => (document, true)).Concat(cleanOnly.Select(document => (document, false))))
+        foreach ((CorpusDocument document, bool typosToo) in documents)
         {
             LayoutInfo own = installed.FirstOrDefault(layout => layout.Language == document.Language)
                 ?? throw new InvalidOperationException($"No installed layout is of the corpus language {document.Language}.");
@@ -223,9 +252,9 @@ internal static class TypoRecording
                     (isOwn ? typoBaseWrong : combinedBaseWrong)[group] += baseWrong ? 1 : 0;
                     if (observedTokens[at] is { Scored: { } scored } observed)
                     {
-                        string original = CorpusTypoList.Core(token.Original);
+                        // Right is the original's text, whatever layout types it, as `eval run` counts it (ticket 117): a Russian word in a Ukrainian document.
                         TypoTextOutcome[] outcomes = [.. scored.Typos.Select(typo =>
-                            typo.Any(candidate => candidate.Layout.Layout == own.Id && WordOf(observed.Stage!, candidate.Candidate) == original)
+                            typo.Any(candidate => TextOf(keys, installed.First(layout => layout.Id == candidate.Layout.Layout), WordOf(observed.Stage!, candidate.Candidate)) == token.Original)
                                 ? TypoTextOutcome.Correct
                                 : TypoTextOutcome.Wrong)];
                         tokens.Add(new RecordedTypo(isOwn ? TypoRunKind.Typo : TypoRunKind.Combined, group, scored, observed.History, outcomes, correctable, observed.Hinted));
@@ -248,6 +277,13 @@ internal static class TypoRecording
     /// <summary>The word of a stage's candidate by its index (<see cref="ScoredTypo.Candidate"/>).</summary>
     private static string WordOf(TypoStage stage, int candidate) =>
         candidate < stage.Candidates.Count ? stage.Candidates[candidate].Word : stage.Combined[candidate - stage.Candidates.Count].Candidate.Word;
+
+    /// <summary>What a typo candidate of a layout types: the keys rendered there, its word in place of the core.</summary>
+    private static string TextOf(Keystroke[] keys, LayoutInfo layout, string word)
+    {
+        Interpretation reading = Segmentation.Interpret(keys, layout.Map)!.Value;
+        return Rendering.Render(keys.AsSpan(..reading.Leading), layout.Map) + word + Rendering.Render(keys.AsSpan(reading.Length - reading.Trailing), layout.Map);
+    }
 
     /// <summary>Plays tokens and returns what the observer saw of each: the typo-scored ones, none for the others.</summary>
     private static Observed[] Play(List<TypedToken> tokens, LayoutInfo current, bool clean, EvalSetup setup, EvalTiming timing, out string[] surface)
@@ -338,11 +374,11 @@ internal static class TypoReplay
 internal sealed record SearchResultOf(ThresholdSet Set, SearchScore Score);
 
 /// <summary>
-/// What the typo calibration found at one edit weight (ticket 084): the typo and combined sets, whether the combined auto
+/// What the typo calibration found at one point of the weight grid (tickets 084, 117): the typo and combined sets, whether the combined auto
 /// sets met no target and were set at the grid's bound, and the replay's metrics under them.
 /// </summary>
 internal sealed record TypoPoint(
-    double EditWeight,
+    ScoringWeights Weights,
     SearchResultOf TypoUnverified,
     SearchResultOf TypoVerified,
     SearchResultOf TypoHint,
@@ -359,17 +395,17 @@ internal sealed record TypoPoint(
     internal TypoThresholdSets Combined => new(CombinedHint.Set, CombinedVerified.Set, CombinedUnverified.Set);
 }
 
-/// <summary>What the typo calibration chose (ticket 084): every edit weight's point, and the chosen one.</summary>
+/// <summary>What the typo calibration chose (ticket 084): every point, and the chosen one.</summary>
 internal sealed record TypoCalibrationResult(IReadOnlyList<TypoPoint> Points, TypoPoint Chosen)
 {
     /// <summary>The provenance of calibrated typo values.</summary>
     internal const string Provenance =
-        "calibrated (ticket 084, ADR-0041): the edit weight and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed";
+        $"calibrated by {CalibrationCommand.Version} (ticket 117, ADR-0074): the weights of the edit, the length and the capital and the typo and combined sets on the calibration split, with the corpus typo list; the history labels of typo corrections are not replayed; combined.next by hand (ADR-0072)";
 
-    /// <summary>The layout thresholds given, with the chosen edit weight and typo and combined sets and the typo provenance.</summary>
+    /// <summary>The layout thresholds given, with the chosen weights and typo and combined sets and the typo provenance.</summary>
     internal Thresholds With(Thresholds layout) =>
         new(
-            layout.Weights with { Edit = Chosen.EditWeight },
+            layout.Weights with { Edit = Chosen.Weights.Edit, Length = Chosen.Weights.Length, Capital = Chosen.Weights.Capital },
             layout.NormalVerified,
             layout.NormalUnverified,
             layout.StrictVerified,
@@ -382,8 +418,9 @@ internal sealed record TypoCalibrationResult(IReadOnlyList<TypoPoint> Points, Ty
 }
 
 /// <summary>
-/// Calibrates the edit weight and the typo and combined sets on a typo recording (ticket 084; ADR-0035, ADR-0041), the layout
-/// weights fixed. For each edit weight of the grid, under 80 % of each target (ADR-0038):
+/// Calibrates the weights of the edit term, the length and the capital, and the typo and combined sets on a typo recording (tickets 084, 117;
+/// ADR-0035, ADR-0041, ADR-0074), the layout weights fixed. For each point of the weight grid, under a share of each target
+/// (<see cref="CalibrationTargets"/>):
 /// <list type="number">
 /// <item><c>typo.auto.unverified</c>, every typo text deciding with it: typo corrections of clean text at most 1 per 30,000
 /// words per language; wrong fixes at most 1 per 1,000 typo tokens per language and combined direction; the highest lowest
@@ -394,23 +431,38 @@ internal sealed record TypoCalibrationResult(IReadOnlyList<TypoPoint> Points, Ty
 /// highest lowest combined recall over the directions; where no cell meets the targets, both at the grid's bound, so that
 /// combined corrections stay hints (ADR-0035);</item>
 /// <item><c>typo.hint</c> and <c>combined.hint</c>, each at most its verified auto set (the combined one at least
-/// <c>typo.hint</c>): hints of clean text at most 1 per 1,000 words per language; the most correctable typo tokens hinted or
+/// <c>typo.hint</c>), its margin at least 1: hints of clean text at most 1 per 1,000 words per language; the most correctable typo tokens hinted or
 /// corrected.</item>
 /// </list>
-/// Ties go to the higher <c>act</c>, then <c>margin</c>. The edit weight whose <c>typo.auto.verified</c> scores best wins, then
+/// Where layout conversions alone fill a direction's share of the wrong fixes, the typo and combined sets may use the rest of the whole target (ADR-0074). Ties go to the higher <c>act</c>, then <c>margin</c>. The point whose <c>typo.auto.verified</c> scores best wins, then
 /// <c>combined.auto.verified</c>'s, then the first. Deterministic.
 /// </summary>
 internal static class TypoCalibrator
 {
-    /// <summary>The edit weights of the grid: positive, as the thresholds file requires.</summary>
-    internal static IReadOnlyList<double> EditWeights { get; } = [0.5, 1, 1.5, 2, 3, 4, 6, 8];
+    /// <summary>The weights of the edit term searched: positive, as the thresholds file requires.</summary>
+    internal static IReadOnlyList<double> EditWeights { get; } = [0.5, 0.75, 1, 1.25, 1.5];
 
-    /// <summary>Calibrates on the edit weights given (<see cref="EditWeights"/> by default).</summary>
-    internal static TypoCalibrationResult Calibrate(RecordedTypoCorpus corpus, ThresholdGrid grid, ScoringWeights layout, IReadOnlyList<double>? editWeights = null)
+    /// <summary>The weights of a letter over 5 searched (ADR-0074).</summary>
+    internal static IReadOnlyList<double> LengthWeights { get; } = [0, 0.5, 1, 1.25, 1.5];
+
+    /// <summary>The weights of a Title-case core searched (ADR-0074).</summary>
+    internal static IReadOnlyList<double> CapitalWeights { get; } = [0, 3, 5, 8];
+
+    /// <summary>The least a hint set asks for (ADR-0074): any <c>act</c>, a margin of 1, a fix about twice as likely as the next.</summary>
+    private static readonly ThresholdSet _closest = new(0, 1);
+
+    /// <summary>Calibrates on the points given: the layout's weights with every edit, length and capital weight by default.</summary>
+    internal static TypoCalibrationResult Calibrate(RecordedTypoCorpus corpus, ThresholdGrid grid, ScoringWeights layout, IReadOnlyList<ScoringWeights>? weights = null)
     {
-        editWeights ??= EditWeights;
-        var points = new TypoPoint[editWeights.Count];
-        Parallel.For(0, editWeights.Count, i => points[i] = AtEditWeight(corpus, grid, layout, editWeights[i]));
+        weights ??=
+        [
+            .. from edit in EditWeights
+               from length in LengthWeights
+               from capital in CapitalWeights
+               select layout with { Edit = edit, Length = length, Capital = capital },
+        ];
+        var points = new TypoPoint[weights.Count];
+        Parallel.For(0, weights.Count, i => points[i] = At(corpus, grid, weights[i]));
         TypoPoint chosen = points[0];
         foreach (TypoPoint point in points.Skip(1))
         {
@@ -424,10 +476,9 @@ internal static class TypoCalibrator
         return new TypoCalibrationResult(points, chosen);
     }
 
-    /// <summary>The sets at one edit weight.</summary>
-    internal static TypoPoint AtEditWeight(RecordedTypoCorpus corpus, ThresholdGrid grid, ScoringWeights layout, double editWeight)
+    /// <summary>The sets at one point of the weight grid.</summary>
+    internal static TypoPoint At(RecordedTypoCorpus corpus, ThresholdGrid grid, ScoringWeights weights)
     {
-        ScoringWeights weights = layout with { Edit = editWeight };
         Analysis[] tokens = [.. corpus.Tokens.Select(token => Analyse(token, weights, grid))];
         ThresholdSet bound = grid.SetOf(grid.ActCount - 1, grid.MarginCount - 1);
 
@@ -449,12 +500,12 @@ internal static class TypoCalibrator
         }
 
         // The hint sets.
-        SearchResultOf typoHint = family.Hint(new TypoThresholdSets(bound, typoVerified.Set, typoUnverified.Set), floor: null);
+        SearchResultOf typoHint = family.Hint(new TypoThresholdSets(bound, typoVerified.Set, typoUnverified.Set), floor: _closest);
         SearchResultOf combinedHint = combinedFamily.Hint(new TypoThresholdSets(bound, combinedVerified.Set, combinedUnverified.Set), floor: typoHint.Set);
         typo = new TypoThresholdSets(typoHint.Set, typoVerified.Set, typoUnverified.Set);
         var combined = new TypoThresholdSets(combinedHint.Set, combinedVerified.Set, combinedUnverified.Set);
         return new TypoPoint(
-            editWeight, typoUnverified, typoVerified, typoHint, combinedUnverified, combinedVerified, combinedHint, atBounds, TypoReplay.Measure(corpus, weights, typo, combined));
+            weights, typoUnverified, typoVerified, typoHint, combinedUnverified, combinedVerified, combinedHint, atBounds, TypoReplay.Measure(corpus, weights, typo, combined));
     }
 
     private static Analysis Analyse(RecordedTypo token, ScoringWeights weights, ThresholdGrid grid)
@@ -471,7 +522,7 @@ internal static class TypoCalibrator
             grid.MarginIndex(margin));
     }
 
-    /// <summary>A scored token as one edit weight decides it: its best text, of which family, its Evidence and Margin and their cells.</summary>
+    /// <summary>A scored token as one point's weights decide it: its best text, of which family, its Evidence and Margin and their cells.</summary>
     private readonly record struct Analysis(
         RecordedTypo Token, bool Combined, bool Caps, TypoTextOutcome Outcome, double Evidence, double Margin, int ActIndex, int MarginIndex)
     {
@@ -621,14 +672,15 @@ internal static class TypoCalibrator
                 double rate = Combined ? CalibrationTargets.Combined : CalibrationTargets.Typo;
                 excess = Math.Max(excess, Over(At(l), rate * Corpus.CleanWords[l]));
                 excess = Math.Max(excess, Over(At(authored), rate * Corpus.AuthoredWords[l]));
-                excess = Math.Max(excess, Over(At(L + l), CalibrationTargets.WrongFix * Corpus.TypoTokens[l]));
+                excess = Math.Max(excess, Over(At(L + l), CalibrationTargets.WrongFixWithConversions * Corpus.TypoTokens[l]));
+                excess = Math.Max(excess, Over(At(L + l) - Corpus.TypoBaseWrong[l], CalibrationTargets.TypoWrongFix * Corpus.TypoTokens[l]));
             }
 
             if (hints is null)
             {
                 for (int d = 0; d < D; d++)
                 {
-                    excess = Math.Max(excess, Over(At((2 * L) + d), CalibrationTargets.WrongFix * Corpus.CombinedTokens[d]));
+                    excess = Math.Max(excess, Over(At((2 * L) + d), WrongFixCap(d)));
                 }
             }
 
@@ -675,6 +727,17 @@ internal static class TypoCalibrator
             }
 
             return (lowAct, lowMargin, highAct, highMargin);
+        }
+
+        /// <summary>
+        /// The wrong fixes a direction may have (ADR-0074): the share of the target; where layout conversions, which no typo set changes, fill that
+        /// alone, the whole target, for the typo and combined sets together.
+        /// </summary>
+        private double WrongFixCap(int d)
+        {
+            double cap = CalibrationTargets.CombinedWrongFix * Corpus.CombinedTokens[d];
+            long conversions = Corpus.CombinedBaseWrong[d];
+            return conversions < cap ? cap : Math.Max(conversions, CalibrationTargets.WrongFix * Corpus.CombinedTokens[d]);
         }
 
         /// <summary>A count over its cap: 0 for none, +∞ for some where the cap is 0.</summary>

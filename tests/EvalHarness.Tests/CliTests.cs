@@ -130,6 +130,34 @@ public sealed class CliTests : IDisposable
         Assert.StartsWith("# Calibration of short.verified", File.ReadAllText(Path.Combine(_directory, "short", "short-calibration.md")), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void CalibrateTypo_WritesTheTypoSets_AndKeepsEveryOtherValue()
+    {
+        // Ticket 117, on the thresholds given.
+        string thresholdsFile = Path.Combine(AppContext.BaseDirectory, "golden", "thresholds.json");
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+
+        int code = Cli.Run(
+            [
+                "calibrate-typo",
+                "--corpus", Path.Combine(_directory, "corpus"),
+                "--authored", Path.Combine(_directory, "corpus"),
+                "--packs", Path.Combine(_directory, "packs"),
+                "--thresholds", thresholdsFile,
+                "--out", Path.Combine(_directory, "typo"),
+            ],
+            output,
+            error);
+
+        Assert.Equal((0, string.Empty), (code, error.ToString()));
+        LangSwitcher.Core.Thresholds given = LangSwitcher.Core.Thresholds.Parse(File.ReadAllText(thresholdsFile));
+        LangSwitcher.Core.Thresholds written = LangSwitcher.Core.Thresholds.Parse(File.ReadAllText(Path.Combine(_directory, "typo", "thresholds.json")));
+        Assert.Equal((given.NormalVerified, given.Pair, given.ShortVerified, given.Weights.CharModel), (written.NormalVerified, written.Pair, written.ShortVerified, written.Weights.CharModel));
+        Assert.NotEqual(given.Typo, written.Typo);
+        Assert.StartsWith("# Calibration of the typo sets", File.ReadAllText(Path.Combine(_directory, "typo", "typo-calibration.md")), StringComparison.Ordinal);
+    }
+
     [Theory]
     [InlineData("gate")]
     [InlineData("calibration")]
@@ -156,6 +184,7 @@ public sealed class CliTests : IDisposable
     [InlineData("misses", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "all", "--out", "o")]
     [InlineData("calibrate", "--corpus", "c", "--packs", "p", "--out", "o")]
     [InlineData("calibrate-short", "--corpus", "c", "--authored", "a", "--packs", "p", "--out", "o")]
+    [InlineData("calibrate-typo", "--corpus", "c", "--authored", "a", "--packs", "p", "--out", "o")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "gate", "--out", "o", "--set", "strict")]
     [InlineData("run", "--corpus")]
     [InlineData("run", "--corpus", "c", "--packs", "p", "--thresholds", "t", "--split", "all", "--out", "o")]
