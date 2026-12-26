@@ -296,6 +296,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0072 A word with a typo and its neighbours convert together | 116, 098, 117 |
 | 0073 The selected word joins the user lexicon; its language asked where several fit | 115, 094, 096, 098, 099 |
 | 0074 What counts as evidence for a typo | 117, 098, 129, 130, 131 |
+| 0075 Two keys pressed together are evidence of an extra letter | 129, 098 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

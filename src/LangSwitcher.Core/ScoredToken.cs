@@ -19,7 +19,8 @@ namespace LangSwitcher.Core;
 /// </param>
 /// <param name="Letters">The letters of the core that was edited, in Unicode scalars (ADR-0074).</param>
 /// <param name="TitleCase">Whether that core is in Title case (ADR-0074).</param>
-internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false, int Candidate = 0, int Letters = 5, bool TitleCase = false);
+/// <param name="Together">Whether the extra letter it takes out went down together with a neighbouring key (ADR-0075, <see cref="KeysTogether"/>).</param>
+internal readonly record struct ScoredTypo(ScoredLayout Layout, double Edit, bool Combined = false, int Candidate = 0, int Letters = 5, bool TitleCase = false, bool Together = false);
 
 /// <summary>
 /// The terms of a word's score that do not depend on its context (ARCHITECTURE §5.4 step 6, ticket 052): its frequency
@@ -138,7 +139,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// What the scores decide of the typo texts (ARCHITECTURE §5.7 steps 3–4, ADR-0035, tickets 082 and 083): each scores as
     /// its best candidate, a word of its layout's language with that language's context prior, plus <c>w5</c> times its edit
     /// term. The best text's Evidence is its score less the as-typed text's, more for a longer core and less for one in Title case
-    /// (ADR-0074), which no Margin counts; its Margin its score less every other text's,
+    /// (ADR-0074), and more where the extra letter went down together with its neighbour (ADR-0075), which no Margin counts; its Margin its score less every other text's,
     /// typo text or text candidate (+∞ with none), so that a combined text and a typo of the current language compete. Its
     /// sets are the combined ones where it is combined (<see cref="IsCombined"/>), else the typo ones. It is a correction
     /// where both reach the auto set of the path the token's <see cref="Set"/> names, a hint where both reach the hint set,
@@ -201,7 +202,10 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         // A long unknown word one letter from a known one is hardly a word of its own, a capitalised one is often a name (ADR-0074).
         ScoredTypo typo = Typos[best][0];
         double shape = (weights.Length * (Math.Min(typo.Letters, LongLetters) - ShortLetters)) - (typo.TitleCase ? weights.Capital : 0);
-        return (best, scores[best] - context.ScoreOfAsTyped(AsTyped, CurrentLanguage) + shape, margin);
+
+        // Two neighbouring keys pressed together are a slip of the finger (ADR-0075): evidence of a typo, never of which fix is right.
+        double together = Array.Exists(Typos[best], candidate => candidate.Together) ? weights.Together : 0;
+        return (best, scores[best] - context.ScoreOfAsTyped(AsTyped, CurrentLanguage) + shape + together, margin);
     }
 
     /// <summary>The letters of the shortest core with typo candidates, whose length adds nothing to the Evidence (ADR-0074).</summary>

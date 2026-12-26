@@ -41,6 +41,19 @@ public sealed class DecisionPolicyCombinedTests
         Assert.Equal((Layouts.Russian.Id, "привет", TypoEdit.Swap), (combined.Layout, combined.Candidate.Word, combined.Candidate.Edit));
     }
 
+    [Theory]
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    public void AnExtraLetter_PressedTogetherWithItsNeighbour_IsCorrected_WhereItWasAHint(int apart, bool corrected)
+    {
+        // ADR-0075: ghbdgtn types привпет in Russian. Evidence 20 − 2 · 2.5 = 15, with the sign's 5 it is 20: between the sets' 18.
+        TypoThresholdSets sets = new(new(5, 1), new(18, 2), new(19, 3));
+        Decided decided = Decide("ghbdgtn", thresholds: TestThresholds.WithTypo(_typo, editWeight: 2, combined: sets, together: 5), times: [0, 100, 200, 300, 400, 400 + apart, 600]);
+
+        Assert.Equal(corrected, decided.Decision is Decision.Convert { Kind: CorrectionKind.Typo, Plan.Text: "привет" });
+        Assert.Equal(!corrected, decided.Decision is Decision.Hint { Suggestion: "привет" });
+    }
+
     [Fact]
     public void WhereACandidateLayoutTypesAnEligibleWord_NoCombinedCandidateIsFound()
     {
@@ -307,7 +320,8 @@ public sealed class DecisionPolicyCombinedTests
         Thresholds? thresholds = null,
         TypoMode mode = TypoMode.Auto,
         Token previous = default,
-        IReadOnlyDictionary<string, ManualLayout>? lastManualLayouts = null)
+        IReadOnlyDictionary<string, ManualLayout>? lastManualLayouts = null,
+        int[]? times = null)
     {
         var diagnostics = new RecordingDiagnostics();
         var observer = new RecordingObserver();
@@ -320,7 +334,7 @@ public sealed class DecisionPolicyCombinedTests
             observer: observer,
             typoMode: mode);
         Decision decision = policy.Decide(
-            new Token(Typing.Keys(Layouts.Us, typed), BoundaryKind.Space, isIncomplete: false),
+            new Token(times is null ? Typing.Keys(Layouts.Us, typed) : Typing.KeysAt(Layouts.Us, typed, times), BoundaryKind.Space, isIncomplete: false),
             Layouts.Us.Id,
             installed ?? [Layouts.Us, Layouts.Russian],
             FocusSnapshots.TextField,

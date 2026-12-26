@@ -313,6 +313,20 @@ public sealed class CliTests : IDisposable
         Assert.NotEqual(0, with.RootElement.GetProperty("typoPhrases").GetArrayLength());
     }
 
+    [Fact]
+    public void Run_TypesExtraLettersWithKeyTimes_WhereAsked()
+    {
+        File.AppendAllText(Path.Combine(_directory, "corpus", "ru", "a.txt"), string.Join('\n', Enumerable.Range(1, 64).Select(i => $"привет как мир это {i}")) + "\n");
+
+        Assert.Equal(0, Run("without").Code);
+        Assert.Equal(0, Run("with", "--key-times").Code);
+
+        using JsonDocument without = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "without", "report.json")));
+        using JsonDocument with = JsonDocument.Parse(File.ReadAllText(Path.Combine(_directory, "with", "report.json")));
+        Assert.Equal(0, without.RootElement.GetProperty("keyTimes").GetArrayLength());
+        Assert.NotEqual(0, with.RootElement.GetProperty("keyTimes").GetArrayLength());
+    }
+
     public void Dispose() => Directory.Delete(_directory, recursive: true);
 
     private (int Code, string Output, string Error) Run(string outDirectory, params string[] more)

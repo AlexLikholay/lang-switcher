@@ -50,12 +50,12 @@ internal static class TestThresholds
 
     /// <summary>
     /// <see cref="Lowest"/> with the typo sets and edit weight given (ticket 082), and the combined sets given (ticket 083),
-    /// the typo sets by default.
+    /// the typo sets by default, and the weight of keys pressed together (ADR-0075).
     /// </summary>
-    internal static Thresholds WithTypo(TypoThresholdSets typo, double editWeight = 1, TypoThresholdSets? combined = null)
+    internal static Thresholds WithTypo(TypoThresholdSets typo, double editWeight = 1, TypoThresholdSets? combined = null, double together = 0)
     {
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
-        return new(new ScoringWeights(1, 1, 1, 1, editWeight), lowest, lowest, lowest, lowest, lowest, typo, combined ?? typo);
+        return new(new ScoringWeights(1, 1, 1, 1, editWeight, Together: together), lowest, lowest, lowest, lowest, lowest, typo, combined ?? typo);
     }
 
     /// <summary>Every weight 1 and every threshold set the one given.</summary>

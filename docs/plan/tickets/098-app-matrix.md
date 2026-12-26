@@ -55,6 +55,8 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   `hint`, `lj,bhq ltym␣` and double Right Ctrl.
 - **From 117 (ADR-0074, 2026-12-26):** in the typo mode `auto`: `пирвет␣` and `gbhdtn␣`, and `Пирвет␣` as the first word of an empty field, of a new line and after a click into a text (it stays there); a name first in a
   field (`Туччи␣`) stays. Slack and Teams as well, where the page's text is before the field (ADR-0065).
+- **From 129 (ADR-0075, 2026-12-26):** in the typo mode `auto`: press two neighbouring keys with one finger inside a word (`привпет`, `п` with `е`) and Space, in fast ordinary typing: corrected more often than
+  before. Over a remote desktop and in a virtual machine: no new wrong corrections.
 - **From 122 (ADR-0061, 2026-12-24):** the pair is on by default, so 072's finding concerns every new user, not only those who turned it on:
   settle it here before the release.
 - **From 035 (2026-12-20):** every automatic conversion now needs white space or the start of the text right before the word (ADR-0045). Per app, check that the first word of an empty field, after a line break, after an emoji or a mention and in a list item is still corrected; a `VerifyMismatch` there means the application shows a character of its own before the word.

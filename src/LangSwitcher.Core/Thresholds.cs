@@ -9,7 +9,7 @@ namespace LangSwitcher.Core;
 /// The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024),
 /// as a thresholds document holds them: data/thresholds/thresholds.json, whose format data/thresholds/README.md
 /// describes. Valid by construction: every weight and threshold is a positive finite number, but for the weights of a mistyped word's length and
-/// capital, which may be 0 (ADR-0074), each threshold of an
+/// capital and keys pressed together, which may be 0 (ADR-0074, ADR-0075), each threshold of an
 /// unverified set is at least that of its mode's verified set, and each threshold of a strict set at least that of the
 /// normal set of its path; of the typo sets (ticket 082), each auto set's at least the hint set's and the unverified one's
 /// at least the verified one's; of the combined sets (ticket 083) the same, and each at least the typo set of its use. Immutable, so safe to share between threads.
@@ -17,12 +17,12 @@ namespace LangSwitcher.Core;
 public sealed class Thresholds
 {
     /// <summary>
-    /// The version of the format (ticket 117, ADR-0074): format 5's members (ticket 116: format 4's with <c>combined.next</c>; ticket 039: format 3's, the edit
+    /// The version of the format (ticket 129, ADR-0075): format 6's members (ticket 117, ADR-0074: format 5's members (ticket 116: format 4's with <c>combined.next</c>; ticket 039: format 3's, the edit
     /// weight, the typo and the combined sets, and a provenance where the values are calibrated, with <c>short.verified</c>) with
-    /// <c>weights.length</c> and <c>weights.capital</c>.
+    /// <c>weights.length</c> and <c>weights.capital</c>) with <c>weights.together</c>.
     /// <see cref="Parse"/> reads it alone.
     /// </summary>
-    public const int FormatVersion = 6;
+    public const int FormatVersion = 7;
 
     private static readonly ThresholdsJsonContext _json = new(new JsonSerializerOptions
     {
@@ -158,7 +158,8 @@ public sealed class Thresholds
         json.Append(Invariant($"    \"userLexicon\": {Number(Weights.UserLexicon)},\n"));
         json.Append(Invariant($"    \"edit\": {Number(Weights.Edit)},\n"));
         json.Append(Invariant($"    \"length\": {Number(Weights.Length)},\n"));
-        json.Append(Invariant($"    \"capital\": {Number(Weights.Capital)}\n"));
+        json.Append(Invariant($"    \"capital\": {Number(Weights.Capital)},\n"));
+        json.Append(Invariant($"    \"together\": {Number(Weights.Together)}\n"));
         json.Append("  },\n");
         foreach ((string mode, ThresholdSet verified, ThresholdSet unverified) in (ReadOnlySpan<(string, ThresholdSet, ThresholdSet)>)
             [("normal", NormalVerified, NormalUnverified), ("strict", StrictVerified, StrictUnverified)])
@@ -279,7 +280,8 @@ public sealed class Thresholds
             Required(weights.UserLexicon, "weights.userLexicon"),
             Required(weights.Edit, "weights.edit"),
             Required(weights.Length, "weights.length"),
-            Required(weights.Capital, "weights.capital"));
+            Required(weights.Capital, "weights.capital"),
+            Required(weights.Together, "weights.together"));
         ProfileModeDocument normal = Required(document.Normal, "normal");
         ThresholdSet normalVerified = SetOf(normal.Verified, "normal.verified");
         ThresholdSet normalUnverified = SetOf(normal.Unverified, "normal.unverified");
@@ -359,7 +361,7 @@ public sealed class Thresholds
             }
         }
 
-        foreach ((string path, double value) in (ReadOnlySpan<(string, double)>)[("weights.length", weights.Length), ("weights.capital", weights.Capital)])
+        foreach ((string path, double value) in (ReadOnlySpan<(string, double)>)[("weights.length", weights.Length), ("weights.capital", weights.Capital), ("weights.together", weights.Together)])
         {
             if (!(double.IsFinite(value) && value >= 0))
             {

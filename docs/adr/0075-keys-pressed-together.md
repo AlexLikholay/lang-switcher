@@ -1,6 +1,6 @@
 # ADR-0075: Two keys pressed together are evidence of an extra letter
 
-Status: Proposed · 2026-12-26 (ticket 129) · Amends ADR-0074; ARCHITECTURE §5.7 step 3, §11.1
+Status: Accepted · 2026-12-26 (ticket 129; accepted by the user before the code) · Amends ADR-0074; ARCHITECTURE §5.7 step 3, §11.1
 
 ## Context
 A finger that hits a key with its neighbour types an extra letter (`привпет`). `Keystroke.TimestampMs` tells when each key went down, and nothing reads it for typos.

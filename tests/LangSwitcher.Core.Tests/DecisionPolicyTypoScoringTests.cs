@@ -10,11 +10,11 @@ namespace LangSwitcher.Core.Tests;
 /// becomes: <c>Auto</c> converts where the auto set is met (a typo correction), <c>Hint</c> and <c>Auto</c> hint where the
 /// hint set is, <c>Hotkey</c> and <c>Off</c> leave the token as §5.4 decided. Russian alone is installed, its lexicon
 /// {привет: class 20}, the character model tells no word from another; typo.hint is (5, 1), typo.auto.verified (12, 2),
-/// typo.auto.unverified (14, 3) and <c>w5</c> 2, every layout set the lowest.
+/// typo.auto.unverified (14, 3) and <c>w5</c> 2, <c>weights.together</c> 5, every layout set the lowest.
 /// </summary>
 public sealed class DecisionPolicyTypoScoringTests
 {
-    private static readonly Thresholds _thresholds = TestThresholds.WithTypo(new(new(5, 1), new(12, 2), new(14, 3)), editWeight: 2);
+    private static readonly Thresholds _thresholds = TestThresholds.WithTypo(new(new(5, 1), new(12, 2), new(14, 3)), editWeight: 2, together: 5);
 
     [Fact]
     public void InAuto_ATypoAboveTheAutoSet_IsCorrected()
@@ -226,9 +226,47 @@ public sealed class DecisionPolicyTypoScoringTests
         return (platform, engine, diagnostics);
     }
 
+    // ADR-0075 (ticket 129): two neighbouring keys pressed together. привпет: п, whose key neighbours е's, typed right before it.
+
+    [Theory]
+    [InlineData(0, true)]
+    [InlineData(20, true)]
+    [InlineData(21, false)]
+    public void AnExtraLetter_PressedTogetherWithItsNeighbour_IsCorrected_WhereItWasAHint(int apart, bool corrected)
+    {
+        // Evidence 15, less 2 times the 2.5 of an extra neighbouring letter: 10, typo.hint's 5; with the sign's 5 it is 15, typo.auto.verified's 12.
+        Decision decision = Decide(Privet(15), "привпет", TypoMode.Auto, times: [0, 100, 200, 300, 400, 400 + apart, 600]).Decision;
+
+        Assert.Equal(corrected, decision is Decision.Convert { Kind: CorrectionKind.Typo, Plan.Text: "привет" });
+        Assert.Equal(!corrected, decision is Decision.Hint { Suggestion: "привет" });
+    }
+
+    [Theory]
+    [InlineData("привпет", new[] { 0, 100, 200, 300, 400, 410, 420 })] // Another pair as fast: no finger.
+    [InlineData("привпет", new[] { 0, 1, 2, 3, 4, 5, 6 })] // Typed by a program.
+    [InlineData("привпет", new[] { 0, 100, 200, 300, 310, 500, 600 })] // в and п together: no neighbours.
+    [InlineData("приввет", new[] { 0, 100, 200, 300, 310, 500, 600 })] // A doubled letter.
+    [InlineData("пирвет", new[] { 0, 100, 110, 300, 400, 500 })] // A swap.
+    [InlineData("привкт", new[] { 0, 100, 200, 300, 400, 500 })] // A wrong letter.
+    public void AnyOtherTypo_HasNoSign(string typed, int[] times)
+    {
+        ScoredToken scored = Assert.IsType<ScoredToken>(Decide(Privet(15), typed, TypoMode.Hint, times: times).Scored);
+
+        Assert.False(Assert.Single(Assert.Single(scored.Typos)).Together);
+    }
+
+    [Fact]
+    public void TheKeysOfTheEdges_AreNotTheWords()
+    {
+        // The dot after the word, as fast as the pair: the word's keys alone count.
+        ScoredToken scored = Assert.IsType<ScoredToken>(Decide(Privet(15), "привпет.", TypoMode.Hint, times: [0, 100, 200, 300, 400, 410, 600, 605]).Scored);
+
+        Assert.True(Assert.Single(Assert.Single(scored.Typos)).Together);
+    }
+
     private static TestLexicons Privet(byte frequencyClass) => new TestLexicons(("ru", ["привет"])).WithClass("ru", "привет", frequencyClass);
 
-    private static Decided Decide(TestLexicons lexicons, string typed, TypoMode mode, FocusSnapshot? focus = null, AppProfile? profile = null, Token previous = default)
+    private static Decided Decide(TestLexicons lexicons, string typed, TypoMode mode, FocusSnapshot? focus = null, AppProfile? profile = null, Token previous = default, int[]? times = null)
     {
         var diagnostics = new RecordingDiagnostics();
         var observer = new RecordingObserver();
@@ -241,7 +279,7 @@ public sealed class DecisionPolicyTypoScoringTests
             observer: observer,
             typoMode: mode);
         Decision decision = policy.Decide(
-            new Token(Typing.Keys(Layouts.Russian, typed), BoundaryKind.Space, isIncomplete: false),
+            new Token(times is null ? Typing.Keys(Layouts.Russian, typed) : Typing.KeysAt(Layouts.Russian, typed, times), BoundaryKind.Space, isIncomplete: false),
             Layouts.Russian.Id,
             [Layouts.Russian],
             focus ?? FocusSnapshots.TextField,

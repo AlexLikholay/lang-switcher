@@ -167,6 +167,7 @@ internal static class ReportWriter
             Phrases(json, report.Corpus.Phrases);
             Messages(json, report.Corpus.Messages);
             TypoPhrases(json, report.Corpus.TypoPhrases);
+            KeyTimes(json, report.Corpus.KeyTimes);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -293,6 +294,7 @@ internal static class ReportWriter
         Phrases(md, report.Corpus.Phrases);
         Messages(md, report.Corpus.Messages);
         TypoPhrases(md, report.Corpus.TypoPhrases);
+        KeyTimes(md, report.Corpus.KeyTimes);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -552,6 +554,50 @@ internal static class ReportWriter
         foreach (TypoPhraseMetrics phrases in runs)
         {
             Line(md, $"| {phrases.From}→{phrases.To} | {N(phrases.Phrases)} | {N(phrases.PhrasesCorrected)} | {R(Percent(phrases.PhrasesCorrected, phrases.Phrases))} | {R(Percent(phrases.TypoCorrected, phrases.Phrases))} | {N(phrases.WrongFixes)} | {R(PerThousand(phrases.WrongFixes, phrases.Phrases))} | {N(phrases.ShortBefore)} | {R(Percent(phrases.ShortBeforeCorrected, phrases.ShortBefore))} | {N(phrases.OtherWords)} | {N(phrases.OtherWrong)} |");
+        }
+    }
+
+    /// <summary>The extra neighbouring letters with key times as JSON (ADR-0075); an empty array where they were not typed.</summary>
+    private static void KeyTimes(Utf8JsonWriter json, IReadOnlyList<KeyTimeMetrics> runs)
+    {
+        json.WriteStartArray("keyTimes");
+        foreach (KeyTimeMetrics times in runs)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", times.From);
+            json.WriteString("to", times.To);
+            json.WriteNumber("correctable", times.Correctable);
+            json.WriteNumber("extra", times.Extra);
+            json.WriteNumber("extraCorrectable", times.ExtraCorrectable);
+            json.WriteNumber("corrected", times.Corrected);
+            json.WriteNumber("correctedTogether", times.CorrectedTogether);
+            json.WriteNumber("wrongFixes", times.WrongFixes);
+            json.WriteNumber("wrongFixesTogether", times.WrongFixesTogether);
+            Rate(json, "gainPoints", times.GainPoints);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The extra neighbouring letters with key times of the Markdown report (ADR-0075); no section where they were not typed.</summary>
+    private static void KeyTimes(StringBuilder md, IReadOnlyList<KeyTimeMetrics> runs)
+    {
+        if (runs.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "## Keys pressed together");
+        Line(md);
+        Line(md, $"The typo tokens with an extra neighbouring letter, typed without key times and with that letter's key and its neighbour together. Gain: the points of typo recall over every correctable typo token, where {R(100 * KeyTimeMetrics.ShareTogether)} % of such slips have the sign. Reported, not gated (ADR-0075).");
+        Line(md);
+        Line(md, "| Direction | Extra letters | Correctable | Corrected % | Corrected together % | Wrong fixes | Wrong fixes together | Gain, points |");
+        Line(md, "|---|---|---|---|---|---|---|---|");
+        foreach (KeyTimeMetrics times in runs)
+        {
+            Line(md, $"| {(times.From == times.To ? times.To : $"{times.From}→{times.To}")} | {N(times.Extra)} | {N(times.ExtraCorrectable)} | {R(Percent(times.Corrected, times.ExtraCorrectable))} | {R(Percent(times.CorrectedTogether, times.ExtraCorrectable))} | {N(times.WrongFixes)} | {N(times.WrongFixesTogether)} | {R(times.GainPoints)} |");
         }
     }
 

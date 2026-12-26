@@ -17,6 +17,13 @@ internal static class Typing
     internal static Keystroke[] Keys(LayoutInfo layout, string text) =>
         [.. text.Select(character => Stroke(KeyFor(layout, character), KeyKind.Printable, KeyDirection.Down))];
 
+    /// <summary>The key-downs that type a text in a layout, each at the time given (ADR-0075).</summary>
+    /// <param name="layout">The layout the text is typed in.</param>
+    /// <param name="text">The text.</param>
+    /// <param name="times">When each key goes down, in milliseconds.</param>
+    internal static Keystroke[] KeysAt(LayoutInfo layout, string text, IReadOnlyList<int> times) =>
+        [.. Keys(layout, text).Zip(times, (key, time) => key with { TimestampMs = time })];
+
     /// <summary>The input events of typing a text in a layout: each key pressed, then released.</summary>
     /// <param name="layout">The layout the text is typed in.</param>
     /// <param name="text">The text.</param>
