@@ -57,3 +57,5 @@ ADR-0035, 0041, 0074; ARCHITECTURE §11.1; tickets 084, 117.
 - **Linux:** 4,707 tests in 8 projects, none failed or skipped (4,703 before).
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): pure functions on JSON text; no thread, clock or session state: no check applies. **Repeated runs** (§2): `QualityGateTests` (30 tests) 10 of 10, beside LangPackBuilder.Tests.
 - **Known limit:** English has 194 tokens to spare of 21,000. A change of the en pack, the corpora or the typo sets may fail the gate and need a new calibration.
+- **CI:** [run 51934563394](https://github.com/AlexLikholay/lang-switcher/actions/runs/51934563394) (push) on `287ed04`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); on `windows-latest` 5,840 tests in 11 projects,
+  on `ubuntu-latest` 4,707 in 8, none failed or skipped. The commits after it change docs only.
