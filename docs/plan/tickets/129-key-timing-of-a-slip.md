@@ -17,7 +17,7 @@ More slips of a fast hand are corrected in the mode `auto` (idea 3 of ticket 117
 - *Upper bound:* were every slip (a swap, a neighbouring or doubled letter) known for sure and given 5 more points of Evidence and Margin, synthetic typo recall would rise from 62 to 80 % (en), 63 to 78 (ru), 65 to 79 (uk).
 - No corpus has times, so nothing measured says how well the times tell a slip.
 
-## Proposed design of the measurement (2026-12-26, waits for the user's acceptance)
+## Proposed design of the measurement (2026-12-26; the user chose to measure first and decide after)
 **Data.** KeyRecs (Zenodo 7886743, CC BY 4.0): 99 people on desktop keyboards copying known English texts, with the time of every key, mistakes and Backspaces included.
 Used for evaluation only, pinned by SHA-256, never shipped. Left out: Aalto's 136M Keystrokes (research and non-commercial use only, ADR-0018); KDUA-Mobile (Ukrainian, CC BY 4.0, but phones).
 No desktop set in Russian or Ukrainian was found, so that the times carry over to them is an assumption: they come from the hand, not the language.
@@ -43,6 +43,28 @@ Slips left in the text agree but are few (43 extra neighbouring letters, 18 swap
 
 **Expected:** about 1 to 2 points of synthetic typo recall (a rough estimate from the shares above), not the 14 to 18 of the upper bound.
 
+## Result of the measurement (2026-12-26, waits for the user's decision)
+Throwaway code, not committed: every token the typo stage scored on both splits, decided again with a bonus. Without a bonus the replay gives ADR-0074's numbers (gate split 60.9 / 66.4 / 66.9 %, 7 / 8 / 5 clean words).
+
+**The sign.** An extra letter and a neighbouring key within 20 ms: 76 of 179 slips (42 %, 95 % interval 35 to 50), by 41 of 71 people, against 8 of 19,278 neighbouring pairs typed right (0.04 %).
+Both halves of the people agree (corrected slips 41 and 46 %, slips left in the text 35 and 43 %); any limit from 20 to 40 ms finds the same slips. On a 16 ms clock: 43 % against 0.09 %.
+
+**What it gives.** Instead of drawing times, each decision was weighed by those shares (its expected value). Bonus 5, change against today, en / ru / uk:
+
+| The bonus counts in | Split | Synthetic typo recall, points | Clean words changed | Wrong fixes, typo mode | Wrong fixes, combined |
+|---|---|---|---|---|---|
+| Evidence and Margin | calibration | +2.4 / +1.8 / +1.7 | under +0.01 | 0 / 0 / 0 | ru→uk +0.4, en→ru −0.4 |
+| Evidence and Margin | gate | +2.5 / +1.7 / +1.7 | under +0.01 | −0.8 / 0 / 0 | ru→uk +0.4 |
+| **Evidence alone** | calibration | +2.1 / +1.4 / +1.4 | under +0.01 | 0 / 0 / 0 | 0 |
+| **Evidence alone** | gate | +2.2 / +1.4 / +1.4 | under +0.01 | 0 / 0 / 0 | ru→uk +0.4 |
+
+- **Against step 3:** the 1 point is reached in every language, also at the low end of the interval (35 %: about +1.1 in ru and uk). "No more wrong fixes" holds but for one gate token in ru→uk
+  that would go wrong with a chance of 42 % (0.92 → 0.95 per 1,000, limit 1).
+- **Evidence alone is the safer form:** the times then never choose between two fixes.
+- **All kinds of slips by their times** would add 1 to 1.5 points at most over this one sign: not worth it.
+- **In real use less:** the generator makes 20 % extra neighbouring letters; of the slips left in KeyRecs' text they are 12 % (43 of 369), so about +1.3 / +0.8 / +0.8 there. Misspellings, which are not slips, gain nothing.
+- **Limits of the data:** English text copied, not composed; that Russian and Ukrainian slips have the same times is assumed. The replay leaves out the history labels of typo corrections, as the calibration does.
+
 ## Scope
 **In**
 - First a design for measuring it, accepted by the user: a data set of key times with a licence the project may use (ADR-0018), or content-free statistics the user agrees to collect on their own machine.
@@ -57,7 +79,7 @@ ADR-0011, 0018, 0027, 0035, 0074; ARCHITECTURE §5.7; ticket 117.
 `Core` (`TypoEditTerm`, `ScoredTypo`), `EvalHarness`.
 
 ## Acceptance criteria
-- [ ] The design of the measurement, accepted by the user, and its result.
+- [x] The design of the measurement, accepted by the user, and its result.
 - [ ] The ADR and the term, or the notes say with numbers why not.
 
 ## Test plan
