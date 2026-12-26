@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using LangSwitcher.Platform.Abstractions;
 
 namespace LangSwitcher.Core;
@@ -58,30 +59,44 @@ internal sealed partial class DecisionPolicy
             return decided;
         }
 
-        bool known = word || IsWordOfAnyEnabledLanguage(source, asTypedCore);
-        bool besideAWord = known && _wordBefore.Layout == current.Id && before.SequenceEqual(_wordBefore.Keys.AsSpan(0, _wordBefore.Count));
-        RememberWord(known ? keys : [], current.Id);
+        // The usual text ends here, on what is known already: a word beside a word, a number, a name.
+        bool besideAWord = word && _wordBefore.Layout == current.Id && before.SequenceEqual(_wordBefore.Keys.AsSpan(0, _wordBefore.Count));
+        if (word)
+        {
+            RememberWord(keys, current.Id);
+        }
 
-        // One key before a word is a word itself or a list's mark far more often than a slip.
-        bool besideOneKey = known && before.Length == 1;
         if (besideAWord
-            || besideOneKey
             || previousText is null
             || previous.Boundary != BoundaryKind.Space
             || previous.IsManual
             || previous.IsUndone
             || before.IsEmpty
-            || !previous.IsAutoConvertibleIn(current.Map)
-            || Segmentation.Interpret(before, current.Map) is not { } own)
+            || Math.Max(before.Length, keys.Length) < TypoMinLetters - 1 // No word of 5 letters with one more.
+            || asTypedCore.Length == 0
+            || char.IsUpper(asTypedCore[0])
+            || HasDigit(asTypedCore)
+            || (!previous.IsConverted && !MayBeSlipped(previousText, before, word, previous.SentenceStart != SentenceStart.No)))
         {
             return decided;
         }
 
-        string previousCore = Rendering.Render(before[own.Core], current.Map)!;
+        // Nearly every other token ends here, before anything is weighed.
+        if (previous.IsIncomplete || !MayMoveSpace(keys, before, previous.SentenceStart != SentenceStart.No, word, source, installed))
+        {
+            return decided;
+        }
 
-        // Beside a word, a number, a name or a word that ends in punctuation needs no other look: it is so in every layout of the script.
-        if (asTypedCore.Length == 0 || previousCore.Length == 0
-            || (known && (own.Trailing > 0 || !previousCore.All(char.IsLetter) || !IsInCase(previousCore, previous.SentenceStart != SentenceStart.No))))
+        bool known = word || IsWordOfAnyEnabledLanguage(source, asTypedCore);
+        if (!previous.IsAutoConvertibleIn(current.Map) || Segmentation.Interpret(before, current.Map) is not { } own)
+        {
+            return decided;
+        }
+
+        // Beside a word, one key is a word itself or a list's mark far more often than a slip; and a number, a name or a word that ends in punctuation is so in every layout of the script.
+        string previousCore = Rendering.Render(before[own.Core], current.Map)!;
+        if (previousCore.Length == 0
+            || (known && (before.Length == 1 || own.Trailing > 0 || !previousCore.All(char.IsLetter) || !IsInCase(previousCore, previous.SentenceStart != SentenceStart.No))))
         {
             return decided;
         }
@@ -202,7 +217,141 @@ internal sealed partial class DecisionPolicy
         }
     }
 
-    /// <summary>Keeps the keys of a token that is a word, or none.</summary>
+    /// <summary>
+    /// Whether the text of the word before leaves room for a slip, before it is read in any layout: a digit is one in each of them; and beside a word, one key, an end in
+    /// punctuation and a capital that starts no sentence rule it out too.
+    /// </summary>
+    private static bool MayBeSlipped(string text, ReadOnlySpan<Keystroke> keys, bool besideAWord, bool sentenceStart) =>
+        !HasDigit(text) && (!besideAWord || (keys.Length > 1 && char.IsLetter(text[^1]) && (sentenceStart || !char.IsUpper(text[0]))));
+
+    /// <summary>
+    /// Whether some layout may read the two tokens as letters that are two of its words with one moved across the Space: beside a word, a layout of the current one's script. A quick
+    /// look that <see cref="MovedSpacesOf"/> repeats in full: it ends at the first key that rules a layout out, passes over a layout that types what the current one does, whose fixes
+    /// are rivals alone, and mostly looks one word up.
+    /// </summary>
+    private bool MayMoveSpace(ReadOnlySpan<Keystroke> keys, ReadOnlySpan<Keystroke> before, bool sentenceStart, bool besideAWord, Source source, IReadOnlyList<LayoutInfo> installed)
+    {
+        if (before.Length + keys.Length > QuickLookKeys)
+        {
+            return true;
+        }
+
+        Span<char> own = stackalloc char[QuickLookKeys];
+        Span<char> letters = stackalloc char[QuickLookKeys];
+        LayoutInfo current = source.Layout;
+        (int ownFirst, int ownCount) = ReadLetters(own, keys, before, sentenceStart, current.Map);
+        if (ownCount > 0 && AreWords(own[..ownCount], ownFirst, current.Language, source.Pack))
+        {
+            return true;
+        }
+
+        foreach (LayoutInfo layout in installed)
+        {
+            if (layout.Id == current.Id
+                || ReadLetters(letters, keys, before, sentenceStart, layout.Map) is not (var first, > 0 and var count)
+                || (first == ownFirst && letters[..count].SequenceEqual(own[..ownCount])))
+            {
+                continue;
+            }
+
+            if (PackOf(layout.Language) is { } pack
+                && (!besideAWord || pack.Facts.Script == source.Pack.Facts.Script)
+                && AreWords(letters[..count], first, layout.Language, pack))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// The letters of the two tokens in a layout, one after the other, and how many are the first's; none where a key rules a slip out: punctuation anywhere but before the first word
+    /// and after the second, or a capital that starts no sentence.
+    /// </summary>
+    private static (int First, int Count) ReadLetters(Span<char> letters, ReadOnlySpan<Keystroke> keys, ReadOnlySpan<Keystroke> before, bool sentenceStart, LayoutMap map)
+    {
+        LayoutLetters typed = _letters.GetValue(map, static read => new LayoutLetters(read));
+        int count = 0;
+        foreach (Keystroke key in before)
+        {
+            if (typed.Of(key) is { } letter && (!char.IsUpper(letter) || (count == 0 && sentenceStart)))
+            {
+                letters[count++] = letter;
+            }
+            else if (count > 0 || typed.Of(key) is not null)
+            {
+                return default;
+            }
+        }
+
+        int first = count;
+        foreach (Keystroke key in keys)
+        {
+            if (typed.Of(key) is not { } letter || char.IsUpper(letter))
+            {
+                break;
+            }
+
+            letters[count++] = letter;
+        }
+
+        return first > 0 && count > first ? (first, count) : default;
+    }
+
+    /// <summary>The most keys of the two tokens the quick look reads; more are left to the full one.</summary>
+    private const int QuickLookKeys = 64;
+
+    /// <summary>The letters of each layout map read, for as long as the map lives; a map never changes.</summary>
+    private static readonly ConditionalWeakTable<LayoutMap, LayoutLetters> _letters = [];
+
+    /// <summary>The letter each key of a layout types, those without a modifier in a table: the quick look reads every key of two tokens in every layout.</summary>
+    private sealed class LayoutLetters
+    {
+        private readonly char?[] _plain = new char?[byte.MaxValue + 1];
+
+        internal LayoutLetters(LayoutMap map)
+        {
+            Map = map;
+            for (int code = 0; code < _plain.Length; code++)
+            {
+                _plain[code] = Read(new ScanCode((byte)code, IsExtended: false), ModifierState.None);
+            }
+        }
+
+        internal LayoutMap Map { get; }
+
+        /// <summary>The letter a key types; none for anything else.</summary>
+        internal char? Of(Keystroke key) =>
+            key is { Modifiers: ModifierState.None, Code.IsExtended: false } ? _plain[key.Code.MakeCode] : Read(key.Code, key.Modifiers);
+
+        private char? Read(ScanCode code, ModifierState modifiers) =>
+            Map.Lookup(code, modifiers) is { IsDeadKey: false, Text: [var only] } && char.IsLetter(only) ? only : null;
+    }
+
+    /// <summary>Whether letters are two words of a language with one moved across the Space after the first ones, the longer of 5 letters or more; that one, seldom a word, is looked up first.</summary>
+    private bool AreWords(ReadOnlySpan<char> letters, int first, string language, Pack pack)
+    {
+        return ArePartedAt(letters, first + 1) || ArePartedAt(letters, first - 1);
+
+        bool ArePartedAt(ReadOnlySpan<char> text, int at)
+        {
+            if (at <= 0 || at >= text.Length || Math.Max(at, text.Length - at) < TypoMinLetters)
+            {
+                return false;
+            }
+
+            ReadOnlySpan<char> one = text[..at];
+            ReadOnlySpan<char> other = text[at..];
+            return one.Length > other.Length ? IsWord(one) && IsWord(other) : IsWord(other) && IsWord(one);
+        }
+
+        bool IsWord(ReadOnlySpan<char> word) => pack.Lexicon.TryGetFrequency(word, out _) || _userData.ContainsWord(language, word);
+    }
+
+    private static bool HasDigit(string text) => text.AsSpan().IndexOfAnyInRange('0', '9') >= 0;
+
+    /// <summary>Keeps the keys of a token that is a word.</summary>
     private void RememberWord(ReadOnlySpan<Keystroke> keys, LayoutId layout)
     {
         Keystroke[] kept = _wordBefore.Keys.Length >= keys.Length ? _wordBefore.Keys : new Keystroke[Math.Max(16, keys.Length)];
