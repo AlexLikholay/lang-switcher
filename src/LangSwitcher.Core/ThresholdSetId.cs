@@ -49,4 +49,7 @@ internal enum ThresholdSetId
 
     /// <summary><c>normal.verified</c>, for a word of the current language that gives way to its twin in a message of the twin's language, where the text can be read (ADR-0070).</summary>
     TwinWord,
+
+    /// <summary><c>space.auto</c>: a Space typed one key early or late moved to its place, where the text can be read (ADR-0076).</summary>
+    SpaceAuto,
 }

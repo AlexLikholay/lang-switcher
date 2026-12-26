@@ -2,6 +2,20 @@
 
 The scoring weights and threshold sets of the decision policy (ARCHITECTURE §5.4 steps 6 and 7, ADR-0023, ticket 024). `LangSwitcher.Core.Thresholds.Parse` reads `thresholds.json`; the build copies it to `thresholds/thresholds.json` next to the app, where the app reads it (ticket 090), and next to the Core tests. Ticket 052 calibrates the values on corpora with `EvalHarness calibrate` (`tools/EvalHarness/README.md`), which writes them with their provenance. Ticket 082 added the edit weight and the typo sets (format 3), the only format the reader reads; ticket 083 the combined sets; ticket 084 calibrates them (`EvalHarness calibrate`, its typo calibration). Ticket 039 (ADR-0049) added `short.verified` (format 4); ticket 116 (ADR-0072) `combined.next` (format 5); ticket 117 (ADR-0074) `weights.length` and `weights.capital` (format 6); ticket 129 (ADR-0075) `weights.together` (format 7), the only format the reader now reads.
 
+## Format 8 (ticket 131)
+
+The members of format 7 below, with one more set, after `combined`:
+
+```json
+  "space": {
+    "auto": { "act": 20, "margin": 5 }
+  }
+```
+
+- `space.auto`: a Space typed one key early or late moved to its place, and the hint of it (ADR-0076; ARCHITECTURE §5.7 step 10). Required, both positive and finite; no order with another set, as its scores are in bits of two whole words.
+  Chosen by hand on the measurement in ADR-0076: no calibration searches it. `calibrate-typo` keeps it; `calibrate` writes one that no score reaches, so set it again after that.
+- Format 7 is not read any more: it has no such set.
+
 ## Format 7 (ticket 129)
 
 The members of format 6 below, with one more weight, `"together": 5`, after `capital`:

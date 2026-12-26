@@ -1,0 +1,18 @@
+# A Space typed one key early or late (ticket 131, ADR-0076), with US, Russian and Ukrainian installed: moved in the mode `auto`, in the layout typed in and after a conversion, offered in
+# `hint`; and what stays: a word beside a fragment, two real words, a Space added or missed, and where one word is as good a guess as two (`п оэтому`).
+id	typed	layout	setup	action	expected	expected_layout	reason
+moved-space/приве-ткак	приве␣ткак	00000419	installed=00000409,00000419,00000422;typo=auto	space	привет␣как␣	00000419	Applied
+moved-space/приветк-ак	приветк␣ак	00000419	installed=00000409,00000419,00000422;typo=auto	space	привет␣как␣	00000419	Applied
+moved-space/ghbdt-nrfr	ghbdt␣nrfr	00000409	installed=00000409,00000419,00000422;typo=auto	space	привет␣как␣	00000419	Applied
+moved-space/приве-ткак-hint	приве␣ткак	00000419	installed=00000409,00000419,00000422;typo=hint	accept	привет␣как␣	00000419	ManuallyConverted
+moved-space/приве-ткак-undo	приве␣ткак	00000419	installed=00000409,00000419,00000422;typo=auto	undo	приве␣ткак	00000419	Undone
+moved-space/th-eother	th␣eother	00000409	installed=00000409,00000419,00000422;typo=auto	space	the␣other␣	00000409	Applied
+moved-space/defunctc-ompany	defunctc␣ompany	00000409	installed=00000409,00000419,00000422;typo=auto	space	defunct␣company␣	00000409	Applied
+moved-space/last-sa	last␣sa	00000409	installed=00000409,00000419,00000422;typo=auto	space	last␣sa␣	00000409	NoAction(ShortWord)
+moved-space/дфые-ыф	дфые␣ыф	00000419	installed=00000409,00000419,00000422;typo=auto	space	last␣sa␣	00000409	NoAction(ShortWord)
+moved-space/не-известно	не␣известно	00000419	installed=00000409,00000419,00000422;typo=auto	space	не␣известно␣	00000419	NoAction(Veto)
+moved-space/п-оэтому	п␣оэтому	00000419	installed=00000409,00000419,00000422;typo=auto	space	п␣оэтому␣	00000419	NoAction(NotEligible)
+moved-space/виктор-емельянов	виктор␣емельянов	00000419	installed=00000409,00000419,00000422;typo=auto	space	виктор␣емельянов␣	00000419	NoAction(NotEligible)
+moved-space/приветкак	приветкак	00000419	installed=00000409,00000419,00000422;typo=auto	space	приветкак␣	00000419	NoAction(NotEligible)
+moved-space/при-вет	при␣вет	00000419	installed=00000409,00000419,00000422;typo=auto	space	при␣вет␣	00000419	NoAction(NotEligible)
+moved-space/тижн-іроботи	тижн␣іроботи	00000422	installed=00000409,00000419,00000422;typo=auto	space	тижні␣роботи␣	00000422	Applied

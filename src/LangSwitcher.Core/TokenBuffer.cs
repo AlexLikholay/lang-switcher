@@ -48,6 +48,12 @@ internal sealed class TokenBuffer
     private int _previousShown = Unknown;
 
     /// <summary>
+    /// The text on screen for the previous token, where the engine knows it (ADR-0076): as typed, or what it was corrected to; none
+    /// once the Space before it was moved, as its keys are then no word of their own. Typed content: in memory only.
+    /// </summary>
+    private string? _previousText;
+
+    /// <summary>
     /// Where the caret is after Backspaces with no key of the current token to take back (ADR-0043): how many more delete what
     /// is left of the previous token, 0 where it is gone, so that the token stands where that one began;
     /// <see cref="Unknown"/> within text the buffer never saw; null where no such Backspace came before the token.
@@ -190,6 +196,7 @@ internal sealed class TokenBuffer
         PreviousConverted = _previousConverted,
         PreviousUndone = _previousUndone,
         PreviousShown = _previousShown,
+        PreviousText = _previousText,
         PreviousSentenceStart = _previousSentenceStart,
         PreviousEndsSentence = _previousEndsSentence,
         Earlier = _earlier,
@@ -209,6 +216,7 @@ internal sealed class TokenBuffer
         (_previousBoundary, _previousIncomplete, _previousManual, _previousLabelled) = (saved.PreviousBoundary, saved.PreviousIncomplete, saved.PreviousManual, saved.PreviousLabelled);
         (_previousFollowsDeletion, _previousUnproved) = (saved.PreviousFollowsDeletion, saved.PreviousUnproved);
         (_previousConverted, _previousUndone, _previousShown) = (saved.PreviousConverted, saved.PreviousUndone, saved.PreviousShown);
+        _previousText = saved.PreviousText;
         (_previousSentenceStart, _previousEndsSentence) = (saved.PreviousSentenceStart, saved.PreviousEndsSentence);
         _earlier = saved.Earlier;
 
@@ -287,8 +295,12 @@ internal sealed class TokenBuffer
     internal void ShowPrevious(string? text)
     {
         _previousShown = text is null || text.AsSpan().ContainsAnyInRange('\uD800', '\uDFFF') ? Unknown : text.Length;
+        _previousText = text;
         _previousEndsSentence = text is [.., '.' or '!' or '?' or '…'];
     }
+
+    /// <summary>Forgets the text of the previous token, whose Space was moved (ADR-0076): its keys are no word, so the next token never moves a Space against them.</summary>
+    internal void ForgetPreviousText() => _previousText = null;
 
     /// <summary>The text right before the previous token was read: it stands alone (ADR-0043, ADR-0045).</summary>
     internal void MarkPreviousComplete() => (_previousIncomplete, _previousFollowsDeletion, _previousUnproved) = (false, false, false);
@@ -397,7 +409,7 @@ internal sealed class TokenBuffer
         _earlier = _previousBoundary == BoundaryKind.Space && _previousCount > 0 && _count > 0
             ? [new EndedToken(Previous), .. _earlier.Take(RetroactivePair.MaxShortWords - 2)]
             : [];
-        (_previousSentenceStart, _previousEndsSentence) = (SentenceStartOfCurrent, false);
+        (_previousSentenceStart, _previousEndsSentence, _previousText) = (SentenceStartOfCurrent, false, null);
         (_keys, _previousKeys) = (_previousKeys, _keys);
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (_count, boundary, _manual, _labelled);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown) = (_incomplete || MayJoinText, !_incomplete && _leftBefore is not null, Unknown);
@@ -418,7 +430,7 @@ internal sealed class TokenBuffer
         _earlier = [];
         (_previousCount, _previousBoundary, _previousManual, _previousLabelled) = (0, BoundaryKind.None, false, false);
         (_previousIncomplete, _previousFollowsDeletion, _previousShown, _previousUnproved, _previousConverted, _previousUndone) = (false, false, Unknown, false, false, false);
-        (_previousSentenceStart, _previousEndsSentence) = (SentenceStart.No, false);
+        (_previousSentenceStart, _previousEndsSentence, _previousText) = (SentenceStart.No, false, null);
     }
 
     /// <summary>What <see cref="Save"/> kept. Holds typed content: in memory only.</summary>
@@ -445,6 +457,9 @@ internal sealed class TokenBuffer
         internal required bool PreviousUndone { get; init; }
 
         internal required int PreviousShown { get; init; }
+
+        /// <summary>The text on screen for the previous token (ADR-0076); none where the engine does not know it.</summary>
+        internal required string? PreviousText { get; init; }
 
         internal required SentenceStart PreviousSentenceStart { get; init; }
 

@@ -71,6 +71,7 @@ public sealed class ReportWriterTests
         Assert.Equal((1, 2000.0), (clean.GetProperty("typoCorrections").GetInt32(), clean.GetProperty("typoCorrectionsPer10k").GetDouble()));
         Assert.Equal((4, 800.0), (clean.GetProperty("typoHints").GetInt32(), clean.GetProperty("typoHintsPer1k").GetDouble()));
         Assert.Equal((2, 4000.0), (clean.GetProperty("combinedCorrections").GetInt32(), clean.GetProperty("combinedCorrectionsPer10k").GetDouble()));
+        Assert.Equal((1, 20_000.0), (clean.GetProperty("spaceCorrections").GetInt32(), clean.GetProperty("spaceCorrectionsPer100k").GetDouble()));
         Assert.Equal((3, 1), (clean.GetProperty("corpusTypoFixes").GetInt32(), clean.GetProperty("corpusTypoHints").GetInt32()));
         Assert.Equal(JsonValueKind.Null, root.GetProperty("inputs").GetProperty("corpusTyposSha256").ValueKind); // no list
     }
@@ -185,7 +186,7 @@ public sealed class ReportWriterTests
     /// </summary>
     private static EvalReport TypoReport()
     {
-        CleanMetrics en = new("en") { Documents = 1, Words = 5, FalsePositives = 3, TypoCorrections = 1, CombinedCorrections = 2, CorpusTypoFixes = 3, TypoHints = 4, CorpusTypoHints = 1 };
+        CleanMetrics en = new("en") { Documents = 1, Words = 5, FalsePositives = 3, TypoCorrections = 1, CombinedCorrections = 2, SpaceCorrections = 1, CorpusTypoFixes = 3, TypoHints = 4, CorpusTypoHints = 1 };
         CleanMetrics ru = new("ru") { Documents = 2, Words = 10 };
         BrokenMetrics enRu = new("en", "ru") { Words = 10 };
         TypoMetrics typo = new("ru", "ru") { Documents = 2, Words = 40, TypoTokens = 8, Correctable = 6, CorrectableCorrected = 3, Corrected = 4, WrongFixes = 1 };

@@ -29,7 +29,7 @@ public sealed class QualityGateTests : IDisposable
         Assert.Equal(6, result.Rows.Count(row => row.Check == "Wrong per 10k"));
         Assert.Equal(6, result.Rows.Count(row => row.Check == "Recall %"));
         Assert.Single(result.Rows, row => row.Check == "Regression failures");
-        Assert.Equal(15, result.Rows.Count(row => row.Corpus == "authored"));
+        Assert.Equal(18, result.Rows.Count(row => row.Corpus == "authored"));
     }
 
     [Fact]
@@ -89,6 +89,29 @@ public sealed class QualityGateTests : IDisposable
 
         GateRow failed = Assert.Single(result.Rows, row => !row.Passed);
         Assert.Equal(("authored", "Combined FP per 10k", "en", "≤ 1 / 100,000"), (failed.Corpus, failed.Check, failed.Scope, failed.Limit));
+    }
+
+    [Fact]
+    public void OneMovedSpacePer100kCleanWords_Passes_AndOneMore_Fails()
+    {
+        Report Moved(int count) => new() { SpaceCorrections = { ["ru"] = count }, FalsePositives = { ["ru"] = (0, 200_000) } };
+        Assert.True(QualityGate.Evaluate(Moved(2).Json(), new Report().Json()).Passed);
+
+        GateRow failed = Assert.Single(QualityGate.Evaluate(Moved(3).Json(), new Report().Json()).Rows, row => !row.Passed);
+
+        Assert.Equal(("corpora", "Moved-Space FP per 100k", "ru", "≤ 1 / 100,000"), (failed.Corpus, failed.Check, failed.Scope, failed.Limit));
+    }
+
+    [Fact]
+    public void OneWrongFixPer1kSpaceSlips_Passes_AndOneMore_Fails_WhereTheyWereTyped()
+    {
+        Report Slips(int wrong) => new() { SpaceSlips = { ("ru", "ru", 0, 1_000), ("en", "ru", wrong, 1_000) } };
+        Assert.True(QualityGate.Evaluate(Slips(1).Json(), new Report().Json()).Passed);
+
+        GateRow failed = Assert.Single(QualityGate.Evaluate(Slips(2).Json(), new Report().Json()).Rows, row => !row.Passed);
+
+        Assert.Equal(("Moved-Space wrong fixes per 1k", "en→ru", "2"), (failed.Check, failed.Scope, failed.Value));
+        Assert.DoesNotContain(QualityGate.Evaluate(new Report().Json(), new Report().Json()).Rows, row => row.Check == "Moved-Space wrong fixes per 1k");
     }
 
     [Fact]
@@ -327,6 +350,10 @@ public sealed class QualityGateTests : IDisposable
 
         public Dictionary<string, (int Corrections, int Words)> CombinedCorrections { get; } = [];
 
+        public Dictionary<string, int> SpaceCorrections { get; } = [];
+
+        public List<(string From, string To, int WrongFixes, int Slips)> SpaceSlips { get; } = [];
+
         public Dictionary<string, (int Hints, int Words)> TypoHints { get; } = [];
 
         public Dictionary<string, (int Conversions, int Words)> ShortWordConversions { get; } = [];
@@ -357,7 +384,7 @@ public sealed class QualityGateTests : IDisposable
                 (int hints, int hintWords) = TypoHints.GetValueOrDefault(language, (0, words));
                 (int shortWords, int shortWordWords) = ShortWordConversions.GetValueOrDefault(language, (0, words));
                 words = Math.Max(words, Math.Max(typoWords, Math.Max(combinedWords, Math.Max(hintWords, shortWordWords))));
-                return $$"""{ "language": "{{language}}", "words": {{words}}, "shortWordConversions": {{shortWords}}, "shortWordConversionsPer100k": {{Rate(shortWords * 100_000.0, words)}}, "falsePositives": {{fp}}, "falsePositivesPer10k": {{Rate(fp * 10_000.0, words)}}, "typoCorrections": {{typo}}, "typoCorrectionsPer10k": {{Rate(typo * 10_000.0, words)}}, "combinedCorrections": {{combined}}, "combinedCorrectionsPer10k": {{Rate(combined * 10_000.0, words)}}, "typoHints": {{hints}}, "typoHintsPer1k": {{Rate(hints * 1_000.0, words)}} }""";
+                return $$"""{ "language": "{{language}}", "words": {{words}}, "shortWordConversions": {{shortWords}}, "shortWordConversionsPer100k": {{Rate(shortWords * 100_000.0, words)}}, "falsePositives": {{fp}}, "falsePositivesPer10k": {{Rate(fp * 10_000.0, words)}}, "typoCorrections": {{typo}}, "typoCorrectionsPer10k": {{Rate(typo * 10_000.0, words)}}, "spaceCorrections": {{SpaceCorrections.GetValueOrDefault(language)}}, "spaceCorrectionsPer100k": {{Rate(SpaceCorrections.GetValueOrDefault(language) * 100_000.0, words)}}, "combinedCorrections": {{combined}}, "combinedCorrectionsPer10k": {{Rate(combined * 10_000.0, words)}}, "typoHints": {{hints}}, "typoHintsPer1k": {{Rate(hints * 1_000.0, words)}} }""";
             }));
             json.Append("], \"broken\": [");
             json.AppendJoin(", ", languages.SelectMany(from => languages.Where(to => to != from).Select(to => (from, to))).Select(pair =>
@@ -367,6 +394,9 @@ public sealed class QualityGateTests : IDisposable
                 (int corrected, int correctable) = Recall.GetValueOrDefault(direction, (990, 1000));
                 return $$"""{ "from": "{{pair.from}}", "to": "{{pair.to}}", "words": {{words}}, "wrong": {{wrong}}, "wrongPer10k": {{Rate(wrong * 10_000.0, words)}}, "correctable": {{correctable}}, "correctableCorrected": {{corrected}}, "recallPercent": {{Rate(corrected * 100.0, correctable)}}, "listedShortWords": 100, "listedShortWordsCorrected": 90, "listedShortWordRecallPercent": 90 }""";
             }));
+            json.Append("], \"spaceSlips\": [");
+            json.AppendJoin(", ", SpaceSlips.Select(slips =>
+                $$"""{ "from": "{{slips.From}}", "to": "{{slips.To}}", "slips": {{slips.Slips}}, "wrongFixes": {{slips.WrongFixes}}, "wrongFixesPer1k": {{Rate(slips.WrongFixes * 1_000.0, slips.Slips)}} }"""));
             json.Append("], \"typo\": [");
             json.AppendJoin(", ", languages.Select(language =>
             {

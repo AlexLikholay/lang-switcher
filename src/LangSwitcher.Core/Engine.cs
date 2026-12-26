@@ -1302,7 +1302,7 @@ public sealed class Engine
         bool incomplete = ended.IsIncomplete && ended.FollowsDeletion && focus.CanReadText;
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, saved.Previous, saved.Earlier);
+            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, saved.Previous, saved.Earlier, saved.PreviousText);
         if (incomplete && decision is not Decision.Convert)
         {
             decision = new Decision.NoAction(NoActionReason.Incomplete);
@@ -1340,6 +1340,12 @@ public sealed class Engine
                 return;
 
             case Decision.Hint hint:
+                // The hint of the word before was not ignored: it comes back for both words (ADR-0076).
+                if (hint.MovesSpace && _ignoredHint == hint.Word)
+                {
+                    _ignoredHint = null;
+                }
+
                 // The text stays as typed. A hint belongs to the last word while it can be replaced: never after Enter or
                 // Tab (ADR-0025, ADR-0035).
                 ShowHint(hint, focus);
@@ -1419,6 +1425,11 @@ public sealed class Engine
                 _buffer.MarkPreviousConverted();
 
                 _buffer.ShowPrevious(conversion.TokenText);
+                if (conversion.ThresholdSet == ThresholdSetId.SpaceAuto)
+                {
+                    _buffer.ForgetPreviousText();
+                }
+
                 _lastWord = ShownAfterCorrection(plan.TargetLayout, conversion.TokenText, conversion.TargetLanguage, focus);
 
                 bool switched = plan.TargetLayout is LayoutId target && await SwitchAsync(target);
@@ -1445,7 +1456,7 @@ public sealed class Engine
                     Label: label);
                 RecordInJournal(correction);
 
-                // The mistyped word before it was not ignored: it was corrected too, or its hint comes back for both (ADR-0072).
+                // The mistyped word before it was not ignored: it was corrected too (ADR-0072, ADR-0076), or its hint comes back for both.
                 if (_ignoredHint is { } mistyped && (mistyped == conversion.TypoException || mistyped == conversion.HintAfter?.Word))
                 {
                     _ignoredHint = null;

@@ -110,6 +110,8 @@ internal static class ReportWriter
                 Rate(json, "typoCorrectionsPer10k", PerTenThousand(clean.TypoCorrections, clean.Words));
                 json.WriteNumber("combinedCorrections", clean.CombinedCorrections);
                 Rate(json, "combinedCorrectionsPer10k", PerTenThousand(clean.CombinedCorrections, clean.Words));
+                json.WriteNumber("spaceCorrections", clean.SpaceCorrections);
+                Rate(json, "spaceCorrectionsPer100k", PerHundredThousand(clean.SpaceCorrections, clean.Words));
                 json.WriteNumber("corpusTypoFixes", clean.CorpusTypoFixes);
                 json.WriteNumber("typoHints", clean.TypoHints);
                 Rate(json, "typoHintsPer1k", PerThousand(clean.TypoHints, clean.Words));
@@ -168,6 +170,7 @@ internal static class ReportWriter
             Messages(json, report.Corpus.Messages);
             TypoPhrases(json, report.Corpus.TypoPhrases);
             KeyTimes(json, report.Corpus.KeyTimes);
+            SpaceSlips(json, report.Corpus.SpaceSlips);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -295,6 +298,7 @@ internal static class ReportWriter
         Messages(md, report.Corpus.Messages);
         TypoPhrases(md, report.Corpus.TypoPhrases);
         KeyTimes(md, report.Corpus.KeyTimes);
+        SpaceSlips(md, report.Corpus);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -598,6 +602,54 @@ internal static class ReportWriter
         foreach (KeyTimeMetrics times in runs)
         {
             Line(md, $"| {(times.From == times.To ? times.To : $"{times.From}→{times.To}")} | {N(times.Extra)} | {N(times.ExtraCorrectable)} | {R(Percent(times.Corrected, times.ExtraCorrectable))} | {R(Percent(times.CorrectedTogether, times.ExtraCorrectable))} | {N(times.WrongFixes)} | {N(times.WrongFixesTogether)} | {R(times.GainPoints)} |");
+        }
+    }
+
+    /// <summary>The Spaces typed one key early or late as JSON (ADR-0076); an empty array where they were not typed.</summary>
+    private static void SpaceSlips(Utf8JsonWriter json, IReadOnlyList<SpaceSlipMetrics> runs)
+    {
+        json.WriteStartArray("spaceSlips");
+        foreach (SpaceSlipMetrics slips in runs)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", slips.From);
+            json.WriteString("to", slips.To);
+            json.WriteNumber("early", slips.Early);
+            json.WriteNumber("earlyCorrected", slips.EarlyCorrected);
+            json.WriteNumber("late", slips.Late);
+            json.WriteNumber("lateCorrected", slips.LateCorrected);
+            json.WriteNumber("slips", slips.Slips);
+            json.WriteNumber("wrongFixes", slips.WrongFixes);
+            Rate(json, "wrongFixesPer1k", PerThousand(slips.WrongFixes, slips.Slips));
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The moved Spaces of the Markdown report (ADR-0076): of clean text, and the slips where they were typed; no section with neither.</summary>
+    private static void SpaceSlips(StringBuilder md, CorpusResult corpus)
+    {
+        if (corpus.SpaceSlips.Count == 0 && corpus.Clean.All(clean => clean.SpaceCorrections == 0))
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "## A Space one key early or late");
+        Line(md);
+        Line(md, $"Moved in clean text, listed slips left out: {string.Join(", ", corpus.Clean.Select(clean => $"{clean.Language} {N(clean.SpaceCorrections)}"))} (ADR-0076: at most 1 per 100,000 words, and 1 wrong fix per 1,000 slips).");
+        if (corpus.SpaceSlips.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "| Direction | Early | Corrected % | Late | Corrected % | Wrong fixes | Wrong fixes / 1k |");
+        Line(md, "|---|---|---|---|---|---|---|");
+        foreach (SpaceSlipMetrics slips in corpus.SpaceSlips)
+        {
+            Line(md, $"| {(slips.From == slips.To ? slips.To : $"{slips.From}→{slips.To}")} | {N(slips.Early)} | {R(Percent(slips.EarlyCorrected, slips.Early))} | {N(slips.Late)} | {R(Percent(slips.LateCorrected, slips.Late))} | {N(slips.WrongFixes)} | {R(PerThousand(slips.WrongFixes, slips.Slips))} |");
         }
     }
 

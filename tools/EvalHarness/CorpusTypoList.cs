@@ -52,9 +52,9 @@ internal sealed class CorpusTypoList
                 }
 
                 string[] fields = line.Split('\t');
-                if (fields.Length != 2 || !IsLowerCore(fields[0]) || !IsLowerCore(fields[1]) || fields[0] == fields[1])
+                if (fields.Length != 2 || !IsEntry(fields[0]) || !IsEntry(fields[1]) || fields[0] == fields[1] || fields[0].Count(' ') != fields[1].Count(' '))
                 {
-                    throw new FormatException($"The corpus typo list of {language}, line {i + 1}: an entry is a misspelt lower-case core, a tab and a different lower-case core.");
+                    throw new FormatException($"The corpus typo list of {language}, line {i + 1}: an entry is a misspelt lower-case core, a tab and a different lower-case core, or two such cores and a Space on both sides of the tab.");
                 }
 
                 if (!entries.TryAdd((language, fields[0]), fields[1]))
@@ -100,6 +100,9 @@ internal sealed class CorpusTypoList
 
         return token[start..end];
     }
+
+    /// <summary>A core, or two with a Space typed in the wrong place (ADR-0076).</summary>
+    private static bool IsEntry(string field) => field.Split(' ') is { Length: 1 or 2 } cores && Array.TrueForAll(cores, IsLowerCore);
 
     private static bool IsLowerCore(string field) =>
         field.Length > 0 && Core(field) == field && field == field.ToLower(CultureInfo.InvariantCulture) && !field.Any(char.IsWhiteSpace);

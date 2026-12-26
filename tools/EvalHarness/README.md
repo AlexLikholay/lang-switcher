@@ -9,7 +9,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
   --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos] \
-  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages] [--typo-phrases] [--key-times]
+  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages] [--typo-phrases] [--key-times] [--space-slips]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -58,6 +58,9 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   and combined mode do, and with times: that letter's key and its neighbour at one moment, every other key of the word 50 ms apart. `report.json` (`keyTimes`) and the section
   *Keys pressed together* give per direction those tokens corrected without and with the times, the wrong fixes, and the *gain*: the points of typo recall the times
   add, where 42 % of such slips have the sign (measured on KeyRecs, ticket 129). Reported, not gated; CI does not pass it.
+- `--space-slips` (ADR-0076, ticket 131): also types at most 3,000 documents of each language with every eighth pair of neighbouring words, both of 2 letters or more and one of 5 or more, with the Space between them one key early or late in turn, in each layout, in
+  the typo mode `auto`. `report.json` (`spaceSlips`) and the section *A Space one key early or late* give per direction those put right and the wrong fixes, which the gate holds. CI passes it for `pair`. Spaces moved in clean text
+  (`spaceCorrections`) are counted in every run.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 
@@ -263,7 +266,8 @@ dotnet run --project tools/EvalHarness -c Release -- gate --report artifacts/eva
   combined corrections above 1 per 100,000 in a language (corpora and authored sets), wrong fixes above 1 per 1,000 typo
   tokens in a language's typo mode or a combined direction (corpora). ADR-0049 (ticket 039): listed short words changed in
   clean text above 1 per 100,000 words in a language (corpora and authored sets). Ticket 130 (ADR-0035,
-  ADR-0041): typo recall below 60 % in a language (corpora). Combined recall, the typo hints of clean text and the listed short words' recall per direction are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
+  ADR-0041): typo recall below 60 % in a language (corpora). Ticket 131 (ADR-0076): Spaces moved in clean text above 1 per 100,000 words in a language (corpora and authored sets), and, where the report has
+  `spaceSlips`, wrong fixes above 1 per 1,000 of them in a direction. Combined recall, the typo hints of clean text and the listed short words' recall per direction are reported rows (verdict `reported`). Each limit is checked on the counts, not the rounded rates; a rate
   with nothing counted fails.
   The golden suite's differences on the real packs are a review list (ticket 050), not a failure.
 - Writes the checks as a Markdown table (to `--out` and the output), for the job summary.

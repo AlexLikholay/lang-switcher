@@ -285,7 +285,7 @@ jobs:
             --thresholds data/thresholds/thresholds.json --corpus-typos data/eval/corpus-typos --split gate --set "$SET" "$@"; }
           if [ "$SET" = normal.verified ] || [ "$SET" = pair ]; then
             messages=()
-            if [ "$SET" = pair ]; then messages=(--messages --typo-phrases); fi
+            if [ "$SET" = pair ]; then messages=(--messages --typo-phrases --space-slips); fi
             eval_run --corpus eval/corpora --phrases data/eval/phrases "${messages[@]}" --out artifacts/eval/corpora \
               --golden tests/golden/golden-pairs.tsv --regression data/eval/regression
             eval_run --corpus data/eval/authored --out artifacts/eval/authored

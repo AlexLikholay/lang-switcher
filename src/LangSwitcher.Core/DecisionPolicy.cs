@@ -68,6 +68,10 @@ namespace LangSwitcher.Core;
 /// layout's rendering edited once, in one Margin with the current language's, decided with the <c>combined</c> sets and
 /// switching the layout as a conversion does.
 /// </item>
+/// <item>
+/// A Space typed one key early or late (ARCHITECTURE §5.7 step 10, ADR-0076), where no layout conversion was made: the token and the one
+/// before it, corrected together (<see cref="DecideMovedSpace"/>).
+/// </item>
 /// </list>
 /// When every candidate the filter passed is dropped, the reason is the latest of theirs, in the order of
 /// <see cref="NoActionReason"/>. The rules on the as-typed core come first in their steps, so a word of the current
@@ -88,7 +92,7 @@ namespace LangSwitcher.Core;
 /// What typo correction does (ticket 082); <see cref="TypoMode.Off"/> by default here, where the engine passes the setting
 /// (<see cref="EngineSettings.TypoMode"/>, <see cref="TypoMode.Hint"/> by default).
 /// </param>
-internal sealed class DecisionPolicy(
+internal sealed partial class DecisionPolicy(
     ILexiconProvider lexicons,
     IUserStore userData,
     IReadOnlySet<string> enabledLanguages,
@@ -165,6 +169,7 @@ internal sealed class DecisionPolicy(
     /// The token before it, the buffer's previous token before the boundary ended this one (ticket 030); none by default.
     /// </param>
     /// <param name="earlier">The tokens before that one, the nearest first, each one Space from the next (ADR-0057); none by default.</param>
+    /// <param name="previousText">The text on screen for the token before it (ADR-0076); none where the engine does not know it.</param>
     /// <returns>The decision.</returns>
     internal Decision Decide(
         Token token,
@@ -175,12 +180,13 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         Token previous = default,
-        IReadOnlyList<EndedToken>? earlier = null)
+        IReadOnlyList<EndedToken>? earlier = null,
+        string? previousText = null)
     {
         _scored = null;
         _pairs = [];
         _typo = null;
-        Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier ?? []);
+        Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier ?? [], previousText);
         _observer?.Decided(decision, _scored, _pairs, _typo, contextHistory, lastManualLayouts);
         return decision;
     }
@@ -198,7 +204,8 @@ internal sealed class DecisionPolicy(
         IReadOnlyList<string> contextHistory,
         IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         Token previous,
-        IReadOnlyList<EndedToken> earlier)
+        IReadOnlyList<EndedToken> earlier,
+        string? previousText)
     {
         ReadOnlySpan<Keystroke> keys = token.Keys;
 
@@ -274,13 +281,16 @@ internal sealed class DecisionPolicy(
             else if (profile.TypoModeFor(_typoMode) is TypoMode.Hint or TypoMode.Auto)
             {
                 Decision typo = DecideTypo(noAction, _typo, combinedLayouts, keys, own, asTypedCore, source, focus, profile, contextHistory, lastManualLayouts, token.Boundary, previous, earlier, installed);
-                return !mayStartALine || !IsOfATitleCaseCore(typo) ? typo
+                decision = !mayStartALine || !IsOfATitleCaseCore(typo) ? typo
                     : typo is Decision.Convert correction ? correction with { Otherwise = noAction }
                     : noAction;
             }
         }
 
-        return decision;
+        // A Space typed one key early or late (ADR-0076), where the token's own keys type no word in another layout.
+        return !exactCandidate && decision is not Decision.Convert { Kind: CorrectionKind.Layout }
+            ? DecideMovedSpace(decision, token, asTypedCore, word, source, installed, focus, profile, contextHistory, lastManualLayouts, previous, previousText)
+            : decision;
     }
 
     /// <summary>Whether a typo decision edits a core in Title case, which only a sentence start lets it (ADR-0035, ADR-0074).</summary>

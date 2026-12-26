@@ -36,3 +36,5 @@ lists each case that ends otherwise than it expects in its report.
   and quotations that must stay, and the known cost (`Милій` → `Милый`).
 - `typo-evidence.tsv` (ticket 117, ADR-0074): typos corrected in the mode `auto` (`пирвет`, `gbhdtn`, `активированый`, the first word of a field), and what must stay: two close
   fixes (`человке`), an unknown short word (`upsert`), names, a capitalised word that is not first.
+- `moved-space.tsv` (ticket 131, ADR-0076): a Space typed one key early or late moved in the mode `auto` (`приве ткак`, `ghbdt nrfr`, `th eother`) and offered in `hint`; what must stay: a word beside a fragment
+  (`last sa`), two real words, a Space added or missed, and `п оэтому`, where one word is as good a guess.
