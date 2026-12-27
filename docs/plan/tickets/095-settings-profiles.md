@@ -84,6 +84,13 @@ ARCHITECTURE §6, §10; ADR-0008, ADR-0010, ADR-0024.
   - *Failures name their cause:* the waits print the session's state; the list's test names the process and the count.
   - *Start before subscribe, timing bounds, allocation counts, build residue, spread repeats, the last input before a window comes
     to the front, fakes' time, record before publish:* not applicable.
+- **Repeated runs** (§2): 50 on `windows-latest` each at `0b245ba`, 0 failures: App.Tests' settings classes, 96 tests
+  ([52176657128](https://github.com/AlexLikholay/lang-switcher/actions/runs/52176657128)); the E2E test ([52176660246](https://github.com/AlexLikholay/lang-switcher/actions/runs/52176660246)); the list of
+  running applications ([52176663398](https://github.com/AlexLikholay/lang-switcher/actions/runs/52176663398)). Core's `AppProfileEntriesTests` and `AppProfilesTests` 10 of 10
+  locally, with LanguagePacks.Tests beside them as load.
+- **Suite:** 6003 tests in 11 projects on the dev machine (5960 before), none failed or skipped.
+- **CI:** [run 52176657859](https://github.com/AlexLikholay/lang-switcher/actions/runs/52176657859) (push) on `0b245ba`: all 9 jobs green (both test jobs, packs, five quality gates,
+  perf gate); on `windows-latest` 6003 tests in 11 projects, on `ubuntu-latest` 4790 in 8, none failed or skipped.
 - **Looked at:** the page rendered on the headless platform in Russian and Ukrainian. Not checked by hand in the real window
   (096: the round of every setting).
 - **Open for later tickets** (also noted there): 096, 098.
