@@ -257,4 +257,76 @@ internal enum TextKey
 
     /// <summary>What the correction sound is, and how loud.</summary>
     SettingsSoundNote,
+
+    /// <summary>The settings' page of the hotkeys.</summary>
+    SettingsPageHotkeys,
+
+    /// <summary>The header of the manual conversion hotkey.</summary>
+    SettingsManualConversion,
+
+    /// <summary>What the manual conversion hotkey does.</summary>
+    SettingsManualConversionNote,
+
+    /// <summary>Double Right Ctrl, the default.</summary>
+    TriggerDoubleRightCtrl,
+
+    /// <summary>Double Right Shift.</summary>
+    TriggerDoubleRightShift,
+
+    /// <summary>The Pause key.</summary>
+    TriggerPause,
+
+    /// <summary>The label of the double-tap interval.</summary>
+    SettingsDoubleTapInterval,
+
+    /// <summary>The header of the hotkey chords.</summary>
+    SettingsChords,
+
+    /// <summary>How a chord is assigned.</summary>
+    SettingsChordsNote,
+
+    /// <summary>The hotkey convert selection.</summary>
+    HotkeyConvertSelection,
+
+    /// <summary>The hotkey pause.</summary>
+    HotkeyPause,
+
+    /// <summary>The hotkey add last word.</summary>
+    HotkeyAddLastWord,
+
+    /// <summary>The hotkey add selection.</summary>
+    HotkeyAddSelection,
+
+    /// <summary>The hotkey accept typo fix.</summary>
+    HotkeyAcceptTypoFix,
+
+    /// <summary>In place of the chord of a hotkey that has none.</summary>
+    HotkeyUnassigned,
+
+    /// <summary>In place of the chord while the editor listens.</summary>
+    HotkeyListening,
+
+    /// <summary>Assigns a chord.</summary>
+    HotkeyAssign,
+
+    /// <summary>Ends listening for a chord.</summary>
+    HotkeyCancel,
+
+    /// <summary>Takes the chord from a hotkey.</summary>
+    HotkeyClear,
+
+    /// <summary>The keys pressed make no chord the settings accept.</summary>
+    HotkeyNotAllowed,
+
+    /// <summary>The chord is another hotkey of the app: the chord, the hotkey.</summary>
+    HotkeyUsedByOurs,
+
+    /// <summary>The chord is registered by another application or Windows: the chord.</summary>
+    HotkeyTaken,
+
+    /// <summary>The chord was assigned, but Windows could not tell whether another application uses it: the chord.</summary>
+    HotkeyUnchecked,
+
+    /// <summary>Sets every hotkey to its default.</summary>
+    SettingsHotkeysReset,
 }

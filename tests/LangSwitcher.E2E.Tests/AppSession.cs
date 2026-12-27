@@ -288,6 +288,14 @@ internal sealed class AppSession : IAsyncDisposable
         Log?.Dispose();
     }
 
+    /// <summary>Stops the app and starts it again on the same data directory, as a restart does.</summary>
+    internal void RestartApp()
+    {
+        StopApp();
+        _stopped = false;
+        StartApp(AppOptions.Default.ThresholdsFile, lexicons: null, waitForArming: true);
+    }
+
     /// <summary>
     /// The session's state, content-free: the foreground, the arming, the engine's run and state, the focus snapshot, the
     /// layouts, the process's garbage collections, the machine's busiest processes and every count and duration.

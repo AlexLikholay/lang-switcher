@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 074, 085, 093 |
 | Blocks | 097 |
 
@@ -55,20 +55,48 @@ ARCHITECTURE §5.6, §10; ADR-0014.
 `App` (hotkey page), `App.Tests`.
 
 ## Acceptance criteria
-- [ ] Assigning a chord already used by another of our hotkeys is refused with a message.
-- [ ] A chord registered by another process is reported as a conflict.
-- [ ] A new assignment takes effect immediately (E2E) and persists across restart.
-- [ ] Strings localised.
+- [x] Assigning a chord already used by another of our hotkeys is refused with a message.
+- [x] A chord registered by another process is reported as a conflict.
+- [x] A new assignment takes effect immediately (E2E) and persists across restart.
+- [x] Strings localised.
 
 ## Test plan
 `App.Tests`; `RequiresDesktop` E2E for capture and live assignment.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#094`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board); commit message references `#094`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-27)
+- **Decision of the user (2026-12-27):** a chord that another application or Windows registered is refused with a message, not
+  assigned with a warning: the hook would swallow it before that application.
+- **Design:** ARCHITECTURE §10, ticket 094's bullet. App: `Settings/HotkeysPage.cs` (`HotkeysPage`, `TriggerChoice`,
+  `HotkeyRow`), `ISettingsHost.CaptureKeys` and `CheckHotkey`, `SettingsPage.Leave`, `HotkeyBindings.TextOf`; 24 texts in
+  en/ru/uk. Nothing changed in Core or Platform.Windows: 090 and 093 already apply the hotkeys live.
+- **Chosen without asking, for the user to object to:** Esc cancels; the page is the last of the navigation; a chord Windows
+  cannot check is assigned with a note; a chord an application uses without registering it (Ctrl+C) is not warned about;
+  Ctrl+Pause cannot be assigned, as the keyboard sends another key for it (Break).
+- **Tests:** App.Tests 326 → 370 (`HotkeysPageTests` 29, `HotkeyBindingsTests` +14, `SettingsWindowTests` +1), written first
+  against stubs: 35 failed for that; the 7 that expect no chord passed on the stub, which had none. E2E.Tests 59 → 61
+  (`HotkeySettingsTests`), written with the code. Solution: 5960 tests in 11 projects on the dev machine, none failed or skipped.
+- **Changed tests:** the lists of the pages have *Hotkeys*; `FakeSettingsHost` has captures and a conflict check;
+  `AppSession.RestartApp` is new.
+- **Checked by mutations:** 5 (our own conflict, Pause as the trigger, a taken chord, the window's deactivation, a key posted
+  after the capture ended), each caught, then reverted.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1):
+  - *Published is not idle:* the E2E tests wait until the row has stopped listening, which the test's own thread does, and
+    for the engine's state.
+  - *Leave the session as found:* each test unregisters its hotkey, ends its capture and its app; the window test closes its window.
+  - *Failures name their cause:* the waits print the row's message and the session's state.
+  - *Fakes keep their own time:* the view-model tests have no time; their posted work runs when the test says so.
+  - *Start before subscribe, timing bounds, allocation counts, build residue, spread repeats, cold first paths, the last input
+    before a window comes to the front, record before publish:* not applicable.
+- **Looked at:** the page rendered on the headless platform in Russian and Ukrainian. Not checked by hand with a physical
+  keyboard in the real window (098).
+- **Open for later tickets** (also noted there): 097.

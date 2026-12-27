@@ -1,3 +1,5 @@
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
 using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Settings;
@@ -20,4 +22,16 @@ internal interface ISettingsHost
     /// <summary>Saves settings through the settings store (ticket 061), which applies them live (ticket 093).</summary>
     /// <exception cref="ArgumentException">The store refuses them: nothing changed.</exception>
     void Save(UserSettings settings);
+
+    /// <summary>
+    /// Opens a key capture (ticket 074): every physical key goes to <paramref name="onKey"/> and to no window or engine, until
+    /// the result is disposed or the capture ends by itself after its longest duration.
+    /// </summary>
+    /// <param name="onKey">Each key captured, in order; on any thread.</param>
+    /// <param name="onEnded">The capture ended, disposed or by itself; on any thread, after the last key.</param>
+    /// <returns>Ends the capture when disposed.</returns>
+    IDisposable CaptureKeys(Action<Keystroke> onKey, Action onEnded);
+
+    /// <summary>Whether another application or Windows registered a chord (ticket 074).</summary>
+    HotkeyAvailability CheckHotkey(KeyChord chord);
 }

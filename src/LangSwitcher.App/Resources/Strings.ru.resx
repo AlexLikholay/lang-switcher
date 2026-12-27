@@ -264,4 +264,76 @@
   <data name="SettingsSoundNote" xml:space="preserve">
     <value>Короткий стук клавиши пишущей машинки, с громкостью системных звуков Windows.</value>
   </data>
+  <data name="SettingsPageHotkeys" xml:space="preserve">
+    <value>Горячие клавиши</value>
+  </data>
+  <data name="SettingsManualConversion" xml:space="preserve">
+    <value>Преобразовать последнее слово или выделение</value>
+  </data>
+  <data name="SettingsManualConversionNote" xml:space="preserve">
+    <value>Повторное нажатие даёт следующий вариант, а в конце — текст как набран. Принимает и подсказку об опечатке.</value>
+  </data>
+  <data name="TriggerDoubleRightCtrl" xml:space="preserve">
+    <value>Правый Ctrl дважды</value>
+  </data>
+  <data name="TriggerDoubleRightShift" xml:space="preserve">
+    <value>Правый Shift дважды</value>
+  </data>
+  <data name="TriggerPause" xml:space="preserve">
+    <value>Клавиша Pause</value>
+  </data>
+  <data name="SettingsDoubleTapInterval" xml:space="preserve">
+    <value>Наибольшее время между двумя нажатиями, мс:</value>
+  </data>
+  <data name="SettingsChords" xml:space="preserve">
+    <value>Другие горячие клавиши</value>
+  </data>
+  <data name="SettingsChordsNote" xml:space="preserve">
+    <value>Нажмите «Назначить», затем сочетание клавиш. Esc — отмена. Назначенное сочетание больше не доходит до других приложений.</value>
+  </data>
+  <data name="HotkeyConvertSelection" xml:space="preserve">
+    <value>Преобразовать выделение в любом приложении</value>
+  </data>
+  <data name="HotkeyPause" xml:space="preserve">
+    <value>Приостановить или продолжить</value>
+  </data>
+  <data name="HotkeyAddLastWord" xml:space="preserve">
+    <value>Добавить последнее слово в словарь</value>
+  </data>
+  <data name="HotkeyAddSelection" xml:space="preserve">
+    <value>Добавить выделенное слово в словарь</value>
+  </data>
+  <data name="HotkeyAcceptTypoFix" xml:space="preserve">
+    <value>Принять подсказку об опечатке</value>
+  </data>
+  <data name="HotkeyUnassigned" xml:space="preserve">
+    <value>Не назначено</value>
+  </data>
+  <data name="HotkeyListening" xml:space="preserve">
+    <value>Нажмите клавиши…</value>
+  </data>
+  <data name="HotkeyAssign" xml:space="preserve">
+    <value>Назначить</value>
+  </data>
+  <data name="HotkeyCancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="HotkeyClear" xml:space="preserve">
+    <value>Очистить</value>
+  </data>
+  <data name="HotkeyNotAllowed" xml:space="preserve">
+    <value>Эти клавиши назначить нельзя. Подойдут F1–F24 или Pause, либо Ctrl, Alt или Win вместе с буквой, цифрой, пробелом, Insert, Delete, Home, End, Page Up или Page Down.</value>
+  </data>
+  <data name="HotkeyUsedByOurs" xml:space="preserve">
+    <value>{0} уже используется здесь: «{1}». Ничего не изменено.</value>
+  </data>
+  <data name="HotkeyTaken" xml:space="preserve">
+    <value>{0} уже занято другим приложением или Windows. Ничего не изменено.</value>
+  </data>
+  <data name="HotkeyUnchecked" xml:space="preserve">
+    <value>{0} назначено. Windows не смогла сообщить, занято ли оно другим приложением.</value>
+  </data>
+  <data name="SettingsHotkeysReset" xml:space="preserve">
+    <value>Вернуть исходные</value>
+  </data>
 </root>

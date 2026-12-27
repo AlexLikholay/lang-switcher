@@ -1,5 +1,7 @@
 using System.Globalization;
 using LangSwitcher.App.Settings;
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
 using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Tests.Settings;
@@ -26,7 +28,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         SettingsViewModel viewModel = Create();
 
-        Assert.Equal(["General", "Languages", "Correction", "Feedback"], viewModel.Pages.Select(page => page.Title));
+        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys"], viewModel.Pages.Select(page => page.Title));
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Lang Switcher settings", viewModel.TitleText);
     }
@@ -39,7 +41,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _host.Set(_host.Settings with { UiLanguage = UiLanguage.Russian });
         RunPosted();
 
-        Assert.Equal(["Общие", "Языки", "Исправление", "Оповещения"], viewModel.Pages.Select(page => page.Title));
+        Assert.Equal(["Общие", "Языки", "Исправление", "Оповещения", "Горячие клавиши"], viewModel.Pages.Select(page => page.Title));
         Assert.Equal("Выкл.", Page<CorrectionPage>(viewModel).TypoModes[0].Text);
     }
 
@@ -402,6 +404,10 @@ public sealed class SettingsViewModelTests : IDisposable
             add => _inner.Changed += value;
             remove => _inner.Changed -= value;
         }
+
+        public IDisposable CaptureKeys(Action<Keystroke> onKey, Action onEnded) => _inner.CaptureKeys(onKey, onEnded);
+
+        public HotkeyAvailability CheckHotkey(KeyChord chord) => _inner.CheckHotkey(chord);
 
         public void Save(UserSettings settings) => throw new ArgumentException("Refused (test).", nameof(settings));
     }

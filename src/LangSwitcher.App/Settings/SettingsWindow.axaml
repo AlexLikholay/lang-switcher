@@ -20,9 +20,13 @@
       <Setter Property="FontWeight" Value="SemiBold" />
       <Setter Property="Margin" Value="0,8,0,0" />
     </Style>
+    <Style Selector="TextBlock.message">
+      <Setter Property="Foreground" Value="#C04000" />
+      <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
   </Window.Styles>
 
-  <!-- One template for each page; tickets 094–096 add theirs. -->
+  <!-- One template for each page; tickets 095 and 096 add theirs. -->
   <Window.DataTemplates>
     <DataTemplate x:DataType="settings:GeneralPage">
       <StackPanel Spacing="8">
@@ -117,6 +121,45 @@
         <CheckBox x:Name="Flash" IsChecked="{Binding Flash}" Content="{Binding FlashText}" />
         <CheckBox x:Name="Sound" IsChecked="{Binding Sound}" Content="{Binding SoundText}" />
         <TextBlock Classes="note" Text="{Binding SoundNote}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:HotkeysPage">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="header" Text="{Binding ManualConversionText}" />
+        <ItemsControl ItemsSource="{Binding Triggers}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="settings:TriggerChoice">
+              <RadioButton x:Name="Trigger" GroupName="Trigger" IsChecked="{Binding IsSelected}" Content="{Binding Text}" />
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock x:Name="TriggerMessage" Classes="message" Text="{Binding TriggerMessage}" IsVisible="{Binding TriggerMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="note" Text="{Binding ManualConversionNote}" />
+        <StackPanel Orientation="Horizontal" Spacing="8" IsEnabled="{Binding IsDoubleTap}">
+          <TextBlock Text="{Binding DoubleTapIntervalText}" VerticalAlignment="Center" />
+          <ComboBox x:Name="DoubleTapInterval" ItemsSource="{Binding DoubleTapIntervals}" SelectedItem="{Binding DoubleTapInterval}" MinWidth="88" />
+        </StackPanel>
+        <TextBlock Classes="header" Text="{Binding ChordsText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding ChordsNote}" />
+        <ItemsControl ItemsSource="{Binding Chords}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="settings:HotkeyRow">
+              <StackPanel Margin="0,4" Spacing="4">
+                <TextBlock Text="{Binding Name}" TextWrapping="Wrap" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8,4" MinWidth="200">
+                    <TextBlock x:Name="Chord" Text="{Binding ChordText}" VerticalAlignment="Center" />
+                  </Border>
+                  <Button x:Name="Assign" Content="{Binding AssignText}" Command="{Binding AssignCommand}" />
+                  <Button x:Name="Clear" Content="{Binding ClearText}" Command="{Binding ClearCommand}" />
+                </StackPanel>
+                <TextBlock x:Name="Message" Classes="message" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Button x:Name="ResetHotkeys" Content="{Binding ResetText}" Command="{Binding ResetCommand}" Margin="0,8,0,0" />
       </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>

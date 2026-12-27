@@ -85,6 +85,33 @@ public sealed class HotkeyBindingsTests
     public void AChordsKey_IsItsScanCode(string chord, int makeCode, bool extended) =>
         Assert.Equal(new ScanCode((byte)makeCode, extended), HotkeyBindings.Chord(chord).Key);
 
+    [Theory]
+    [InlineData("Ctrl+Alt+Shift+Win+K")]
+    [InlineData("Ctrl+0")]
+    [InlineData("Alt+Space")]
+    [InlineData("Win+PageDown")]
+    [InlineData("Shift+F13")]
+    [InlineData("F24")]
+    [InlineData("Pause")]
+    public void ACapturedChord_IsTheTextThatNamesIt(string chord)
+    {
+        // Ticket 094: what the editor saves is what the keyboard source then takes; Caps Lock is no part of it.
+        KeyChord keys = HotkeyBindings.Chord(chord);
+
+        Assert.Equal(chord, HotkeyBindings.TextOf(new Keystroke(keys.Key, KeyKind.Other, keys.Modifiers | ModifierState.CapsLock, KeyDirection.Down, 0)));
+    }
+
+    [Theory]
+    [InlineData(0x25, false, ModifierState.None)] // K alone types
+    [InlineData(0x25, false, ModifierState.Shift)] // so does Shift+K
+    [InlineData(0x25, false, ModifierState.AltGr)] // and AltGr+K
+    [InlineData(0x3B, false, ModifierState.AltGr)] // AltGr+F1: AltGr fires no chord
+    [InlineData(0x1C, false, ModifierState.Ctrl)] // Enter has no name in the settings
+    [InlineData(0x47, false, ModifierState.Ctrl)] // the numpad's 7 is not Home
+    [InlineData(0x46, true, ModifierState.Ctrl)] // Ctrl+Pause comes as Break
+    public void KeysThatMakeNoChord_HaveNoText(byte makeCode, bool extended, ModifierState modifiers) =>
+        Assert.Null(HotkeyBindings.TextOf(new Keystroke(new ScanCode(makeCode, extended), KeyKind.Other, modifiers, KeyDirection.Down, 0)));
+
     [Fact]
     public void EveryModifier_IsTaken()
     {

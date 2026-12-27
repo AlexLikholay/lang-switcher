@@ -16,8 +16,14 @@ internal static class HotkeyBindings
     /// <summary>The scan code of Pause as the keyboard source reports it (ticket 074).</summary>
     internal static readonly ScanCode PauseKey = new(0x45, IsExtended: false);
 
+    /// <summary>The chord text of Pause alone, the key of <see cref="ManualConversionTrigger.Pause"/>.</summary>
+    internal const string PauseText = "Pause";
+
     /// <summary>The scan codes (set 1) of every key a chord of the settings may name (<see cref="HotkeyChord"/>).</summary>
     private static readonly FrozenDictionary<string, ScanCode> _keys = BuildKeys();
+
+    /// <summary>The names of <see cref="_keys"/> by scan code.</summary>
+    private static readonly FrozenDictionary<ScanCode, string> _names = _keys.ToFrozenDictionary(key => key.Value, key => key.Key);
 
     /// <summary>The bindings and the engine's part of the hotkey settings.</summary>
     /// <param name="hotkeys">The hotkey settings; their chords are valid (<see cref="HotkeyChord.IsValid"/>), as the store keeps them.</param>
@@ -84,6 +90,26 @@ internal static class HotkeyBindings
         return new KeyChord(modifiers, _keys[parts[^1]]);
     }
 
+    /// <summary>
+    /// The text of the chord a key-down makes with the modifiers held, as the settings name it (ticket 094).
+    /// </summary>
+    /// <param name="keystroke">The key-down, as a key capture gives it.</param>
+    /// <returns>The text; <see langword="null"/> where the settings accept no such chord (<see cref="HotkeyChord.IsValid"/>), or with AltGr.</returns>
+    internal static string? TextOf(in Keystroke keystroke)
+    {
+        if ((keystroke.Modifiers & ModifierState.AltGr) != 0 || !_names.TryGetValue(keystroke.Code, out string? key))
+        {
+            return null;
+        }
+
+        string chord = string.Concat(
+            (keystroke.Modifiers & ModifierState.Ctrl) != 0 ? "Ctrl+" : "",
+            (keystroke.Modifiers & ModifierState.Alt) != 0 ? "Alt+" : "",
+            (keystroke.Modifiers & ModifierState.Shift) != 0 ? "Shift+" : "",
+            (keystroke.Modifiers & ModifierState.Win) != 0 ? "Win+" : "") + key;
+        return HotkeyChord.IsValid(chord) ? chord : null;
+    }
+
     private static FrozenDictionary<string, ScanCode> BuildKeys()
     {
         var keys = new Dictionary<string, ScanCode>(StringComparer.Ordinal);
@@ -113,7 +139,7 @@ internal static class HotkeyBindings
 
         keys["F24"] = new ScanCode(0x76, IsExtended: false);
         keys["Space"] = new ScanCode(0x39, IsExtended: false);
-        keys["Pause"] = PauseKey;
+        keys[PauseText] = PauseKey;
         keys["Insert"] = new ScanCode(0x52, IsExtended: true);
         keys["Delete"] = new ScanCode(0x53, IsExtended: true);
         keys["Home"] = new ScanCode(0x47, IsExtended: true);

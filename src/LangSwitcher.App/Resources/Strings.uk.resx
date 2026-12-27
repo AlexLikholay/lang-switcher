@@ -264,4 +264,76 @@
   <data name="SettingsSoundNote" xml:space="preserve">
     <value>Короткий стукіт клавіші друкарської машинки, з гучністю системних звуків Windows.</value>
   </data>
+  <data name="SettingsPageHotkeys" xml:space="preserve">
+    <value>Гарячі клавіші</value>
+  </data>
+  <data name="SettingsManualConversion" xml:space="preserve">
+    <value>Перетворити останнє слово або виділення</value>
+  </data>
+  <data name="SettingsManualConversionNote" xml:space="preserve">
+    <value>Повторне натискання дає наступний варіант, а наприкінці — текст як набрано. Приймає й підказку про одруківку.</value>
+  </data>
+  <data name="TriggerDoubleRightCtrl" xml:space="preserve">
+    <value>Правий Ctrl двічі</value>
+  </data>
+  <data name="TriggerDoubleRightShift" xml:space="preserve">
+    <value>Правий Shift двічі</value>
+  </data>
+  <data name="TriggerPause" xml:space="preserve">
+    <value>Клавіша Pause</value>
+  </data>
+  <data name="SettingsDoubleTapInterval" xml:space="preserve">
+    <value>Найбільший час між двома натисканнями, мс:</value>
+  </data>
+  <data name="SettingsChords" xml:space="preserve">
+    <value>Інші гарячі клавіші</value>
+  </data>
+  <data name="SettingsChordsNote" xml:space="preserve">
+    <value>Натисніть «Призначити», потім сполучення клавіш. Esc — скасувати. Призначене сполучення більше не доходить до інших застосунків.</value>
+  </data>
+  <data name="HotkeyConvertSelection" xml:space="preserve">
+    <value>Перетворити виділення в будь-якому застосунку</value>
+  </data>
+  <data name="HotkeyPause" xml:space="preserve">
+    <value>Призупинити або продовжити</value>
+  </data>
+  <data name="HotkeyAddLastWord" xml:space="preserve">
+    <value>Додати останнє слово до словника</value>
+  </data>
+  <data name="HotkeyAddSelection" xml:space="preserve">
+    <value>Додати виділене слово до словника</value>
+  </data>
+  <data name="HotkeyAcceptTypoFix" xml:space="preserve">
+    <value>Прийняти підказку про одруківку</value>
+  </data>
+  <data name="HotkeyUnassigned" xml:space="preserve">
+    <value>Не призначено</value>
+  </data>
+  <data name="HotkeyListening" xml:space="preserve">
+    <value>Натисніть клавіші…</value>
+  </data>
+  <data name="HotkeyAssign" xml:space="preserve">
+    <value>Призначити</value>
+  </data>
+  <data name="HotkeyCancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
+  <data name="HotkeyClear" xml:space="preserve">
+    <value>Очистити</value>
+  </data>
+  <data name="HotkeyNotAllowed" xml:space="preserve">
+    <value>Ці клавіші призначити не можна. Підійдуть F1–F24 або Pause, чи Ctrl, Alt або Win разом із літерою, цифрою, пробілом, Insert, Delete, Home, End, Page Up або Page Down.</value>
+  </data>
+  <data name="HotkeyUsedByOurs" xml:space="preserve">
+    <value>{0} уже використовується тут: «{1}». Нічого не змінено.</value>
+  </data>
+  <data name="HotkeyTaken" xml:space="preserve">
+    <value>{0} уже зайнято іншим застосунком або Windows. Нічого не змінено.</value>
+  </data>
+  <data name="HotkeyUnchecked" xml:space="preserve">
+    <value>{0} призначено. Windows не змогла повідомити, чи зайняте воно іншим застосунком.</value>
+  </data>
+  <data name="SettingsHotkeysReset" xml:space="preserve">
+    <value>Повернути початкові</value>
+  </data>
 </root>

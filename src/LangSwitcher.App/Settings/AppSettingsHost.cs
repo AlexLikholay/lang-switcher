@@ -1,3 +1,5 @@
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
 using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Settings;
@@ -32,6 +34,25 @@ internal sealed class AppSettingsHost : ISettingsHost, IDisposable
 
     /// <inheritdoc/>
     public void Save(UserSettings settings) => _app.Settings.Save(settings);
+
+    /// <inheritdoc/>
+    public IDisposable CaptureKeys(Action<Keystroke> onKey, Action onEnded)
+    {
+        KeyCapture capture = _app.Keyboard.Capture();
+        _ = Task.Run(async () =>
+        {
+            await foreach (Keystroke keystroke in capture.Keys.ReadAllAsync().ConfigureAwait(false))
+            {
+                onKey(keystroke);
+            }
+
+            onEnded();
+        });
+        return capture;
+    }
+
+    /// <inheritdoc/>
+    public HotkeyAvailability CheckHotkey(KeyChord chord) => HotkeyRegistration.Check(chord);
 
     /// <summary>Follows the app no more.</summary>
     public void Dispose()
