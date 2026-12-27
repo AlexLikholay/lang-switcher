@@ -181,7 +181,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [035](tickets/035-token-after-a-reset.md) | A token is converted only where it stands alone | M7 | win | S | 021, 033, 071 | Done |
 | [092](tickets/092-journal-ui.md) | Correction journal window | M7 | win | S | 085, 091 | Done |
 | [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 033, 034, 061, 085, 091 | Done |
-| [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Todo |
+| [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Done |
 | [095](tickets/095-settings-profiles.md) | Settings: app profiles and exclusions | M7 | win | S | 031, 085, 093 | Todo |
 | [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 086, 093 | Todo |
 | [097](tickets/097-onboarding.md) | Onboarding wizard | M7 | win | M | 091, 094 | Todo |

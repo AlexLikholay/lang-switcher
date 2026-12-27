@@ -6,6 +6,7 @@ using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LangSwitcher.App.Settings;
 using LangSwitcher.App.Tests.Tray;
+using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Tests.Settings;
@@ -39,7 +40,7 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
             }
         });
 
-        Assert.Equal(["General", "Languages", "Correction", "Feedback"], titles);
+        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys"], titles);
         Assert.True(activated);
         Assert.True(afterDeletion);
         Assert.True(sound);
@@ -78,6 +79,47 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
         Assert.True(after);
         Assert.Equal(Enumerable.Range(1, 10), undo);
         Assert.Equal(Enumerable.Range(1, 10), deletion);
+    }
+
+    [Fact]
+    public async Task TheHotkeysPage_AssignsTheChordPressed_AndGivesTheKeyboardBackOnceTheWindowIsLeft()
+    {
+        var host = new FakeSettingsHost();
+
+        (string? listening, string? assigned, bool leftOpen) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation").SelectedIndex = 4;
+                Dispatcher.UIThread.RunJobs();
+                Combo(window, "DoubleTapInterval").SelectedItem = 450;
+                Button assign = window.GetVisualDescendants().OfType<Button>().First(button => button.Name == "Assign");
+                TextBlock chord = window.GetVisualDescendants().OfType<TextBlock>().First(block => block.Name == "Chord");
+                assign.Command!.Execute(null);
+                Dispatcher.UIThread.RunJobs();
+                string? listening = chord.Text;
+                host.Captures[0].Press(0x25, ModifierState.Ctrl);
+                Dispatcher.UIThread.RunJobs();
+                string? assigned = chord.Text;
+
+                // Deactivated, as when another window comes to the front: what the user types there is not the editor's. The
+                // headless platform deactivates a window only as it is hidden.
+                assign.Command!.Execute(null);
+                window.Hide();
+                Dispatcher.UIThread.RunJobs();
+                bool leftOpen = host.Captures[1].IsOpen;
+                return (listening, assigned, leftOpen);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal(("Press the keys…", "Ctrl+K"), (listening, assigned));
+        Assert.Equal(new HotkeySettings { ConvertSelection = "Ctrl+K", DoubleTapInterval = TimeSpan.FromMilliseconds(450) }, host.Settings.Hotkeys);
+        Assert.False(leftOpen);
     }
 
     [Fact]

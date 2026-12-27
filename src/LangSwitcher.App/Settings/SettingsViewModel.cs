@@ -24,8 +24,12 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
     {
         _host = host;
         _post = post;
-        _context = new SettingsContext(host, systemCulture);
-        Pages = [new GeneralPage(_context), new LanguagesPage(_context), new CorrectionPage(_context), new FeedbackPage(_context)];
+        _context = new SettingsContext(host, post, systemCulture);
+        Pages =
+        [
+            new GeneralPage(_context), new LanguagesPage(_context), new CorrectionPage(_context), new FeedbackPage(_context),
+            new HotkeysPage(_context),
+        ];
         SelectedPage = Pages[0];
         _context.Refused += OnRefused;
         _host.Changed += OnChanged;
@@ -35,14 +39,29 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
     public IReadOnlyList<SettingsPage> Pages { get; }
 
     /// <summary>The page shown.</summary>
-    public SettingsPage SelectedPage { get; set => SetProperty(ref field, value ?? field); }
+    public SettingsPage SelectedPage
+    {
+        get;
+        set
+        {
+            SettingsPage left = field;
+            if (SetProperty(ref field, value ?? field))
+            {
+                left?.Leave();
+            }
+        }
+    }
 
     /// <summary>The window's title.</summary>
     public string TitleText => _context.Texts[TextKey.SettingsTitle];
 
+    /// <summary>The window lost the focus: a key capture must not take the keys typed elsewhere (ticket 094).</summary>
+    internal void Leave() => SelectedPage.Leave();
+
     /// <summary>Follows the app no more.</summary>
     public void Dispose()
     {
+        Leave();
         _disposed = true;
         _host.Changed -= OnChanged;
         _context.Refused -= OnRefused;

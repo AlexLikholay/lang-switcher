@@ -264,4 +264,76 @@
   <data name="SettingsSoundNote" xml:space="preserve">
     <value>A short typewriter key, at the volume of Windows' system sounds.</value>
   </data>
+  <data name="SettingsPageHotkeys" xml:space="preserve">
+    <value>Hotkeys</value>
+  </data>
+  <data name="SettingsManualConversion" xml:space="preserve">
+    <value>Convert the last word or the selection</value>
+  </data>
+  <data name="SettingsManualConversionNote" xml:space="preserve">
+    <value>Press again for the next variant, and at last for the text as typed. It also accepts a typo hint.</value>
+  </data>
+  <data name="TriggerDoubleRightCtrl" xml:space="preserve">
+    <value>Right Ctrl twice</value>
+  </data>
+  <data name="TriggerDoubleRightShift" xml:space="preserve">
+    <value>Right Shift twice</value>
+  </data>
+  <data name="TriggerPause" xml:space="preserve">
+    <value>Pause key</value>
+  </data>
+  <data name="SettingsDoubleTapInterval" xml:space="preserve">
+    <value>Longest time between the two presses, ms:</value>
+  </data>
+  <data name="SettingsChords" xml:space="preserve">
+    <value>Other hotkeys</value>
+  </data>
+  <data name="SettingsChordsNote" xml:space="preserve">
+    <value>Press “Assign”, then the keys. Esc cancels. An assigned key combination no longer reaches other applications.</value>
+  </data>
+  <data name="HotkeyConvertSelection" xml:space="preserve">
+    <value>Convert the selection in any application</value>
+  </data>
+  <data name="HotkeyPause" xml:space="preserve">
+    <value>Pause or resume</value>
+  </data>
+  <data name="HotkeyAddLastWord" xml:space="preserve">
+    <value>Add the last word to the dictionary</value>
+  </data>
+  <data name="HotkeyAddSelection" xml:space="preserve">
+    <value>Add the selected word to the dictionary</value>
+  </data>
+  <data name="HotkeyAcceptTypoFix" xml:space="preserve">
+    <value>Accept the typo hint</value>
+  </data>
+  <data name="HotkeyUnassigned" xml:space="preserve">
+    <value>Not assigned</value>
+  </data>
+  <data name="HotkeyListening" xml:space="preserve">
+    <value>Press the keys…</value>
+  </data>
+  <data name="HotkeyAssign" xml:space="preserve">
+    <value>Assign</value>
+  </data>
+  <data name="HotkeyCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="HotkeyClear" xml:space="preserve">
+    <value>Clear</value>
+  </data>
+  <data name="HotkeyNotAllowed" xml:space="preserve">
+    <value>These keys cannot be a hotkey. Use F1–F24 or Pause, or Ctrl, Alt or Win with a letter, a digit, Space, Insert, Delete, Home, End, Page Up or Page Down.</value>
+  </data>
+  <data name="HotkeyUsedByOurs" xml:space="preserve">
+    <value>{0} is already used here: {1}. Nothing was changed.</value>
+  </data>
+  <data name="HotkeyTaken" xml:space="preserve">
+    <value>{0} is already used by another application or by Windows. Nothing was changed.</value>
+  </data>
+  <data name="HotkeyUnchecked" xml:space="preserve">
+    <value>{0} is assigned. Windows could not tell whether another application uses it.</value>
+  </data>
+  <data name="SettingsHotkeysReset" xml:space="preserve">
+    <value>Reset to defaults</value>
+  </data>
 </root>

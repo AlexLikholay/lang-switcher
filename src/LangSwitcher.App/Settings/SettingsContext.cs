@@ -9,12 +9,18 @@ namespace LangSwitcher.App.Settings;
 /// one way a page changes a setting. A page reads its settings from the store each time, so it always shows what the store
 /// holds, and saves each change at once (061: synchronous; the store applies it live).
 /// </summary>
-internal sealed class SettingsContext(ISettingsHost host, CultureInfo systemCulture)
+/// <param name="host">The running app.</param>
+/// <param name="post">Runs work on the UI thread, later; called from any thread.</param>
+/// <param name="systemCulture">The system's UI language.</param>
+internal sealed class SettingsContext(ISettingsHost host, Action<Action> post, CultureInfo systemCulture)
 {
     private UiTexts? _texts;
 
     /// <summary>The running app.</summary>
     internal ISettingsHost Host => host;
+
+    /// <summary>Runs work on the UI thread, later; called from any thread.</summary>
+    internal void Post(Action action) => post(action);
 
     /// <summary>The settings as the store holds them now.</summary>
     internal UserSettings Settings => host.Settings;

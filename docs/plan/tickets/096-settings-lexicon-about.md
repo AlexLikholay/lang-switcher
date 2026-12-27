@@ -58,6 +58,18 @@ Users can review and manage everything the app stores about them, and see all li
   (the question, each answer, Cancel, no answer); several words; a password field; the selection and the clipboard afterwards; the
   added word then stays as typed, and is converted to.
 
+- **From 094 (2026-12-27, decision of the user):** once this ticket is finished, the user goes through **every setting by hand**, in
+  the real window with a physical keyboard, by a checklist (together with 115's round above). Write the checklist in Russian as
+  numbered steps, each with its expected result; every setting is changed, seen to work at once, and still there after a restart:
+  - *General:* the UI language (each, and the system's), autostart, the update check, the journal's size.
+  - *Languages:* each turned off and on; none enabled (the warning, the engine paused).
+  - *Correction:* the four typo modes, *hide hint text*, the pair rule, undo with Backspace and its windows, both exception rules.
+  - *Feedback:* the flash, the sound.
+  - *Hotkeys:* the three manual conversion hotkeys and the interval; each chord assigned, pressed in another application and
+    cleared; Esc; keys that make no chord; a chord of another of our hotkeys; one of another application or Windows; another
+    window brought to the front while a row listens (typing there works); the reset.
+  - *App profiles* (095, if done by then), and this ticket's own pages: the lists, import and export, "Delete all my data", About.
+
 **Out:** —
 
 - **From 090:** "Delete all my data" is `AppHost.DeleteAllMyData()`: it closes the diagnostics log, calls `UserDataEraser.DeleteAll` and opens the log again (`DeleteAllResult.EntriesLeft` counts what could not be deleted). Pack load failures: `AppHost.PackFailures`.
@@ -85,5 +97,6 @@ ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
 - [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
 - [ ] EvalHarness gates: n/a
 - [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [ ] The manual round of every setting made with the user by the checklist ("From 094"), its results recorded here
 - [ ] Docs updated (ticket status, ROADMAP board); commit message references `#096`
 - [ ] Report: what was done, test counts, deferred items, open questions

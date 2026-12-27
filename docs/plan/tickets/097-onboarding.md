@@ -21,6 +21,9 @@ A first-run wizard that sets the user up safely: privacy explained, languages de
   the capture as soon as the step ends (it ends by itself after 30 s). The alternatives are saved as
   `ManualConversionTrigger` (094/090 apply them: double Right Shift as `EngineSettings.ManualConversionKey`, Pause as a
   binding). A test can press Right Ctrl as test input on a source that takes test input (`WindowsHotkeyTests`).
+- **From 094 (2026-12-27):** `ISettingsHost.CaptureKeys(onKey, onEnded)` (`AppSettingsHost`) wraps the key capture with
+  callbacks, and `HotkeysPage.Choose` refuses Pause where another hotkey or application has it, with its message; the
+  wizard's alternatives need the same check. End the capture when the step or the window is left (`SettingsPage.Leave`).
 - **From ADR-0035 (2026-12-08):** one sentence on typo hints (the tray icon, the hotkey) and where to change the mode;
   no extra choice in the wizard: the default `hint` stays.
 

@@ -20,6 +20,7 @@ internal sealed partial class SettingsWindow : Window
         _owned = owned;
         AvaloniaXamlLoader.Load(this);
         DataContext = viewModel;
+        Deactivated += (_, _) => (DataContext as SettingsViewModel)?.Leave();
     }
 
     /// <summary>Opens the window of a running app, or brings the one open to the front: there is one at a time.</summary>

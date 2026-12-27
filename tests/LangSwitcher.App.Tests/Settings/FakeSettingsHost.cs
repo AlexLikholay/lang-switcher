@@ -1,4 +1,6 @@
 using LangSwitcher.App.Settings;
+using LangSwitcher.Platform.Abstractions;
+using LangSwitcher.Platform.Windows;
 using LangSwitcher.UserData;
 
 namespace LangSwitcher.App.Tests.Settings;
@@ -30,6 +32,21 @@ internal sealed class FakeSettingsHost : ISettingsHost
         }
     }
 
+    /// <summary>What the conflict check answers; every chord is free by default.</summary>
+    internal Func<KeyChord, HotkeyAvailability> Availability { get; set; } = _ => HotkeyAvailability.Free;
+
+    /// <summary>The key captures opened, in order.</summary>
+    internal List<FakeCapture> Captures { get; } = [];
+
+    public IDisposable CaptureKeys(Action<Keystroke> onKey, Action onEnded)
+    {
+        var capture = new FakeCapture(onKey, onEnded);
+        Captures.Add(capture);
+        return capture;
+    }
+
+    public HotkeyAvailability CheckHotkey(KeyChord chord) => Availability(chord);
+
     /// <summary>The settings change elsewhere: the tray, "delete all my data".</summary>
     internal void Set(UserSettings settings)
     {
@@ -43,4 +60,28 @@ internal sealed class FakeSettingsHost : ISettingsHost
         InstalledLanguages = languages;
         Changed?.Invoke(this, EventArgs.Empty);
     }
+}
+
+/// <summary>A key capture the test types into; it ends when disposed or when the test ends it, as after its longest duration.</summary>
+internal sealed class FakeCapture(Action<Keystroke> onKey, Action onEnded) : IDisposable
+{
+    internal bool IsOpen { get; private set; } = true;
+
+    public void Dispose() => End();
+
+    internal void End()
+    {
+        if (IsOpen)
+        {
+            IsOpen = false;
+            onEnded();
+        }
+    }
+
+    /// <summary>A key goes down with the modifiers held.</summary>
+    internal void Press(byte makeCode, ModifierState modifiers = ModifierState.None, KeyKind kind = KeyKind.Printable, bool extended = false) =>
+        onKey(new Keystroke(new ScanCode(makeCode, extended), kind, modifiers, KeyDirection.Down, 0));
+
+    internal void Release(byte makeCode, KeyKind kind) =>
+        onKey(new Keystroke(new ScanCode(makeCode, IsExtended: false), kind, ModifierState.None, KeyDirection.Up, 0));
 }
