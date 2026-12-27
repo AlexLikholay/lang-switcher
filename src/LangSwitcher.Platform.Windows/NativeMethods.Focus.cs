@@ -111,4 +111,21 @@ internal static partial class NativeMethods
         [FieldOffset(8)]
         internal short Boolean;
     }
+
+    /// <summary>
+    /// <c>EnumChildWindows</c>: calls <paramref name="lpEnumFunc"/> for each window inside a window, or for each top-level one
+    /// where <paramref name="hWndParent"/> is 0, until it returns 0.
+    /// </summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static unsafe partial bool EnumChildWindows(nint hWndParent, delegate* unmanaged<nint, nint, int> lpEnumFunc, nint lParam);
+
+    /// <summary><c>IsWindowVisible</c>: whether a window and the windows it is in have the visible style.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool IsWindowVisible(nint hWnd);
+
+    /// <summary><c>GetWindowTextLengthW</c>: the length of a window's title; sends no message to a window of another process.</summary>
+    [LibraryImport("user32.dll", EntryPoint = "GetWindowTextLengthW")]
+    internal static partial int GetWindowTextLength(nint hWnd);
 }

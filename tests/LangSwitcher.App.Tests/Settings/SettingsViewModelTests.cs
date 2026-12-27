@@ -28,7 +28,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         SettingsViewModel viewModel = Create();
 
-        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys"], viewModel.Pages.Select(page => page.Title));
+        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications"], viewModel.Pages.Select(page => page.Title));
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Lang Switcher settings", viewModel.TitleText);
     }
@@ -41,7 +41,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _host.Set(_host.Settings with { UiLanguage = UiLanguage.Russian });
         RunPosted();
 
-        Assert.Equal(["Общие", "Языки", "Исправление", "Оповещения", "Горячие клавиши"], viewModel.Pages.Select(page => page.Title));
+        Assert.Equal(["Общие", "Языки", "Исправление", "Оповещения", "Горячие клавиши", "Приложения"], viewModel.Pages.Select(page => page.Title));
         Assert.Equal("Выкл.", Page<CorrectionPage>(viewModel).TypoModes[0].Text);
     }
 
@@ -404,6 +404,8 @@ public sealed class SettingsViewModelTests : IDisposable
             add => _inner.Changed += value;
             remove => _inner.Changed -= value;
         }
+
+        public IReadOnlyList<string> RunningApplications() => _inner.RunningApplications();
 
         public IDisposable CaptureKeys(Action<Keystroke> onKey, Action onEnded) => _inner.CaptureKeys(onKey, onEnded);
 

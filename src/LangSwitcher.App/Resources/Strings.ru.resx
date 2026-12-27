@@ -336,4 +336,106 @@
   <data name="SettingsHotkeysReset" xml:space="preserve">
     <value>Вернуть исходные</value>
   </data>
+  <data name="SettingsPageProfiles" xml:space="preserve">
+    <value>Приложения</value>
+  </data>
+  <data name="ProfilesNote" xml:space="preserve">
+    <value>Как Lang Switcher работает в каждом приложении. Изменения действуют сразу.</value>
+  </data>
+  <data name="ProfilesAddHeader" xml:space="preserve">
+    <value>Добавить приложение</value>
+  </data>
+  <data name="ProfilesRunning" xml:space="preserve">
+    <value>Запущенные приложения</value>
+  </data>
+  <data name="ProfilesProcessName" xml:space="preserve">
+    <value>или имя файла, например notepad.exe</value>
+  </data>
+  <data name="ProfilesAdd" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="ProfilesNameInvalid" xml:space="preserve">
+    <value>Это не имя файла приложения. Введите его так, как показывает Диспетчер задач, например notepad.exe.</value>
+  </data>
+  <data name="ProfilesNameListed" xml:space="preserve">
+    <value>{0} уже есть в списке.</value>
+  </data>
+  <data name="ProfilesYours" xml:space="preserve">
+    <value>Ваши приложения</value>
+  </data>
+  <data name="ProfilesYoursEmpty" xml:space="preserve">
+    <value>Пока нет: действуют встроенные правила, остальные приложения работают как обычно.</value>
+  </data>
+  <data name="ProfilesBuiltIn" xml:space="preserve">
+    <value>Встроенные правила</value>
+  </data>
+  <data name="ProfilesBuiltInNote" xml:space="preserve">
+    <value>Чтобы изменить правило, добавьте приложение к своим. Если его оттуда удалить, снова действует встроенное правило.</value>
+  </data>
+  <data name="ProfilesChange" xml:space="preserve">
+    <value>Изменить</value>
+  </data>
+  <data name="ProfilesRemove" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="ProfileFieldMode" xml:space="preserve">
+    <value>Исправление</value>
+  </data>
+  <data name="ProfileModeNormal" xml:space="preserve">
+    <value>Обычное</value>
+  </data>
+  <data name="ProfileModeStrict" xml:space="preserve">
+    <value>Строгое: только самые надёжные исправления, опечатки только подсказкой</value>
+  </data>
+  <data name="ProfileModeDisabled" xml:space="preserve">
+    <value>Исключено: ничего не исправляется и не конвертируется</value>
+  </data>
+  <data name="ProfileFieldVerification" xml:space="preserve">
+    <value>Где текст нельзя проверить</value>
+  </data>
+  <data name="ProfileVerificationPreferred" xml:space="preserve">
+    <value>Исправлять осторожнее</value>
+  </data>
+  <data name="ProfileVerificationRequired" xml:space="preserve">
+    <value>Не исправлять</value>
+  </data>
+  <data name="ProfileFieldPasswordUnknown" xml:space="preserve">
+    <value>Где поле может оказаться паролем</value>
+  </data>
+  <data name="ProfilePasswordUnknownBlock" xml:space="preserve">
+    <value>Не исправлять</value>
+  </data>
+  <data name="ProfilePasswordUnknownAllow" xml:space="preserve">
+    <value>Исправлять (рискованно)</value>
+  </data>
+  <data name="ProfileFieldTypo" xml:space="preserve">
+    <value>Опечатки</value>
+  </data>
+  <data name="ProfileTypoAsSet" xml:space="preserve">
+    <value>Как на странице «Исправление»</value>
+  </data>
+  <data name="ProfileTypoHint" xml:space="preserve">
+    <value>Только подсказки</value>
+  </data>
+  <data name="ProfileTypoOff" xml:space="preserve">
+    <value>Выкл.</value>
+  </data>
+  <data name="ProfileDefaultChoice" xml:space="preserve">
+    <value>{0} (по умолчанию)</value>
+  </data>
+  <data name="ProfileFieldValue" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="ProfileQuirkAutoCorrect" xml:space="preserve">
+    <value>Имеет собственную автозамену</value>
+  </data>
+  <data name="ProfileRisk" xml:space="preserve">
+    <value>Риск: приложение может не сообщать, какие поля предназначены для паролей. Пароль, введённый там, может быть принят за слово в неверной раскладке и незаметно изменён. Разрешайте, только если не вводите там паролей.</value>
+  </data>
+  <data name="ProfileRiskAllow" xml:space="preserve">
+    <value>Всё равно разрешить</value>
+  </data>
+  <data name="ProfileRiskCancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
 </root>

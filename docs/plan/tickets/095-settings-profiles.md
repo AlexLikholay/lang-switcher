@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | S |
-| Status | Todo |
+| Status | Done |
 | Blocked by | 031, 085, 093 |
 | Blocks | 104 |
 
@@ -41,20 +41,49 @@ ARCHITECTURE §6, §10; ADR-0008, ADR-0010, ADR-0024.
 `App` (profiles page), `App.Tests`.
 
 ## Acceptance criteria
-- [ ] Overriding an app to `disabled` stops corrections there immediately (E2E).
-- [ ] Setting `passwordUnknown: allow` requires a confirmation that explains the risk.
-- [ ] Removing an override restores the built-in behaviour.
-- [ ] Strings localised.
+- [x] Overriding an app to `disabled` stops corrections there immediately (E2E).
+- [x] Setting `passwordUnknown: allow` requires a confirmation that explains the risk.
+- [x] Removing an override restores the built-in behaviour.
+- [x] Strings localised.
 
 ## Test plan
 `App.Tests`; `RequiresDesktop` E2E for live application.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#095`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated (ticket status, ROADMAP board); commit message references `#095`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-27)
+- **Design:** ARCHITECTURE §10, ticket 095's bullet; CONTEXT: *Profile override*. Core: `AppProfileEntries` and
+  `AppProfileFields` (public, the entries of a profiles document, read, changed and written back), so that the format stays
+  known in Core alone; `AppQuirks` is public for it; the engine is unchanged. Platform.Windows: `RunningApplications`. App:
+  `Settings/ProfilesPage.cs`, `ISettingsHost.RunningApplications`, `SettingsPage.Enter`; 34 texts in en/ru/uk.
+- **Chosen without asking, for the user to object to:** the page is called *Applications* and is the last of the navigation; an
+  application added changes nothing until a field is chosen; the built-in value is marked *(default)* and choosing it leaves the
+  field out; the confirmation of an unknown password status is a text with two buttons in the row, and leaving the page or the
+  window is a no; enabling a built-in exclusion again (a password manager) asks for no confirmation, as no document requires one.
+- **The app's own process** has no profile, so a word typed in the page's name field is corrected as anywhere else.
+- **A field of another process than its window** (a store application, an application that shows web pages): the profile found
+  is that of the focus window's process (070), so `RunningApplications` lists both, and the user may have to add the inner one.
+- **Tests:** Core.Tests 2746 → 2755 (`AppProfileEntriesTests` 9), App.Tests 370 → 402 (`ProfilesPageTests` 29,
+  `SettingsWindowTests` +2, a source file +1), written first against stubs: 38 failed for that; those that passed expect no
+  change. Platform.Windows.Tests 748 → 749 (`RunningApplicationsTests`), E2E.Tests 61 → 62 (`ProfileSettingsTests`), written
+  with the code.
+- **Changed tests:** the lists of the pages have *Applications*; `FakeSettingsHost` has running applications.
+- **Checked by mutations:** 3 (allowed without asking, the question kept after leaving, the default saved), each caught, then reverted.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1):
+  - *Published is not idle:* the E2E test waits for the engine's state before it types.
+  - *Cold first paths:* its first correction is typed until corrected (`TypeUntilCorrected`), as is the last.
+  - *Leave the session as found:* the session ends its app and gives the layout back; the window tests close their windows.
+  - *Failures name their cause:* the waits print the session's state; the list's test names the process and the count.
+  - *Start before subscribe, timing bounds, allocation counts, build residue, spread repeats, the last input before a window comes
+    to the front, fakes' time, record before publish:* not applicable.
+- **Looked at:** the page rendered on the headless platform in Russian and Ukrainian. Not checked by hand in the real window
+  (096: the round of every setting).
+- **Open for later tickets** (also noted there): 096, 098.

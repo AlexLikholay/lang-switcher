@@ -68,7 +68,10 @@ Users can review and manage everything the app stores about them, and see all li
   - *Hotkeys:* the three manual conversion hotkeys and the interval; each chord assigned, pressed in another application and
     cleared; Esc; keys that make no chord; a chord of another of our hotkeys; one of another application or Windows; another
     window brought to the front while a row listens (typing there works); the reset.
-  - *App profiles* (095, if done by then), and this ticket's own pages: the lists, import and export, "Delete all my data", About.
+  - *Applications* (095): one picked from the running ones and one typed; excluded (nothing corrected there, the tray says so),
+    then removed (corrected again); strict, *typos* off; an unknown password status allowed, cancelled and left without an
+    answer; a built-in rule changed and restored.
+  - And this ticket's own pages: the lists, import and export, "Delete all my data", About.
 
 **Out:** —
 

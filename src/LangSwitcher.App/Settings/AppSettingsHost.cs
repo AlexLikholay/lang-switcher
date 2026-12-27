@@ -54,6 +54,13 @@ internal sealed class AppSettingsHost : ISettingsHost, IDisposable
     /// <inheritdoc/>
     public HotkeyAvailability CheckHotkey(KeyChord chord) => HotkeyRegistration.Check(chord);
 
+    /// <inheritdoc/>
+    public IReadOnlyList<string> RunningApplications()
+    {
+        string? own = Path.GetFileName(Environment.ProcessPath);
+        return [.. Platform.Windows.RunningApplications.Names().Where(name => !string.Equals(name, own, StringComparison.OrdinalIgnoreCase))];
+    }
+
     /// <summary>Follows the app no more.</summary>
     public void Dispose()
     {

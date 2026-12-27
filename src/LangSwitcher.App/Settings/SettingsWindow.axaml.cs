@@ -20,6 +20,7 @@ internal sealed partial class SettingsWindow : Window
         _owned = owned;
         AvaloniaXamlLoader.Load(this);
         DataContext = viewModel;
+        Activated += (_, _) => (DataContext as SettingsViewModel)?.Enter();
         Deactivated += (_, _) => (DataContext as SettingsViewModel)?.Leave();
     }
 

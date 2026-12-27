@@ -47,6 +47,11 @@ internal sealed class FakeSettingsHost : ISettingsHost
 
     public HotkeyAvailability CheckHotkey(KeyChord chord) => Availability(chord);
 
+    /// <summary>The applications running; none by default.</summary>
+    internal IReadOnlyList<string> Running { get; set; } = [];
+
+    public IReadOnlyList<string> RunningApplications() => Running;
+
     /// <summary>The settings change elsewhere: the tray, "delete all my data".</summary>
     internal void Set(UserSettings settings)
     {

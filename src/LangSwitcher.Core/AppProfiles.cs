@@ -21,6 +21,8 @@ public sealed class AppProfiles
     /// <summary>The name of the built-in profiles in Core's assembly.</summary>
     private const string BuiltInResource = "LangSwitcher.Core.app-profiles.json";
 
+    private const string WordAutoCorrect = "word.autocorrect";
+
     private static readonly AppProfilesJsonContext _json = new(new JsonSerializerOptions
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -28,6 +30,9 @@ public sealed class AppProfiles
         // A misspelt member would go unread; a repeated one would win unseen.
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
         AllowDuplicateProperties = false,
+
+        // A field left out keeps the built-in profile's, so a written document names only the fields given.
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
     });
 
     private readonly FrozenDictionary<string, AppProfile> _profiles;
@@ -79,7 +84,7 @@ public sealed class AppProfiles
         processName is not null && _profiles.TryGetValue(processName, out AppProfile profile) ? profile : AppProfile.Default;
 
     /// <summary>The built-in profiles' entries, from Core's assembly.</summary>
-    private static Dictionary<string, Entry> ReadBuiltIn()
+    internal static OrderedDictionary<string, AppProfileFields> ReadBuiltIn()
     {
         using Stream stream = typeof(AppProfiles).Assembly.GetManifestResourceStream(BuiltInResource)
             ?? throw new InvalidOperationException("The built-in app profiles are missing from Core's assembly.");
@@ -87,13 +92,14 @@ public sealed class AppProfiles
     }
 
     /// <summary>Each process's profile: the base entry, then the override's fields on top, then the defaults for what neither gives.</summary>
-    private static FrozenDictionary<string, AppProfile> Resolve(Dictionary<string, Entry> builtIn, Dictionary<string, Entry> overrides)
+    private static FrozenDictionary<string, AppProfile> Resolve(
+        OrderedDictionary<string, AppProfileFields> builtIn, OrderedDictionary<string, AppProfileFields> overrides)
     {
         var profiles = new Dictionary<string, AppProfile>(StringComparer.OrdinalIgnoreCase);
         foreach (string process in builtIn.Keys.Union(overrides.Keys, StringComparer.OrdinalIgnoreCase))
         {
-            Entry under = builtIn.GetValueOrDefault(process);
-            Entry over = overrides.GetValueOrDefault(process);
+            AppProfileFields under = builtIn.GetValueOrDefault(process);
+            AppProfileFields over = overrides.GetValueOrDefault(process);
             string mode = over.Mode ?? under.Mode ?? "normal";
             profiles[process] = new AppProfile(
                 mode == "strict" ? ProfileMode.Strict : ProfileMode.Normal,
@@ -115,14 +121,14 @@ public sealed class AppProfiles
     }
 
     /// <summary>Reads and validates a profiles document: its entries by process name.</summary>
-    private static Dictionary<string, Entry> Read(string json)
+    internal static OrderedDictionary<string, AppProfileFields> Read(string json)
     {
         ArgumentNullException.ThrowIfNull(json);
         return Read(() => JsonSerializer.Deserialize(json, _json.AppProfilesDocument));
     }
 
     /// <summary>Reads and validates a profiles document the function deserializes: its entries by process name.</summary>
-    private static Dictionary<string, Entry> Read(Func<AppProfilesDocument?> deserialize)
+    private static OrderedDictionary<string, AppProfileFields> Read(Func<AppProfilesDocument?> deserialize)
     {
         AppProfilesDocument? document;
         try
@@ -146,17 +152,19 @@ public sealed class AppProfiles
         }
 
         List<AppProfileDocument?> profiles = document.Profiles ?? throw Invalid("profiles is missing.");
-        var entries = new Dictionary<string, Entry>(StringComparer.OrdinalIgnoreCase);
+        var entries = new OrderedDictionary<string, AppProfileFields>(StringComparer.OrdinalIgnoreCase);
         for (int index = 0; index < profiles.Count; index++)
         {
             string path = Invariant($"profiles[{index}]");
             AppProfileDocument profile = profiles[index] ?? throw Invalid(path + " is null.");
-            var entry = new Entry(
-                OneOf(profile.Mode, path + ".mode", "normal", "strict", "disabled"),
-                OneOf(profile.Verification, path + ".verification", "required", "preferred"),
-                OneOf(profile.PasswordUnknown, path + ".passwordUnknown", "block", "allow"),
-                QuirksOf(profile.Quirks, path + ".quirks"),
-                OneOf(profile.Typo, path + ".typo", "hint", "off"));
+            var entry = new AppProfileFields
+            {
+                Mode = OneOf(profile.Mode, path + ".mode", "normal", "strict", "disabled"),
+                Verification = OneOf(profile.Verification, path + ".verification", "required", "preferred"),
+                PasswordUnknown = OneOf(profile.PasswordUnknown, path + ".passwordUnknown", "block", "allow"),
+                Typo = OneOf(profile.Typo, path + ".typo", "hint", "off"),
+                Quirks = QuirksOf(profile.Quirks, path + ".quirks"),
+            };
             List<string?> processes = profile.Processes is { Count: > 0 } named ? named : throw Invalid(path + ".processes is missing or empty.");
             foreach (string? process in processes)
             {
@@ -176,6 +184,33 @@ public sealed class AppProfiles
         return entries;
     }
 
+    /// <summary>Writes entries as a profiles document, a profile for each process; the reader reads it back the same.</summary>
+    internal static string Write(IEnumerable<KeyValuePair<string, AppProfileFields>> entries)
+    {
+        var document = new AppProfilesDocument
+        {
+            Format = FormatVersion,
+            Profiles =
+            [
+                .. entries.Select(entry => new AppProfileDocument
+                {
+                    Processes = [entry.Key],
+                    Mode = entry.Value.Mode,
+                    Verification = entry.Value.Verification,
+                    PasswordUnknown = entry.Value.PasswordUnknown,
+                    Quirks = entry.Value.Quirks switch
+                    {
+                        null => null,
+                        AppQuirks.None => [],
+                        _ => [WordAutoCorrect],
+                    },
+                    Typo = entry.Value.Typo,
+                }),
+            ],
+        };
+        return JsonSerializer.Serialize(document, _json.AppProfilesDocument);
+    }
+
     private static string? OneOf(string? value, string path, params string[] allowed) =>
         value is null || allowed.Contains(value, StringComparer.Ordinal)
             ? value
@@ -193,7 +228,7 @@ public sealed class AppProfiles
         {
             all |= quirk switch
             {
-                "word.autocorrect" => AppQuirks.WordAutoCorrect,
+                WordAutoCorrect => AppQuirks.WordAutoCorrect,
                 _ => throw Invalid(path + " has a quirk this reader does not know."),
             };
         }
@@ -205,9 +240,6 @@ public sealed class AppProfiles
 
     /// <summary>Numbers as the messages write them, whatever the culture.</summary>
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
-
-    /// <summary>A profile as a document gives it: a field it omits is null.</summary>
-    private readonly record struct Entry(string? Mode, string? Verification, string? PasswordUnknown, AppQuirks? Quirks, string? Typo);
 }
 
 /// <summary>The JSON document of <see cref="AppProfiles"/> (format 1, data/profiles/README.md); every member nullable, so that a missing one is reported.</summary>

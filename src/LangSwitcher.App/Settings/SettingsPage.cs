@@ -6,7 +6,7 @@ namespace LangSwitcher.App.Settings;
 
 /// <summary>
 /// A page of the settings window (ticket 093): its title in the navigation and its controls, each bound to one setting. The
-/// pages of tickets 095 and 096 join the window's list as further pages.
+/// pages of ticket 096 join the window's list as further pages.
 /// </summary>
 internal abstract class SettingsPage(SettingsContext context) : ObservableObject
 {
@@ -24,6 +24,11 @@ internal abstract class SettingsPage(SettingsContext context) : ObservableObject
 
     /// <summary>The settings, the layouts or the UI language changed: every control reads its setting anew.</summary>
     internal virtual void Refresh() => OnPropertyChanged(string.Empty);
+
+    /// <summary>The page is shown: it was chosen, or the window got the focus again.</summary>
+    internal virtual void Enter()
+    {
+    }
 
     /// <summary>The page is shown no more: another page is, or the window lost the focus or closed.</summary>
     internal virtual void Leave()

@@ -329,4 +329,106 @@ internal enum TextKey
 
     /// <summary>Sets every hotkey to its default.</summary>
     SettingsHotkeysReset,
+
+    /// <summary>The applications page's title.</summary>
+    SettingsPageProfiles,
+
+    /// <summary>What the applications page is for.</summary>
+    ProfilesNote,
+
+    /// <summary>The header of adding an application.</summary>
+    ProfilesAddHeader,
+
+    /// <summary>In place of a choice among the running applications.</summary>
+    ProfilesRunning,
+
+    /// <summary>In place of the name to type.</summary>
+    ProfilesProcessName,
+
+    /// <summary>Adds the application.</summary>
+    ProfilesAdd,
+
+    /// <summary>The name typed is no process name.</summary>
+    ProfilesNameInvalid,
+
+    /// <summary>The application has an override already: its process name.</summary>
+    ProfilesNameListed,
+
+    /// <summary>The header of the user's overrides.</summary>
+    ProfilesYours,
+
+    /// <summary>The user has no override.</summary>
+    ProfilesYoursEmpty,
+
+    /// <summary>The header of the built-in profiles.</summary>
+    ProfilesBuiltIn,
+
+    /// <summary>How a built-in profile is changed.</summary>
+    ProfilesBuiltInNote,
+
+    /// <summary>Overrides a built-in profile.</summary>
+    ProfilesChange,
+
+    /// <summary>Removes an override.</summary>
+    ProfilesRemove,
+
+    /// <summary>The label of a profile's mode.</summary>
+    ProfileFieldMode,
+
+    /// <summary>The mode normal.</summary>
+    ProfileModeNormal,
+
+    /// <summary>The mode strict.</summary>
+    ProfileModeStrict,
+
+    /// <summary>The mode disabled.</summary>
+    ProfileModeDisabled,
+
+    /// <summary>The label of a profile's verification.</summary>
+    ProfileFieldVerification,
+
+    /// <summary>The verification preferred.</summary>
+    ProfileVerificationPreferred,
+
+    /// <summary>The verification required.</summary>
+    ProfileVerificationRequired,
+
+    /// <summary>The label of what a profile does where the password status is unknown.</summary>
+    ProfileFieldPasswordUnknown,
+
+    /// <summary>An unknown password status blocks.</summary>
+    ProfilePasswordUnknownBlock,
+
+    /// <summary>An unknown password status is allowed.</summary>
+    ProfilePasswordUnknownAllow,
+
+    /// <summary>The label of a profile's limit on typo correction.</summary>
+    ProfileFieldTypo,
+
+    /// <summary>No limit on typo correction.</summary>
+    ProfileTypoAsSet,
+
+    /// <summary>Typo hints at most.</summary>
+    ProfileTypoHint,
+
+    /// <summary>No typo correction.</summary>
+    ProfileTypoOff,
+
+    /// <summary>A choice that holds without the user: its name.</summary>
+    ProfileDefaultChoice,
+
+    /// <summary>A field of a built-in profile: its label, its value in lower case.</summary>
+    ProfileFieldValue,
+
+    /// <summary>The quirk word.autocorrect.</summary>
+    ProfileQuirkAutoCorrect,
+
+    /// <summary>The risk of allowing an unknown password status.</summary>
+    ProfileRisk,
+
+    /// <summary>Confirms allowing an unknown password status.</summary>
+    ProfileRiskAllow,
+
+    /// <summary>Leaves an unknown password status blocked.</summary>
+    ProfileRiskCancel,
 }
