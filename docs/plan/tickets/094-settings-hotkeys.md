@@ -97,6 +97,11 @@ ARCHITECTURE §5.6, §10; ADR-0014.
   - *Fakes keep their own time:* the view-model tests have no time; their posted work runs when the test says so.
   - *Start before subscribe, timing bounds, allocation counts, build residue, spread repeats, cold first paths, the last input
     before a window comes to the front, record before publish:* not applicable.
+- **Repeated runs** (§2), 50 on `windows-latest` each at `3d1acbc`, 0 failures: App.Tests' hotkeys page, bindings and settings
+  classes, 109 tests ([52086114345](https://github.com/AlexLikholay/lang-switcher/actions/runs/52086114345)); the two E2E tests ([52086117347](https://github.com/AlexLikholay/lang-switcher/actions/runs/52086117347)).
+- **CI:** [run 52086115323](https://github.com/AlexLikholay/lang-switcher/actions/runs/52086115323) (push) on `3d1acbc`: all 9 jobs green (both test jobs, packs, five quality gates, perf
+  gate); on `windows-latest` 5960 tests in 11 projects, on `ubuntu-latest` 4781 in 8, none failed or skipped.
 - **Looked at:** the page rendered on the headless platform in Russian and Ukrainian. Not checked by hand with a physical
-  keyboard in the real window (098).
-- **Open for later tickets** (also noted there): 097.
+  keyboard in the real window (096: the
+  round of every setting, decision of the user).
+- **Open for later tickets** (also noted there): 096, 097.
