@@ -26,7 +26,7 @@
     </Style>
   </Window.Styles>
 
-  <!-- One template for each page; tickets 095 and 096 add theirs. -->
+  <!-- One template for each page; ticket 096 adds its own. -->
   <Window.DataTemplates>
     <DataTemplate x:DataType="settings:GeneralPage">
       <StackPanel Spacing="8">
@@ -160,6 +160,75 @@
           </ItemsControl.ItemTemplate>
         </ItemsControl>
         <Button x:Name="ResetHotkeys" Content="{Binding ResetText}" Command="{Binding ResetCommand}" Margin="0,8,0,0" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:ProfilesPage">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding NoteText}" TextWrapping="Wrap" />
+        <TextBlock Classes="header" Text="{Binding AddHeaderText}" />
+        <ComboBox x:Name="Running" ItemsSource="{Binding Running}" SelectedItem="{Binding SelectedRunning}" PlaceholderText="{Binding RunningText}" HorizontalAlignment="Stretch" />
+        <DockPanel>
+          <Button x:Name="Add" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{Binding AddText}" Command="{Binding AddCommand}" />
+          <TextBox x:Name="ProcessName" Text="{Binding ProcessName}" PlaceholderText="{Binding ProcessNameText}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding AddCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </DockPanel>
+        <TextBlock x:Name="AddMessage" Classes="message" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="header" Text="{Binding YoursText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding EmptyText}" IsVisible="{Binding IsEmpty}" />
+        <ItemsControl ItemsSource="{Binding Rows}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="settings:ProfileRow">
+              <Border BorderBrush="Gray" BorderThickness="1" CornerRadius="4" Padding="8" Margin="0,4">
+                <StackPanel Spacing="4">
+                  <DockPanel>
+                    <Button x:Name="Remove" DockPanel.Dock="Right" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" />
+                    <TextBlock Text="{Binding Process}" FontWeight="SemiBold" VerticalAlignment="Center" />
+                  </DockPanel>
+                  <ItemsControl ItemsSource="{Binding Fields}">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="settings:ProfileField">
+                        <Grid ColumnDefinitions="180,*" Margin="0,2">
+                          <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,8,0" />
+                          <ComboBox x:Name="Field" Grid.Column="1" ItemsSource="{Binding Choices}" SelectedItem="{Binding Selected}" HorizontalAlignment="Stretch">
+                            <ComboBox.ItemTemplate>
+                              <DataTemplate x:DataType="settings:ProfileChoice">
+                                <TextBlock Text="{Binding Text}" TextWrapping="Wrap" />
+                              </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                          </ComboBox>
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                  <TextBlock x:Name="Risk" Classes="message" Text="{Binding RiskText}" IsVisible="{Binding IsRiskShown}" />
+                  <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsConfirming}">
+                    <Button x:Name="CancelRisk" Content="{Binding CancelText}" Command="{Binding CancelCommand}" />
+                    <Button x:Name="AllowRisk" Content="{Binding AllowText}" Command="{Binding AllowCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="header" Text="{Binding BuiltInText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding BuiltInNote}" />
+        <ItemsControl ItemsSource="{Binding BuiltIn}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="settings:BuiltInProfileRow">
+              <DockPanel Margin="0,2">
+                <Button x:Name="Change" DockPanel.Dock="Right" Content="{Binding ChangeText}" Command="{Binding ChangeCommand}" />
+                <StackPanel>
+                  <TextBlock Text="{Binding Process}" />
+                  <TextBlock Classes="note" Margin="0" Text="{Binding Text}" />
+                </StackPanel>
+              </DockPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
       </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>

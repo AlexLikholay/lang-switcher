@@ -29,7 +29,7 @@ A field a profile omits takes the default: `normal`, `preferred`, `block`, no `t
 
 ## User overrides
 
-For each process an override names, each field it gives replaces the built-in profile's and the fields it omits keep it (`{ "processes": ["WINWORD.EXE"], "passwordUnknown": "allow" }` keeps Word's quirk). An override may enable a built-in exclusion again (`"mode": "normal"`) or disable another application. Overrides that are not a valid document are dropped whole: the built-in profiles are used alone and `ProfileDiagnostic.InvalidUserProfiles` is counted, content-free.
+For each process an override names, each field it gives replaces the built-in profile's and the fields it omits keep it (`{ "processes": ["WINWORD.EXE"], "passwordUnknown": "allow" }` keeps Word's quirk). An override may enable a built-in exclusion again (`"mode": "normal"`) or disable another application. The settings window's applications page (ticket 095) writes a profile for each process with only the fields the user changed. Overrides that are not a valid document are dropped whole: the built-in profiles are used alone and `ProfileDiagnostic.InvalidUserProfiles` is counted, content-free.
 
 ## The built-in profiles
 

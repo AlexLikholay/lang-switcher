@@ -73,7 +73,7 @@ internal sealed unsafe class Win32FocusReader : IWin32FocusReader
     }
 
     /// <summary>The image file name of a process, e.g. <c>notepad.exe</c>; empty when it cannot be read.</summary>
-    private static string ProcessNameOf(uint processId)
+    internal static string ProcessNameOf(uint processId)
     {
         nint process = processId == 0 ? 0 : NativeMethods.OpenProcess(NativeMethods.ProcessQueryLimitedInformation, bInheritHandle: false, processId);
         if (process == 0)

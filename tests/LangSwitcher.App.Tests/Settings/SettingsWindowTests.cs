@@ -40,7 +40,7 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
             }
         });
 
-        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys"], titles);
+        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications"], titles);
         Assert.True(activated);
         Assert.True(afterDeletion);
         Assert.True(sound);
@@ -120,6 +120,69 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
         Assert.Equal(("Press the keys…", "Ctrl+K"), (listening, assigned));
         Assert.Equal(new HotkeySettings { ConvertSelection = "Ctrl+K", DoubleTapInterval = TimeSpan.FromMilliseconds(450) }, host.Settings.Hotkeys);
         Assert.False(leftOpen);
+    }
+
+    [Fact]
+    public async Task TheApplicationsPage_AddsAnApplication_AndExcludesIt_AndAsksBeforeAnUnknownPasswordStatusIsAllowed()
+    {
+        var host = new FakeSettingsHost { Running = ["game.exe"] };
+
+        (string? excluded, string? asked, string?[] afterCancel, bool riskShown) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation").SelectedIndex = 5;
+                Dispatcher.UIThread.RunJobs();
+                Combo(window, "Running").SelectedItem = "game.exe";
+                Dispatcher.UIThread.RunJobs();
+                Press(window, "Add");
+                ComboBox[] fields = [.. window.GetVisualDescendants().OfType<ComboBox>().Where(box => box.Name == "Field")];
+                fields[0].SelectedIndex = 2;
+                Dispatcher.UIThread.RunJobs();
+                string? excluded = host.Settings.ProfileOverrides;
+                fields[2].SelectedIndex = 1;
+                Dispatcher.UIThread.RunJobs();
+                string? asked = host.Settings.ProfileOverrides;
+                bool riskShown = window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "Risk").IsEffectivelyVisible;
+                Press(window, "CancelRisk");
+                return (excluded, asked, fields.Select(box => (box.SelectedItem as ProfileChoice)?.Value).ToArray(), riskShown);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal("""{"format":1,"profiles":[{"processes":["game.exe"],"mode":"disabled"}]}""", excluded);
+        Assert.Equal(excluded, asked);
+        Assert.True(riskShown);
+        Assert.Equal(["disabled", "preferred", "block", null], afterCancel);
+    }
+
+    [Fact]
+    public async Task TheApplicationsPage_LeftForAnother_AndClosed_ChangesNoOverride()
+    {
+        // A combo box taken off the window clears its selection.
+        var host = new FakeSettingsHost();
+        host.Set(host.Settings with { ProfileOverrides = """{"format":1,"profiles":[{"processes":["game.exe"],"mode":"strict","typo":"off"}]}""" });
+
+        _ = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            ListBox navigation = window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation");
+            foreach (int page in (int[])[5, 0, 5])
+            {
+                navigation.SelectedIndex = page;
+                Dispatcher.UIThread.RunJobs();
+            }
+
+            window.Close();
+            Dispatcher.UIThread.RunJobs();
+            return 0;
+        });
+
+        Assert.Empty(host.Saved);
     }
 
     [Fact]
@@ -246,6 +309,12 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
     {
         CheckBox box = window.GetVisualDescendants().OfType<CheckBox>().Single(box => box.Name == name);
         box.IsChecked = true;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static void Press(SettingsWindow window, string name)
+    {
+        window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == name).Command!.Execute(null);
         Dispatcher.UIThread.RunJobs();
     }
 

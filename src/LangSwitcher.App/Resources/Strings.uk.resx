@@ -336,4 +336,106 @@
   <data name="SettingsHotkeysReset" xml:space="preserve">
     <value>Повернути початкові</value>
   </data>
+  <data name="SettingsPageProfiles" xml:space="preserve">
+    <value>Застосунки</value>
+  </data>
+  <data name="ProfilesNote" xml:space="preserve">
+    <value>Як Lang Switcher працює в кожному застосунку. Зміни діють одразу.</value>
+  </data>
+  <data name="ProfilesAddHeader" xml:space="preserve">
+    <value>Додати застосунок</value>
+  </data>
+  <data name="ProfilesRunning" xml:space="preserve">
+    <value>Запущені застосунки</value>
+  </data>
+  <data name="ProfilesProcessName" xml:space="preserve">
+    <value>або ім'я файлу, наприклад notepad.exe</value>
+  </data>
+  <data name="ProfilesAdd" xml:space="preserve">
+    <value>Додати</value>
+  </data>
+  <data name="ProfilesNameInvalid" xml:space="preserve">
+    <value>Це не ім'я файлу застосунку. Введіть його так, як показує Диспетчер завдань, наприклад notepad.exe.</value>
+  </data>
+  <data name="ProfilesNameListed" xml:space="preserve">
+    <value>{0} вже є в списку.</value>
+  </data>
+  <data name="ProfilesYours" xml:space="preserve">
+    <value>Ваші застосунки</value>
+  </data>
+  <data name="ProfilesYoursEmpty" xml:space="preserve">
+    <value>Поки немає: діють вбудовані правила, решта застосунків працює як звичайно.</value>
+  </data>
+  <data name="ProfilesBuiltIn" xml:space="preserve">
+    <value>Вбудовані правила</value>
+  </data>
+  <data name="ProfilesBuiltInNote" xml:space="preserve">
+    <value>Щоб змінити правило, додайте застосунок до своїх. Якщо його звідти видалити, знову діє вбудоване правило.</value>
+  </data>
+  <data name="ProfilesChange" xml:space="preserve">
+    <value>Змінити</value>
+  </data>
+  <data name="ProfilesRemove" xml:space="preserve">
+    <value>Видалити</value>
+  </data>
+  <data name="ProfileFieldMode" xml:space="preserve">
+    <value>Виправлення</value>
+  </data>
+  <data name="ProfileModeNormal" xml:space="preserve">
+    <value>Звичайне</value>
+  </data>
+  <data name="ProfileModeStrict" xml:space="preserve">
+    <value>Суворе: лише найнадійніші виправлення, одруки лише підказкою</value>
+  </data>
+  <data name="ProfileModeDisabled" xml:space="preserve">
+    <value>Виключено: нічого не виправляється й не конвертується</value>
+  </data>
+  <data name="ProfileFieldVerification" xml:space="preserve">
+    <value>Де текст не можна перевірити</value>
+  </data>
+  <data name="ProfileVerificationPreferred" xml:space="preserve">
+    <value>Виправляти обережніше</value>
+  </data>
+  <data name="ProfileVerificationRequired" xml:space="preserve">
+    <value>Не виправляти</value>
+  </data>
+  <data name="ProfileFieldPasswordUnknown" xml:space="preserve">
+    <value>Де поле може виявитися паролем</value>
+  </data>
+  <data name="ProfilePasswordUnknownBlock" xml:space="preserve">
+    <value>Не виправляти</value>
+  </data>
+  <data name="ProfilePasswordUnknownAllow" xml:space="preserve">
+    <value>Виправляти (ризиковано)</value>
+  </data>
+  <data name="ProfileFieldTypo" xml:space="preserve">
+    <value>Одруки</value>
+  </data>
+  <data name="ProfileTypoAsSet" xml:space="preserve">
+    <value>Як на сторінці «Виправлення»</value>
+  </data>
+  <data name="ProfileTypoHint" xml:space="preserve">
+    <value>Лише підказки</value>
+  </data>
+  <data name="ProfileTypoOff" xml:space="preserve">
+    <value>Вимк.</value>
+  </data>
+  <data name="ProfileDefaultChoice" xml:space="preserve">
+    <value>{0} (за замовчуванням)</value>
+  </data>
+  <data name="ProfileFieldValue" xml:space="preserve">
+    <value>{0} — {1}</value>
+  </data>
+  <data name="ProfileQuirkAutoCorrect" xml:space="preserve">
+    <value>Має власну автозаміну</value>
+  </data>
+  <data name="ProfileRisk" xml:space="preserve">
+    <value>Ризик: застосунок може не повідомляти, які поля призначені для паролів. Пароль, введений там, може бути сприйнятий за слово в неправильній розкладці й непомітно змінений. Дозволяйте, лише якщо не вводите там паролів.</value>
+  </data>
+  <data name="ProfileRiskAllow" xml:space="preserve">
+    <value>Усе одно дозволити</value>
+  </data>
+  <data name="ProfileRiskCancel" xml:space="preserve">
+    <value>Скасувати</value>
+  </data>
 </root>

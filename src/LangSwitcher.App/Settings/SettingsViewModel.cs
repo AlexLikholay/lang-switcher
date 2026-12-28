@@ -28,7 +28,7 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         Pages =
         [
             new GeneralPage(_context), new LanguagesPage(_context), new CorrectionPage(_context), new FeedbackPage(_context),
-            new HotkeysPage(_context),
+            new HotkeysPage(_context), new ProfilesPage(_context),
         ];
         SelectedPage = Pages[0];
         _context.Refused += OnRefused;
@@ -48,12 +48,16 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
             if (SetProperty(ref field, value ?? field))
             {
                 left?.Leave();
+                field.Enter();
             }
         }
     }
 
     /// <summary>The window's title.</summary>
     public string TitleText => _context.Texts[TextKey.SettingsTitle];
+
+    /// <summary>The window got the focus: what the page shows of the running applications may have changed (ticket 095).</summary>
+    internal void Enter() => SelectedPage.Enter();
 
     /// <summary>The window lost the focus: a key capture must not take the keys typed elsewhere (ticket 094).</summary>
     internal void Leave() => SelectedPage.Leave();

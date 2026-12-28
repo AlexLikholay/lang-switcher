@@ -34,4 +34,7 @@ internal interface ISettingsHost
 
     /// <summary>Whether another application or Windows registered a chord (ticket 074).</summary>
     HotkeyAvailability CheckHotkey(KeyChord chord);
+
+    /// <summary>The process names of the applications that have a window now, but this app's own (ticket 095), in order.</summary>
+    IReadOnlyList<string> RunningApplications();
 }

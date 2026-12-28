@@ -45,7 +45,7 @@ internal enum PasswordUnknownPolicy
 /// for the tickets that act on them (098: injection hardening).
 /// </summary>
 [Flags]
-internal enum AppQuirks
+public enum AppQuirks
 {
     /// <summary>None.</summary>
     None = 0,
