@@ -47,6 +47,9 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
 - **From 099 (2026-12-28, ADR-0077):** with the hint popup on: in each application the popup takes no focus and the hint can still be accepted; also
   over an application in full screen.
 
+- **From 096 (2026-12-28):** a field whose first reading through UI Automation fails stays unread (nothing is verified, no selection) until the focus
+  moves (seen once in 50 runs on a busy CI runner): count in real use how often `FocusDiagnostic.ReadFailed` leaves a field so, and whether to read it again.
+
 **Out:** UI polish (091–097).
 
 - **From 090:** run the composed app with the real packs: copy CI's `language-packs` artifact to `packs\` next to `LangSwitcher.App.exe` (or `--packs-dir <folder>`), its diagnostics log is `%LOCALAPPDATA%\LangSwitcher\logs\langswitcher.log` (counts and durations every 10 minutes and at the stop: `FocusDiagnostic`, `VerificationDiagnostic`, `SelectionDiagnostic`, `ClipboardDiagnostic`, `KeyboardHookDiagnostic`, `KeyboardHookMetric`, `EngineMetric`, …), which answers 070's, 071's and 072's questions on real use.

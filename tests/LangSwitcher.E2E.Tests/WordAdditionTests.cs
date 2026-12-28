@@ -113,6 +113,14 @@ public sealed class WordAdditionTests
     {
         AppSession session = AppSession.Start();
         AssignTheHotkey(session);
+
+        // A first, cold reading of the field that fails (1 run of 50 on the CI runner, 2.6 s beside a busy service; ticket 096)
+        // is not made again before the focus moves: the app starts anew, with UI Automation warm in the process.
+        if (!SpinWait.SpinUntil(() => session.App.Focus.Current.CanReadSelection, _timeout / 2))
+        {
+            session.RestartApp();
+        }
+
         Assert.True(SpinWait.SpinUntil(() => session.App.Focus.Current.CanReadSelection, _timeout), $"The selection cannot be read. {session.Describe()}");
         return session;
     }
