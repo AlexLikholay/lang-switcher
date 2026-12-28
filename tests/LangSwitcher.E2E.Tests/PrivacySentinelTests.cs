@@ -1,4 +1,5 @@
 using LangSwitcher.App;
+using LangSwitcher.App.Hints;
 using LangSwitcher.App.Tray;
 using LangSwitcher.Core;
 using LangSwitcher.Platform.Abstractions;
@@ -11,7 +12,7 @@ namespace LangSwitcher.E2E.Tests;
 /// app, corrected automatically, undone, converted manually and left behind; then every file under the data directory and
 /// every file written to the temp folder meanwhile is searched for it. It may appear only as the user-data record the test
 /// created by its undo: the exception, kept as a key sequence in <c>user.db</c>. Ticket 087 does the same with the sentinel
-/// misspelt: typo hints, an accepted one, an automatic typo correction and its undo, and the tooltip Windows was given.
+/// misspelt: typo hints, an accepted one, an automatic typo correction and its undo, and the tooltip Windows was given. Ticket 099: and the hint popup.
 /// </summary>
 [Trait("Category", TestCategory.RequiresDesktop)]
 public sealed class PrivacySentinelTests(ITestOutputHelper output)
@@ -155,6 +156,9 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
             // Time for the tray to give Windows the tooltip, and for Windows to keep it if it does.
             await Task.Delay(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken);
             Assert.Empty(TrayIconMemory.Holding(Sentinel, Misspelt));
+
+            // The hint popup is off by default (ADR-0077).
+            Assert.Empty(AppWindows.VisibleUiWindows(app.Id));
             TestInput.Send(session.Window, [.. TestKey.Tap(_rightCtrl), .. TestKey.Tap(_rightCtrl)]);
             accepted = session.Window.WaitForEditText(expected, TimeSpan.FromSeconds(2)) == expected;
         }
@@ -165,6 +169,38 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
         // That the search finds what Windows does keep, the icon's first tooltip; what it keeps is Windows' own affair, so not asserted.
         output.WriteLine($"Registry values with the app's layout line: {TrayIconMemory.Holding("Розкладка", "Раскладка", "Layout").Count}.");
         Assert.Contains("TypoDiagnostic.Hint", File.ReadAllText(Path.Combine(session.DataDirectory, "logs", "langswitcher.log")), StringComparison.Ordinal);
+        Assert.Empty(TrayIconMemory.Holding(Sentinel, Misspelt));
+        Assert.Empty(Search(scan, session, start, allowKeySequenceIn: _ => false));
+    }
+
+    /// <summary>
+    /// The hint popup (ADR-0077, ticket 099), with the app in a process of its own: it opens beside the user's window, which keeps
+    /// the foreground, so that the hint can be accepted and the next word reaches the field; each closes it, and no word it showed
+    /// is on disk.
+    /// </summary>
+    [Fact]
+    public async Task AHintInThePopup_TakesNoFocus_IsAccepted_EndsWithTheNextWord_AndLeavesNothingOnDisk()
+    {
+        DateTime start = DateTime.UtcNow.AddSeconds(-1);
+        await using AppSession session = AppSession.Start(startApp: false, extraRussian: [Sentinel], hintPopup: true);
+        var scan = new FileScan(Sentinel, Misspelt, session.KeysOnUs(MisspeltOnUs));
+        using ChildApp app = ChildApp.Start(session);
+        _ = app.WaitReady();
+        await session.SwitchToRussianAsync();
+
+        TypeUntilThePopupOpens(session, app);
+        string accepted = $"{session.Window.EditText[..^(Misspelt.Length + 1)]}{Sentinel} ";
+        TestInput.Send(session.Window, [.. TestKey.Tap(_rightCtrl), .. TestKey.Tap(_rightCtrl)]);
+        Assert.Equal(accepted, session.Window.WaitForEditText(accepted, _timeout));
+        WaitForNoPopup(session, app);
+
+        TypeUntilThePopupOpens(session, app);
+        string next = session.Window.EditText + "как ";
+        session.Type("rfr ");
+        Assert.Equal(next, session.Window.WaitForEditText(next, _timeout));
+        WaitForNoPopup(session, app);
+
+        Assert.Equal(AppProcess.ExitCodes.Stopped, app.Stop());
         Assert.Empty(TrayIconMemory.Holding(Sentinel, Misspelt));
         Assert.Empty(Search(scan, session, start, allowKeySequenceIn: _ => false));
     }
@@ -215,6 +251,29 @@ public sealed class PrivacySentinelTests(ITestOutputHelper output)
     private static string UserDatabaseOf(AppSession session) => Path.Combine(session.DataDirectory, SqliteUserStore.FileName);
 
     private static bool IsSame(string file, string other) => string.Equals(file, other, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Types the misspelt sentinel until its hint is in the popup: the app tells no other process when its engine follows the window.
+    /// Three hints its next word ended would forbid the word (ADR-0035), so there are few attempts.
+    /// </summary>
+    private static void TypeUntilThePopupOpens(AppSession session, ChildApp app)
+    {
+        bool isOpen = false;
+        for (int attempt = 0; attempt < 5 && !isOpen; attempt++)
+        {
+            session.Type(MisspeltOnUs + " ");
+            isOpen = SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Length == 1, TimeSpan.FromSeconds(2));
+        }
+
+        Assert.True(isOpen, $"The popup did not open. Windows: {AppWindows.Describe(app.Id)}. {session.Describe()}");
+        Assert.True(TestInterop.GetForegroundWindow() == session.Window.Handle, "The user's window does not have the foreground.");
+        Assert.EndsWith(Misspelt + " ", session.Window.EditText, StringComparison.Ordinal);
+    }
+
+    /// <summary>The popup closes well before its own time is up, as its hint has ended.</summary>
+    private static void WaitForNoPopup(AppSession session, ChildApp app) => Assert.True(
+        SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Length == 0, HintPopup.Duration / 2),
+        $"The popup did not close with its hint. Windows: {AppWindows.Describe(app.Id)}. {session.Describe()}");
 
     private static void WaitForHint(AppTrayHost tray, AppSession session)
     {

@@ -1,6 +1,6 @@
 # ADR-0035: Typo correction
 
-Status: Accepted · 2026-12-08 (planning interview, user decisions) · Amends ADR-0012, ADR-0014, ADR-0023, ADR-0025,
+Status: Accepted · 2026-12-08 (planning interview, user decisions) · Amended by ADR-0077 · Amends ADR-0012, ADR-0014, ADR-0023, ADR-0025,
 ADR-0027; ARCHITECTURE §1.2, §5.7 (new), §6, §7, §8, §9, §10, §11
 
 ## Context

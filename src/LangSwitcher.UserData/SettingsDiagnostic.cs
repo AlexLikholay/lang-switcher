@@ -77,6 +77,9 @@ public enum SettingsField
     /// <summary><c>hideHintText</c>.</summary>
     HideHintText,
 
+    /// <summary><c>hintPopup</c>.</summary>
+    HintPopup,
+
     /// <summary><c>exceptionRules.afterUndos</c>.</summary>
     ExceptionsAfterUndos,
 

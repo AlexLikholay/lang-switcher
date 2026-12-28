@@ -3,7 +3,7 @@ using Avalonia.Controls;
 
 namespace LangSwitcher.App;
 
-/// <summary>What the app's windows by the tray share (tickets 092, 115): they lie over the others and a click does not activate them.</summary>
+/// <summary>What the app's windows by the tray share (tickets 092, 115, 099): they lie over the others and a click does not activate them.</summary>
 internal static class ByTheTray
 {
     /// <summary>
@@ -11,6 +11,9 @@ internal static class ByTheTray
     /// foreground from the user's window by then (measured, ticket 092).
     /// </summary>
     internal const uint NoMouseActivation = 0x08000000;
+
+    /// <summary><c>WS_EX_TOOLWINDOW</c>: neither on the taskbar nor in Alt+Tab, for a window that is gone in seconds.</summary>
+    internal const uint ToolWindow = 0x00000080;
 
     /// <summary>The distance to the screen's edge, in device-independent pixels.</summary>
     private const double ScreenEdge = 16;

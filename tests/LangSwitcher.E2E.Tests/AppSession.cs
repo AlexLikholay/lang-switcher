@@ -87,6 +87,7 @@ internal sealed class AppSession : IAsyncDisposable
     /// <param name="undosBeforeException">The rule of undos (ADR-0043), on at this number of undos; off by default.</param>
     /// <param name="exceptionAfterDeletion">The deletion rule (ADR-0043, ticket 034); off by default.</param>
     /// <param name="typoCorrection">The typo mode as the settings file has it (ADR-0035): <c>hint</c> by default.</param>
+    /// <param name="hintPopup">Whether a typo hint shows in a window by the tray (ADR-0077); off by default.</param>
     internal static AppSession Start(
         TestEdit edit = TestEdit.SingleLine,
         Func<ILexiconProvider, ILexiconProvider>? lexicons = null,
@@ -97,7 +98,8 @@ internal sealed class AppSession : IAsyncDisposable
         bool waitForArming = true,
         int? undosBeforeException = null,
         bool exceptionAfterDeletion = false,
-        string? typoCorrection = null)
+        string? typoCorrection = null,
+        bool hintPopup = false)
     {
         TemporaryKeyboardLayout us = TemporaryKeyboardLayout.Load("00000409");
         AppSession session;
@@ -121,7 +123,7 @@ internal sealed class AppSession : IAsyncDisposable
 
         try
         {
-            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException, exceptionAfterDeletion, typoCorrection);
+            session.Directory.WriteSettings(session.DataDirectory, ["en", "ru"], undosBeforeException, exceptionAfterDeletion, typoCorrection, hintPopup);
             if (emptyPacks)
             {
                 _ = System.IO.Directory.CreateDirectory(session.PacksDirectory);

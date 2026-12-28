@@ -201,11 +201,17 @@
   <data name="TypoModeAutoNote" xml:space="preserve">
     <value>Sure fixes are made at once; the others are shown as hints.</value>
   </data>
+  <data name="SettingsHintPopup" xml:space="preserve">
+    <value>Show a typo hint in a small window by the tray</value>
+  </data>
+  <data name="SettingsHintPopupNote" xml:space="preserve">
+    <value>It closes after 5 seconds, or as soon as you type on. Use the accept hotkey to fix the word.</value>
+  </data>
   <data name="SettingsHideHintText" xml:space="preserve">
     <value>Hide the words of a typo hint</value>
   </data>
   <data name="SettingsHideHintTextNote" xml:space="preserve">
-    <value>The tray's tooltip then says only that the last word may have a typo.</value>
+    <value>The tooltip and the small window then say only that the last word may have a typo.</value>
   </data>
   <data name="SettingsRetroactivePair" xml:space="preserve">
     <value>Convert short words with the next one</value>

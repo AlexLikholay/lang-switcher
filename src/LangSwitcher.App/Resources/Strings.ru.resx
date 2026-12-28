@@ -201,11 +201,17 @@
   <data name="TypoModeAutoNote" xml:space="preserve">
     <value>Надёжные исправления вносятся сразу, остальные показываются подсказкой.</value>
   </data>
+  <data name="SettingsHintPopup" xml:space="preserve">
+    <value>Показывать подсказку об опечатке в окошке у трея</value>
+  </data>
+  <data name="SettingsHintPopupNote" xml:space="preserve">
+    <value>Окошко исчезает через 5 секунд или как только вы печатаете дальше. Слово исправляет клавиша принятия.</value>
+  </data>
   <data name="SettingsHideHintText" xml:space="preserve">
     <value>Скрывать слова в подсказке об опечатке</value>
   </data>
   <data name="SettingsHideHintTextNote" xml:space="preserve">
-    <value>Подсказка значка в трее скажет только, что в последнем слове может быть опечатка.</value>
+    <value>Подсказка значка в трее и окошко скажут только, что в последнем слове может быть опечатка.</value>
   </data>
   <data name="SettingsRetroactivePair" xml:space="preserve">
     <value>Переводить короткие слова вместе со следующим</value>

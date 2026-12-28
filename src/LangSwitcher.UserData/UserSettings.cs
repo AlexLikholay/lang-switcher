@@ -47,6 +47,9 @@ public sealed record UserSettings
     /// <summary>Whether the tray hides a typo hint's text (ADR-0035); off by default.</summary>
     public bool HideHintText { get; init; }
 
+    /// <summary>Whether a typo hint also shows in a window by the tray (ADR-0077); off by default.</summary>
+    public bool HintPopup { get; init; }
+
     /// <summary>The rules that record exceptions by themselves (ADR-0043); off by default.</summary>
     public ExceptionRuleSettings ExceptionRules { get; init; } = ExceptionRuleSettings.Default;
 
@@ -77,6 +80,7 @@ public sealed record UserSettings
         && UpdateCheck == other.UpdateCheck
         && TypoCorrection == other.TypoCorrection
         && HideHintText == other.HideHintText
+        && HintPopup == other.HintPopup
         && ExceptionRules == other.ExceptionRules
         && Undo == other.Undo
         && JournalSize == other.JournalSize;
@@ -99,6 +103,7 @@ public sealed record UserSettings
         hash.Add(UpdateCheck);
         hash.Add(TypoCorrection);
         hash.Add(HideHintText);
+        hash.Add(HintPopup);
         hash.Add(ExceptionRules);
         hash.Add(Undo);
         hash.Add(JournalSize);

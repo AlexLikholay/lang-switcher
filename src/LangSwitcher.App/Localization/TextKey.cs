@@ -195,6 +195,12 @@ internal enum TextKey
     /// <summary>What the mode auto does.</summary>
     TypoModeAutoNote,
 
+    /// <summary>Whether a typo hint also shows in a window by the tray.</summary>
+    SettingsHintPopup,
+
+    /// <summary>What the window of a typo hint does.</summary>
+    SettingsHintPopupNote,
+
     /// <summary>Whether the tray hides a typo hint's words.</summary>
     SettingsHideHintText,
 

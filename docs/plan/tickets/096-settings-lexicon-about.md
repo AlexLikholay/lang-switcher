@@ -58,6 +58,9 @@ Users can review and manage everything the app stores about them, and see all li
   (the question, each answer, Cancel, no answer); several words; a password field; the selection and the clipboard afterwards; the
   added word then stays as typed, and is converted to.
 
+- **From 099 (2026-12-28):** in 099's manual round the tray's "add selected word" could not read the word selected in Notepad: 6 of 6 asked in the
+  first ten minutes ended `NotReadable`, with 5 `SelectionDiagnostic.NothingSelected`. Find out why before 115's round here.
+
 - **From 094 (2026-12-27, decision of the user):** once this ticket is finished, the user goes through **every setting by hand**, in
   the real window with a physical keyboard, by a checklist (together with 115's round above). Write the checklist in Russian as
   numbered steps, each with its expected result; every setting is changed, seen to work at once, and still there after a restart:
