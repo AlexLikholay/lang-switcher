@@ -106,7 +106,7 @@ public sealed class WordAdditionTests
             store.Words().Select(word => (word.Language, word.Word, word.Source)).SequenceEqual([("en", "kubectl", UserLexiconSource.Manual)]),
             $"The word was not added. {File.ReadAllText(Path.Combine(session.DataDirectory, "logs", "langswitcher.log"))}");
 
-        bool IsAdded() => new FileScan("kubectl", "kubectl", []).Findings([Path.Combine(session.DataDirectory, SqliteUserStore.FileName)], _ => false).Count > 0;
+        bool IsAdded() => new FileScan("kubectl", "kubectl", session.KeysOnUs("kubectl")).Findings([Path.Combine(session.DataDirectory, SqliteUserStore.FileName)], _ => false).Count > 0;
     }
 
     private static AppSession Start()
