@@ -30,6 +30,7 @@ internal static class SettingsFiles
         UpdateCheck = true,
         TypoCorrection = TypoCorrectionMode.Auto,
         HideHintText = true,
+        HintPopup = true,
         ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 5, AfterDeletion = true },
         Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 7 },
         JournalSize = 100,
@@ -57,6 +58,7 @@ internal static class SettingsFiles
           "updateCheck": true,
           "typoCorrection": "auto",
           "hideHintText": true,
+          "hintPopup": true,
           "exceptionRules": { "afterUndos": true, "undos": 5, "afterDeletion": true },
           "undo": { "windowSeconds": 5, "correctsUndone": true, "deletesUndone": true, "deletionWindowSeconds": 7 },
           "journalSize": 100
@@ -111,6 +113,7 @@ internal static class SettingsFiles
         SettingsField.UpdateCheck => settings with { UpdateCheck = false },
         SettingsField.TypoCorrection => settings with { TypoCorrection = TypoCorrectionMode.Hint },
         SettingsField.HideHintText => settings with { HideHintText = false },
+        SettingsField.HintPopup => settings with { HintPopup = false },
         SettingsField.ExceptionsAfterUndos => settings with { ExceptionRules = settings.ExceptionRules with { AfterUndos = false } },
         SettingsField.ExceptionUndos => settings with { ExceptionRules = settings.ExceptionRules with { Undos = 3 } },
         SettingsField.ExceptionsAfterDeletion => settings with { ExceptionRules = settings.ExceptionRules with { AfterDeletion = false } },

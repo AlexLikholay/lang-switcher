@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | M |
-| Status | Todo |
+| Status | In progress |
 | Blocked by | 036, 087, 093 |
 | Blocks | 104 |
 

@@ -9,9 +9,6 @@ namespace LangSwitcher.App.Additions;
 /// </summary>
 internal sealed partial class AdditionWindow : Window
 {
-    /// <summary><c>WS_EX_TOOLWINDOW</c>: neither on the taskbar nor in Alt+Tab, as it is gone in seconds.</summary>
-    private const uint ToolWindow = 0x00000080;
-
     /// <summary>Creates the window.</summary>
     /// <param name="viewModel">What it shows; disposed when the window closes.</param>
     internal AdditionWindow(AdditionViewModel viewModel)
@@ -19,7 +16,7 @@ internal sealed partial class AdditionWindow : Window
         AvaloniaXamlLoader.Load(this);
         DataContext = viewModel;
         viewModel.CloseRequested += OnCloseRequested;
-        Win32Properties.AddWindowStylesCallback(this, static (style, extendedStyle) => (style, extendedStyle | ByTheTray.NoMouseActivation | ToolWindow));
+        Win32Properties.AddWindowStylesCallback(this, static (style, extendedStyle) => (style, extendedStyle | ByTheTray.NoMouseActivation | ByTheTray.ToolWindow));
     }
 
     /// <summary>Opens a window for the latest word addition, in place of the one before.</summary>

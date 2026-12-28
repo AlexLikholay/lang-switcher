@@ -6,8 +6,8 @@ namespace LangSwitcher.App.Settings;
 
 /// <summary>
 /// The settings window's correction page (ticket 093): the typo-correction mode with one line explaining each (ADR-0035),
-/// hide hint text, the retroactive pair rule (ADR-0006), undo with Backspace (ticket 106: ADR-0050, ADR-0051, ADR-0053)
-/// and the two rules that record exceptions by themselves (ADR-0043),
+/// the hint popup (ADR-0077), hide hint text, the retroactive pair rule (ADR-0006), undo with Backspace (ticket 106:
+/// ADR-0050, ADR-0051, ADR-0053) and the two rules that record exceptions by themselves (ADR-0043),
 /// all off by default but the mode, <c>hint</c>. The engine applies each change from its next input on.
 /// </summary>
 internal sealed class CorrectionPage : SettingsPage
@@ -25,7 +25,14 @@ internal sealed class CorrectionPage : SettingsPage
     /// <summary>The typo-correction modes, in the order of the cap (`off` &lt; `hotkey` &lt; `hint` &lt; `auto`).</summary>
     public IReadOnlyList<TypoModeChoice> TypoModes { get; }
 
-    /// <summary>Whether the tray hides a typo hint's words.</summary>
+    /// <summary>Whether a typo hint also shows in a window by the tray (ADR-0077).</summary>
+    public bool HintPopup
+    {
+        get => Settings.HintPopup;
+        set => Save(settings => settings with { HintPopup = value }, nameof(HintPopup));
+    }
+
+    /// <summary>Whether the tray and the hint popup hide a typo hint's words.</summary>
     public bool HideHintText
     {
         get => Settings.HideHintText;
@@ -115,6 +122,12 @@ internal sealed class CorrectionPage : SettingsPage
 
     /// <summary>The header of <see cref="TypoModes"/>.</summary>
     public string TypoModeText => Texts[TextKey.SettingsTypoMode];
+
+    /// <summary>The label of <see cref="HintPopup"/>.</summary>
+    public string HintPopupText => Texts[TextKey.SettingsHintPopup];
+
+    /// <summary>What <see cref="HintPopup"/> does.</summary>
+    public string HintPopupNote => Texts[TextKey.SettingsHintPopupNote];
 
     /// <summary>The label of <see cref="HideHintText"/>.</summary>
     public string HideHintTextText => Texts[TextKey.SettingsHideHintText];

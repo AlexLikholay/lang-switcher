@@ -201,11 +201,17 @@
   <data name="TypoModeAutoNote" xml:space="preserve">
     <value>Надійні виправлення вносяться одразу, решта показуються підказкою.</value>
   </data>
+  <data name="SettingsHintPopup" xml:space="preserve">
+    <value>Показувати підказку про помилку у віконці біля трея</value>
+  </data>
+  <data name="SettingsHintPopupNote" xml:space="preserve">
+    <value>Віконце зникає через 5 секунд або щойно ви друкуєте далі. Слово виправляє клавіша прийняття.</value>
+  </data>
   <data name="SettingsHideHintText" xml:space="preserve">
     <value>Приховувати слова в підказці про помилку</value>
   </data>
   <data name="SettingsHideHintTextNote" xml:space="preserve">
-    <value>Підказка значка в треї скаже лише, що в останньому слові може бути помилка.</value>
+    <value>Підказка значка в треї та віконце скажуть лише, що в останньому слові може бути помилка.</value>
   </data>
   <data name="SettingsRetroactivePair" xml:space="preserve">
     <value>Перекладати короткі слова разом із наступним</value>

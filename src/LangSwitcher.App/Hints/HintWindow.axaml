@@ -1,0 +1,13 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:hints="using:LangSwitcher.App.Hints"
+        x:Class="LangSwitcher.App.Hints.HintWindow"
+        x:DataType="hints:HintPopup"
+        Title="{Binding TitleText}"
+        Width="340" SizeToContent="Height" CanResize="False"
+        WindowDecorations="BorderOnly"
+        ShowActivated="False" ShowInTaskbar="False"
+        Topmost="True">
+
+  <TextBlock x:Name="Message" Margin="16" Text="{Binding Text}" FontSize="15" TextWrapping="Wrap" />
+</Window>

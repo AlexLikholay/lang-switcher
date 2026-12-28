@@ -86,6 +86,8 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+        <CheckBox x:Name="HintPopup" IsChecked="{Binding HintPopup}" Content="{Binding HintPopupText}" />
+        <TextBlock Classes="note" Text="{Binding HintPopupNote}" />
         <CheckBox x:Name="HideHintText" IsChecked="{Binding HideHintText}" Content="{Binding HideHintTextText}" />
         <TextBlock Classes="note" Text="{Binding HideHintTextNote}" />
         <CheckBox x:Name="RetroactivePair" IsChecked="{Binding RetroactivePair}" Content="{Binding RetroactivePairText}" Margin="0,8,0,0" />

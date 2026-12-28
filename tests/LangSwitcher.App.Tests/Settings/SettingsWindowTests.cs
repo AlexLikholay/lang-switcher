@@ -19,7 +19,7 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
     {
         var host = new FakeSettingsHost();
 
-        (string?[] titles, bool activated, bool afterDeletion, bool sound) = await ui.OnUiThread(() =>
+        (string?[] titles, bool activated, bool afterDeletion, bool hintPopup, bool sound) = await ui.OnUiThread(() =>
         {
             SettingsWindow window = Open(host);
             try
@@ -29,10 +29,11 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
                 navigation.SelectedIndex = 2;
                 Dispatcher.UIThread.RunJobs();
                 Check(window, "AfterDeletion");
+                Check(window, "HintPopup");
                 navigation.SelectedIndex = 3;
                 Dispatcher.UIThread.RunJobs();
                 Check(window, "Sound");
-                return (titles, window.ShowActivated, host.Settings.ExceptionRules.AfterDeletion, host.Settings.Feedback.Sound);
+                return (titles, window.ShowActivated, host.Settings.ExceptionRules.AfterDeletion, host.Settings.HintPopup, host.Settings.Feedback.Sound);
             }
             finally
             {
@@ -43,6 +44,7 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
         Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications"], titles);
         Assert.True(activated);
         Assert.True(afterDeletion);
+        Assert.True(hintPopup);
         Assert.True(sound);
     }
 

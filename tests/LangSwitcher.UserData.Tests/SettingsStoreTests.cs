@@ -60,6 +60,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.False(defaults.Autostart);
         Assert.Equal(TypoCorrectionMode.Hint, defaults.TypoCorrection);
         Assert.False(defaults.HideHintText);
+        Assert.False(defaults.HintPopup);
         Assert.False(defaults.ExceptionRules.AfterUndos);
         Assert.Equal(3, defaults.ExceptionRules.Undos);
         Assert.False(defaults.ExceptionRules.AfterDeletion);
@@ -115,7 +116,7 @@ public sealed class SettingsStoreTests : IDisposable
         Assert.Contains("\n  \"enabledLanguages\"", text.ReplaceLineEndings("\n"), StringComparison.Ordinal);
         Assert.Equal(1, (int)document["format"]!);
         Assert.Equal(
-            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "exceptionRules", "undo", "journalSize"],
+            ["format", "enabledLanguages", "hotkeys", "profileOverrides", "feedback", "retroactivePairCorrection", "uiLanguage", "autostart", "updateCheck", "typoCorrection", "hideHintText", "hintPopup", "exceptionRules", "undo", "journalSize"],
             document.Select(member => member.Key));
         Assert.Equal(
             ["manualConversion", "doubleTapIntervalMs", "convertSelection", "pause", "addLastWord", "acceptTypoFix", "addSelection"],
@@ -194,6 +195,7 @@ public sealed class SettingsStoreTests : IDisposable
         { SettingsField.UpdateCheck, "updateCheck", "null" },
         { SettingsField.TypoCorrection, "typoCorrection", "\"always\"" },
         { SettingsField.HideHintText, "hideHintText", "0" },
+        { SettingsField.HintPopup, "hintPopup", "\"on\"" },
         { SettingsField.ExceptionsAfterUndos, "exceptionRules.afterUndos", "\"on\"" },
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "0" },
         { SettingsField.ExceptionUndos, "exceptionRules.undos", "11" },

@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Threading;
 using LangSwitcher.App.Additions;
+using LangSwitcher.App.Hints;
 using LangSwitcher.App.Journal;
 using LangSwitcher.App.Localization;
 using LangSwitcher.App.Settings;
@@ -47,9 +48,27 @@ internal static class TrayUi
             })
             .SetupWithLifetime(lifetime);
 
+        // A typo hint in a window of its own, where the user turned it on (ADR-0077).
+        using var hintPopup = new HintPopup(
+            host,
+            action => Dispatcher.UIThread.Post(action),
+            TimeProvider.System,
+            CultureInfo.CurrentUICulture,
+            () => lifetime.Windows.OfType<AdditionWindow>().Any());
+        hintPopup.PropertyChanged += (_, change) =>
+        {
+            if (change.PropertyName == nameof(HintPopup.IsShown))
+            {
+                HintWindow.Follow(lifetime.Windows, hintPopup);
+            }
+        };
+
         // Whatever asked for it, the hotkey or the menu, the user sees what became of the word (ADR-0073).
-        app.Engine.WordAdditionChanged += (_, addition) =>
-            Dispatcher.UIThread.Post(() => AdditionWindow.ShowLatest(lifetime.Windows, () => Addition(app, addition)));
+        app.Engine.WordAdditionChanged += (_, addition) => Dispatcher.UIThread.Post(() =>
+        {
+            hintPopup.GiveWay();
+            AdditionWindow.ShowLatest(lifetime.Windows, () => Addition(app, addition));
+        });
 
         // Stopped here, not once the loop has ended: at a sign-out Windows may end the process as soon as this returns.
         lifetime.Exit += (_, _) =>

@@ -212,6 +212,7 @@ public sealed class SettingsViewModelTests : IDisposable
         {
             TypoCorrection = TypoCorrectionMode.Auto,
             HideHintText = true,
+            HintPopup = true,
             RetroactivePairCorrection = false,
             ExceptionRules = new ExceptionRuleSettings { AfterUndos = true, Undos = 7, AfterDeletion = true },
             Undo = new UndoSettings { WindowSeconds = 5, CorrectsUndone = true, DeletesUndone = true, DeletionWindowSeconds = 8 },
@@ -221,6 +222,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal([false, false, false, true], page.TypoModes.Select(mode => mode.IsSelected));
         Assert.True(page.HideHintText);
+        Assert.True(page.HintPopup);
         Assert.False(page.RetroactivePair);
         Assert.True(page.AfterUndos);
         Assert.Equal(7, page.Undos);
@@ -240,7 +242,7 @@ public sealed class SettingsViewModelTests : IDisposable
 
         Assert.Equal([false, false, true, false], page.TypoModes.Select(mode => mode.IsSelected));
         Assert.True(page.RetroactivePair);
-        Assert.False(page.HideHintText || page.AfterUndos || page.AfterDeletion || page.CorrectsUndone || page.DeletesUndone);
+        Assert.False(page.HideHintText || page.HintPopup || page.AfterUndos || page.AfterDeletion || page.CorrectsUndone || page.DeletesUndone);
         Assert.Equal(3, page.Undos);
         Assert.Equal(3, page.UndoWindow);
         Assert.Equal(3, page.DeletionWindow);
@@ -265,6 +267,8 @@ public sealed class SettingsViewModelTests : IDisposable
         Assert.Equal(TypoCorrectionMode.Auto, Saved.TypoCorrection);
         page.HideHintText = true;
         Assert.True(Saved.HideHintText);
+        page.HintPopup = true;
+        Assert.True(Saved.HintPopup);
         page.RetroactivePair = false;
         Assert.False(Saved.RetroactivePairCorrection);
         page.AfterUndos = true;

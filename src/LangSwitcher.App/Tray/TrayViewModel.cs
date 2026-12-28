@@ -1,6 +1,7 @@
 using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using LangSwitcher.App.Hints;
 using LangSwitcher.App.Localization;
 using LangSwitcher.Core;
 using LangSwitcher.UserData;
@@ -22,9 +23,6 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
     /// window of the same layout.
     /// </summary>
     internal static readonly TimeSpan TrayInForegroundPoll = TimeSpan.FromMilliseconds(250);
-
-    /// <summary>The most of each of a hint's two words the tooltip shows: Windows cuts a tooltip at 127 characters.</summary>
-    private const int MaxHintWordLength = 40;
 
     private readonly ITrayHost _host;
     private readonly Action<Action> _post;
@@ -177,7 +175,7 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         UiTexts texts = UiTexts.For(_host.Settings.UiLanguage, _systemCulture);
 
         Look = new TrayIconLook(state, _label, _isFlashing, HasHint: hint is not null);
-        string status = hint is null ? StatusText(texts, state) : HintText(texts, hint);
+        string status = hint is null ? StatusText(texts, state) : HintTexts.Of(texts, hint, _host.Settings.HideHintText || !_host.CanToolTipHoldTypedText);
         ToolTip = string.Join('\n', texts[TextKey.AppName], status);
         PauseText = texts[state == EngineState.Paused ? TextKey.MenuResume : TextKey.MenuPause];
         AddLastWordText = texts[TextKey.MenuAddLastWord];
@@ -186,12 +184,6 @@ internal sealed class TrayViewModel : ObservableObject, IDisposable
         SettingsText = texts[TextKey.MenuSettings];
         ExitText = texts[TextKey.MenuExit];
     }
-
-    private static string Shorten(string word) => word.Length <= MaxHintWordLength ? word : $"{word[..(MaxHintWordLength - 1)]}…";
-
-    private string HintText(UiTexts texts, TypoHint hint) => _host.Settings.HideHintText || !_host.CanToolTipHoldTypedText
-        ? texts[TextKey.TooltipTypoHintWithoutWords]
-        : texts.Format(TextKey.TooltipTypoHint, Shorten(hint.AsTyped), Shorten(hint.Suggestion));
 
     private string StatusText(UiTexts texts, EngineState state) => _label.Length == 0
         ? StateText(texts, state)

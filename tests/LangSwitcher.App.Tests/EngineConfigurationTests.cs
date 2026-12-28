@@ -145,7 +145,7 @@ public sealed class EngineConfigurationTests
 
         // The engine takes the enabled languages as a set.
         UserSettings.Default with { EnabledLanguages = ["ru", "en", "uk"] },
-        UserSettings.Default with { Autostart = true, UpdateCheck = true, HideHintText = true },
+        UserSettings.Default with { Autostart = true, UpdateCheck = true, HideHintText = true, HintPopup = true },
         UserSettings.Default with { Feedback = new FeedbackSettings { Flash = false, Sound = true } },
         UserSettings.Default with { Hotkeys = HotkeySettings.Default with { Pause = "Ctrl+Alt+P" } },
 
