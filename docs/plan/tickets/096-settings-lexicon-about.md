@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | M |
-| Status | Todo |
+| Status | In progress (the manual round with the user remains) |
 | Blocked by | 046, 060, 062, 086, 093 |
 | Blocks | 104 |
 
@@ -87,22 +87,65 @@ ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
 `App` (lexicon, data and about pages), `App.Tests`.
 
 ## Acceptance criteria
-- [ ] Adding a word to the en user lexicon vetoes converting it away from en (E2E).
-- [ ] Deleting a learned entry removes it from the store.
-- [ ] Export then import round-trips through the UI.
-- [ ] "Delete all my data" leaves no app-written files in the data directory and resets the UI to defaults.
-- [ ] About lists every pack's sources and licences; strings localised.
+- [x] Adding a word to the en user lexicon vetoes converting it away from en (E2E).
+- [x] Deleting a learned entry removes it from the store.
+- [x] Export then import round-trips through the UI.
+- [x] "Delete all my data" leaves no app-written files in the data directory and resets the UI to defaults.
+- [x] About lists every pack's sources and licences; strings localised.
 
 ## Test plan
 `App.Tests`; `RequiresDesktop` E2E for veto and delete-all.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
-- [ ] EvalHarness gates: n/a
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason (the store's; those of the pages were written after their code and checked by mutations)
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
+- [x] EvalHarness gates: n/a
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [ ] The manual round of every setting made with the user by the checklist ("From 094"), its results recorded here
-- [ ] Docs updated (ticket status, ROADMAP board); commit message references `#096`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Docs updated (ticket status, ROADMAP board); commit message references `#096`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-28)
+- **Design:** ARCHITECTURE §8 and §10, ticket 096's bullets; CONTEXT: *Third-party notices*. UserData: `RemoveWord`, `RemoveException`; the export's
+  hint is asked for the exception. Core: `SelectedWord` is public. LanguagePacks: `PackAttribution` (moved from the builder),
+  `PackLexiconProvider.ManifestFor`. App: four pages, `WritingPause`, `UsersWindow`, `LicenceFiles`, `THIRD-PARTY-NOTICES.txt`; 69 texts in en/ru/uk.
+- **Why the tray's "add selected word" read nothing ("From 099"):** after a click on the icon the taskbar has the foreground, and Windows gives it
+  back to the taskbar once the menu closes, never to the user's window; the engine waited its second for the focus and said
+  `NotReadable`. Reproduced on the dev machine with a test window and with Notepad. 115's E2E test asked the menu to open without the
+  taskbar in front. Fixed: the app brings the user's window back (`UsersWindow`); the new E2E test fails without it. A real right
+  click on the icon itself, and through the overflow of hidden icons, is still to be checked by hand (the round).
+- **Chosen without asking, for the user to object to:** import and export have one file for the three lists (the decision of 2026-12-09, ticket 062; ADR-0035's
+  note could be read as a file for each); the engine is paused while a word is written in a list's box, so the tray shows *Paused* then;
+  "delete all my data" also empties the correction journal; a single record is deleted without asking; the notices and licences are in English.
+- **After "delete all my data"** the only file in the data directory is the new, empty-started diagnostics log (ticket 090 opens it again).
+- **Tests:** UserData.Tests 202 → 206 (`RemovalTests`), App.Tests 419 → 471 (`UserDataPagesTests`, `SettingsWindowTests` +4, `WritingPauseTests`,
+  `UsersWindowTests`), E2E.Tests 63 → 67 (`UserDataSettingsTests` 3, `WordAdditionTests` +1). Whole suite 6082 in 11 projects (6022 before).
+- **Changed tests:** the lists of the pages have the four new ones; the export's hint in `UserDataTransferTests` takes the exception; `TrayMenu.ClickAsync` can start from the taskbar.
+- **Checked by mutations:** 9 in the App and 1 in `AppTrayHost`, each caught, then reverted.
+- **Local runs:** two full runs, each with one failure. The first: `FocusSchedulingTests.AFocusChangeWithoutAWinEvent_IsFoundByPolling_AndCounted`, a
+  timing bound on code this ticket does not touch (seen 1 in 100 before, ticket 008), green in the two runs after it. The second, on the final product code: the new
+  tray test, whose search for the added word matched any file (an empty key sequence), so it never opened the menu; corrected, it passes. That run had not
+  been repeated whole on the dev machine after the correction; CI's was.
+- **Architecture tests:** ArchUnitNET cannot read the static constructor Avalonia's compiler makes for a nested boolean binding (`List.IsEmpty`); the lists
+  give their empty text instead (`UserDataList.EmptyText`).
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1):
+  - *Published is not idle:* the E2E tests wait for the engine's state, the decision counted or the entry on disk.
+  - *Cold first paths:* corrections are typed until corrected; the tray's reading is asked again, as a user would.
+  - *The last input before a window comes to the front:* the tray test sends its window a key before it brings the taskbar to the front.
+  - *Leave the session as found:* each session ends its app; the window tests close their windows; the stores' directories are deleted.
+  - *Failures name their cause:* the waits print the session's state, the app's windows or its log.
+  - *Start before subscribe, timing bounds, allocation counts, build residue, spread repeats, fakes' time, record before publish:* not applicable.
+- **Repeated runs** (§2): the store's three classes 10 of 10 locally beside LangPackBuilder.Tests; 50 on `windows-latest` each, 0 failures: App.Tests' new and settings
+  classes at `12c5ee5` ([52318946134](https://github.com/AlexLikholay/lang-switcher/actions/runs/52318946134)); `UserDataSettingsTests` and `WordAdditionTests` at `1648ed1`
+  ([52332754687](https://github.com/AlexLikholay/lang-switcher/actions/runs/52332754687)). Before that: the tray test's own fault failed all 50 at `12c5ee5` ([52318953485](https://github.com/AlexLikholay/lang-switcher/actions/runs/52318953485)); then
+  `AWordNoPackHas_OnceAdded_IsConvertedTo` (ticket 115) failed 1 of 50 twice, for two causes in its setup, both beside a busy service of the
+  runner: the field's first reading through UI Automation failed after 2.6 s and is not made again before the focus moves ([52325197135](https://github.com/AlexLikholay/lang-switcher/actions/runs/52325197135):
+  the setup now starts the app anew); a selection's reading past its deadline still held the UIA thread, and the four attempts after it
+  were refused at once ([52329136396](https://github.com/AlexLikholay/lang-switcher/actions/runs/52329136396): each attempt now waits for the thread). No assertion changed.
+- **CI:** [run 52332756434](https://github.com/AlexLikholay/lang-switcher/actions/runs/52332756434) (push) on `1648ed1`: all 9 jobs green (both test jobs, packs, quality gates, perf gate); on `windows-latest`
+  6082 tests in 11 projects, on `ubuntu-latest` 4795 in 8, none failed or skipped.
+- **Looked at:** the four pages rendered on the headless platform in Russian, one in Ukrainian.
+- **Manual round:** the checklist is `docs/testing/settings-round.md` (Russian); not started, the user says when.
+- **Open for later tickets** (noted there): 098 (a field whose first reading failed), 100 (the licence files, the runtime's notices), 104 (whether the packs' full licence texts must ship).
