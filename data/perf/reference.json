@@ -1,5 +1,5 @@
 {
   "format": 1,
-  "commit": "94e38b41aeac2093b9387b61bf206c5fc65c7e59",
-  "reason": "Ticket 083: combined correction (ADR-0035) generates typo candidates in every candidate layout for the tokens the typo stage reaches, an intended slowdown (decision p50 +8 %, p99 +93 % against master 4b965b2 in 3 interleaved pairs in the cloud container, 171 -> 338 us p99, far under the 5 ms budget). Decision of the user (2026-12-15): the reference is 083's implementation commit, a commit of master once its pull request is merged with a merge commit."
+  "commit": "cd54353a39885b7b2989f41984dceef0490a59e5",
+  "reason": "The merge of ticket 131. The decision rules added since the reference before (94e38b4, ticket 083) slowed the decision step by step, each change within the gate: p50 +12 to +18 % on this code, 9.5-15.3 us, p99 +10 to +11 %, at most 0.44 ms against the 5 ms budget. On slower runners unchanged code then passed the 20 % limit (+21.4 %, CI run 52257273132, a merge of a settings page). Decision of the user (2026-12-28): the reference moves, the limit stays."
 }
