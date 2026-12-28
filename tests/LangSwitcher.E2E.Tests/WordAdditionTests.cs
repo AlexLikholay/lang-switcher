@@ -141,6 +141,10 @@ public sealed class WordAdditionTests
         {
             int unread = session.Recording.CountOf(WordAdditionOutcome.NothingSelected);
             session.Window.SelectEditText(start, length);
+
+            // A reading past its deadline still holds the UIA thread, and one asked meanwhile is refused at once (ticket 096: 4 of 5
+            // attempts were, 1 run of 50 on the CI runner).
+            Assert.True(SpinWait.SpinUntil(() => !session.App.Focus.IsUiaThreadAtWork, _timeout), $"The UIA thread is still at work. {session.Describe()}");
             TestInput.Send(session.Window, TestKey.Tap(_f9));
             Assert.True(
                 SpinWait.SpinUntil(
