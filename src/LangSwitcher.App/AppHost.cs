@@ -34,6 +34,7 @@ internal sealed class AppHost : IDisposable
     private readonly TaskCompletionSource _engineRun = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly List<IDisposable> _platform = [];
     private LanguagesPause? _languagesPause;
+    private WritingPause? _writingPause;
     private Thread? _engineThread;
     private int _disposed;
 
@@ -85,6 +86,12 @@ internal sealed class AppHost : IDisposable
     /// <summary>The languages with a pack loaded whole: the ones the settings may enable (ticket 093).</summary>
     internal IReadOnlyList<string> PackLanguages => _data.PackLanguages;
 
+    /// <summary>The facts of a language's pack; null for a language without one.</summary>
+    internal ILanguageInfo? LanguageInfoFor(string language) => _data.Packs.LanguageInfoFor(language);
+
+    /// <summary>The manifest of a language's pack, with its sources and licences; null for a language without one.</summary>
+    internal PackManifest? PackManifestFor(string language) => _data.Packs.ManifestFor(language);
+
     /// <summary>Whether the app holds the engine paused, as the settings enable no language (ticket 093).</summary>
     internal bool IsPausedForNoLanguage => _languagesPause?.IsPausing ?? false;
 
@@ -124,10 +131,11 @@ internal sealed class AppHost : IDisposable
 
     /// <summary>
     /// "Delete all my data" (ticket 062): the log file is closed, so that its folder can be deleted, and opened again
-    /// after. The stores go on, empty and at the defaults.
+    /// after. The stores go on, empty and at the defaults. The correction journal, in memory only, is emptied too (ticket 096).
     /// </summary>
     internal DeleteAllResult DeleteAllMyData()
     {
+        Engine.ClearJournal();
         _log.Close();
         try
         {
@@ -138,6 +146,9 @@ internal sealed class AppHost : IDisposable
             _log.Open();
         }
     }
+
+    /// <summary>Whether the user writes a word for one of the settings' lists (ticket 096): the engine is paused meanwhile.</summary>
+    internal void PauseForWriting(bool isWriting) => _writingPause?.Follow(isWriting);
 
     /// <summary>
     /// Stops the engine and removes the hooks (what the gate holds is replayed), stops the platform's threads, and persists
@@ -214,6 +225,13 @@ internal sealed class AppHost : IDisposable
         SetHotkeys(settings);
         _languagesPause = new LanguagesPause(Engine.Pause, Engine.Resume);
         _languagesPause.Follow(settings);
+        _writingPause = new WritingPause(() => Engine.State == EngineState.Paused, Engine.Pause, () =>
+        {
+            if (!IsPausedForNoLanguage)
+            {
+                Engine.Resume();
+            }
+        });
         _data.Settings.Changed += OnSettingsChanged;
         _engineThread = new Thread(RunEngine) { IsBackground = true, Name = "Engine" };
         _engineThread.Start();

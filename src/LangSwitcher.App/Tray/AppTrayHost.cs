@@ -23,6 +23,7 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
 
     private readonly AppHost _app;
     private readonly Func<IReadOnlyCollection<nint>> _userWindows;
+    private readonly UsersWindow _usersWindow = new();
     private volatile TypoHint? _typoHint;
 
     /// <summary>Follows an app until it is disposed.</summary>
@@ -38,6 +39,8 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
         _app.Layouts.Changed += OnLayoutChanged;
         _app.Layouts.InstalledChanged += OnInstalledChanged;
         _app.Settings.Changed += OnSettingsChanged;
+        _app.Focus.Changed += OnFocusChanged;
+        _usersWindow.Note(ForegroundWindow.Read());
     }
 
     /// <inheritdoc/>
@@ -88,7 +91,16 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
     public void AddLastWordToDictionary() => _app.Engine.AddLastWordToDictionary();
 
     /// <inheritdoc/>
-    public void AddSelectionToDictionary() => _app.Engine.AddSelectionToDictionary();
+    /// <remarks>
+    /// The engine reads the selection once the focus is back in the user's field (ADR-0073), where Windows does not bring it by
+    /// itself after a click on the icon (<see cref="UsersWindow"/>).
+    /// </remarks>
+    public void AddSelectionToDictionary()
+    {
+        IReadOnlyCollection<nint> userWindows = _userWindows();
+        _usersWindow.Find(window => IsTray(window, userWindows))?.Restore();
+        _app.Engine.AddSelectionToDictionary();
+    }
 
     /// <summary>
     /// Whether a window is the tray's: the taskbar of the main or another monitor, the overflow of hidden icons on Windows 10
@@ -109,7 +121,10 @@ internal sealed class AppTrayHost : ITrayHost, IDisposable
         _app.Layouts.Changed -= OnLayoutChanged;
         _app.Layouts.InstalledChanged -= OnInstalledChanged;
         _app.Settings.Changed -= OnSettingsChanged;
+        _app.Focus.Changed -= OnFocusChanged;
     }
+
+    private void OnFocusChanged(object? sender, FocusSnapshot e) => _usersWindow.Note(ForegroundWindow.Read());
 
     private void OnStateChanged(object? sender, EngineState e) => Changed?.Invoke(this, EventArgs.Empty);
 

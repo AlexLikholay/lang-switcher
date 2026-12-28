@@ -49,7 +49,7 @@ public sealed class UserDataTransferTests : IDisposable
         store.AddTypoException("en", "teh", TypoExceptionSource.Manual);
     }
 
-    private static byte[] Export(SqliteUserStore store, Func<IReadOnlyList<ExceptionKey>, string?>? hint = null)
+    private static byte[] Export(SqliteUserStore store, Func<UserException, string?>? hint = null)
     {
         using var stream = new MemoryStream();
         UserDataTransfer.Export(store, stream, hint);
@@ -112,7 +112,7 @@ public sealed class UserDataTransferTests : IDisposable
         using SqliteUserStore store = Open(_source);
         Fill(store);
 
-        byte[] exported = Export(store, keys => keys.Count == 6 ? "ghbdtn" : null);
+        byte[] exported = Export(store, exception => exception.Keys.Count == 6 ? "ghbdtn" : null);
 
         Assert.NotEqual(0xEF, exported[0]);
         Assert.Equal(

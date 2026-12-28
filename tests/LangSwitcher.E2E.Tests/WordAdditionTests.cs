@@ -14,6 +14,7 @@ public sealed class WordAdditionTests
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
     private static readonly ScanCode _f9 = new(0x43, IsExtended: false);
+    private static readonly ScanCode _leftCtrl = new(0x1D, IsExtended: false);
 
     [Fact]
     public async Task TheSelectedWord_IsAdded_AndVetoesItsConversion_AndTheTextTheSelectionAndTheClipboardStay()
@@ -74,6 +75,38 @@ public sealed class WordAdditionTests
         Assert.True(SpinWait.SpinUntil(() => session.Recording.CountOf(WordAdditionOutcome.NotAllowedHere) == 1, _timeout), session.Describe());
         Assert.Empty(session.App.UserStore.Words());
         Assert.Equal(clipboard, AppWindows.ClipboardSequence());
+    }
+
+    [Fact]
+    public async Task FromTheTray_OpenedInTheTaskbar_TheUsersWindowComesBack_AndItsSelectedWordIsAdded()
+    {
+        // Ticket 096: a click on the icon leaves the taskbar in the foreground, and Windows returns to it after the menu.
+        await using AppSession session = AppSession.Start(startApp: false);
+        using ChildApp app = ChildApp.Start(session);
+        _ = app.WaitReady();
+        session.Window.SetEditText("kubectl");
+
+        // A cold reading may end at its deadline: the user would ask again.
+        for (int attempt = 0; attempt < 5 && !IsAdded(); attempt++)
+        {
+            session.Window.EnsureForeground();
+            session.Window.SelectEditText(0, 7);
+            TestInput.Send(session.Window, TestKey.Tap(_leftCtrl));
+            nint menu = await TrayMenu.ClickAsync(app, TrayMenu.AddSelection, fromTheTaskbar: true);
+            Assert.True(
+                SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Any(window => window != menu), _timeout),
+                $"The addition window did not open. Windows: {AppWindows.Describe(app.Id)}.");
+            Assert.True(TestInterop.GetForegroundWindow() == session.Window.Handle, "The user's window did not get the foreground back.");
+            _ = SpinWait.SpinUntil(IsAdded, TimeSpan.FromSeconds(2));
+        }
+
+        _ = app.Stop();
+        using SqliteUserStore store = SqliteUserStore.Open(session.DataDirectory, new RecordingSink(), TimeProvider.System);
+        Assert.True(
+            store.Words().Select(word => (word.Language, word.Word, word.Source)).SequenceEqual([("en", "kubectl", UserLexiconSource.Manual)]),
+            $"The word was not added. {File.ReadAllText(Path.Combine(session.DataDirectory, "logs", "langswitcher.log"))}");
+
+        bool IsAdded() => new FileScan("kubectl", "kubectl", []).Findings([Path.Combine(session.DataDirectory, SqliteUserStore.FileName)], _ => false).Count > 0;
     }
 
     private static AppSession Start()

@@ -31,10 +31,10 @@ public static class UserDataTransfer
     /// <param name="store">The user store.</param>
     /// <param name="destination">Where to write; left open.</param>
     /// <param name="hint">
-    /// Gives an exception's keys as the user would read them (e.g. rendered in the source layout, as the UI does), written as a
+    /// Gives an exception's keys as the user would read them (rendered in the layout of its source language, as the UI does), written as a
     /// comment after the record; a hint that is null, empty or has a control character is left out. Null for no hints.
     /// </param>
-    public static void Export(SqliteUserStore store, Stream destination, Func<IReadOnlyList<ExceptionKey>, string?>? hint = null)
+    public static void Export(SqliteUserStore store, Stream destination, Func<UserException, string?>? hint = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(destination);
@@ -49,7 +49,7 @@ public static class UserDataTransfer
         foreach (UserException exception in store.Exceptions())
         {
             string line = string.Join('\t', ExceptionKind, exception.FromLanguage, exception.ToLanguage, FormatKeys(exception.Keys), exception.Source == ExceptionSource.Undo ? "undo" : "manual");
-            string? text = hint?.Invoke(exception.Keys);
+            string? text = hint?.Invoke(exception);
             writer.WriteLine(string.IsNullOrEmpty(text) || text.Any(char.IsControl) ? line : line + "\t# " + text);
         }
 

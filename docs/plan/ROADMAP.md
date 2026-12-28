@@ -183,7 +183,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [093](tickets/093-settings-general.md) | Settings: shell, languages, feedback | M7 | win | M | 033, 034, 061, 085, 091 | Done |
 | [094](tickets/094-settings-hotkeys.md) | Settings: hotkeys | M7 | win | S | 074, 085, 093 | Done |
 | [095](tickets/095-settings-profiles.md) | Settings: app profiles and exclusions | M7 | win | S | 031, 085, 093 | Done |
-| [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 086, 093 | Todo |
+| [096](tickets/096-settings-lexicon-about.md) | Settings: lexicon, data, about/licences | M7 | win | M | 046, 060, 062, 086, 093 | In progress (manual round) |
 | [097](tickets/097-onboarding.md) | Onboarding wizard | M7 | win | M | 091, 094 | Todo |
 | [098](tickets/098-app-matrix.md) | Injection hardening + real-app matrix | M7 | win | M | 035, 052, 084, 087, 090 | Todo |
 | [036](tickets/036-journal-window-is-the-users.md) | The journal window freezes the tray icon's layout | M7 | win | S | 092, 093 | Done |

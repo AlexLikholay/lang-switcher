@@ -36,6 +36,12 @@
     <None Include="..\..\data\thresholds\thresholds.json" LinkBase="thresholds" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- Ticket 096: the app's licence and the third-party notices, next to the app, which About shows and opens. -->
+  <ItemGroup>
+    <None Include="..\..\LICENSE" Link="LICENSE.txt" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
   <!-- Ticket 090: the tests drive the composition root and its parts directly. -->
   <ItemGroup>
     <InternalsVisibleTo Include="LangSwitcher.App.Tests" />

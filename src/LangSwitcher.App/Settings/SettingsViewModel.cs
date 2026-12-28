@@ -15,6 +15,7 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
     private readonly Action<Action> _post;
     private readonly SettingsContext _context;
     private bool _disposed;
+    private bool _isWriting;
 
     /// <summary>Creates the view model on the UI thread; it follows the app until it is disposed.</summary>
     /// <param name="host">The running app.</param>
@@ -28,7 +29,8 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         Pages =
         [
             new GeneralPage(_context), new LanguagesPage(_context), new CorrectionPage(_context), new FeedbackPage(_context),
-            new HotkeysPage(_context), new ProfilesPage(_context),
+            new HotkeysPage(_context), new ProfilesPage(_context), new DictionaryPage(_context), new ExceptionsPage(_context),
+            new DataPage(_context, () => Files), new AboutPage(_context, () => Files),
         ];
         SelectedPage = Pages[0];
         _context.Refused += OnRefused;
@@ -53,14 +55,34 @@ internal sealed class SettingsViewModel : ObservableObject, IDisposable
         }
     }
 
+    /// <summary>The files the user picks and opens, through the window's dialogs (ticket 096); the window gives them.</summary>
+    internal IUserFiles Files { get; set; } = null!;
+
     /// <summary>The window's title.</summary>
     public string TitleText => _context.Texts[TextKey.SettingsTitle];
 
     /// <summary>The window got the focus: what the page shows of the running applications may have changed (ticket 095).</summary>
     internal void Enter() => SelectedPage.Enter();
 
-    /// <summary>The window lost the focus: a key capture must not take the keys typed elsewhere (ticket 094).</summary>
-    internal void Leave() => SelectedPage.Leave();
+    /// <summary>
+    /// The window lost the focus: a key capture must not take the keys typed elsewhere (ticket 094), and what is typed there is
+    /// corrected again (ticket 096).
+    /// </summary>
+    internal void Leave()
+    {
+        FollowWriting(false);
+        SelectedPage.Leave();
+    }
+
+    /// <summary>Whether the user writes a word for one of the lists: the engine is paused meanwhile (ticket 096).</summary>
+    internal void FollowWriting(bool isWriting)
+    {
+        if (isWriting != _isWriting)
+        {
+            _isWriting = isWriting;
+            _host.PauseForWriting(isWriting);
+        }
+    }
 
     /// <summary>Follows the app no more.</summary>
     public void Dispose()

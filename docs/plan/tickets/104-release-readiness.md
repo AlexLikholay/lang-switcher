@@ -37,6 +37,9 @@ A final, evidence-based go/no-go for the first public release.
   database aside (`user.db.newer-*`) and starts with empty user data, so a downgrade loses the user's data in the app (the
   file is kept): say so in the release notes, with "export your data first".
 
+- **From 096 (2026-12-28):** About names each pack source's licence and attribution, not the full licence texts (SCOWL, Lebedev, MPL 1.1,
+  CC BY-SA 4.0): settle with H5 whether they must ship too. `THIRD-PARTY-NOTICES.txt` is checked against the app's packages by a test.
+
 **Out:** signing (103, after the first release).
 
 ## References

@@ -158,6 +158,32 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     }
 
     /// <summary>
+    /// Removes a user-lexicon entry (the settings' list, ticket 096): at once from memory, then from the database through the
+    /// background writer.
+    /// </summary>
+    /// <param name="language">Its BCP-47 language.</param>
+    /// <param name="word">Its word, in any case (matched as <see cref="ContainsWord"/> matches).</param>
+    /// <returns><see langword="true"/> if it was removed; <see langword="false"/> if the store has none for the word.</returns>
+    public bool RemoveWord(string language, string word)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(language);
+        ArgumentException.ThrowIfNullOrEmpty(word);
+        return TryRemove(_words, WordKey(language, word), ref _wordList);
+    }
+
+    /// <summary>
+    /// Removes an exception (the settings' list, ticket 096), as <see cref="RemoveWord"/> removes a word: the one with its key
+    /// sequence and direction.
+    /// </summary>
+    /// <param name="exception">The exception, as listed.</param>
+    /// <returns><see langword="true"/> if it was removed; <see langword="false"/> if the store has it no more.</returns>
+    public bool RemoveException(UserException exception)
+    {
+        ArgumentNullException.ThrowIfNull(exception);
+        return TryRemove(_exceptions, ExceptionKeyOf(exception), ref _exceptionList);
+    }
+
+    /// <summary>
     /// Removes a typo exception (the settings' list, ticket 096): at once from memory, then from the database through the
     /// background writer.
     /// </summary>
@@ -168,18 +194,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
     {
         ArgumentException.ThrowIfNullOrEmpty(language);
         ArgumentException.ThrowIfNullOrEmpty(word);
-        string key = WordKey(language, word);
-        lock (_mutation)
-        {
-            if (!_typoExceptions.TryRemove(key, out UserTypoException? removed))
-            {
-                return false;
-            }
-
-            ImmutableInterlocked.Update(ref _typoExceptionList, (list, gone) => list.Remove(gone), removed);
-            _writer?.Enqueue(new TypoExceptionRemoval(removed.Language, removed.Word));
-            return true;
-        }
+        return TryRemove(_typoExceptions, WordKey(language, word), ref _typoExceptionList);
     }
 
     /// <summary>Adds a user-lexicon entry, as <see cref="AddWord"/> does (an import).</summary>
@@ -329,6 +344,23 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
         }
     }
 
+    /// <summary>Removes a record from memory at once, and queues its deletion from the database.</summary>
+    private bool TryRemove<TRecord>(ConcurrentDictionary<string, TRecord> cache, string key, ref ImmutableList<TRecord> list)
+        where TRecord : class
+    {
+        lock (_mutation)
+        {
+            if (!cache.TryRemove(key, out TRecord? removed))
+            {
+                return false;
+            }
+
+            _ = ImmutableInterlocked.Update(ref list, static (records, gone) => records.Remove(gone), removed);
+            _writer?.Enqueue(new Removal(removed));
+            return true;
+        }
+    }
+
     private bool TryCache(UserLexiconEntry entry)
     {
         char[] key = new char[entry.Language.Length + 1 + entry.Word.Length];
@@ -344,10 +376,7 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
 
     private bool TryCache(UserException exception)
     {
-        char[] key = new char[exception.FromLanguage.Length + exception.ToLanguage.Length + 2 + exception.Form.Length];
-        WriteExceptionKey(exception.FromLanguage, exception.ToLanguage, key);
-        exception.Form.CopyTo(key.AsSpan(exception.FromLanguage.Length + exception.ToLanguage.Length + 2));
-        if (!_exceptions.TryAdd(new string(key), exception))
+        if (!_exceptions.TryAdd(ExceptionKeyOf(exception), exception))
         {
             return false;
         }
@@ -365,6 +394,15 @@ public sealed class SqliteUserStore : IUserStore, IDisposable
 
         ImmutableInterlocked.Update(ref _typoExceptionList, (list, added) => list.Add(added), exception);
         return true;
+    }
+
+    /// <summary>The cache key of an exception: its languages (<see cref="WriteExceptionKey"/>), then its key-sequence form.</summary>
+    private static string ExceptionKeyOf(UserException exception)
+    {
+        char[] key = new char[exception.FromLanguage.Length + exception.ToLanguage.Length + 2 + exception.Form.Length];
+        WriteExceptionKey(exception.FromLanguage, exception.ToLanguage, key);
+        exception.Form.CopyTo(key.AsSpan(exception.FromLanguage.Length + exception.ToLanguage.Length + 2));
+        return new string(key);
     }
 
     /// <summary>The cache key of a word as a string (<see cref="WriteWordKey"/>), for a write.</summary>

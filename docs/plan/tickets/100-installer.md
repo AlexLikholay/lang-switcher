@@ -26,6 +26,9 @@ Choose the publish mode by measurement and ship a per-user Velopack installer (A
 - Uninstall keeps user data unless the user chooses to remove it.
 - Manual install / upgrade / uninstall on clean Windows 10 22H2 and Windows 11 VMs.
 
+- **From 096 (2026-12-28):** `LICENSE.txt` and `THIRD-PARTY-NOTICES.txt` lie next to the app and must be in the package: About opens them.
+  Where the app is published self-contained, the .NET runtime ships with it: add its licence and notices (`ThirdPartyNotices.txt` of the SDK).
+
 **Out:** release automation (101); update checks (102); signing (103).
 
 ## References

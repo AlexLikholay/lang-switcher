@@ -444,4 +444,211 @@
   <data name="ProfileRiskCancel" xml:space="preserve">
     <value>Cancel</value>
   </data>
+  <data name="SettingsPageDictionary" xml:space="preserve">
+    <value>Dictionary</value>
+  </data>
+  <data name="SettingsPageExceptions" xml:space="preserve">
+    <value>Exceptions</value>
+  </data>
+  <data name="SettingsPageData" xml:space="preserve">
+    <value>Your data</value>
+  </data>
+  <data name="SettingsPageAbout" xml:space="preserve">
+    <value>About</value>
+  </data>
+  <data name="DictionaryNote" xml:space="preserve">
+    <value>Words of your own. A word from this list is never converted to another layout, and what you type in the wrong layout is converted to it.</value>
+  </data>
+  <data name="DictionaryAddHeader" xml:space="preserve">
+    <value>Add a word</value>
+  </data>
+  <data name="DictionaryManual" xml:space="preserve">
+    <value>Added by you</value>
+  </data>
+  <data name="DictionaryManualEmpty" xml:space="preserve">
+    <value>No words yet.</value>
+  </data>
+  <data name="DictionaryLearned" xml:space="preserve">
+    <value>Learned</value>
+  </data>
+  <data name="DictionaryLearnedNote" xml:space="preserve">
+    <value>Words you converted by hotkey twice. Delete those you do not need.</value>
+  </data>
+  <data name="DictionaryLearnedEmpty" xml:space="preserve">
+    <value>Nothing learned yet.</value>
+  </data>
+  <data name="EntryWord" xml:space="preserve">
+    <value>Word</value>
+  </data>
+  <data name="EntryAdd" xml:space="preserve">
+    <value>Add</value>
+  </data>
+  <data name="EntryRemove" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="EntryNoWord" xml:space="preserve">
+    <value>Write one word: letters only, without spaces and digits.</value>
+  </data>
+  <data name="EntryOtherLetters" xml:space="preserve">
+    <value>“{0}” has letters that this language does not have: {1}</value>
+  </data>
+  <data name="EntryListed" xml:space="preserve">
+    <value>“{0}” is already in the list.</value>
+  </data>
+  <data name="ExceptionsLayoutHeader" xml:space="preserve">
+    <value>Not converted to another layout</value>
+  </data>
+  <data name="ExceptionsLayoutNote" xml:space="preserve">
+    <value>What you type stays as it is, even if it looks like a word typed in the wrong layout. Write it as it appears on the screen when typed.</value>
+  </data>
+  <data name="ExceptionsLayoutEmpty" xml:space="preserve">
+    <value>No exceptions yet.</value>
+  </data>
+  <data name="ExceptionsTyped" xml:space="preserve">
+    <value>As typed, for example ghbdtn</value>
+  </data>
+  <data name="ExceptionsFrom" xml:space="preserve">
+    <value>Typed in</value>
+  </data>
+  <data name="ExceptionsTo" xml:space="preserve">
+    <value>Do not convert to</value>
+  </data>
+  <data name="ExceptionsNoKeys" xml:space="preserve">
+    <value>Write what is typed, without spaces.</value>
+  </data>
+  <data name="ExceptionsSameLanguage" xml:space="preserve">
+    <value>Choose two different languages.</value>
+  </data>
+  <data name="ExceptionsNotTyped" xml:space="preserve">
+    <value>“{0}” cannot be typed in this layout: {1}</value>
+  </data>
+  <data name="ExceptionsNoLayout" xml:space="preserve">
+    <value>A sequence of {0} keys (its layout is not installed)</value>
+  </data>
+  <data name="ExceptionsTypoHeader" xml:space="preserve">
+    <value>Not corrected as a typo</value>
+  </data>
+  <data name="ExceptionsTypoNote" xml:space="preserve">
+    <value>The word stays as you typed it. This does not stop it from being converted to another layout.</value>
+  </data>
+  <data name="ExceptionsToWords" xml:space="preserve">
+    <value>Add to my words</value>
+  </data>
+  <data name="SourceManual" xml:space="preserve">
+    <value>added by you</value>
+  </data>
+  <data name="SourceUndo" xml:space="preserve">
+    <value>after you undid it</value>
+  </data>
+  <data name="SourceIgnored" xml:space="preserve">
+    <value>after three ignored hints</value>
+  </data>
+  <data name="DataNote" xml:space="preserve">
+    <value>Your words, exceptions and settings are kept only on this computer.</value>
+  </data>
+  <data name="DataFileHeader" xml:space="preserve">
+    <value>Words and exceptions in a file</value>
+  </data>
+  <data name="DataFileNote" xml:space="preserve">
+    <value>A text file with your words and both kinds of exceptions, readable by anyone who opens it. Importing only adds: nothing of yours is replaced or deleted.</value>
+  </data>
+  <data name="DataExport" xml:space="preserve">
+    <value>Export…</value>
+  </data>
+  <data name="DataImport" xml:space="preserve">
+    <value>Import…</value>
+  </data>
+  <data name="DataFileType" xml:space="preserve">
+    <value>Text file</value>
+  </data>
+  <data name="DataExported" xml:space="preserve">
+    <value>Exported. Records: {0}.</value>
+  </data>
+  <data name="DataExportFailed" xml:space="preserve">
+    <value>The file could not be written. Choose another place.</value>
+  </data>
+  <data name="DataImported" xml:space="preserve">
+    <value>Imported. New: {0}. Already there: {1}.</value>
+  </data>
+  <data name="DataImportUnreadable" xml:space="preserve">
+    <value>The file could not be read. Nothing was imported.</value>
+  </data>
+  <data name="DataImportNotText" xml:space="preserve">
+    <value>This is not a UTF-8 text file. Nothing was imported.</value>
+  </data>
+  <data name="DataImportTooLarge" xml:space="preserve">
+    <value>The file is too large. Nothing was imported.</value>
+  </data>
+  <data name="DataImportErrors" xml:space="preserve">
+    <value>Lines not imported: {0}</value>
+  </data>
+  <data name="DataImportErrorsFirst" xml:space="preserve">
+    <value>Lines not imported: {0}. The first {1}:</value>
+  </data>
+  <data name="LineUnknownKind" xml:space="preserve">
+    <value>Line {0}: an unknown kind of record</value>
+  </data>
+  <data name="LineWrongFieldCount" xml:space="preserve">
+    <value>Line {0}: too few or too many fields</value>
+  </data>
+  <data name="LineInvalidLanguage" xml:space="preserve">
+    <value>Line {0}: wrong language</value>
+  </data>
+  <data name="LineInvalidWord" xml:space="preserve">
+    <value>Line {0}: not a word</value>
+  </data>
+  <data name="LineInvalidKeys" xml:space="preserve">
+    <value>Line {0}: wrong keys</value>
+  </data>
+  <data name="LineInvalidSource" xml:space="preserve">
+    <value>Line {0}: wrong source</value>
+  </data>
+  <data name="DataDeleteHeader" xml:space="preserve">
+    <value>Delete everything</value>
+  </data>
+  <data name="DataDelete" xml:space="preserve">
+    <value>Delete all my data…</value>
+  </data>
+  <data name="DataDeleteQuestion" xml:space="preserve">
+    <value>Your words, exceptions, settings, the journal and the diagnostics log will be deleted, and every setting returns to its default. This cannot be undone. To keep your words and exceptions, export them first.</value>
+  </data>
+  <data name="DataDeleteConfirm" xml:space="preserve">
+    <value>Delete forever</value>
+  </data>
+  <data name="DataDeleteCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="DataDeleted" xml:space="preserve">
+    <value>Everything is deleted. The settings are at their defaults.</value>
+  </data>
+  <data name="DataDeletedPartly" xml:space="preserve">
+    <value>Your data is deleted from the app, but some files could not be deleted: {0}. Another program may be using them. Try again.</value>
+  </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="AboutLicence" xml:space="preserve">
+    <value>Free and open-source software under the Apache License 2.0. It comes without warranties of any kind.</value>
+  </data>
+  <data name="AboutOpenLicence" xml:space="preserve">
+    <value>Open the licence</value>
+  </data>
+  <data name="AboutPacks" xml:space="preserve">
+    <value>Dictionaries</value>
+  </data>
+  <data name="AboutPacksNote" xml:space="preserve">
+    <value>The dictionaries are made from the sources below and come under their licences, not under the app’s.</value>
+  </data>
+  <data name="AboutPackFailed" xml:space="preserve">
+    <value>The dictionary could not be loaded.</value>
+  </data>
+  <data name="AboutNotices" xml:space="preserve">
+    <value>Third-party software</value>
+  </data>
+  <data name="AboutOpenNotices" xml:space="preserve">
+    <value>Open all licence texts</value>
+  </data>
+  <data name="AboutOpenFailed" xml:space="preserve">
+    <value>The file could not be opened: {0}</value>
+  </data>
 </root>

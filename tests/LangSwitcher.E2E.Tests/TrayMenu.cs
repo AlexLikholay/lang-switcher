@@ -15,8 +15,18 @@ internal static class TrayMenu
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
 
     /// <summary>Opens the menu and clicks an item; the menu's window.</summary>
-    internal static async Task<nint> ClickAsync(ChildApp app, double item)
+    /// <param name="app">The app.</param>
+    /// <param name="item">The item's place.</param>
+    /// <param name="fromTheTaskbar">Whether the taskbar has the foreground first, as after a click on the icon itself (ticket 096).</param>
+    internal static async Task<nint> ClickAsync(ChildApp app, double item, bool fromTheTaskbar = false)
     {
+        if (fromTheTaskbar)
+        {
+            nint taskbar = AppWindows.Taskbar();
+            _ = TestInterop.SetForegroundWindow(taskbar);
+            Assert.True(SpinWait.SpinUntil(() => TestInterop.GetForegroundWindow() == taskbar, _timeout), "The taskbar did not take the foreground.");
+        }
+
         nint[] before = AppWindows.VisibleUiWindows(app.Id);
         AppWindows.RightClickTheTrayIcon(AppWindows.TrayOwnerOf(app.Id));
         nint menu = 0;

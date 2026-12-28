@@ -21,7 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Include="..\..\data\layouts\00000409.json;..\..\data\layouts\00000419.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\data\layouts\00000409.json;..\..\data\layouts\00000419.json;..\..\data\layouts\00020422.json" LinkBase="layouts" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- Ticket 090: the fixture packs, the recording sink and the temporary directories, shared with the E2E tests. -->
