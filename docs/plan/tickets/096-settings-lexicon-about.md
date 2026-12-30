@@ -147,5 +147,12 @@ ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
 - **CI:** [run 52332756434](https://github.com/AlexLikholay/lang-switcher/actions/runs/52332756434) (push) on `1648ed1`: all 9 jobs green (both test jobs, packs, quality gates, perf gate); on `windows-latest`
   6082 tests in 11 projects, on `ubuntu-latest` 4795 in 8, none failed or skipped.
 - **Looked at:** the four pages rendered on the headless platform in Russian, one in Ukrainian.
-- **Manual round:** the checklist is `docs/testing/settings-round.md` (Russian); not started, the user says when.
+- **Manual round** (the user, 2026-12-29 and 2026-12-30, by `docs/testing/settings-round.md`): every section `ok`, a real right click on the tray's icon included, but for what follows; Pause was not tried (the keyboard has none).
+  All of it was looked into on the engine with the real packs. English had been left off by the user during the round, which is why `help` was refused.
+  - **Fixed here:** *add last word* took anything (`mp3`, `foo@bar.com`) and said nothing: it now follows the rules of a selected word and tells what became of it, as does implicit learning, silently. An import took words with digits and of
+    other letters (`OtherLetters`; the file format itself is as it was). The languages offered in the lists: those with an installed layout and a pack, live. A word some languages have already is asked for the others only.
+    Texts: no word (its language may be off), nothing selected (VS Code gives an empty selection), the typo mode *by hotkey*, the presses of the manual conversion key, what the dictionary does.
+  - **Tickets of their own:** 132 (a user's word against a word of a pack, and the layout it tells), 133 (an exception and typo fixes), 134 (undo of an accepted hint), 135 (implicit learning off by default), 136 (a search for more such clashes),
+    137 (`мі` → `мы` and other Russian and Ukrainian twins); VS Code's selection: noted in 098.
+  - **Tests:** Core.Tests +8, UserData.Tests +1, App.Tests +3, written first and seen to fail. One expectation changed by the user's decision: a word added to one language is no longer asked for that one (`WordAdditionTests`).
 - **Open for later tickets** (noted there): 098 (a field whose first reading failed), 100 (the licence files, the runtime's notices), 104 (whether the packs' full licence texts must ship).

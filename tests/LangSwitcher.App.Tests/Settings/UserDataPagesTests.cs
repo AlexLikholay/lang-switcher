@@ -121,6 +121,34 @@ public sealed class UserDataPagesTests : IDisposable
         Assert.Equal("uk", page.Entry.Language!.Code);
     }
 
+    [Fact]
+    public void ALanguageWithoutALayoutOrAPack_IsOfferedInNoList_UntilItHasBoth()
+    {
+        _host = new FakeSettingsHost { PackLanguages = ["en", "uk"] };
+        _host.SetInstalled("en", "ru");
+        DictionaryPage words = Show<DictionaryPage>();
+        ExceptionsPage exceptions = _viewModel!.Pages.OfType<ExceptionsPage>().Single();
+        EntryInput[] entries = [words.Entry, exceptions.LayoutEntry, exceptions.TypoEntry];
+        Assert.All(entries, entry => Assert.Equal(["en"], entry.Languages.Select(language => language.Code)));
+
+        // The user installs Ukrainian while the window is open.
+        _host.SetInstalled("en", "ru", "uk");
+        RunPosted();
+
+        Assert.All(entries, entry => Assert.Equal(["en", "uk"], entry.Languages.Select(language => language.Code)));
+    }
+
+    [Fact]
+    public void WithoutAnyLanguage_NothingCanBeAdded()
+    {
+        DictionaryPage page = Show<DictionaryPage>();
+
+        _host.SetInstalled();
+        RunPosted();
+
+        Assert.False(page.Entry.AddCommand.CanExecute(null));
+    }
+
     // The exceptions.
 
     [Fact]
@@ -251,16 +279,16 @@ public sealed class UserDataPagesTests : IDisposable
     [Fact]
     public async Task AnImport_ReportsEachRefusedLine_InTheUiLanguage()
     {
-        _files.Picked = () => FileOf("lexicon\ten\tgood\tmanual\nphrase\ten\tx\nlexicon\ten\tx\nlexicon\tEN\tx\tmanual\nlexicon\ten\t \tmanual\nexception\ten\tru\tZZ\tundo\nlexicon\ten\tx\tother\n");
+        _files.Picked = () => FileOf("lexicon\ten\tgood\tmanual\nphrase\ten\tx\nlexicon\ten\tx\nlexicon\tEN\tx\tmanual\nlexicon\ten\t \tmanual\nexception\ten\tru\tZZ\tundo\nlexicon\ten\tx\tother\nlexicon\ten\tпривет\tmanual\n");
         DataPage page = Show<DataPage>();
 
         await page.ImportCommand.ExecuteAsync(null);
 
         Assert.Equal("Imported. New: 1. Already there: 0.", page.Message);
         Assert.True(page.HasImportErrors);
-        Assert.Equal("Lines not imported: 6", page.ImportErrorsText);
+        Assert.Equal("Lines not imported: 7", page.ImportErrorsText);
         Assert.Equal(
-            ["Line 2: an unknown kind of record", "Line 3: too few or too many fields", "Line 4: wrong language", "Line 5: not a word", "Line 6: wrong keys", "Line 7: wrong source"],
+            ["Line 2: an unknown kind of record", "Line 3: too few or too many fields", "Line 4: wrong language", "Line 5: not a word", "Line 6: wrong keys", "Line 7: wrong source", "Line 8: letters of another language"],
             page.ImportErrors);
 
         _host.Set(_host.Settings with { UiLanguage = UiLanguage.Russian });

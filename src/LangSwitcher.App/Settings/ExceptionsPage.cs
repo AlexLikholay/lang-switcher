@@ -16,7 +16,7 @@ internal sealed class ExceptionsPage : SettingsPage
     internal ExceptionsPage(SettingsContext context)
         : base(context)
     {
-        LayoutEntry = new EntryInput(context, TextKey.ExceptionsTyped, () => context.Host.InstalledLanguages, AddException);
+        LayoutEntry = new EntryInput(context, TextKey.ExceptionsTyped, () => DictionaryPage.UsableLanguages(context), AddException);
         Layout = new UserDataList(() => Store.Exceptions().Select(RowOf), () => Texts[TextKey.ExceptionsLayoutEmpty]);
         TypoEntry = new EntryInput(context, TextKey.EntryWord, () => DictionaryPage.WordLanguages(context), AddTypoException);
         Typos = new UserDataList(() => Store.TypoExceptions().Select(RowOf), () => Texts[TextKey.ExceptionsLayoutEmpty]);

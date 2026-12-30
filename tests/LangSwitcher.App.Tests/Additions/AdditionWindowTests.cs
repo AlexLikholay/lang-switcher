@@ -67,6 +67,15 @@ public sealed class AdditionWindowTests(TrayUiFixture ui)
     }
 
     [Fact]
+    public void AQuestionAboutAWordAddedBefore_NamesTheLanguagesThatHaveIt_AndOffersTheOthers()
+    {
+        using AdditionViewModel viewModel = Create(new WordAddition(WordAdditionOutcome.LanguageNeeded, "кава", ["ru"]) { AddedBefore = ["uk"] });
+
+        Assert.Equal("“кава” is already in the dictionary: Українська. Add it to another language?", viewModel.Text);
+        Assert.Equal(["Русский"], viewModel.Choices.Select(choice => choice.Text));
+    }
+
+    [Fact]
     public void Cancel_ClosesTheWindow_AndAnswersNothing()
     {
         using AdditionViewModel viewModel = Create(_question);

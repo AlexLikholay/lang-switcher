@@ -75,6 +75,9 @@ Prove the composed product (real packs, calibrated thresholds, every platform po
   text before the caret (a placeholder, a hidden character). Slack shows a line break there, which counts as a start since ADR-0064 (120).
 - **From 124 (ADR-0065):** in a browser's chat, not checked yet: a Ukrainian sentence sent with the mouse, then `ult ns&␣` on US gives `где ты?␣`. A field
   right after its label (`Name:` and an input) may show the label's last character before the first word, which then stays as typed: check one.
+- **From 096 (its manual round, 2026-12-29):** in VS Code the hotkey *add selection* finds nothing though a word is selected: its editor says that its selection can be read and then gives an empty one, so the clipboard is not tried (ADR-0073
+  reads through it only where the selection cannot be read). The app's text now points to the settings instead. Measure which applications do so, and whether the clipboard may be tried there after an empty
+  reading: a copy with nothing selected takes the caret's line in editors, and Ctrl+C may interrupt a program in an embedded terminal (the bridge sends Ctrl+Insert). It would change ADR-0073. Manual conversion of a selection has the same limit.
 - **From 095 (2026-12-27):** a profile is found by the process of the focus window, which in an application that shows web pages (WebView2: `msedgewebview2.exe`) or a store application can be another than the window's own. Per app, exclude it on the settings' *Applications* page by its own name and check that the tray says so; where it does not, note which process the focus is in.
 
 ## References

@@ -66,6 +66,9 @@ internal enum TextKey
     /// <summary>Asks which language a selected word is of; {0}: the word.</summary>
     AdditionLanguageNeeded,
 
+    /// <summary>Asks for another language of a word added before; {0}: the word, {1}: the languages that have it.</summary>
+    AdditionAskedAgain,
+
     /// <summary>The user lexicon has a selected word already; {0}: the word, {1}: its languages.</summary>
     AdditionAlreadyAdded,
 
@@ -75,8 +78,11 @@ internal enum TextKey
     /// <summary>Several words are selected.</summary>
     AdditionSeveralWords,
 
-    /// <summary>The selection is no word of an enabled language.</summary>
+    /// <summary>The selection, or the last word, is no word of an enabled language.</summary>
     AdditionNoWord,
+
+    /// <summary>There is no last word to add.</summary>
+    AdditionNoLastWord,
 
     /// <summary>The selection is in a password field, an excluded application or an elevated window.</summary>
     AdditionNotAllowedHere,
@@ -590,6 +596,9 @@ internal enum TextKey
 
     /// <summary>A line with an invalid word: its number.</summary>
     LineInvalidWord,
+
+    /// <summary>A line whose word has letters of another language; {0}: its number.</summary>
+    LineOtherLetters,
 
     /// <summary>A line with an invalid key sequence: its number.</summary>
     LineInvalidKeys,

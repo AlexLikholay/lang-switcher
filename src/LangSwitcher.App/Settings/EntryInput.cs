@@ -25,7 +25,7 @@ internal sealed class EntryInput : ObservableObject
     internal EntryInput(SettingsContext context, TextKey placeholder, Func<IEnumerable<string>> languages, Func<EntryInput, Func<UiTexts, string>?> add)
     {
         (_context, _placeholder, _languages, _add) = (context, placeholder, languages, add);
-        AddCommand = new RelayCommand(Add, () => Language is not null);
+        AddCommand = new RelayCommand(Add, () => Languages.Count > 0);
         ReadLanguages();
     }
 
@@ -124,6 +124,7 @@ internal sealed class EntryInput : ObservableObject
         {
             Languages = languages;
             OnPropertyChanged(nameof(Languages));
+            AddCommand.NotifyCanExecuteChanged();
         }
 
         if (languages.Length == 0)
@@ -133,7 +134,6 @@ internal sealed class EntryInput : ObservableObject
 
         Language = languages.Contains(Language) ? Language : languages[0];
         Target = languages.Contains(Target) ? Target : languages[Math.Min(1, languages.Length - 1)];
-        AddCommand.NotifyCanExecuteChanged();
     }
 
     private void Say(Func<UiTexts, string>? message)

@@ -431,6 +431,20 @@ public sealed class ManualConversionTests
     }
 
     [Fact]
+    public void ATextThatIsNoWord_IsNotLearned()
+    {
+        FakePlatform platform = OnTextField(
+            DoubleRightCtrl(DoubleRightCtrl(new KeystrokeScript().Type("vg3", Layouts.Us)).Type(" ", Layouts.Us).SwitchLayout(Layouts.Us.Id).Type("vg3", Layouts.Us))
+                .Type(" ", Layouts.Us),
+            Layouts.Us);
+
+        Run(platform);
+
+        Assert.Equal("мп3 мп3 ", platform.Surface.Text);
+        Assert.Empty(_userData.AddedWords);
+    }
+
+    [Fact]
     public void OneManualConversion_ThenARestart_LearnsNothing()
     {
         foreach (int run in new[] { 1, 2 })

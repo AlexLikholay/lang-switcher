@@ -120,6 +120,7 @@ internal sealed class DataPage : SettingsPage
         UserDataLineError.WrongFieldCount => TextKey.LineWrongFieldCount,
         UserDataLineError.InvalidLanguage => TextKey.LineInvalidLanguage,
         UserDataLineError.InvalidWord => TextKey.LineInvalidWord,
+        UserDataLineError.OtherLetters => TextKey.LineOtherLetters,
         UserDataLineError.InvalidKeys => TextKey.LineInvalidKeys,
         UserDataLineError.InvalidSource => TextKey.LineInvalidSource,
         _ => TextKey.LineUnknownKind,
@@ -161,7 +162,7 @@ internal sealed class DataPage : SettingsPage
                 return;
             }
 
-            UserDataImportReport report = await Task.Run(() => UserDataTransfer.Import(Context.Host.UserStore, file));
+            UserDataImportReport report = await Task.Run(() => UserDataTransfer.Import(Context.Host.UserStore, file, Context.Host.LanguageInfoFor));
             Say(texts => TextOf(report, texts), report);
         }
         catch (Exception exception) when (IsFileFault(exception))

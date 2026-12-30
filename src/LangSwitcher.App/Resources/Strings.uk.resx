@@ -72,17 +72,23 @@
   <data name="AdditionLanguageNeeded" xml:space="preserve">
     <value>Якої мови слово «{0}»?</value>
   </data>
+  <data name="AdditionAskedAgain" xml:space="preserve">
+    <value>«{0}» уже є в словнику: {1}. Додати й до іншої мови?</value>
+  </data>
   <data name="AdditionAlreadyAdded" xml:space="preserve">
     <value>«{0}» уже є в словнику: {1}</value>
   </data>
   <data name="AdditionNothingSelected" xml:space="preserve">
-    <value>Виділений текст не знайдено. Виділіть слово і спробуйте ще раз.</value>
+    <value>Виділений текст не знайдено. Якщо слово виділено, додайте його в налаштуваннях, на сторінці «Словник».</value>
   </data>
   <data name="AdditionSeveralWords" xml:space="preserve">
     <value>Виділено кілька слів. Виділіть одне слово.</value>
   </data>
   <data name="AdditionNoWord" xml:space="preserve">
-    <value>Виділене не схоже на слово жодної з увімкнених мов.</value>
+    <value>Це не слово ввімкнених мов: підходять лише літери, а мову слова має бути ввімкнено в налаштуваннях.</value>
+  </data>
+  <data name="AdditionNoLastWord" xml:space="preserve">
+    <value>Останнього слова немає. Спершу наберіть слово.</value>
   </data>
   <data name="AdditionNotAllowedHere" xml:space="preserve">
     <value>У цьому полі чи застосунку Lang Switcher нічого не читає.</value>
@@ -187,7 +193,7 @@
     <value>Лише за клавішею</value>
   </data>
   <data name="TypoModeHotkeyNote" xml:space="preserve">
-    <value>Без підказок; клавіша ручної конвертації пропонує й виправлення помилки.</value>
+    <value>Без підказок. Клавіша ручної конвертації виправляє й одруківку в останньому слові.</value>
   </data>
   <data name="TypoModeHint" xml:space="preserve">
     <value>Підказка (рекомендовано)</value>
@@ -277,7 +283,7 @@
     <value>Перетворити останнє слово або виділення</value>
   </data>
   <data name="SettingsManualConversionNote" xml:space="preserve">
-    <value>Повторне натискання дає наступний варіант, а наприкінці — текст як набрано. Приймає й підказку про одруківку.</value>
+    <value>Натискайте кілька разів, щоб перебрати всі варіанти; останнім буде текст як набрано. Приймає й підказку про одруківку.</value>
   </data>
   <data name="TriggerDoubleRightCtrl" xml:space="preserve">
     <value>Правий Ctrl двічі</value>
@@ -457,7 +463,7 @@
     <value>Про програму</value>
   </data>
   <data name="DictionaryNote" xml:space="preserve">
-    <value>Ваші власні слова. Слово з цього списку ніколи не переводиться в іншу розкладку, а набране в неправильній розкладці — виправляється на нього.</value>
+    <value>Ваші власні слова. Слово з цього списку ніколи не переводиться в іншу розкладку. Набране в неправильній розкладці виправляється на нього, якщо саме не є словом.</value>
   </data>
   <data name="DictionaryAddHeader" xml:space="preserve">
     <value>Додати слово</value>
@@ -596,6 +602,9 @@
   </data>
   <data name="LineInvalidWord" xml:space="preserve">
     <value>Рядок {0}: це не слово</value>
+  </data>
+  <data name="LineOtherLetters" xml:space="preserve">
+    <value>Рядок {0}: літери іншої мови</value>
   </data>
   <data name="LineInvalidKeys" xml:space="preserve">
     <value>Рядок {0}: неправильні клавіші</value>

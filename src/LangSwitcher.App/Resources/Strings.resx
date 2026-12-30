@@ -72,17 +72,23 @@
   <data name="AdditionLanguageNeeded" xml:space="preserve">
     <value>Which language is “{0}”?</value>
   </data>
+  <data name="AdditionAskedAgain" xml:space="preserve">
+    <value>“{0}” is already in the dictionary: {1}. Add it to another language?</value>
+  </data>
   <data name="AdditionAlreadyAdded" xml:space="preserve">
     <value>“{0}” is already in the dictionary: {1}</value>
   </data>
   <data name="AdditionNothingSelected" xml:space="preserve">
-    <value>No selected text found. Select a word and try again.</value>
+    <value>No selected text found. If a word is selected, add it in the settings, under Dictionary.</value>
   </data>
   <data name="AdditionSeveralWords" xml:space="preserve">
     <value>Several words are selected. Select one word.</value>
   </data>
   <data name="AdditionNoWord" xml:space="preserve">
-    <value>The selection is not a word of a language that is turned on.</value>
+    <value>Not a word of a language that is turned on: only letters fit, and the word’s language must be turned on in the settings.</value>
+  </data>
+  <data name="AdditionNoLastWord" xml:space="preserve">
+    <value>There is no last word to add. Type a word first.</value>
   </data>
   <data name="AdditionNotAllowedHere" xml:space="preserve">
     <value>Lang Switcher reads nothing in this field or application.</value>
@@ -187,7 +193,7 @@
     <value>By hotkey only</value>
   </data>
   <data name="TypoModeHotkeyNote" xml:space="preserve">
-    <value>No hint; the manual conversion hotkey also offers the fixes of a typo.</value>
+    <value>No hints. Pressing the manual conversion hotkey also corrects a typo in the last word.</value>
   </data>
   <data name="TypoModeHint" xml:space="preserve">
     <value>Hint (recommended)</value>
@@ -277,7 +283,7 @@
     <value>Convert the last word or the selection</value>
   </data>
   <data name="SettingsManualConversionNote" xml:space="preserve">
-    <value>Press again for the next variant, and at last for the text as typed. It also accepts a typo hint.</value>
+    <value>Press several times to go through all variants; the last one is the text as typed. It also accepts a typo hint.</value>
   </data>
   <data name="TriggerDoubleRightCtrl" xml:space="preserve">
     <value>Right Ctrl twice</value>
@@ -457,7 +463,7 @@
     <value>About</value>
   </data>
   <data name="DictionaryNote" xml:space="preserve">
-    <value>Words of your own. A word from this list is never converted to another layout, and what you type in the wrong layout is converted to it.</value>
+    <value>Words of your own. A word from this list is never converted to another layout. What you type in the wrong layout is converted to it, unless what you typed is a word itself.</value>
   </data>
   <data name="DictionaryAddHeader" xml:space="preserve">
     <value>Add a word</value>
@@ -596,6 +602,9 @@
   </data>
   <data name="LineInvalidWord" xml:space="preserve">
     <value>Line {0}: not a word</value>
+  </data>
+  <data name="LineOtherLetters" xml:space="preserve">
+    <value>Line {0}: letters of another language</value>
   </data>
   <data name="LineInvalidKeys" xml:space="preserve">
     <value>Line {0}: wrong keys</value>

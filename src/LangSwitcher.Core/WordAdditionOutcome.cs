@@ -18,8 +18,14 @@ public enum WordAdditionOutcome
     /// <summary>The selection has several words.</summary>
     SeveralWords,
 
-    /// <summary>The selection is no word of an enabled language: no letters, a digit, or a character none of them has in a word.</summary>
+    /// <summary>
+    /// The selection is no word of an enabled language, or the last word none of its own: no letters, a digit, or a character
+    /// the language has in no word.
+    /// </summary>
     NoWord,
+
+    /// <summary>There is no last word: nothing was typed yet, or it was deleted.</summary>
+    NoLastWord,
 
     /// <summary>The focus is a password field, or of an excluded application or an elevated window: nothing was read.</summary>
     NotAllowedHere,

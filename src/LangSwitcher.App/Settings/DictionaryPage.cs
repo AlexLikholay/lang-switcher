@@ -46,9 +46,13 @@ internal sealed class DictionaryPage : SettingsPage
 
     private protected override TextKey TitleKey => TextKey.SettingsPageDictionary;
 
-    /// <summary>The languages a word may be of: those with a pack, the enabled ones first, in the user's order.</summary>
+    /// <summary>The languages the app can work with, whose words and keys the lists take: those with an installed layout and a pack, in Windows' order.</summary>
+    internal static IEnumerable<string> UsableLanguages(SettingsContext context) =>
+        context.Host.InstalledLanguages.Intersect(context.Host.PackLanguages, StringComparer.Ordinal);
+
+    /// <summary>The languages a word may be of: the usable ones, the enabled first, in the user's order.</summary>
     internal static IEnumerable<string> WordLanguages(SettingsContext context) =>
-        context.Settings.EnabledLanguages.Intersect(context.Host.PackLanguages, StringComparer.Ordinal).Union(context.Host.PackLanguages, StringComparer.Ordinal);
+        context.Settings.EnabledLanguages.Intersect(UsableLanguages(context), StringComparer.Ordinal).Union(UsableLanguages(context), StringComparer.Ordinal);
 
     /// <inheritdoc/>
     internal override void Refresh()
