@@ -7,10 +7,10 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 137 |
-| Blocks | 139 |
+| Blocks | 104, 139 |
 
 ## Goal
-`она біла␣` typed on the Ukrainian layout becomes `она была␣`: `она`, typed alike on both layouts, is a Russian word and no Ukrainian one. Wish of the user, 2026-12-30, on what 137 left.
+`она біла␣` typed on the Ukrainian layout becomes `она была␣`: `она`, typed alike on both layouts, is a Russian word and no Ukrainian one. Wish of the user, 2026-12-30, on what 137 left. It blocks the release (104) by the user's decision: v1 offers all three languages at once.
 
 ## Found (2026-12-30, after 137)
 The corpora's documents typed whole on the other Cyrillic layout, the engine's own switches honoured, both splits: 5,664 words stay ru on uk and 4,042 uk on ru. Near each of them (up to four words before, three after) stands:

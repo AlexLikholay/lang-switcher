@@ -7,10 +7,10 @@
 | Size | S |
 | Status | Todo |
 | Blocked by | 137 |
-| Blocks | – |
+| Blocks | 104 |
 
 ## Goal
-`ы␣` typed on the Russian layout becomes `і␣`, and `э␣` becomes `є␣`. Wish of the user, 2026-12-30, on what 137 left.
+`ы␣` typed on the Russian layout becomes `і␣`, and `э␣` becomes `є␣`. Wish of the user, 2026-12-30, on what 137 left. It blocks the release (104) by the user's decision: v1 offers all three languages at once.
 
 ## Found (2026-12-30, after 137)
 - Uk on ru, the documents typed whole on the Russian layout (138): `ы` for `і` stays 362 times and `э` for `є` 324 times, 686 of the 4,042 words left. Ru on uk: `є` for `э` 34 times.

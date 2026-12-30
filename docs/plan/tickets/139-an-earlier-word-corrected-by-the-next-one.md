@@ -7,10 +7,10 @@
 | Size | M |
 | Status | Todo |
 | Blocked by | 138 |
-| Blocks | – |
+| Blocks | 104 |
 
 ## Goal
-`Ті хорошо␣` typed on the Ukrainian layout becomes `Ты хорошо␣`: the word after it tells the language. Wish of the user, 2026-12-30, on what 137 left.
+`Ті хорошо␣` typed on the Ukrainian layout becomes `Ты хорошо␣`: the word after it tells the language. Wish of the user, 2026-12-30, on what 137 left. It blocks the release (104) by the user's decision: v1 offers all three languages at once.
 
 ## Found (2026-12-30, after 137)
 - Of the words that stay (the table of 138), a sign of the language stands only after 1,611 of 5,664 ru on uk and 1,880 of 4,042 uk on ru: `ты` 713, `мері` 519, `і` 159, `є` 173.
