@@ -7,7 +7,7 @@
 | Size | M |
 | Status | Done |
 | Blocked by | – |
-| Blocks | 104 |
+| Blocks | 104, 138, 140 |
 
 ## Goal
 A common word of one Cyrillic language typed on the other's layout converts where its twin there is rare: `мі␣` → `мы␣` (wish of the user, 2026-12-30, found in the manual round of 096: "really bad").
@@ -103,3 +103,4 @@ Words of the 5,000 most frequent that stay, the text typed being a real word, an
 - **Not checked:** no manual round in a real application on Windows.
 - **CI:** [run 52821940281](https://github.com/AlexLikholay/lang-switcher/actions/runs/52821940281) (push) on `1057691`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 6169 tests in 11
   projects on `windows-latest`, 4879 in 8 on `ubuntu-latest`, none failed or skipped.
+- **Left over, wishes of the user (2026-12-30):** 138 (words both layouts type alike tell the language), 139 (an earlier word corrected by the next one), 140 (one letter: `ы` → `і`, `э` → `є`).
