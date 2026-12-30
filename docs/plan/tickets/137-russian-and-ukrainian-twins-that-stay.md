@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | In progress: ADR-0078 waits for the user's decision |
 | Blocked by | – |
 | Blocks | 104 |
 
@@ -37,6 +37,9 @@ field and after five or six words of its own language and the user's switch. Fak
 - **Words the pack has only with a capital** (names: `украіні`, `москві`, `украъни`, `росыъ`, 9 and 104 of the lists) stay when typed small. Another matter: they are no words of the pack in that form.
 
 **The number is an upper bound of what may convert.** `біла`, `годі`, `силі`, `даны`, `новы` are real words, often a case of the same noun; first in a field nothing tells them apart but frequency, and ticket 120 found no threshold that does (ADR-0063: `Милій мамі`, `біло`).
+
+- **Measured (2026-12-30, prototypes on both splits):** ADR-0078, proposed. The rerun of the table above has the same 146 and 83 words ru on uk, 104 and 56 uk on ru (621 and 1,903 words that differ; the filter of the throwaway run is
+  not known). Most of `біло` stands after words of both languages, not first, so a preferred twin at a sentence start reaches few.
 
 ## Scope
 **In:** measure, on the calibration split and with the quotations and slips of ADR-0070, then an ADR accepted by the user before the code:
