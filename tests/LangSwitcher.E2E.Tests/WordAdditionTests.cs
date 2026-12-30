@@ -89,6 +89,11 @@ public sealed class WordAdditionTests
         // A cold reading may end at its deadline: the user would ask again.
         for (int attempt = 0; attempt < 5 && !IsAdded(); attempt++)
         {
+            // The window that told of the attempt before stays for 4 s: taken for this one's, it would have the foreground judged before
+            // the menu's entry ran (1 of 2 CI runs on 2026-12-30).
+            Assert.True(
+                SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Length == 0, _timeout),
+                $"The addition window of the attempt before did not close. Windows: {AppWindows.Describe(app.Id)}.");
             session.Window.EnsureForeground();
             session.Window.SelectEditText(0, 7);
             TestInput.Send(session.Window, TestKey.Tap(_leftCtrl));
@@ -96,7 +101,7 @@ public sealed class WordAdditionTests
             Assert.True(
                 SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Any(window => window != menu), _timeout),
                 $"The addition window did not open. Windows: {AppWindows.Describe(app.Id)}.");
-            Assert.True(TestInterop.GetForegroundWindow() == session.Window.Handle, "The user's window did not get the foreground back.");
+            Assert.True(TestInterop.GetForegroundWindow() == session.Window.Handle, $"The user's window did not get the foreground back at attempt {attempt}. Windows: {AppWindows.Describe(app.Id)}.");
             _ = SpinWait.SpinUntil(IsAdded, TimeSpan.FromSeconds(2));
         }
 
