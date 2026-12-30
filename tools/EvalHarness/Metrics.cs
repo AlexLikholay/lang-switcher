@@ -278,6 +278,9 @@ internal sealed record CorpusResult(
 
     /// <summary>The Spaces typed one key early or late, by direction; empty where not asked for (ADR-0076).</summary>
     internal IReadOnlyList<SpaceSlipMetrics> SpaceSlips { get; init; } = [];
+
+    /// <summary>The documents typed on the other layouts of their script, by direction; empty where not asked for (ADR-0079).</summary>
+    internal IReadOnlyList<SameScriptMetrics> SameScript { get; init; } = [];
 }
 
 /// <summary>Short word changes in ordinal order of their text, then of what they became: a deterministic report.</summary>

@@ -77,7 +77,7 @@ internal enum NoActionReason
     /// A word of another enabled language (step 4, ADR-0036, ticket 055): the as-typed core, or a candidate's core keys
     /// rendered in the current layout, are no word of the current language but a word of another enabled language with a
     /// pack, in its lexicon at its pack's minimum veto frequency or more, or in its user lexicon. The text on screen is a
-    /// word; unlike the veto, nothing is recorded in the context history.
+    /// word; unlike the veto, it is no sign of the current language; a telling word labels the context history with its own (ADR-0079).
     /// </summary>
     OtherLanguageWord,
 

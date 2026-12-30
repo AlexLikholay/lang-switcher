@@ -1,6 +1,6 @@
 # ADR-0079: A word both layouts type alike tells the language of a message
 
-Status: Proposed · 2026-12-30 (ticket 138) · Amends ADR-0026, ADR-0036, ADR-0070; ARCHITECTURE §5.4 steps 4, 8, §6, §11.1
+Status: Accepted · 2026-12-30 (ticket 138; decision of the user, variant A of the measurement below) · Amends ADR-0026, ADR-0036, ADR-0070; ARCHITECTURE §5.4 steps 4, 8, §6, §11.1
 
 ## Context
 `она біла␣` on the Ukrainian layout stays, though `она` is a Russian word and no Ukrainian one. The engine sees that: it keeps `она` as a word of another enabled language (ADR-0036), and forgets it.
@@ -35,6 +35,9 @@ Prototypes, set `pair`, the committed thresholds and packs, both splits.
 **`eval run`, gate split, A** (switches refused): uk→ru raw recall 76.79 → 83.96 %, ru→uk 88.33 → 88.92 %. False positives (en 12, ru 9, uk 13) and wrong conversions (3, 0, 16, 0, 17, 2) unchanged. Typed on ru and uk, English loses 1 and 3 words of 257,000.
 Typos after a conversion uk→ru: 3,033 → 3,576 fixed. `--messages`: recall up by 12 to 48 words in each of the six runs between ru and uk, no wrong conversion more. **Calibration split:** 76.84 → 83.88 % and 87.99 → 88.60 %; one more changed word, `скрины` → `скрині`,
 in Russian text; wrong conversions unchanged. The authored sets have no change of clean text, the regression set (451) no failure, the golden suite its 20 known differences.
+- **As implemented:** the same words left on both splits (1,780 and 1,784 ru on uk, 1,754 and 1,783 uk on ru), the same `eval run`, and `eval gate` passes with both sets.
+- `eval calibrate-short` now finds 20.25 for `short.verified`'s act: a tie again, the listed short words right and wrong are the same in every direction at 17.5 (ADR-0078). The committed 17.5 stays: at 20.25 about 1,440 fewer English words, blocked words
+  (ADR-0066), come right on the calibration split.
 
 **Phrases:**
 
@@ -49,7 +52,7 @@ in Russian text; wrong conversions unchanged. The authored sets have no change o
 | `Сергей біла сорочка`, `вообще надворі біла зима`, `конечно ті люди`, `вообще ціни нові`, `біла кішка`, `годі`, `Милій мамі` | stay | stay | stay | stay |
 
 ## Decision (variant A)
-1. **The label.** A word kept as one of another enabled language (ADR-0036) labels the context history with that language, a label as any other, where it is a word of exactly one such language, of the current layout's script, has 3 letters or more, is not
+1. **The label.** A word kept as one of another enabled language (ADR-0036) labels the context history with that language, a label as any other, where it is a word of exactly one such language, of the current layout's script and with an installed layout, has 3 letters or more, is not
    in ALL CAPS and is no *name* (its lexicon has it in lower case, or the user lexicon has it).
 2. **What it is for:** the context prior of every later decision of the message, the twins of ADR-0070 and ADR-0078 included. It counts against conversions from US as any label.
 3. **A twin word gives way after one such word.** Besides ADR-0070's strong history, it is enough that every label of the history is of the twin's language and one of them is from a word of decision 1, typed since the user's own last switch.
@@ -60,6 +63,7 @@ No weight, threshold or limit of a gate changes.
 
 ## Consequences
 - **Known cost:** Ukrainian with a Russian word in it (surzhyk) right before a word with a frequent Russian twin: `вообще біла кава` → `вообще была кава`, and the layout goes to Russian. One undo restores it. One word of Ukrainian alone before it keeps it.
+  The user judged the cost small: people who write surzhyk hardly install a Russian layout, and without one there is no `была` to convert to; who has both layouts usually knows both languages well and does not mix them.
 - `ты` stays without a converted word after it: 4.3 of lead and 6 of the prior are 10.3, under the act of 10.75. It is what is left most.
 - 139 can build on the label.
 

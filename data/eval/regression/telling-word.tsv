@@ -1,0 +1,23 @@
+# A word of one language alone that both Cyrillic layouts type alike tells the language of a message (ADR-0079, ticket 138): `она` on the Ukrainian layout is Russian, so the `біла`
+# after it is `была`. Then what must stay: a name tells nothing, nor does a word typed before the user's own switch or in the message before; one word of the layout's language
+# alone keeps the next ones; without a Russian layout nothing changes. The last case is the known cost, Ukrainian with a Russian word in it.
+id	typed	layout	setup	action	expected	expected_layout	reason
+telling-word/byla-after-ona	она␣біла	00000422	installed=00000409,00000419,00000422	space	она␣была␣	00000419	Applied
+telling-word/byla-after-ona-capital	Она␣біла	00000422	installed=00000409,00000419,00000422	space	Она␣была␣	00000419	Applied
+telling-word/bukvy-after-pochemu	почему␣букві	00000422	installed=00000409,00000419,00000422	space	почему␣буквы␣	00000419	Applied
+telling-word/usi-after-mozhe	може␣усы	00000419	installed=00000409,00000419,00000422	space	може␣усі␣	00000422	Applied
+telling-word/stays-ona	она	00000422	installed=00000409,00000419,00000422	space	она␣	00000422	NoAction(OtherLanguageWord)
+telling-word/stays-bila-kishka	біла␣кішка	00000422	installed=00000409,00000419,00000422	space	біла␣кішка␣	00000422	NoAction(Veto)
+telling-word/stays-hodi-first	годі	00000422	installed=00000409,00000419,00000422	space	годі␣	00000422	NoAction(Veto)
+telling-word/stays-hodi-after-a-russian-word	конечно␣годі	00000422	installed=00000409,00000419,00000422	space	конечно␣годі␣	00000422	NoAction(Veto)
+telling-word/stays-mylii-mami	Милій␣мамі	00000422	installed=00000409,00000419,00000422	space	Милій␣мамі␣	00000422	NoAction(Veto)
+telling-word/stays-bila-after-a-russian-name	Сергей␣біла	00000422	installed=00000409,00000419,00000422	space	Сергей␣біла␣	00000422	NoAction(Veto)
+telling-word/stays-bila-after-another-name	Пушкин␣біла	00000422	installed=00000409,00000419,00000422	space	Пушкин␣біла␣	00000422	NoAction(Veto)
+telling-word/stays-bila-after-a-ukrainian-word	вообще␣надворі␣біла	00000422	installed=00000409,00000419,00000422	space	вообще␣надворі␣біла␣	00000422	NoAction(Veto)
+telling-word/stays-ti-after-a-russian-word	короче␣ті	00000422	installed=00000409,00000419,00000422	space	короче␣ті␣	00000422	NoAction(ShortWord)
+telling-word/stays-tsiny-after-a-russian-word	вообще␣ціни	00000422	installed=00000409,00000419,00000422	space	вообще␣ціни␣	00000422	NoAction(Veto)
+telling-word/stays-dym-after-a-ukrainian-word	щось␣дым	00000419	installed=00000409,00000419,00000422	space	щось␣дым␣	00000419	NoAction(Veto)
+telling-word/stays-bila-after-the-users-switch	сейчас␣{switch 00000422}біла	00000419	installed=00000409,00000419,00000422	space	сейчас␣біла␣	00000422	NoAction(Veto)
+telling-word/stays-in-the-next-message	она⏎біла	00000422	installed=00000409,00000419,00000422	space	она⏎біла␣	00000422	NoAction(Veto)
+telling-word/stays-without-a-russian-layout	вообще␣біла	00000422	installed=00000409,00000422	space	вообще␣біла␣	00000422	NoAction(Veto)
+telling-word/cost-bila-after-a-russian-word	вообще␣біла	00000422	installed=00000409,00000419,00000422	space	вообще␣была␣	00000419	Applied

@@ -343,10 +343,10 @@ public sealed class EngineOnTheFakePlatformTests
     }
 
     [Fact]
-    public void AWordOfAnotherEnabledLanguage_RecordsNothing()
+    public void AWordOfAnotherEnabledLanguage_RecordsItsLanguage()
     {
-        // еще is a Russian word typed on Ukrainian, left as typed (ADR-0036): unlike a veto, it labels no language, so
-        // ghbdsn after it is a tie at session start, as after a short or filtered word.
+        // еще is a Russian word typed on Ukrainian, left as typed (ADR-0036): it tells the language of the message (ADR-0079), so
+        // the tie of ghbdsn after it is Russian's.
         FakePlatform platform = Armed(
             new KeystrokeScript().Type("еще ", Layouts.Ukrainian).SwitchLayout(Layouts.Us.Id).Type("ghbdsn ", Layouts.Us),
             Layouts.Ukrainian,
@@ -354,7 +354,7 @@ public sealed class EngineOnTheFakePlatformTests
 
         Run(platform, new TestLexicons(("en", ["hello", "tot"]), ("ru", ["привыт", "так", "еще"]), ("uk", ["привіт", "так", "дякую"])), thresholds: _tieUnder4);
 
-        Assert.Equal("еще ghbdsn ", platform.Surface.Text);
+        Assert.Equal("еще привыт ", platform.Surface.Text);
     }
 
     [Fact]

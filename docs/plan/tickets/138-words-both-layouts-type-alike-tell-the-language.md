@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress (ADR-0079 proposed) |
+| Status | Done |
 | Blocked by | 137 |
 | Blocks | 104, 139 |
 
@@ -45,19 +45,46 @@ ADR-0026, 0036, 0038, 0062, 0063, 0070, 0078; ARCHITECTURE §5.4 steps 4, 6, 8, 
 `Core` (`DecisionPolicy`, `ContextHistories`, `ScoredToken`), `EvalHarness` (recording and replay of the label, the new mode), `data/eval/regression/`.
 
 ## Acceptance criteria
-- [ ] The measurement per variant, both splits: words left, false positives, wrong conversions in every direction, ADR-0070's quotations and slips, `--messages`.
-- [ ] As the ADR decides: `она біла␣` → `она была␣`; `біла кішка`, `годі`, `Милій мамі` and Ukrainian text with a Russian name in it stay (regression cases on the real packs).
-- [ ] The gates pass; no threshold target is loosened.
+- [x] The measurement per variant, both splits: words left, false positives, wrong conversions in every direction, ADR-0070's quotations and slips, `--messages`.
+- [x] As the ADR decides: `она біла␣` → `она была␣`; `біла кішка`, `годі`, `Милій мамі` and Ukrainian text with a Russian name in it stay (regression cases on the real packs).
+- [x] The gates pass; no threshold target is loosened.
 
 ## Test plan
 Core tests; regression cases; both splits of EvalHarness with both sets; the authored sets.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#138`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Docs updated; commit message references `#138`
+- [x] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2026-12-30)
+- **ADR-0079, variant A, accepted by the user before the code.** Their reason for its known cost: who writes surzhyk hardly installs a Russian layout, and without one nothing converts (`stays-without-a-russian-layout`).
+- **What changed:** `DecisionPolicy.LanguageToldBy` tells the language of a *telling word*; the engine labels the history with it, and the label keeps that a telling word gave it until the user's own next switch (`ContextHistories.ForgetTellingWords`);
+  `ScoredToken.HasTellingWord` lets a twin word give way where every label is of its twin's language. The recording and the replay of the calibration carry both. No threshold, weight or pack.
+- **New:** `eval run --same-script`, the measurement of "Found" as a mode; CI runs it for `pair`, reported.
+- **Changed expectations (ADR-0079):** `EngineOnTheFakePlatformTests.AWordOfAnotherEnabledLanguage_RecordsNothing` is now `…_RecordsItsLanguage`: after `еще` on the Ukrainian layout `ghbdsn` becomes `привыт` instead of a tie.
+  `ContextHistoriesTests.TheContextHistories_HoldLanguageLabelsAndTimestampsOnly`: a label also holds a flag, still no word.
+
+### Measured, before → after (acceptance criterion 1: the table of variants is in the ADR)
+| | Gate split | Calibration split |
+|---|---|---|
+| Left on screen, ru on uk | 2,813 → 1,780 | 2,851 → 1,784 |
+| Left on screen, uk on ru | 2,012 → 1,754 | 2,030 → 1,783 |
+| Raw recall uk→ru / ru→uk, `pair` | 76.79 → 83.96 % / 88.33 → 88.92 % | 76.84 → 83.88 % / 87.99 → 88.60 % |
+| False positives en, ru, uk | 12, 9, 13, unchanged | 17, 8 → 9, 9 |
+
+- Wrong conversions are unchanged on both splits. `eval gate` passes with `pair` and `normal.verified`; the authored sets have no false positive. **Regression set** 451 → 470 cases (`telling-word.tsv`, 19 new), 0 failures. **Golden suite on the real packs:** 20
+  differences of 285, as before. The replay decides every token of the calibration split as the engine.
+- **Tests:** 4932 on Linux in 8 projects (4879 before), none skipped. 14 cases of the behaviour failed before the engine changed.
+- **Checked by mutation:** 22 places. Of the replay four survived at first and got tests; one is left, which changes nothing (eight labels of one language are a strong history with or without a telling word).
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), the two projects beside each other: Core.Tests `TellingWordTests`,
+  `ContextHistoriesTests`, `EngineOnTheFakePlatformTests`; EvalHarness.Tests `SameScriptModeTests`, `CalibrationTests`, `CliTests`: 10 of 10 each.
+- **Not checked:** no manual round in a real application on Windows.
+
+### Open for later tickets
+- **139:** `ты` is what is left most ru on uk (`Ты` 324, `ты` 234 of 1,784 on the calibration split): after a telling word it reaches 10.3 of the act of 10.75. `Мері` (about 500) is left most uk on ru.

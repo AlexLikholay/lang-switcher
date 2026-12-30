@@ -197,6 +197,70 @@ public sealed class CalibrationTests
         Assert.Equal(converted, fromUk.Decisions.Sum(decision => decision.Recorded.Converted ? 1 + decision.Recorded.PairWords : 0));
     }
 
+    private static RecordedCorpus RecordedTelling(string language, string text, Thresholds recordedWith)
+    {
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["там", "она", "была"]), ("uk", ["там", "он", "біла"])) { FrequencyClass = 9 }.WithClass("ru", "была", 20);
+        return Recording.Record([new(language, text)], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+    }
+
+    [Theory]
+    [InlineData("она была", 1)] // One telling word (ADR-0079).
+    [InlineData("там она была", 1)]
+    [InlineData("была она была", 0)] // The first `біла` stays and labels the history Ukrainian.
+    [InlineData("она была она была", 2)]
+    [InlineData("там была", 0)]
+    public void TheReplay_DecidesATwinAfterATellingWord_AsTheEngine(string text, int converted)
+    {
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Uniform(new ThresholdSet(2, 1)), Uniform(new ThresholdSet(1_000, 1)) })
+        {
+            Assert.Equal(0, Replay.Mismatches(RecordedTelling("ru", text, recordedWith), recordedWith));
+        }
+
+        RecordedCorpus corpus = RecordedTelling("ru", text, Recording.Thresholds);
+        int fromUkrainian = Array.IndexOf(corpus.Directions, ("uk", "ru"));
+        Assert.Equal(converted, corpus.Runs.Single(run => !run.Clean && run.Group == fromUkrainian).Decisions.Count(decision => decision.Recorded.Converted));
+    }
+
+    [Theory]
+    [InlineData("она hallo біла", 0)]
+    [InlineData("hallo она біла", 1)]
+    public void TheReplay_ForgetsTheTellingWordsBeforeTheUsersSwitch_AsTheEngine(string text, int changed)
+    {
+        // Clean Ukrainian text; `hallo` is typed on US after the user's own switch, and is no word, so that it labels nothing.
+        RecordedCorpus corpus = RecordedTelling("uk", text, Recording.Thresholds);
+
+        Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
+        Assert.Equal(changed, corpus.Runs.Single(run => run.Clean).Decisions.Count(decision => decision.Recorded.Converted));
+
+        // The search counts what the replay decides: here false positives.
+        int ukrainian = Array.IndexOf(corpus.Languages, "uk");
+        var probe = new Calibrator.MainProbe(corpus, new ThresholdGrid(1, 14, 1, 3), Recording.Thresholds.Weights, fixedCaps: null);
+        ReplayMetrics replayed = Replay.Run(corpus, new ReplayParams(Recording.Thresholds.Weights, Recording.Thresholds.NormalVerified, Recording.Thresholds.NormalUnverified), probe);
+        Assert.Equal((changed, changed), (replayed.FalsePositives[ukrainian], probe.Counts.At(ukrainian, 0, 0)));
+    }
+
+    [Fact]
+    public void ATellingWordThatConvertedInTheRecording_TellsWhereAReplayKeepsIt()
+    {
+        // `она` is `jyf` on US, a word here: a blocked word (ADR-0066), which the lowest thresholds convert and higher ones leave.
+        TestLexicons lexicons = new TestLexicons(("en", ["jyf"]), ("ru", ["она", "была"]), ("uk", ["біла"])) { FrequencyClass = 9 }.WithClass("en", "jyf", 30).WithClass("ru", "была", 20);
+        Thresholds keeps = Recording.Thresholds.WithShortVerified(new ThresholdSet(1_000, 1_000));
+        RecordedCorpus Record(Thresholds recordedWith) => Recording.Record([new("uk", "она біла")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+
+        RecordedCorpus converted = Record(Recording.Thresholds);
+        RecordedCorpus kept = Record(keeps);
+
+        Assert.Equal([true, false], converted.Runs.Single(run => run.Clean).Decisions.Select(decision => decision.Recorded.Converted));
+        Assert.Equal([false, true], kept.Runs.Single(run => run.Clean).Decisions.Select(decision => decision.Recorded.Converted));
+        Assert.Equal((0, 0), (Replay.Mismatches(converted, Recording.Thresholds), Replay.Mismatches(kept, keeps)));
+
+        // The first recording replayed under the other thresholds decides as the second, and the search counts the same.
+        int ukrainian = Array.IndexOf(converted.Languages, "uk");
+        var probe = new Calibrator.MainProbe(converted, new ThresholdGrid(1, 14, 1, 3), keeps.Weights, fixedCaps: null);
+        ReplayMetrics replayed = Replay.Run(converted, new ReplayParams(keeps.Weights, keeps.NormalVerified, keeps.NormalUnverified, Short: keeps.ShortVerified), probe);
+        Assert.Equal((1, 1), (replayed.FalsePositives[ukrainian], probe.Counts.At(ukrainian, 0, 0)));
+    }
+
     [Fact]
     public void TheSearchForTheMainSets_CountsATwin_AsTheReplayDecidesIt()
     {

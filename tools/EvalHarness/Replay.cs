@@ -84,7 +84,7 @@ internal interface IReplayProbe
 
 /// <summary>
 /// Decides a recorded corpus again under other weights and thresholds (ticket 052), as the engine would: each run from
-/// session start, its context history rebuilt as the engine builds it (a veto labels it with the language typed in, a
+/// session start, its context history rebuilt as the engine builds it (a veto labels it with the language typed in, a telling word with its own (ADR-0079), a
 /// conversion that names its language with that language; the last <see cref="ContextHistories.Capacity"/> labels), each
 /// scored token decided by <see cref="ScoredToken.Choose"/>, and the retroactive pair's short words judged after each conversion to the
 /// language they were recorded for, the nearest first, up to the first that does not convert (ADR-0057). Exact for the scores, thresholds and tie-break: the engine runs the same code.
@@ -130,23 +130,38 @@ internal static class Replay
     private static void Run(RecordedRun run, ReplayParams parameters, ReplayMetrics metrics, IReplayProbe? probe, long[]? mismatches)
     {
         List<string> history = new(ContextHistories.Capacity);
+
+        // Which of the labels are those of telling words typed since the user's last switch (ADR-0079).
+        List<bool> telling = new(ContextHistories.Capacity);
         foreach (ref readonly RecordedDecision decision in run.Decisions.AsSpan())
         {
+            if (decision.AfterSwitch)
+            {
+                telling = [.. telling.Select(_ => false)];
+            }
+
             // A veto the scores had no part in; one that kept a word from its preferred twin or a listed short word (ADR-0063), or a blocked word (ADR-0066), is decided again below.
             if (decision.VetoLanguage is { } vetoLanguage && decision.Scored is not { Vetoed: not null })
             {
-                Label(history, vetoLanguage);
+                Label(history, telling, vetoLanguage);
                 continue;
             }
 
-            if (decision.Scored is not { } scored)
+            if (decision.Scored is not { } recorded)
             {
+                if (decision.ToldLanguage is { } told)
+                {
+                    Label(history, telling, told, ofTellingWord: true);
+                }
+
                 continue;
             }
+
+            ScoredToken scored = recorded.Set == ThresholdSetId.TwinWord ? recorded with { HasTellingWord = telling.Contains(true) } : recorded;
 
             bool caps = scored.Set == ThresholdSetId.NormalUnverified;
             bool listed = scored.Set == ThresholdSetId.ShortVerified;
-            probe?.Scored(run, decision, caps, history);
+            probe?.Scored(run, decision with { Scored = scored }, caps, history);
             bool blocked = scored.Set == ThresholdSetId.BlockedWord;
             ScoreChoice choice = (listed || blocked) && parameters.Short is null
                 ? new ScoreChoice.NoAction(blocked ? scored.Vetoed!.Value : NoActionReason.InsufficientEvidence)
@@ -182,13 +197,17 @@ internal static class Replay
 
                 if (convert.TargetLanguage is { } target)
                 {
-                    Label(history, target);
+                    Label(history, telling, target);
                 }
             }
 
             else if (choice is ScoreChoice.NoAction { Reason: NoActionReason.Veto })
             {
-                Label(history, scored.CurrentLanguage);
+                Label(history, telling, scored.CurrentLanguage);
+            }
+            else if (choice is ScoreChoice.NoAction { Reason: NoActionReason.OtherLanguageWord } && decision.ToldLanguage is { } told)
+            {
+                Label(history, telling, told, ofTellingWord: true);
             }
 
             if (mismatches is not null && !Matches(decision.Recorded, choice, pairWords))
@@ -257,13 +276,15 @@ internal static class Replay
     };
 
     /// <summary>Records a label as the engine's context history does: the newest of at most <see cref="ContextHistories.Capacity"/>.</summary>
-    private static void Label(List<string> history, string language)
+    private static void Label(List<string> history, List<bool> telling, string language, bool ofTellingWord = false)
     {
         if (history.Count == ContextHistories.Capacity)
         {
             history.RemoveAt(0);
+            telling.RemoveAt(0);
         }
 
         history.Add(language);
+        telling.Add(ofTellingWord);
     }
 }
