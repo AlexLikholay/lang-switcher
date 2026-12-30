@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | Todo |
+| Status | In progress (ADR-0079 proposed) |
 | Blocked by | 137 |
 | Blocks | 104, 139 |
 
