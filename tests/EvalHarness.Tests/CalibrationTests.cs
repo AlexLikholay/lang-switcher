@@ -178,6 +178,25 @@ public sealed class CalibrationTests
         Assert.Equal((ThresholdSetId.TwinWord, converts), (last.Scored!.Set, last.Recorded.Converted));
     }
 
+    [Theory]
+    [InlineData("там было там было", 2)]
+    [InlineData("там мы выбрал там", 2)] // `мы` joins `выбрал`.
+    [InlineData("мысль мысль мысль мысль мы", 5)] // Two letters in a Russian message.
+    [InlineData("был было", 0)] // `біл` is a word that labels the history Ukrainian.
+    public void TheReplay_DecidesTheTwinsOfAdr0078_AsTheEngine(string text, int converted)
+    {
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["там", "было", "был", "мы", "выбрал", "мысль"]), ("uk", ["там", "біло", "біл", "мі"])) { FrequencyClass = 9 }
+            .WithClass("ru", "было", 30).WithClass("ru", "мы", 21).WithDominantTwin("ru", "было", "uk");
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Uniform(new ThresholdSet(2, 1)), Uniform(new ThresholdSet(1_000, 1)), Uniform(new ThresholdSet(2, 14)) })
+        {
+            Assert.Equal(0, Replay.Mismatches(Recording.Record([new("ru", text)], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith), recordedWith));
+        }
+
+        RecordedCorpus corpus = Recording.Record([new("ru", text)], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, Uniform(new ThresholdSet(2, 1)));
+        RecordedRun fromUk = corpus.Runs.Single(run => !run.Clean && corpus.Directions[run.Group].From == "uk");
+        Assert.Equal(converted, fromUk.Decisions.Sum(decision => decision.Recorded.Converted ? 1 + decision.Recorded.PairWords : 0));
+    }
+
     [Fact]
     public void TheSearchForTheMainSets_CountsATwin_AsTheReplayDecidesIt()
     {
@@ -288,7 +307,7 @@ public sealed class CalibrationTests
         var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
         var parameters = new ReplayParams(Recording.Thresholds.Weights, lowest, lowest, lowest);
         var grid = new ThresholdGrid(1, 12, 1, 3);
-        var probe = new Calibrator.PairProbe(corpus, grid, parameters.Weights);
+        var probe = new Calibrator.PairProbe(corpus, grid, parameters.Weights, parameters.Main);
 
         _ = Replay.Run(corpus, parameters, probe);
 
@@ -296,6 +315,28 @@ public sealed class CalibrationTests
         long[] replayed = [.. Enumerable.Range(0, grid.ActCount).Select(i => Replay.Run(corpus, parameters with { Pair = grid.SetOf(i, 0) }).PairCorrected[0])];
         Assert.Equal(replayed, Enumerable.Range(0, grid.ActCount).Select(i => probe.Counts.At(corrected, i, 0)));
         Assert.Equal([0L, 3L], replayed.Distinct().Order());
+    }
+
+    [Theory]
+    [InlineData(5, 1)] // `мы` leads `мі` by 5, and by 6 with the label of `выбрал`.
+    [InlineData(7, 0)]
+    public void ThePairsSearch_CountsAShortTwin_InEveryCellAlike(double mainMargin, long expected)
+    {
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["там", "мы", "выбрал"]), ("uk", ["там", "мі"])) { FrequencyClass = 9 }.WithClass("ru", "мы", 14);
+        LayoutInfo[] installed = [Layouts.Russian, Layouts.Ukrainian];
+        RecordedCorpus corpus = Recording.Record([new("ru", "там мы выбрал")], [], installed, lexicons);
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        var parameters = new ReplayParams(Recording.Thresholds.Weights, new ThresholdSet(double.Epsilon, mainMargin), lowest, lowest);
+        var grid = new ThresholdGrid(1, 12, 1, 3);
+        var probe = new Calibrator.PairProbe(corpus, grid, parameters.Weights, parameters.Main);
+
+        _ = Replay.Run(corpus, parameters, probe);
+
+        const int corrected = 1; // After the false positives of the one clean language.
+        Assert.Equal(
+            Enumerable.Range(0, grid.ActCount).Select(i => Replay.Run(corpus, parameters with { Pair = grid.SetOf(i, 0) }).PairCorrected[0]),
+            Enumerable.Range(0, grid.ActCount).Select(i => probe.Counts.At(corrected, i, 0)));
+        Assert.Equal(expected, probe.Counts.At(corrected, grid.ActCount - 1, 0));
     }
 
     [Fact]

@@ -170,7 +170,7 @@ internal static class Replay
                     }
 
                     probe?.Pair(run, decision, pairWords, history);
-                    if (!pair.Passes(parameters.Weights, pair.IsBlocked ? Thresholds.BlockedOf(parameters.Short!.Value, pairSet) : pairSet, history))
+                    if (!pair.Passes(parameters.Weights, pair.IsTwin ? Thresholds.TwinPairOf(parameters.Main) : pair.IsBlocked ? Thresholds.BlockedOf(parameters.Short!.Value, pairSet) : pairSet, history))
                     {
                         break;
                     }

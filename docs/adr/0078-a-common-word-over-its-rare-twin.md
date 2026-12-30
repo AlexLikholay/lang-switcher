@@ -1,6 +1,6 @@
 # ADR-0078: A common word over its rare twin
 
-Status: Proposed · 2026-12-30 (ticket 137; waits for the user's decision) · Would amend ADR-0006, ADR-0056, ADR-0063, ADR-0070; ARCHITECTURE §5.4 steps 2, 4, 9, §7.1, §7.3
+Status: Accepted · 2026-12-30 (ticket 137; decision of the user, variant A of the measurement below) · Amends ADR-0006, ADR-0056, ADR-0063, ADR-0070; ARCHITECTURE §5.4 steps 2, 4, 9, §7.1, §7.3
 
 ## Context
 `мі␣` typed on the Ukrainian layout stays, though `мы` was meant: `мі` is a word of the uk pack, and the veto keeps it. So do `біло` (`было`), `біли` (`были`) and, on the Russian layout, `мены` (`мені`).
@@ -31,7 +31,8 @@ Prototypes on both splits, set `pair`, the committed thresholds and packs. "Left
 - Wrong conversions are the same in every row (ru on uk 2, uk on ru 1). The one more change in clean text is `Договором мены (обмена)` → `мені`.
 - With the layout switches refused, as `eval run` types: ru on uk 52,230 → 54,084 words right, uk on ru 134,547 → 136,357. Slips of ADR-0070: 403 more right.
 - The authored sets, the regression set and the golden suite on the real packs do not change; the chat phrases uk on ru corrected whole go from 45 to 49 of 57.
-- **Not run on the prototype:** `eval gate` as CI runs it. The implementation has to pass it.
+- **As implemented:** the same numbers on both splits, and `eval gate` passes with both sets. `мі` right after the user's switch in a Russian message, which the prototype left, gives way too: in a message of their language 11.3 % ru on uk stay
+  (81 words) instead of the 15.2 % below.
 
 **The 5,000 most frequent words,** as in ticket 137; share of all uses of the words that differ that stay as a real word:
 
@@ -64,7 +65,8 @@ These stay: `надворі біло`, `у бістро на розі`, `нот�
 5. **A twin of two letters joins the pair:** where the word after it converts to the other Cyrillic language, a short word of the current language alone goes with it (`ті забіл␣` → `ты забыл␣`, `там мі біли␣` → `там мы были␣`), by `T_margin`,
    the language of that conversion counted as a label, and with no label of the current language in the history. So `ты` is told by the message, never by frequency.
 
-No weight, threshold or limit of a gate changes.
+No weight, threshold or limit of a gate changes. `eval calibrate-short` now finds 19.5 for `short.verified`'s act instead of 17.5, with the same counts in every row: a tie, which goes to the higher act. The committed 17.5 stays,
+as blocked words (ADR-0066) take it too.
 
 ## Left out on review
 - **`была` (`біла`), `годы` (`годі`), `выйти` (`війти`), `повысить` (`повісить`), `сына` (`сіна`):** the typed form is an everyday Ukrainian word. `забыла`: `Забіла` is a surname, twice in the corpora.

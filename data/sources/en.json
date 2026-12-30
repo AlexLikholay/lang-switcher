@@ -15,6 +15,7 @@
   },
   "sentenceStartWords": { "the": ["ru", "uk"] },
   "preferredTwins": {},
+  "dominantTwins": {},
   "notWords": ["kb", "nb", "pf", "ult", "wt", "yb", "zr"],
   "sources": [
     {

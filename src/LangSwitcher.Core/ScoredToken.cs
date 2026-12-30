@@ -106,7 +106,7 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     /// <summary>
     /// Why the as-typed text would stay as a word of the current language (<see cref="NoActionReason.Veto"/> or
     /// <see cref="NoActionReason.SharedWord"/>), where it may give way to the only text, its preferred twin or a listed word, at a sentence start
-    /// (ADR-0063, ADR-0069): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>. With the set
+    /// (ADR-0063, ADR-0069), or its dominant twin anywhere (ADR-0078): the Evidence then has to reach the set's <c>T_margin</c>, as between two texts, not its <c>T_act</c>. With the set
     /// <see cref="ThresholdSetId.BlockedWord"/> (ADR-0066), or as a word of another enabled language
     /// (<see cref="NoActionReason.OtherLanguageWord"/>): it may give way anywhere to a text of another script, which has to reach both; so with
     /// <see cref="ThresholdSetId.LeadingLetterKey"/> (ADR-0067), where a short rest after the key stays as a <see cref="NoActionReason.ShortWord"/> too.
@@ -339,6 +339,12 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
             // ADR-0070: the history picks the twin, so there is no Margin; without a pick no act is reached.
             int twin = Array.FindIndex(Texts, text => Array.Exists(text, layout => IsLanguageOfTheMessage(layout.Language, context)));
             return new ScoreAnalysis(Math.Max(twin, 0), twin < 0 ? double.NegativeInfinity : scores[twin] - asTypedScore, double.PositiveInfinity, -1, double.NaN, double.NaN);
+        }
+
+        if (Vetoed is not null && Set == ThresholdSetId.NormalVerified && context.LabelsOf(CurrentLanguage) > 0)
+        {
+            // ADR-0078: one word of the current language in the message keeps a word from its preferred or dominant twin, however far that leads.
+            return new ScoreAnalysis(0, double.NegativeInfinity, double.PositiveInfinity, -1, double.NaN, double.NaN);
         }
 
         LeaveOutTwins(scores, context);
@@ -670,12 +676,18 @@ internal sealed record ScoredPair(
     /// </summary>
     internal bool IsBlocked { get; init; }
 
+    /// <summary>
+    /// Whether the short word is a word of the current language alone that joins a conversion to another language of its script (ADR-0078), under the thresholds of
+    /// <see cref="Thresholds.TwinPairOf"/>: that language counts as a label, and one label of the current language keeps the word. <see langword="false"/> by default.
+    /// </summary>
+    internal bool IsTwin { get; init; }
+
     /// <summary>The short word's readings in the other enabled languages that have it (ADR-0066); none by default.</summary>
     internal ScoredReading[] OtherReadings { get; init; } = [];
 
     /// <summary>Whether the short word's text meets the <c>pair</c> set: its Evidence and its Margin, under the weights and the context given.</summary>
     /// <param name="weights">The weights.</param>
-    /// <param name="set">The <c>pair</c> set; for a blocked word (<see cref="IsBlocked"/>) that of <see cref="Thresholds.BlockedOf"/>.</param>
+    /// <param name="set">The <c>pair</c> set; for a blocked word (<see cref="IsBlocked"/>) that of <see cref="Thresholds.BlockedOf"/>, for a twin (<see cref="IsTwin"/>) that of <see cref="Thresholds.TwinPairOf"/>.</param>
     /// <param name="history">The languages of the context history's labels, oldest first.</param>
     /// <returns>Whether the pair converts.</returns>
     internal bool Passes(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history)
@@ -693,7 +705,12 @@ internal sealed record ScoredPair(
     /// <returns>The Evidence and the Margin; not a number where a score is none.</returns>
     internal (double Evidence, double Margin) Analyse(ScoringWeights weights, IReadOnlyList<string> history)
     {
-        var context = new ScoreContext(weights, history);
+        if (IsTwin && history.Contains(SourceLanguage))
+        {
+            return (double.NegativeInfinity, double.PositiveInfinity);
+        }
+
+        var context = new ScoreContext(weights, IsTwin ? [.. history, TargetLanguage!] : history);
         double score = context.ScoreOf(Pair);
 
         // As the Margin of a token: +∞ with no other text, and Math.Min keeps a NaN.

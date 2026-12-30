@@ -13,6 +13,9 @@
   },
   "sentenceStartWords": { "ми": ["en"] },
   "preferredTwins": { "був": ["en"] },
+  "dominantTwins": {
+    "мені": ["ru"], "рік": ["ru"], "повинні": ["ru"], "провів": ["ru"], "стіл": ["ru"], "створені": ["ru"], "листопаді": ["ru"]
+  },
   "notWords": [],
   "sources": [
     {

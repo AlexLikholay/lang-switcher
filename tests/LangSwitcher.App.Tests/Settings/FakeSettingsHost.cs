@@ -179,6 +179,8 @@ internal sealed class Facts(string language, string letters, string inWordChars)
     public IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords { get; } = new Dictionary<string, IReadOnlySet<string>>();
 
     public IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins { get; } = new Dictionary<string, IReadOnlySet<string>>();
+
+    public IReadOnlyDictionary<string, IReadOnlySet<string>> DominantTwins { get; } = new Dictionary<string, IReadOnlySet<string>>();
 }
 
 /// <summary>The user's files as the test has them: no dialog, streams in memory.</summary>

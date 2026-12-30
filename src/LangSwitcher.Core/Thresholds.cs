@@ -229,6 +229,12 @@ public sealed class Thresholds
     /// <param name="other"><c>normal.verified</c> for a word on its own, <c>pair</c> for a short word of the retroactive pair.</param>
     internal static ThresholdSet BlockedOf(ThresholdSet shortVerified, ThresholdSet other) => new(Math.Max(shortVerified.Act, other.Act), other.Margin);
 
+    /// <summary>
+    /// The thresholds a short twin joins the word after it under (ADR-0078): two texts of one kind, told apart by the margin of <c>normal.verified</c> alone.
+    /// </summary>
+    /// <param name="normalVerified">The <c>normal.verified</c> set.</param>
+    internal static ThresholdSet TwinPairOf(ThresholdSet normalVerified) => new(normalVerified.Margin, normalVerified.Margin);
+
     /// <summary>A threshold set a decision picks (<see cref="AppProfile.ThresholdSetFor"/>).</summary>
     /// <param name="id">The set.</param>
     internal ThresholdSet this[ThresholdSetId id] => id switch

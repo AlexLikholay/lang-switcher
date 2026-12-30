@@ -243,6 +243,7 @@ public sealed class SourceManifestTests
     [InlineData("shortWords")]
     [InlineData("sentenceStartWords")]
     [InlineData("preferredTwins")]
+    [InlineData("dominantTwins")]
     [InlineData("notWords")]
     public void AMissingPackField_Fails(string field)
     {
@@ -402,6 +403,38 @@ public sealed class SourceManifestTests
         json["notWords"] = new JsonArray("грн");
 
         Assert.Equal("uk.json: 'notWords': 'грн' is in 'preferredTwins' too.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Fact]
+    public void DominantTwins_AreRead()
+    {
+        JsonObject json = Fixture.Manifest();
+        json["dominantTwins"] = new JsonObject { ["мені"] = new JsonArray("ru") };
+
+        Assert.Equal(["ru"], Assert.Single(SourceManifest.Parse(json.Text(), "uk.json").DominantTwins, word => word.Key == "мені").Value);
+    }
+
+    [Theory]
+    [InlineData("ми", "ru", "'ми' is not three lower-case letters or more of the alphabet")]
+    [InlineData("мені", "uk", "'мені' is listed for the pack's own language")]
+    public void ADominantTwinThatBreaksARule_Fails(string word, string language, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["dominantTwins"] = new JsonObject { [word] = new JsonArray(language) };
+
+        Assert.Equal($"uk.json: 'dominantTwins': {problem}.", Assert.Single(ProblemsOf(json)));
+    }
+
+    [Theory]
+    [InlineData("preferredTwins", "uk.json: 'dominantTwins': 'грн' is in 'preferredTwins' too.")]
+    [InlineData("notWords", "uk.json: 'notWords': 'грн' is in 'dominantTwins' too.")]
+    public void ADominantTwinInAnotherList_Fails(string other, string problem)
+    {
+        JsonObject json = Fixture.Manifest();
+        json["dominantTwins"] = new JsonObject { ["грн"] = new JsonArray("ru") };
+        json[other] = other == "notWords" ? new JsonArray("грн") : new JsonObject { ["грн"] = new JsonArray("ru") };
+
+        Assert.Equal(problem, Assert.Single(ProblemsOf(json)));
     }
 
     [Fact]
