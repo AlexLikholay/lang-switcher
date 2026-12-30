@@ -215,7 +215,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [134](tickets/134-undo-of-an-accepted-typo-hint.md) | Two Backspaces undo an accepted typo hint | M7 | win | S | 096 | Todo |
 | [135](tickets/135-implicit-learning-is-an-option.md) | Learning words from manual conversions is an option, off by default | M7 | win | S | 096 | Todo |
 | [136](tickets/136-clashes-of-the-users-data.md) | Look for more clashes of the user's words and exceptions | M7 | cloud | M | 132, 133, 135 | Todo |
-| [137](tickets/137-russian-and-ukrainian-twins-that-stay.md) | Common Russian and Ukrainian words that stay as their rare twins | M7 | cloud | M | – | In progress |
+| [137](tickets/137-russian-and-ukrainian-twins-that-stay.md) | Common Russian and Ukrainian words that stay as their rare twins | M7 | cloud | M | – | Done |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |

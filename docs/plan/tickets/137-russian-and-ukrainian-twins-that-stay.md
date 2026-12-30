@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `cloud` |
 | Size | M |
-| Status | In progress: done but for CI |
+| Status | Done |
 | Blocked by | – |
 | Blocks | 104 |
 
@@ -101,3 +101,5 @@ Words of the 5,000 most frequent that stay, the text typed being a real word, an
   `TwinWordTests`, `PreferredTwinTests`; EvalHarness.Tests `CalibrationTests`, `ListedShortWordMetricsTests`; LangPackBuilder.Tests `SourceManifestTests`, `PackPipelineTests`, `RepositorySourcesTests`; LanguagePacks.Tests `PackRejectionTests`,
   `PackRoundTripTests`, `PackLexiconProviderTests`: 10 of 10 each.
 - **Not checked:** no manual round in a real application on Windows.
+- **CI:** [run 52821940281](https://github.com/AlexLikholay/lang-switcher/actions/runs/52821940281) (push) on `1057691`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 6169 tests in 11
+  projects on `windows-latest`, 4879 in 8 on `ubuntu-latest`, none failed or skipped.
