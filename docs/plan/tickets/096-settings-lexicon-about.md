@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `windows-local` |
 | Size | M |
-| Status | In progress (the manual round with the user remains) |
+| Status | Done |
 | Blocked by | 046, 060, 062, 086, 093 |
 | Blocks | 104 |
 
@@ -103,7 +103,7 @@ ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
 - [x] `dotnet build -warnaserror` and `dotnet test` fully green on Windows incl. `RequiresDesktop`
 - [x] EvalHarness gates: n/a
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] The manual round of every setting made with the user by the checklist ("From 094"), its results recorded here
+- [x] The manual round of every setting made with the user by the checklist ("From 094"), its results recorded here
 - [x] Docs updated (ticket status, ROADMAP board); commit message references `#096`
 - [x] Report: what was done, test counts, deferred items, open questions
 
@@ -158,4 +158,7 @@ ARCHITECTURE §7.1, §8, §10; ADR-0011, ADR-0013, ADR-0018, ADR-0027.
   - **A fault of the tray test's own:** `FromTheTray_OpenedInTheTaskbar_…` failed in one of two CI runs on `a5c1ec6` ([52728808680](https://github.com/AlexLikholay/lang-switcher/actions/runs/52728808680)). After an attempt whose reading found nothing, the next one took the window that told so, open for 4 s,
     for its own and judged the foreground before the menu's entry ran. Shown with a first attempt that selects nothing: 8 of 8 fail ([52730944482](https://github.com/AlexLikholay/lang-switcher/actions/runs/52730944482)), with the wait for that window to close 0 of 8
     ([52730948866](https://github.com/AlexLikholay/lang-switcher/actions/runs/52730948866)). No assertion changed. *Published is not idle* (`docs/TEST-STABILITY.md` §1).
+  - **Repeated runs after the round:** the changed Core and UserData classes 10 of 10 locally; 50 on `windows-latest` each, 0 failures: `UserDataPagesTests` and `AdditionWindowTests` ([52728926170](https://github.com/AlexLikholay/lang-switcher/actions/runs/52728926170)), `WordAdditionTests`
+    with the tray test's fix ([52732687406](https://github.com/AlexLikholay/lang-switcher/actions/runs/52732687406)). The desktop tests on the dev machine before that fix: 151, all passed.
+  - **CI after the round:** [run 52732684162](https://github.com/AlexLikholay/lang-switcher/actions/runs/52732684162) (push) on `11040b0`: all 9 jobs green; 6093 tests on `windows-latest` in 11 projects, 4803 on `ubuntu-latest` in 8, none failed or skipped.
 - **Open for later tickets** (noted there): 098 (a field whose first reading failed), 100 (the licence files, the runtime's notices), 104 (whether the packs' full licence texts must ship).
