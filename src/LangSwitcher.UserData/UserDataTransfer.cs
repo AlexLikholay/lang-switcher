@@ -31,10 +31,10 @@ public static class UserDataTransfer
     /// <param name="store">The user store.</param>
     /// <param name="destination">Where to write; left open.</param>
     /// <param name="hint">
-    /// Gives an exception's keys as the user would read them (e.g. rendered in the source layout, as the UI does), written as a
+    /// Gives an exception's keys as the user would read them (rendered in the layout of its source language, as the UI does), written as a
     /// comment after the record; a hint that is null, empty or has a control character is left out. Null for no hints.
     /// </param>
-    public static void Export(SqliteUserStore store, Stream destination, Func<IReadOnlyList<ExceptionKey>, string?>? hint = null)
+    public static void Export(SqliteUserStore store, Stream destination, Func<UserException, string?>? hint = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(destination);
@@ -49,7 +49,7 @@ public static class UserDataTransfer
         foreach (UserException exception in store.Exceptions())
         {
             string line = string.Join('\t', ExceptionKind, exception.FromLanguage, exception.ToLanguage, FormatKeys(exception.Keys), exception.Source == ExceptionSource.Undo ? "undo" : "manual");
-            string? text = hint?.Invoke(exception.Keys);
+            string? text = hint?.Invoke(exception);
             writer.WriteLine(string.IsNullOrEmpty(text) || text.Any(char.IsControl) ? line : line + "\t# " + text);
         }
 
@@ -66,8 +66,12 @@ public static class UserDataTransfer
     /// </summary>
     /// <param name="store">The user store.</param>
     /// <param name="source">The file's bytes; read to its end, left open.</param>
+    /// <param name="languageInfo">
+    /// The facts of a language, null for one without a pack. With this, as the app imports, a word of the user lexicon follows the rules of
+    /// one the user writes (ADR-0073, ticket 096), its letters checked where the facts are known; without it only the format is checked.
+    /// </param>
     /// <returns>What was imported and what was not, content-free.</returns>
-    public static UserDataImportReport Import(SqliteUserStore store, Stream source)
+    public static UserDataImportReport Import(SqliteUserStore store, Stream source, Func<string, ILanguageInfo?>? languageInfo = null)
     {
         ArgumentNullException.ThrowIfNull(store);
         ArgumentNullException.ThrowIfNull(source);
@@ -104,7 +108,7 @@ public static class UserDataTransfer
                 continue;
             }
 
-            UserDataLineError? error = Parse(store, line, out Func<bool>? add);
+            UserDataLineError? error = Parse(store, line, languageInfo, out Func<bool>? add);
             if (error is { } lineError)
             {
                 errors.Add(new UserDataImportError(lineNumber, lineError));
@@ -136,7 +140,7 @@ public static class UserDataTransfer
     }
 
     /// <summary>Parses a record's line: an error, or how to add the record to the store.</summary>
-    private static UserDataLineError? Parse(SqliteUserStore store, string line, out Func<bool>? add)
+    private static UserDataLineError? Parse(SqliteUserStore store, string line, Func<string, ILanguageInfo?>? languageInfo, out Func<bool>? add)
     {
         add = null;
         string[] fields = line.Split('\t');
@@ -159,7 +163,7 @@ public static class UserDataTransfer
 
         return fields[0] switch
         {
-            LexiconKind => ParseWord(store, fields, out add),
+            LexiconKind => ParseWord(store, fields, languageInfo, out add),
             TypoKind => ParseTypoException(store, fields, out add),
             _ => ParseException(store, fields, out add),
         };
@@ -178,13 +182,26 @@ public static class UserDataTransfer
             : null;
     }
 
-    private static UserDataLineError? ParseWord(SqliteUserStore store, string[] fields, out Func<bool>? add)
+    private static UserDataLineError? ParseWord(SqliteUserStore store, string[] fields, Func<string, ILanguageInfo?>? languageInfo, out Func<bool>? add)
     {
         add = null;
         string language = fields[1], word = fields[2];
         if (CheckLanguageAndWord(language, word) is { } error)
         {
             return error;
+        }
+
+        if (languageInfo is not null)
+        {
+            if (SelectedWord.Find(word, out string found) is not null || found != word)
+            {
+                return UserDataLineError.InvalidWord;
+            }
+
+            if (languageInfo(language) is { } facts && !SelectedWord.Fits(word, facts))
+            {
+                return UserDataLineError.OtherLetters;
+            }
         }
 
         UserLexiconSource? source = fields[3] switch

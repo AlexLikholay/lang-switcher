@@ -14,6 +14,7 @@ public sealed class WordAdditionTests
 {
     private static readonly TimeSpan _timeout = TimeSpan.FromSeconds(10);
     private static readonly ScanCode _f9 = new(0x43, IsExtended: false);
+    private static readonly ScanCode _leftCtrl = new(0x1D, IsExtended: false);
 
     [Fact]
     public async Task TheSelectedWord_IsAdded_AndVetoesItsConversion_AndTheTextTheSelectionAndTheClipboardStay()
@@ -76,10 +77,55 @@ public sealed class WordAdditionTests
         Assert.Equal(clipboard, AppWindows.ClipboardSequence());
     }
 
+    [Fact]
+    public async Task FromTheTray_OpenedInTheTaskbar_TheUsersWindowComesBack_AndItsSelectedWordIsAdded()
+    {
+        // Ticket 096: a click on the icon leaves the taskbar in the foreground, and Windows returns to it after the menu.
+        await using AppSession session = AppSession.Start(startApp: false);
+        using ChildApp app = ChildApp.Start(session);
+        _ = app.WaitReady();
+        session.Window.SetEditText("kubectl");
+
+        // A cold reading may end at its deadline: the user would ask again.
+        for (int attempt = 0; attempt < 5 && !IsAdded(); attempt++)
+        {
+            // The window that told of the attempt before stays for 4 s: taken for this one's, it would have the foreground judged before
+            // the menu's entry ran (1 of 2 CI runs on 2026-12-30).
+            Assert.True(
+                SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Length == 0, _timeout),
+                $"The addition window of the attempt before did not close. Windows: {AppWindows.Describe(app.Id)}.");
+            session.Window.EnsureForeground();
+            session.Window.SelectEditText(0, 7);
+            TestInput.Send(session.Window, TestKey.Tap(_leftCtrl));
+            nint menu = await TrayMenu.ClickAsync(app, TrayMenu.AddSelection, fromTheTaskbar: true);
+            Assert.True(
+                SpinWait.SpinUntil(() => AppWindows.VisibleUiWindows(app.Id).Any(window => window != menu), _timeout),
+                $"The addition window did not open. Windows: {AppWindows.Describe(app.Id)}.");
+            Assert.True(TestInterop.GetForegroundWindow() == session.Window.Handle, $"The user's window did not get the foreground back at attempt {attempt}. Windows: {AppWindows.Describe(app.Id)}.");
+            _ = SpinWait.SpinUntil(IsAdded, TimeSpan.FromSeconds(2));
+        }
+
+        _ = app.Stop();
+        using SqliteUserStore store = SqliteUserStore.Open(session.DataDirectory, new RecordingSink(), TimeProvider.System);
+        Assert.True(
+            store.Words().Select(word => (word.Language, word.Word, word.Source)).SequenceEqual([("en", "kubectl", UserLexiconSource.Manual)]),
+            $"The word was not added. {File.ReadAllText(Path.Combine(session.DataDirectory, "logs", "langswitcher.log"))}");
+
+        bool IsAdded() => new FileScan("kubectl", "kubectl", session.KeysOnUs("kubectl")).Findings([Path.Combine(session.DataDirectory, SqliteUserStore.FileName)], _ => false).Count > 0;
+    }
+
     private static AppSession Start()
     {
         AppSession session = AppSession.Start();
         AssignTheHotkey(session);
+
+        // A first, cold reading of the field that fails (1 run of 50 on the CI runner, 2.6 s beside a busy service; ticket 096)
+        // is not made again before the focus moves: the app starts anew, with UI Automation warm in the process.
+        if (!SpinWait.SpinUntil(() => session.App.Focus.Current.CanReadSelection, _timeout / 2))
+        {
+            session.RestartApp();
+        }
+
         Assert.True(SpinWait.SpinUntil(() => session.App.Focus.Current.CanReadSelection, _timeout), $"The selection cannot be read. {session.Describe()}");
         return session;
     }
@@ -100,6 +146,10 @@ public sealed class WordAdditionTests
         {
             int unread = session.Recording.CountOf(WordAdditionOutcome.NothingSelected);
             session.Window.SelectEditText(start, length);
+
+            // A reading past its deadline still holds the UIA thread, and one asked meanwhile is refused at once (ticket 096: 4 of 5
+            // attempts were, 1 run of 50 on the CI runner).
+            Assert.True(SpinWait.SpinUntil(() => !session.App.Focus.IsUiaThreadAtWork, _timeout), $"The UIA thread is still at work. {session.Describe()}");
             TestInput.Send(session.Window, TestKey.Tap(_f9));
             Assert.True(
                 SpinWait.SpinUntil(

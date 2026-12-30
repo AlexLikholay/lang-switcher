@@ -321,6 +321,11 @@ internal static partial class NativeMethods
     [LibraryImport("user32.dll")]
     internal static partial nint GetForegroundWindow();
 
+    /// <summary><c>SetForegroundWindow</c>: brings a window to the foreground, which Windows allows the process that had the last input.</summary>
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    internal static partial bool SetForegroundWindow(nint window);
+
     /// <summary><c>GetWindowThreadProcessId</c>: the thread that created the window; 0 for a window that does not exist.</summary>
     [LibraryImport("user32.dll")]
     internal static partial uint GetWindowThreadProcessId(nint hWnd, nint lpdwProcessId);

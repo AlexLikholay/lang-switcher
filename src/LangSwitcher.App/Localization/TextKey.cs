@@ -66,6 +66,9 @@ internal enum TextKey
     /// <summary>Asks which language a selected word is of; {0}: the word.</summary>
     AdditionLanguageNeeded,
 
+    /// <summary>Asks for another language of a word added before; {0}: the word, {1}: the languages that have it.</summary>
+    AdditionAskedAgain,
+
     /// <summary>The user lexicon has a selected word already; {0}: the word, {1}: its languages.</summary>
     AdditionAlreadyAdded,
 
@@ -75,8 +78,11 @@ internal enum TextKey
     /// <summary>Several words are selected.</summary>
     AdditionSeveralWords,
 
-    /// <summary>The selection is no word of an enabled language.</summary>
+    /// <summary>The selection, or the last word, is no word of an enabled language.</summary>
     AdditionNoWord,
+
+    /// <summary>There is no last word to add.</summary>
+    AdditionNoLastWord,
 
     /// <summary>The selection is in a password field, an excluded application or an elevated window.</summary>
     AdditionNotAllowedHere,
@@ -437,4 +443,214 @@ internal enum TextKey
 
     /// <summary>Leaves an unknown password status blocked.</summary>
     ProfileRiskCancel,
+
+    /// <summary>The settings page of the user lexicon.</summary>
+    SettingsPageDictionary,
+
+    /// <summary>The settings page of the exceptions and typo exceptions.</summary>
+    SettingsPageExceptions,
+
+    /// <summary>The settings page of import, export and deletion.</summary>
+    SettingsPageData,
+
+    /// <summary>The settings page of the version and the licences.</summary>
+    SettingsPageAbout,
+
+    /// <summary>What the words of the user lexicon do.</summary>
+    DictionaryNote,
+
+    /// <summary>The header of adding a word.</summary>
+    DictionaryAddHeader,
+
+    /// <summary>The header of the manual entries.</summary>
+    DictionaryManual,
+
+    /// <summary>In place of the manual entries while there are none.</summary>
+    DictionaryManualEmpty,
+
+    /// <summary>The header of the learned entries.</summary>
+    DictionaryLearned,
+
+    /// <summary>How learned entries come to be.</summary>
+    DictionaryLearnedNote,
+
+    /// <summary>In place of the learned entries while there are none.</summary>
+    DictionaryLearnedEmpty,
+
+    /// <summary>In place of a word to add while it is empty.</summary>
+    EntryWord,
+
+    /// <summary>Adds what was written to its list.</summary>
+    EntryAdd,
+
+    /// <summary>Removes a row of a list.</summary>
+    EntryRemove,
+
+    /// <summary>What was written is not one word.</summary>
+    EntryNoWord,
+
+    /// <summary>The word cannot be of the language: the word, the language.</summary>
+    EntryOtherLetters,
+
+    /// <summary>What was written is in the list already.</summary>
+    EntryListed,
+
+    /// <summary>The header of the exceptions.</summary>
+    ExceptionsLayoutHeader,
+
+    /// <summary>What an exception does, and what to write.</summary>
+    ExceptionsLayoutNote,
+
+    /// <summary>In place of the exceptions while there are none.</summary>
+    ExceptionsLayoutEmpty,
+
+    /// <summary>In place of the text of an exception while it is empty.</summary>
+    ExceptionsTyped,
+
+    /// <summary>The label of an exception's source language.</summary>
+    ExceptionsFrom,
+
+    /// <summary>The label of an exception's target language.</summary>
+    ExceptionsTo,
+
+    /// <summary>The text of an exception is no single word.</summary>
+    ExceptionsNoKeys,
+
+    /// <summary>An exception's two languages are one.</summary>
+    ExceptionsSameLanguage,
+
+    /// <summary>A layout cannot type the text: the text, the language.</summary>
+    ExceptionsNotTyped,
+
+    /// <summary>An exception that cannot be shown as text: the number of its keys.</summary>
+    ExceptionsNoLayout,
+
+    /// <summary>The header of the typo exceptions.</summary>
+    ExceptionsTypoHeader,
+
+    /// <summary>What a typo exception does.</summary>
+    ExceptionsTypoNote,
+
+    /// <summary>Adds a typo exception's word to the user lexicon.</summary>
+    ExceptionsToWords,
+
+    /// <summary>A record the user created.</summary>
+    SourceManual,
+
+    /// <summary>A record an undo or a deletion created.</summary>
+    SourceUndo,
+
+    /// <summary>A record three ignored hints created.</summary>
+    SourceIgnored,
+
+    /// <summary>What the page moves and where it is kept.</summary>
+    DataNote,
+
+    /// <summary>The header of export and import.</summary>
+    DataFileHeader,
+
+    /// <summary>What the file has, and what an import does.</summary>
+    DataFileNote,
+
+    /// <summary>Exports the user's records.</summary>
+    DataExport,
+
+    /// <summary>Imports the user's records.</summary>
+    DataImport,
+
+    /// <summary>The kind of file in the file dialogs.</summary>
+    DataFileType,
+
+    /// <summary>The export is done: the number of records.</summary>
+    DataExported,
+
+    /// <summary>The export failed.</summary>
+    DataExportFailed,
+
+    /// <summary>The import is done: the records added, those there already.</summary>
+    DataImported,
+
+    /// <summary>The file to import could not be read.</summary>
+    DataImportUnreadable,
+
+    /// <summary>The file to import is no UTF-8 text.</summary>
+    DataImportNotText,
+
+    /// <summary>The file to import is too large.</summary>
+    DataImportTooLarge,
+
+    /// <summary>The header of the lines not imported: their number.</summary>
+    DataImportErrors,
+
+    /// <summary>The same where only the first lines are listed: their number, the number listed.</summary>
+    DataImportErrorsFirst,
+
+    /// <summary>A line of an unknown kind: its number.</summary>
+    LineUnknownKind,
+
+    /// <summary>A line with too few or too many fields: its number.</summary>
+    LineWrongFieldCount,
+
+    /// <summary>A line with an invalid language: its number.</summary>
+    LineInvalidLanguage,
+
+    /// <summary>A line with an invalid word: its number.</summary>
+    LineInvalidWord,
+
+    /// <summary>A line whose word has letters of another language; {0}: its number.</summary>
+    LineOtherLetters,
+
+    /// <summary>A line with an invalid key sequence: its number.</summary>
+    LineInvalidKeys,
+
+    /// <summary>A line with an invalid source: its number.</summary>
+    LineInvalidSource,
+
+    /// <summary>The header of the deletion of all data.</summary>
+    DataDeleteHeader,
+
+    /// <summary>Asks to delete all data.</summary>
+    DataDelete,
+
+    /// <summary>The confirmation of the deletion of all data.</summary>
+    DataDeleteQuestion,
+
+    /// <summary>Confirms the deletion of all data.</summary>
+    DataDeleteConfirm,
+
+    /// <summary>Keeps all data.</summary>
+    DataDeleteCancel,
+
+    /// <summary>All data is deleted.</summary>
+    DataDeleted,
+
+    /// <summary>Some files could not be deleted: their number.</summary>
+    DataDeletedPartly,
+
+    /// <summary>The app's version.</summary>
+    AboutVersion,
+
+    /// <summary>The app's licence.</summary>
+    AboutLicence,
+
+    /// <summary>Opens the app's licence.</summary>
+    AboutOpenLicence,
+
+    /// <summary>The header of the packs' sources and licences.</summary>
+    AboutPacks,
+
+    /// <summary>What the packs' licences are.</summary>
+    AboutPacksNote,
+
+    /// <summary>A pack that could not be loaded.</summary>
+    AboutPackFailed,
+
+    /// <summary>The header of the third-party notices.</summary>
+    AboutNotices,
+
+    /// <summary>Opens the third-party notices.</summary>
+    AboutOpenNotices,
+
+    /// <summary>A licence file could not be opened: its path.</summary>
+    AboutOpenFailed,
 }

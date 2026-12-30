@@ -2,18 +2,18 @@ namespace LangSwitcher.Core;
 
 /// <summary>
 /// The one word of a selection that a word addition takes (CONTEXT, ADR-0073, ticket 115), as it stands: from its first
-/// letter to its last.
+/// letter to its last; and of what the user writes to add a word in the settings (ticket 096).
 /// </summary>
-internal static class SelectedWord
+public static class SelectedWord
 {
     /// <summary>The longest word taken, in UTF-16 units: a longer run of letters is no word.</summary>
-    internal const int MaxLength = 64;
+    public const int MaxLength = 64;
 
     /// <summary>The word of a selection.</summary>
     /// <param name="selection">The selection as it was read; null for none.</param>
     /// <param name="word">The word; empty where there is none.</param>
     /// <returns>Null with a word, else why there is none.</returns>
-    internal static WordAdditionOutcome? Find(string? selection, out string word)
+    public static WordAdditionOutcome? Find(string? selection, out string word)
     {
         word = string.Empty;
         ReadOnlySpan<char> text = selection.AsSpan().Trim();
@@ -55,7 +55,10 @@ internal static class SelectedWord
     /// Whether a word can be of a language: its alphabet has every letter, and every other character is one of its in-word
     /// characters, the apostrophes being one (<see cref="LexiconForms.Canonical"/>).
     /// </summary>
-    internal static bool Fits(string word, ILanguageInfo language)
+    /// <param name="word">The word.</param>
+    /// <param name="language">The language's facts.</param>
+    /// <returns><see langword="true"/> if it can.</returns>
+    public static bool Fits(string word, ILanguageInfo language)
     {
         foreach (char character in word)
         {

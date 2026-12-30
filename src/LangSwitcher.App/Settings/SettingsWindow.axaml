@@ -26,7 +26,14 @@
     </Style>
   </Window.Styles>
 
-  <!-- One template for each page; ticket 096 adds its own. -->
+  <!-- The user's records may be thousands after an import: only the rows in view are made (ticket 096). -->
+  <Window.Resources>
+    <ItemsPanelTemplate x:Key="RowsInView">
+      <VirtualizingStackPanel />
+    </ItemsPanelTemplate>
+  </Window.Resources>
+
+  <!-- One template for each page. -->
   <Window.DataTemplates>
     <DataTemplate x:DataType="settings:GeneralPage">
       <StackPanel Spacing="8">
@@ -231,6 +238,138 @@
             </DataTemplate>
           </ItemsControl.ItemTemplate>
         </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:LanguageChoice">
+      <TextBlock Text="{Binding Name}" />
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:UserDataRow">
+      <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Margin="0,4">
+        <StackPanel VerticalAlignment="Center">
+          <TextBlock x:Name="RecordText" Text="{Binding Text}" TextTrimming="CharacterEllipsis" />
+          <TextBlock Classes="note" Margin="0" Text="{Binding Details}" />
+        </StackPanel>
+        <Button Grid.Column="1" x:Name="AddRecord" Content="{Binding AddText}" Command="{Binding AddCommand}" IsVisible="{Binding HasAdd}" VerticalAlignment="Center" />
+        <Button Grid.Column="2" x:Name="RemoveRecord" Content="{Binding RemoveText}" Command="{Binding RemoveCommand}" VerticalAlignment="Center" />
+      </Grid>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:DictionaryPage">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding NoteText}" TextWrapping="Wrap" />
+        <TextBlock Classes="header" Text="{Binding AddHeaderText}" />
+        <DockPanel>
+          <Button x:Name="WordAdd" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{Binding Entry.AddText}" Command="{Binding Entry.AddCommand}" />
+          <ComboBox x:Name="WordLanguage" DockPanel.Dock="Right" Margin="8,0,0,0" ItemsSource="{Binding Entry.Languages}" SelectedItem="{Binding Entry.Language}" MinWidth="140" />
+          <TextBox x:Name="WordText" Classes="entry" Text="{Binding Entry.Text}" PlaceholderText="{Binding Entry.PlaceholderText}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding Entry.AddCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </DockPanel>
+        <TextBlock x:Name="WordMessage" Classes="message" Text="{Binding Entry.Message}" IsVisible="{Binding Entry.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="header" Text="{Binding ManualText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding Manual.EmptyText}" IsVisible="{Binding Manual.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl x:Name="Manual" ItemsSource="{Binding Manual.Rows}" ItemsPanel="{StaticResource RowsInView}" />
+        <TextBlock Classes="header" Text="{Binding LearnedText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding LearnedNote}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding Learned.EmptyText}" IsVisible="{Binding Learned.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl x:Name="Learned" ItemsSource="{Binding Learned.Rows}" ItemsPanel="{StaticResource RowsInView}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:ExceptionsPage">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="header" Text="{Binding LayoutText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding LayoutNote}" />
+        <DockPanel>
+          <Button x:Name="ExceptionAdd" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{Binding LayoutEntry.AddText}" Command="{Binding LayoutEntry.AddCommand}" />
+          <TextBox x:Name="ExceptionText" Classes="entry" Text="{Binding LayoutEntry.Text}" PlaceholderText="{Binding LayoutEntry.PlaceholderText}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding LayoutEntry.AddCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </DockPanel>
+        <WrapPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,16,4">
+            <TextBlock Text="{Binding FromText}" VerticalAlignment="Center" />
+            <ComboBox x:Name="ExceptionFrom" ItemsSource="{Binding LayoutEntry.Languages}" SelectedItem="{Binding LayoutEntry.Language}" MinWidth="140" />
+          </StackPanel>
+          <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,4">
+            <TextBlock Text="{Binding ToText}" VerticalAlignment="Center" />
+            <ComboBox x:Name="ExceptionTo" ItemsSource="{Binding LayoutEntry.Languages}" SelectedItem="{Binding LayoutEntry.Target}" MinWidth="140" />
+          </StackPanel>
+        </WrapPanel>
+        <TextBlock x:Name="ExceptionMessage" Classes="message" Text="{Binding LayoutEntry.Message}" IsVisible="{Binding LayoutEntry.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding Layout.EmptyText}" IsVisible="{Binding Layout.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl x:Name="LayoutExceptions" ItemsSource="{Binding Layout.Rows}" ItemsPanel="{StaticResource RowsInView}" />
+        <TextBlock Classes="header" Text="{Binding TyposText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding TyposNote}" />
+        <DockPanel>
+          <Button x:Name="TypoAdd" DockPanel.Dock="Right" Margin="8,0,0,0" Content="{Binding TypoEntry.AddText}" Command="{Binding TypoEntry.AddCommand}" />
+          <ComboBox x:Name="TypoLanguage" DockPanel.Dock="Right" Margin="8,0,0,0" ItemsSource="{Binding TypoEntry.Languages}" SelectedItem="{Binding TypoEntry.Language}" MinWidth="140" />
+          <TextBox x:Name="TypoText" Classes="entry" Text="{Binding TypoEntry.Text}" PlaceholderText="{Binding TypoEntry.PlaceholderText}">
+            <TextBox.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding TypoEntry.AddCommand}" />
+            </TextBox.KeyBindings>
+          </TextBox>
+        </DockPanel>
+        <TextBlock x:Name="TypoMessage" Classes="message" Text="{Binding TypoEntry.Message}" IsVisible="{Binding TypoEntry.Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding Typos.EmptyText}" IsVisible="{Binding Typos.EmptyText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <ItemsControl x:Name="TypoExceptions" ItemsSource="{Binding Typos.Rows}" ItemsPanel="{StaticResource RowsInView}" />
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:DataPage">
+      <StackPanel Spacing="6">
+        <TextBlock Text="{Binding NoteText}" TextWrapping="Wrap" />
+        <TextBlock x:Name="DataMessage" FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <StackPanel IsVisible="{Binding HasImportErrors}" Spacing="4">
+          <TextBlock Classes="message" Text="{Binding ImportErrorsText}" />
+          <ItemsControl x:Name="ImportErrors" ItemsSource="{Binding ImportErrors}" />
+        </StackPanel>
+        <TextBlock Classes="header" Text="{Binding FileText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding FileNote}" />
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <Button x:Name="Export" Content="{Binding ExportText}" Command="{Binding ExportCommand}" />
+          <Button x:Name="Import" Content="{Binding ImportText}" Command="{Binding ImportCommand}" />
+        </StackPanel>
+        <TextBlock Classes="header" Text="{Binding DeleteHeaderText}" />
+        <Button x:Name="DeleteAll" Content="{Binding DeleteText}" Command="{Binding DeleteCommand}" IsVisible="{Binding IsDeletionOffered}" />
+        <StackPanel IsVisible="{Binding IsConfirming}" Spacing="8">
+          <TextBlock x:Name="DeleteQuestion" Classes="message" Text="{Binding QuestionText}" />
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <Button x:Name="CancelDelete" Content="{Binding CancelText}" Command="{Binding CancelCommand}" />
+            <Button x:Name="ConfirmDelete" Content="{Binding ConfirmText}" Command="{Binding ConfirmCommand}" />
+          </StackPanel>
+        </StackPanel>
+      </StackPanel>
+    </DataTemplate>
+
+    <DataTemplate x:DataType="settings:AboutPage">
+      <StackPanel Spacing="6">
+        <TextBlock Classes="header" Margin="0" Text="{Binding NameText}" />
+        <SelectableTextBlock x:Name="Version" Text="{Binding VersionText}" />
+        <TextBlock Text="{Binding LicenceText}" TextWrapping="Wrap" />
+        <Button x:Name="OpenLicence" Content="{Binding OpenLicenceText}" Command="{Binding OpenLicenceCommand}" />
+        <TextBlock x:Name="AboutMessage" Classes="message" Text="{Binding Message}" IsVisible="{Binding Message, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+        <TextBlock Classes="header" Text="{Binding PacksText}" />
+        <TextBlock Classes="note" Margin="0,0,0,4" Text="{Binding PacksNote}" />
+        <ItemsControl x:Name="Packs" ItemsSource="{Binding Packs}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="settings:PackRow">
+              <StackPanel Margin="0,4">
+                <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
+                <SelectableTextBlock x:Name="Attribution" Text="{Binding Text}" FontSize="12" TextWrapping="Wrap" />
+              </StackPanel>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <TextBlock Classes="header" Text="{Binding NoticesText}" />
+        <SelectableTextBlock x:Name="Components" Text="{Binding ComponentsText}" FontSize="12" TextWrapping="Wrap" />
+        <Button x:Name="OpenNotices" Content="{Binding OpenNoticesText}" Command="{Binding OpenNoticesCommand}" />
       </StackPanel>
     </DataTemplate>
   </Window.DataTemplates>

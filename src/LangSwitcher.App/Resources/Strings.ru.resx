@@ -72,17 +72,23 @@
   <data name="AdditionLanguageNeeded" xml:space="preserve">
     <value>Какого языка слово «{0}»?</value>
   </data>
+  <data name="AdditionAskedAgain" xml:space="preserve">
+    <value>«{0}» уже есть в словаре: {1}. Добавить и в другой язык?</value>
+  </data>
   <data name="AdditionAlreadyAdded" xml:space="preserve">
     <value>«{0}» уже есть в словаре: {1}</value>
   </data>
   <data name="AdditionNothingSelected" xml:space="preserve">
-    <value>Выделенный текст не найден. Выделите слово и попробуйте ещё раз.</value>
+    <value>Выделенный текст не найден. Если слово выделено, добавьте его в настройках, на странице «Словарь».</value>
   </data>
   <data name="AdditionSeveralWords" xml:space="preserve">
     <value>Выделено несколько слов. Выделите одно слово.</value>
   </data>
   <data name="AdditionNoWord" xml:space="preserve">
-    <value>Выделенное не похоже на слово ни одного из включённых языков.</value>
+    <value>Это не слово включённых языков: подходят только буквы, а язык слова должен быть включён в настройках.</value>
+  </data>
+  <data name="AdditionNoLastWord" xml:space="preserve">
+    <value>Последнего слова нет. Сначала наберите слово.</value>
   </data>
   <data name="AdditionNotAllowedHere" xml:space="preserve">
     <value>В этом поле или приложении Lang Switcher ничего не читает.</value>
@@ -187,7 +193,7 @@
     <value>Только по клавише</value>
   </data>
   <data name="TypoModeHotkeyNote" xml:space="preserve">
-    <value>Без подсказок; клавиша ручной конвертации предлагает и исправления опечатки.</value>
+    <value>Без подсказок. Клавиша ручной конвертации исправляет и опечатку в последнем слове.</value>
   </data>
   <data name="TypoModeHint" xml:space="preserve">
     <value>Подсказка (рекомендуется)</value>
@@ -277,7 +283,7 @@
     <value>Преобразовать последнее слово или выделение</value>
   </data>
   <data name="SettingsManualConversionNote" xml:space="preserve">
-    <value>Повторное нажатие даёт следующий вариант, а в конце — текст как набран. Принимает и подсказку об опечатке.</value>
+    <value>Нажимайте несколько раз, чтобы перебрать все варианты; последним будет текст как набран. Принимает и подсказку об опечатке.</value>
   </data>
   <data name="TriggerDoubleRightCtrl" xml:space="preserve">
     <value>Правый Ctrl дважды</value>
@@ -443,5 +449,215 @@
   </data>
   <data name="ProfileRiskCancel" xml:space="preserve">
     <value>Отмена</value>
+  </data>
+  <data name="SettingsPageDictionary" xml:space="preserve">
+    <value>Словарь</value>
+  </data>
+  <data name="SettingsPageExceptions" xml:space="preserve">
+    <value>Исключения</value>
+  </data>
+  <data name="SettingsPageData" xml:space="preserve">
+    <value>Ваши данные</value>
+  </data>
+  <data name="SettingsPageAbout" xml:space="preserve">
+    <value>О программе</value>
+  </data>
+  <data name="DictionaryNote" xml:space="preserve">
+    <value>Ваши собственные слова. Слово из этого списка никогда не переводится в другую раскладку. Набранное в неверной раскладке исправляется на него, если само не является словом.</value>
+  </data>
+  <data name="DictionaryAddHeader" xml:space="preserve">
+    <value>Добавить слово</value>
+  </data>
+  <data name="DictionaryManual" xml:space="preserve">
+    <value>Добавленные вами</value>
+  </data>
+  <data name="DictionaryManualEmpty" xml:space="preserve">
+    <value>Слов пока нет.</value>
+  </data>
+  <data name="DictionaryLearned" xml:space="preserve">
+    <value>Запомненные</value>
+  </data>
+  <data name="DictionaryLearnedNote" xml:space="preserve">
+    <value>Слова, которые вы дважды перевели горячей клавишей. Ненужные можно удалить.</value>
+  </data>
+  <data name="DictionaryLearnedEmpty" xml:space="preserve">
+    <value>Пока ничего не запомнено.</value>
+  </data>
+  <data name="EntryWord" xml:space="preserve">
+    <value>Слово</value>
+  </data>
+  <data name="EntryAdd" xml:space="preserve">
+    <value>Добавить</value>
+  </data>
+  <data name="EntryRemove" xml:space="preserve">
+    <value>Удалить</value>
+  </data>
+  <data name="EntryNoWord" xml:space="preserve">
+    <value>Напишите одно слово: только буквы, без пробелов и цифр.</value>
+  </data>
+  <data name="EntryOtherLetters" xml:space="preserve">
+    <value>В «{0}» есть буквы, которых нет в этом языке: {1}</value>
+  </data>
+  <data name="EntryListed" xml:space="preserve">
+    <value>«{0}» уже есть в списке.</value>
+  </data>
+  <data name="ExceptionsLayoutHeader" xml:space="preserve">
+    <value>Не переводить в другую раскладку</value>
+  </data>
+  <data name="ExceptionsLayoutNote" xml:space="preserve">
+    <value>Набранное остаётся как есть, даже если похоже на слово в неверной раскладке. Напишите его так, как оно выглядит на экране при наборе.</value>
+  </data>
+  <data name="ExceptionsLayoutEmpty" xml:space="preserve">
+    <value>Исключений пока нет.</value>
+  </data>
+  <data name="ExceptionsTyped" xml:space="preserve">
+    <value>Как набрано, например ghbdtn</value>
+  </data>
+  <data name="ExceptionsFrom" xml:space="preserve">
+    <value>Набрано на</value>
+  </data>
+  <data name="ExceptionsTo" xml:space="preserve">
+    <value>Не переводить на</value>
+  </data>
+  <data name="ExceptionsNoKeys" xml:space="preserve">
+    <value>Напишите то, что набирается, без пробелов.</value>
+  </data>
+  <data name="ExceptionsSameLanguage" xml:space="preserve">
+    <value>Выберите два разных языка.</value>
+  </data>
+  <data name="ExceptionsNotTyped" xml:space="preserve">
+    <value>«{0}» нельзя набрать в этой раскладке: {1}</value>
+  </data>
+  <data name="ExceptionsNoLayout" xml:space="preserve">
+    <value>Последовательность из {0} клавиш (раскладка не установлена)</value>
+  </data>
+  <data name="ExceptionsTypoHeader" xml:space="preserve">
+    <value>Не исправлять как опечатку</value>
+  </data>
+  <data name="ExceptionsTypoNote" xml:space="preserve">
+    <value>Слово остаётся таким, как вы его набрали. Переводу в другую раскладку это не мешает.</value>
+  </data>
+  <data name="ExceptionsToWords" xml:space="preserve">
+    <value>Добавить в мои слова</value>
+  </data>
+  <data name="SourceManual" xml:space="preserve">
+    <value>добавлено вами</value>
+  </data>
+  <data name="SourceUndo" xml:space="preserve">
+    <value>после вашей отмены</value>
+  </data>
+  <data name="SourceIgnored" xml:space="preserve">
+    <value>после трёх пропущенных подсказок</value>
+  </data>
+  <data name="DataNote" xml:space="preserve">
+    <value>Ваши слова, исключения и настройки хранятся только на этом компьютере.</value>
+  </data>
+  <data name="DataFileHeader" xml:space="preserve">
+    <value>Слова и исключения в файле</value>
+  </data>
+  <data name="DataFileNote" xml:space="preserve">
+    <value>Текстовый файл с вашими словами и исключениями обоих видов; его прочтёт любой, кто его откроет. Импорт только добавляет: ничего вашего не заменяется и не удаляется.</value>
+  </data>
+  <data name="DataExport" xml:space="preserve">
+    <value>Экспорт…</value>
+  </data>
+  <data name="DataImport" xml:space="preserve">
+    <value>Импорт…</value>
+  </data>
+  <data name="DataFileType" xml:space="preserve">
+    <value>Текстовый файл</value>
+  </data>
+  <data name="DataExported" xml:space="preserve">
+    <value>Экспортировано. Записей: {0}.</value>
+  </data>
+  <data name="DataExportFailed" xml:space="preserve">
+    <value>Не удалось записать файл. Выберите другое место.</value>
+  </data>
+  <data name="DataImported" xml:space="preserve">
+    <value>Импортировано. Новых: {0}. Уже были: {1}.</value>
+  </data>
+  <data name="DataImportUnreadable" xml:space="preserve">
+    <value>Не удалось прочитать файл. Ничего не импортировано.</value>
+  </data>
+  <data name="DataImportNotText" xml:space="preserve">
+    <value>Это не текстовый файл в кодировке UTF-8. Ничего не импортировано.</value>
+  </data>
+  <data name="DataImportTooLarge" xml:space="preserve">
+    <value>Файл слишком большой. Ничего не импортировано.</value>
+  </data>
+  <data name="DataImportErrors" xml:space="preserve">
+    <value>Не импортировано строк: {0}</value>
+  </data>
+  <data name="DataImportErrorsFirst" xml:space="preserve">
+    <value>Не импортировано строк: {0}. Первые {1}:</value>
+  </data>
+  <data name="LineUnknownKind" xml:space="preserve">
+    <value>Строка {0}: неизвестный вид записи</value>
+  </data>
+  <data name="LineWrongFieldCount" xml:space="preserve">
+    <value>Строка {0}: полей слишком мало или слишком много</value>
+  </data>
+  <data name="LineInvalidLanguage" xml:space="preserve">
+    <value>Строка {0}: неверный язык</value>
+  </data>
+  <data name="LineInvalidWord" xml:space="preserve">
+    <value>Строка {0}: это не слово</value>
+  </data>
+  <data name="LineOtherLetters" xml:space="preserve">
+    <value>Строка {0}: буквы другого языка</value>
+  </data>
+  <data name="LineInvalidKeys" xml:space="preserve">
+    <value>Строка {0}: неверные клавиши</value>
+  </data>
+  <data name="LineInvalidSource" xml:space="preserve">
+    <value>Строка {0}: неверный источник</value>
+  </data>
+  <data name="DataDeleteHeader" xml:space="preserve">
+    <value>Удалить всё</value>
+  </data>
+  <data name="DataDelete" xml:space="preserve">
+    <value>Удалить все мои данные…</value>
+  </data>
+  <data name="DataDeleteQuestion" xml:space="preserve">
+    <value>Будут удалены ваши слова, исключения, настройки, журнал и диагностический лог, а все настройки вернутся к исходным. Отменить это нельзя. Чтобы сохранить слова и исключения, сначала экспортируйте их.</value>
+  </data>
+  <data name="DataDeleteConfirm" xml:space="preserve">
+    <value>Удалить навсегда</value>
+  </data>
+  <data name="DataDeleteCancel" xml:space="preserve">
+    <value>Отмена</value>
+  </data>
+  <data name="DataDeleted" xml:space="preserve">
+    <value>Всё удалено. Настройки возвращены к исходным.</value>
+  </data>
+  <data name="DataDeletedPartly" xml:space="preserve">
+    <value>Ваши данные удалены из приложения, но некоторые файлы удалить не удалось: {0}. Возможно, их использует другая программа. Попробуйте ещё раз.</value>
+  </data>
+  <data name="AboutVersion" xml:space="preserve">
+    <value>Версия {0}</value>
+  </data>
+  <data name="AboutLicence" xml:space="preserve">
+    <value>Свободная программа с открытым исходным кодом под лицензией Apache 2.0. Предоставляется без каких-либо гарантий.</value>
+  </data>
+  <data name="AboutOpenLicence" xml:space="preserve">
+    <value>Открыть лицензию</value>
+  </data>
+  <data name="AboutPacks" xml:space="preserve">
+    <value>Словари</value>
+  </data>
+  <data name="AboutPacksNote" xml:space="preserve">
+    <value>Словари составлены из перечисленных ниже источников и распространяются под их лицензиями, а не под лицензией программы.</value>
+  </data>
+  <data name="AboutPackFailed" xml:space="preserve">
+    <value>Не удалось загрузить словарь.</value>
+  </data>
+  <data name="AboutNotices" xml:space="preserve">
+    <value>Сторонние компоненты</value>
+  </data>
+  <data name="AboutOpenNotices" xml:space="preserve">
+    <value>Открыть тексты всех лицензий</value>
+  </data>
+  <data name="AboutOpenFailed" xml:space="preserve">
+    <value>Не удалось открыть файл: {0}</value>
   </data>
 </root>

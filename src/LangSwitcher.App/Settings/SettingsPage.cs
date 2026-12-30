@@ -6,7 +6,7 @@ namespace LangSwitcher.App.Settings;
 
 /// <summary>
 /// A page of the settings window (ticket 093): its title in the navigation and its controls, each bound to one setting. The
-/// pages of ticket 096 join the window's list as further pages.
+/// lists of the user's records are pages too (ticket 096).
 /// </summary>
 internal abstract class SettingsPage(SettingsContext context) : ObservableObject
 {

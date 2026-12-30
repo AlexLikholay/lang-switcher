@@ -126,7 +126,7 @@ public sealed class WordAdditionTests
     }
 
     [Fact]
-    public void AWordTheUserLexiconHasInOneOfItsLanguages_IsStillAsked_AndThatAnswerSaysSo()
+    public void AWordTheUserLexiconHasInOneOfItsLanguages_IsAskedForTheOthersOnly()
     {
         _userData.AddWord("ru", "кава", UserLexiconSource.Manual);
         _userData.AddedWords.Clear();
@@ -135,11 +135,51 @@ public sealed class WordAdditionTests
         {
             if (addition.Outcome == WordAdditionOutcome.LanguageNeeded)
             {
-                engine.AddWordToDictionary(addition, "ru");
+                Assert.Throws<ArgumentException>(() => engine.AddWordToDictionary(addition, "ru"));
+                engine.AddWordToDictionary(addition, "uk");
             }
         });
 
-        AssertPublished((WordAdditionOutcome.LanguageNeeded, "кава", "ru+uk"), (WordAdditionOutcome.AlreadyAdded, "кава", "ru"));
+        AssertPublished((WordAdditionOutcome.LanguageNeeded, "кава", "uk"), (WordAdditionOutcome.Added, "кава", "uk"));
+        Assert.Equal(["ru"], _published[0].AddedBefore);
+        Assert.Equal([("uk", "кава", UserLexiconSource.Manual)], _userData.AddedWords);
+    }
+
+    [Fact]
+    public void TheLastWord_Added_IsTold_AndASecondTimeItIsThereAlready()
+    {
+        Run(On(string.Empty, new KeystrokeScript().Type("kubectl ", Layouts.Us).PressHotkey(Hotkey.AddLastWord).PressHotkey(Hotkey.AddLastWord)));
+
+        AssertPublished((WordAdditionOutcome.Added, "kubectl", "en"), (WordAdditionOutcome.AlreadyAdded, "kubectl", "en"));
+        Assert.Equal([("en", "kubectl", UserLexiconSource.Manual)], _userData.AddedWords);
+    }
+
+    [Theory]
+    [InlineData("mp3 ")]
+    [InlineData("foo@bar ")]
+    [InlineData("foo.bar ")]
+    public void ALastWordThatIsNoWord_IsNotAdded_AndTheUserIsTold(string typed)
+    {
+        Run(On(string.Empty, new KeystrokeScript().Type(typed, Layouts.Us).PressHotkey(Hotkey.AddLastWord)));
+
+        AssertPublished((WordAdditionOutcome.NoWord, null, string.Empty));
+        Assert.Empty(_userData.AddedWords);
+    }
+
+    [Fact]
+    public void WithoutALastWord_TheUserIsTold()
+    {
+        Run(On(string.Empty, new KeystrokeScript().PressHotkey(Hotkey.AddLastWord)));
+
+        AssertPublished((WordAdditionOutcome.NoLastWord, null, string.Empty));
+    }
+
+    [Fact]
+    public void ALastWordOfAFieldOfUnknownPasswordStatus_IsNotAdded_AndTheUserIsTold()
+    {
+        Run(On(string.Empty, new KeystrokeScript().Type("kubectl ", Layouts.Us).PressHotkey(Hotkey.AddLastWord), focus: FocusSnapshots.UnknownField));
+
+        AssertPublished((WordAdditionOutcome.NotAllowedHere, null, string.Empty));
         Assert.Empty(_userData.AddedWords);
     }
 
@@ -366,7 +406,7 @@ public sealed class WordAdditionTests
         var platform = new FakePlatform([Layouts.Us, Layouts.Russian, Layouts.Ukrainian], (current ?? Layouts.Us).Id, script, text);
         platform.Focus.Publish(focus ?? FocusSnapshots.TextField);
         platform.Keyboard.SetHotkeys(
-            [new HotkeyBinding(Hotkey.AddSelection, _chord), new HotkeyBinding(Hotkey.Pause, new KeyChord(ModifierState.Alt, _chord.Key))]);
+            [new HotkeyBinding(Hotkey.AddSelection, _chord), new HotkeyBinding(Hotkey.Pause, new KeyChord(ModifierState.Alt, _chord.Key)), new HotkeyBinding(Hotkey.AddLastWord, new KeyChord(ModifierState.Win, _chord.Key))]);
         return platform;
     }
 

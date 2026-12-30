@@ -72,6 +72,11 @@ public sealed class PackLexiconProvider : ILexiconProvider, IDisposable
     /// <inheritdoc/>
     public ICharModel? CharModelFor(string language) => _packs.GetValueOrDefault(language)?.CharModel;
 
+    /// <summary>The manifest of a language's pack, with its licence ledger (About, ticket 096).</summary>
+    /// <param name="language">The language (BCP-47).</param>
+    /// <returns>The manifest; null for a language without a pack.</returns>
+    public PackManifest? ManifestFor(string language) => _packs.GetValueOrDefault(language)?.Manifest;
+
     /// <summary>Unmaps every pack: nothing this provider gave may be used afterwards.</summary>
     public void Dispose()
     {
@@ -96,7 +101,7 @@ public sealed class PackLexiconProvider : ILexiconProvider, IDisposable
 
         try
         {
-            return new LoadedPack(new PackLanguageInfo(reader.Manifest), readers.ReadLexicon(lexicon), readers.ReadCharModel(charModel));
+            return new LoadedPack(reader.Manifest, new PackLanguageInfo(reader.Manifest), readers.ReadLexicon(lexicon), readers.ReadCharModel(charModel));
         }
 #pragma warning disable CA1031 // A section reader's fault rejects that pack only: fail-open (ADR-0016).
         catch (Exception exception) when (exception is not OutOfMemoryException)
@@ -106,5 +111,5 @@ public sealed class PackLexiconProvider : ILexiconProvider, IDisposable
         }
     }
 
-    private sealed record LoadedPack(ILanguageInfo Facts, ILexicon Lexicon, ICharModel CharModel);
+    private sealed record LoadedPack(PackManifest Manifest, ILanguageInfo Facts, ILexicon Lexicon, ICharModel CharModel);
 }

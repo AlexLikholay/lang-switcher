@@ -2075,8 +2075,8 @@ public sealed class Engine
         ManualTarget kept = cycle.Texts[cycle.OnScreen];
         string language = kept.Layout.Language;
 
-        // A typo text teaches nothing (ADR-0035, ticket 085).
-        if (kept.Typo is null && _learning.Count(kept.CoreKeys, language))
+        // A typo text teaches nothing (ADR-0035, ticket 085), nor does a text that is no word (`mp3`, ticket 096).
+        if (kept.Typo is null && _learning.Count(kept.CoreKeys, language) && IsWord(kept.Word, language))
         {
             _userData.AddWord(language, kept.Word, UserLexiconSource.Learned);
         }
@@ -2287,17 +2287,38 @@ public sealed class Engine
 
     /// <summary>
     /// The "add last word to dictionary" command (ticket 028): the last word's core, in the layout it is shown in, joins the
-    /// user lexicon of its language (source <c>manual</c>), where its focus had positive evidence of no password field.
+    /// user lexicon of its language (source <c>manual</c>), where its focus had positive evidence of no password field and the
+    /// core is a word by the rules of the selected word (ticket 096). A text of several languages asks which, as a selection does.
     /// </summary>
     private void AddLastWord()
     {
-        if (_lastWord is { PasswordStatus: PasswordStatus.NotPassword, Language: { } language, Shown: var shown } word
-            && Segmentation.Interpret(word.Keys, shown.Map) is { } reading
-            && Rendering.Render(word.Keys.AsSpan()[reading.Core], shown.Map) is { Length: > 0 } core)
+        if (_lastWord is not { Shown: var shown } word
+            || Segmentation.Interpret(word.Keys, shown.Map) is not { } reading
+            || Rendering.Render(word.Keys.AsSpan()[reading.Core], shown.Map) is not { } core)
         {
-            _userData.AddWord(language, core, UserLexiconSource.Manual);
+            PublishAddition(WordAdditionOutcome.NoLastWord);
+        }
+        else if (word.PasswordStatus != PasswordStatus.NotPassword)
+        {
+            PublishAddition(WordAdditionOutcome.NotAllowedHere);
+        }
+        else if (word.Language is not { } language)
+        {
+            AddWordOf(core);
+        }
+        else if (IsWord(core, language))
+        {
+            AddWord(core, [language]);
+        }
+        else
+        {
+            PublishAddition(WordAdditionOutcome.NoWord);
         }
     }
+
+    /// <summary>Whether a token's core is a word its language can have (<see cref="SelectedWord"/>); of a language without a pack the letters are not known.</summary>
+    private bool IsWord(string core, string language) =>
+        SelectedWord.Find(core, out string word) is null && word == core && (_lexicons.LanguageInfoFor(language) is not { } facts || SelectedWord.Fits(core, facts));
 
     /// <summary>
     /// The hotkey <i>add selection</i> (ADR-0073, ticket 115): reads the selection where a manual conversion may run, through
@@ -2397,7 +2418,7 @@ public sealed class Engine
 
     /// <summary>
     /// Adds the word of a selection (ADR-0073): at once where one enabled language has every letter of it, else the user is
-    /// asked which of several it is of.
+    /// asked which of several it is of, but for those whose entry it is already.
     /// </summary>
     private void AddWordOf(string? selection)
     {
@@ -2423,7 +2444,8 @@ public sealed class Engine
         }
         else
         {
-            PublishAddition(WordAdditionOutcome.LanguageNeeded, word, languages);
+            ILookup<bool, string> added = languages.ToLookup(language => _userData.ContainsWord(language, word));
+            PublishAddition(WordAdditionOutcome.LanguageNeeded, word, [.. added[false]], [.. added[true]]);
         }
     }
 
@@ -2441,12 +2463,12 @@ public sealed class Engine
     }
 
     /// <summary>Counts what became of a word addition and raises <see cref="WordAdditionChanged"/>; a handler's fault is counted and goes no further (ADR-0016).</summary>
-    private void PublishAddition(WordAdditionOutcome outcome, string? word = null, string[]? languages = null)
+    private void PublishAddition(WordAdditionOutcome outcome, string? word = null, string[]? languages = null, string[]? addedBefore = null)
     {
         _diagnostics.Count(outcome);
         try
         {
-            WordAdditionChanged?.Invoke(this, new WordAddition(outcome, word, languages ?? []));
+            WordAdditionChanged?.Invoke(this, new WordAddition(outcome, word, languages ?? []) { AddedBefore = addedBefore ?? [] });
         }
         catch (Exception)
         {

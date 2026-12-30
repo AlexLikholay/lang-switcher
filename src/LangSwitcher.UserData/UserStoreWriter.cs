@@ -6,7 +6,7 @@ namespace LangSwitcher.UserData;
 
 /// <summary>
 /// The user store's background writer (ADR-0027, ticket 060): a thread of its own that owns the database connection and
-/// inserts the records it is given (and deletes the typo exceptions removed, ticket 086), in order, those that wait together in one transaction. Enqueueing never blocks.
+/// inserts the records it is given (and deletes the ones removed, tickets 086, 096), in order, those that wait together in one transaction. Enqueueing never blocks.
 /// A record that cannot be written is counted (<see cref="UserStoreDiagnostic.WriteFailed"/>) and stays in memory only.
 /// </summary>
 internal sealed class UserStoreWriter : IDisposable
@@ -29,7 +29,7 @@ internal sealed class UserStoreWriter : IDisposable
 
     /// <summary>
     /// Queues a record to insert: a <see cref="UserLexiconEntry"/>, a <see cref="UserException"/> or a
-    /// <see cref="UserTypoException"/>; or a <see cref="TypoExceptionRemoval"/> to delete.
+    /// <see cref="UserTypoException"/>; or a <see cref="Removal"/> of one to delete.
     /// </summary>
     internal void Enqueue(object record)
     {
@@ -156,7 +156,7 @@ internal sealed class UserStoreWriter : IDisposable
                     case UserTypoException typoException:
                         UserDatabase.Insert(_connection, typoException);
                         break;
-                    case TypoExceptionRemoval removal:
+                    case Removal removal:
                         UserDatabase.Delete(_connection, removal);
                         break;
                     default:

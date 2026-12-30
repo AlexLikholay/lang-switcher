@@ -1,3 +1,5 @@
+using LangSwitcher.Core;
+using LangSwitcher.LanguagePacks;
 using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.Platform.Windows;
 using LangSwitcher.UserData;
@@ -61,9 +63,32 @@ internal sealed class AppSettingsHost : ISettingsHost, IDisposable
         return [.. Platform.Windows.RunningApplications.Names().Where(name => !string.Equals(name, own, StringComparison.OrdinalIgnoreCase))];
     }
 
+    /// <inheritdoc/>
+    public SqliteUserStore UserStore => _app.UserStore;
+
+    /// <inheritdoc/>
+    public IReadOnlyList<LayoutInfo> Layouts => _app.Layouts.Installed;
+
+    /// <inheritdoc/>
+    public ILanguageInfo? LanguageInfoFor(string language) => _app.LanguageInfoFor(language);
+
+    /// <inheritdoc/>
+    public IReadOnlyList<PackLicences> Packs =>
+    [
+        .. _app.PackLanguages.Concat(_app.PackFailures.Keys).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)
+            .Select(language => new PackLicences(language, _app.PackManifestFor(language) is { } manifest ? PackAttribution.Text(manifest).TrimEnd() : null)),
+    ];
+
+    /// <inheritdoc/>
+    public DeleteAllResult DeleteAllMyData() => _app.DeleteAllMyData();
+
+    /// <inheritdoc/>
+    public void PauseForWriting(bool isWriting) => _app.PauseForWriting(isWriting);
+
     /// <summary>Follows the app no more.</summary>
     public void Dispose()
     {
+        _app.PauseForWriting(false);
         _app.Settings.Changed -= OnSettingsChanged;
         _app.Layouts.InstalledChanged -= OnInstalledChanged;
     }

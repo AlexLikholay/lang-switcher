@@ -136,13 +136,35 @@ internal static class UserDatabase
         _ = command.ExecuteNonQuery();
     }
 
-    /// <summary>Deletes a typo exception, by its language and word (its lower-cased lookup form).</summary>
-    internal static void Delete(SqliteConnection connection, TypoExceptionRemoval removal)
+    /// <summary>
+    /// Deletes a record: a user-lexicon entry by its language and word as added, an exception by its keys and direction, a typo
+    /// exception by its language and word (its lower-cased lookup form).
+    /// </summary>
+    internal static void Delete(SqliteConnection connection, Removal removal)
     {
         using SqliteCommand command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM typo_exceptions WHERE lang = $lang AND word = $word";
-        _ = command.Parameters.AddWithValue("$lang", removal.Language);
-        _ = command.Parameters.AddWithValue("$word", removal.Word);
+        switch (removal.Record)
+        {
+            case UserLexiconEntry entry:
+                command.CommandText = "DELETE FROM user_lexicon WHERE lang = $lang AND word = $word";
+                _ = command.Parameters.AddWithValue("$lang", entry.Language);
+                _ = command.Parameters.AddWithValue("$word", entry.Word);
+                break;
+            case UserException exception:
+                command.CommandText = "DELETE FROM exceptions WHERE key_seq = $keys AND from_lang = $from AND to_lang = $to";
+                _ = command.Parameters.AddWithValue("$keys", Encode(exception.Form));
+                _ = command.Parameters.AddWithValue("$from", exception.FromLanguage);
+                _ = command.Parameters.AddWithValue("$to", exception.ToLanguage);
+                break;
+            case UserTypoException typoException:
+                command.CommandText = "DELETE FROM typo_exceptions WHERE lang = $lang AND word = $word";
+                _ = command.Parameters.AddWithValue("$lang", typoException.Language);
+                _ = command.Parameters.AddWithValue("$word", typoException.Word);
+                break;
+            default:
+                throw new InvalidOperationException("The database holds user-lexicon entries, exceptions and typo exceptions only.");
+        }
+
         _ = command.ExecuteNonQuery();
     }
 
@@ -316,8 +338,8 @@ internal static class UserDatabase
 /// <summary>The records of a database, each kind in the order added.</summary>
 internal sealed record LoadedRecords(List<UserLexiconEntry> Words, List<UserException> Exceptions, List<UserTypoException> TypoExceptions);
 
-/// <summary>A typo exception to delete from the database (ticket 086): its language and its word's lower-cased lookup form.</summary>
-internal sealed record TypoExceptionRemoval(string Language, string Word);
+/// <summary>A record to delete from the database (tickets 086, 096): the one the store had in memory.</summary>
+internal sealed record Removal(object Record);
 
 /// <summary>A database file the store cannot use as it is: corrupt or from a newer version; the store sets it aside.</summary>
 internal sealed class UnreadableDatabaseException(UserStoreDiagnostic reason) : Exception

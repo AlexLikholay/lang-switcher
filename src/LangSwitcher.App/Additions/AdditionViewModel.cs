@@ -30,7 +30,11 @@ internal sealed class AdditionViewModel : IDisposable
     {
         IsQuestion = addition.Outcome == WordAdditionOutcome.LanguageNeeded;
         TitleText = texts[TextKey.AppName];
-        Text = texts.Format(KeyOf(addition.Outcome), addition.Word, string.Join(", ", addition.Languages.Select(GeneralPage.OwnName)));
+        bool isAskedAgain = IsQuestion && addition.AddedBefore.Count > 0;
+        Text = texts.Format(
+            isAskedAgain ? TextKey.AdditionAskedAgain : KeyOf(addition.Outcome),
+            addition.Word,
+            string.Join(", ", (isAskedAgain ? addition.AddedBefore : addition.Languages).Select(GeneralPage.OwnName)));
         CancelText = texts[TextKey.AdditionCancel];
         CancelCommand = new RelayCommand(Close);
         Choices = IsQuestion
@@ -75,6 +79,7 @@ internal sealed class AdditionViewModel : IDisposable
         WordAdditionOutcome.NothingSelected => TextKey.AdditionNothingSelected,
         WordAdditionOutcome.SeveralWords => TextKey.AdditionSeveralWords,
         WordAdditionOutcome.NoWord => TextKey.AdditionNoWord,
+        WordAdditionOutcome.NoLastWord => TextKey.AdditionNoLastWord,
         WordAdditionOutcome.NotAllowedHere => TextKey.AdditionNotAllowedHere,
         _ => TextKey.AdditionNotReadable,
     };

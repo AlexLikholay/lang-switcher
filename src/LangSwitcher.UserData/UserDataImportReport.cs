@@ -43,6 +43,9 @@ public enum UserDataLineError
     /// <summary>The word is empty, or has white space or a control character.</summary>
     InvalidWord,
 
+    /// <summary>The word has a character no word of its language has.</summary>
+    OtherLetters,
+
     /// <summary>The key sequence is empty or has a key that is not as documented.</summary>
     InvalidKeys,
 

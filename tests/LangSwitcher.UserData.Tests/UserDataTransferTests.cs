@@ -49,7 +49,7 @@ public sealed class UserDataTransferTests : IDisposable
         store.AddTypoException("en", "teh", TypoExceptionSource.Manual);
     }
 
-    private static byte[] Export(SqliteUserStore store, Func<IReadOnlyList<ExceptionKey>, string?>? hint = null)
+    private static byte[] Export(SqliteUserStore store, Func<UserException, string?>? hint = null)
     {
         using var stream = new MemoryStream();
         UserDataTransfer.Export(store, stream, hint);
@@ -112,7 +112,7 @@ public sealed class UserDataTransferTests : IDisposable
         using SqliteUserStore store = Open(_source);
         Fill(store);
 
-        byte[] exported = Export(store, keys => keys.Count == 6 ? "ghbdtn" : null);
+        byte[] exported = Export(store, exception => exception.Keys.Count == 6 ? "ghbdtn" : null);
 
         Assert.NotEqual(0xEF, exported[0]);
         Assert.Equal(
@@ -196,6 +196,61 @@ public sealed class UserDataTransferTests : IDisposable
         UserException exception = Assert.Single(store.Exceptions());
         Assert.Equal(("en", "uk", ExceptionSource.Undo), (exception.FromLanguage, exception.ToLanguage, exception.Source));
         Assert.Equal([new ExceptionKey(new ScanCode(0x1E, false), ModifierState.None), new ExceptionKey(new ScanCode(0x30, false), ModifierState.AltGr)], exception.Keys);
+    }
+
+    [Fact]
+    public void WordsThatAreNone_OrOfOtherLetters_AreRefused_AsWhereTheUserWritesThem()
+    {
+        using SqliteUserStore store = Open(_target);
+        string text = string.Join("\n",
+            "lexicon\ten\tmp3\tmanual",                   // 1 a digit
+            "lexicon\ten\tпривет\tmanual",                // 2 letters English does not have
+            "lexicon\ten\tfoo.bar\tlearned",              // 3 a character no English word has
+            "lexicon\ten\t(word)\tmanual",                // 4 more than the word
+            "lexicon\tuk\tп’ять\tmanual",                 // 5 valid: any apostrophe
+            "lexicon\tde\tприклад\tmanual",               // 6 valid: a language without a pack here
+            "typo\ten\tlj,bhq\tignored");                 // 7 valid: what was typed, no word
+
+        using var stream = new MemoryStream(Encoding.UTF8.GetBytes(text));
+        UserDataImportReport report = UserDataTransfer.Import(store, stream, language => language switch
+        {
+            "en" => new Letters("abcdefghijklmnopqrstuvwxyz"),
+            "uk" => new Letters("абвгґдеєжзиіїйклмнопрстуфхцчшщьюя"),
+            _ => null,
+        });
+
+        Assert.Equal(
+            [
+                new UserDataImportError(1, UserDataLineError.InvalidWord),
+                new UserDataImportError(2, UserDataLineError.OtherLetters),
+                new UserDataImportError(3, UserDataLineError.OtherLetters),
+                new UserDataImportError(4, UserDataLineError.InvalidWord),
+            ],
+            report.Errors);
+        Assert.Equal([("uk", "п’ять", UserLexiconSource.Manual), ("de", "приклад", UserLexiconSource.Manual)], WordsOf(store));
+        Assert.Equal([("en", "lj,bhq", TypoExceptionSource.Ignored)], TypoExceptionsOf(store));
+    }
+
+    /// <summary>A language's facts as far as its letters.</summary>
+    private sealed class Letters(string letters) : ILanguageInfo
+    {
+        public string Language => throw new NotSupportedException();
+
+        public string Script => throw new NotSupportedException();
+
+        public IReadOnlySet<char> Alphabet { get; } = new HashSet<char>(letters);
+
+        public IReadOnlySet<char> InWordChars { get; } = new HashSet<char>("'-");
+
+        public byte MinVetoFreq => throw new NotSupportedException();
+
+        public IReadOnlyDictionary<char, char> SpellingVariants => throw new NotSupportedException();
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> ShortWords => throw new NotSupportedException();
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords => throw new NotSupportedException();
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins => throw new NotSupportedException();
     }
 
     [Fact]

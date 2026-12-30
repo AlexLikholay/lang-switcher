@@ -1,11 +1,13 @@
 using System.Globalization;
 using System.Runtime.CompilerServices;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using LangSwitcher.App.Settings;
 using LangSwitcher.App.Tests.Tray;
+using LangSwitcher.Core;
 using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.UserData;
 
@@ -41,7 +43,7 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
             }
         });
 
-        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications"], titles);
+        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications", "Dictionary", "Exceptions", "Your data", "About"], titles);
         Assert.True(activated);
         Assert.True(afterDeletion);
         Assert.True(hintPopup);
@@ -188,6 +190,123 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
     }
 
     [Fact]
+    public async Task TheDictionaryPage_AddsAWord_AndPausesTheCorrectionWhileItIsWritten()
+    {
+        using var host = new FakeSettingsHost();
+
+        (string?[] shown, bool[] writing) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                Show(window, 6);
+                TextBox box = window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "WordText");
+                _ = box.Focus();
+                Dispatcher.UIThread.RunJobs();
+                bool[] writing = [.. host.Writing];
+                box.Text = "kubectl";
+                Press(window, "WordAdd");
+                return (RecordTexts(window), writing);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal(["kubectl"], shown);
+        Assert.Equal([true], writing);
+        Assert.Equal([true, false], host.Writing);
+        Assert.True(host.UserStore.ContainsWord("en", "kubectl"));
+    }
+
+    [Fact]
+    public async Task ALongDictionary_MakesOnlyTheRowsInView()
+    {
+        using var host = new FakeSettingsHost();
+        for (int i = 0; i < 2000; i++)
+        {
+            host.UserStore.AddWord("en", $"word{i}", UserLexiconSource.Manual);
+        }
+
+        string?[] shown = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                Show(window, 6);
+                return RecordTexts(window);
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal("word1999", shown[0]);
+        Assert.InRange(shown.Length, 5, 100);
+    }
+
+    [Fact]
+    public async Task TheExceptionsPage_AddsAnException_AndRemovesIt()
+    {
+        using var host = new FakeSettingsHost();
+
+        (string?[] added, string?[] removed) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                Show(window, 7);
+                window.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "ExceptionText").Text = "ghbdtn";
+                Press(window, "ExceptionAdd");
+                string?[] added = RecordTexts(window);
+                Press(window, "RemoveRecord");
+                return (added, RecordTexts(window));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal(["ghbdtn → привет"], added);
+        Assert.Empty(removed);
+        Assert.Empty(host.UserStore.Exceptions());
+    }
+
+    [Fact]
+    public async Task TheDataAndAboutPages_AreShown_AndDeletingAsksFirst()
+    {
+        using var host = new FakeSettingsHost { Packs = [new PackLicences("ru", "Source, 1 (BSD)\nHolder")] };
+
+        (bool before, bool asked, string? attribution, string? components) = await ui.OnUiThread(() =>
+        {
+            SettingsWindow window = Open(host);
+            try
+            {
+                Show(window, 8);
+                bool before = Question(window);
+                Press(window, "DeleteAll");
+                bool asked = Question(window);
+                Show(window, 9);
+                return (before, asked, Selectable(window, "Attribution"), Selectable(window, "Components"));
+            }
+            finally
+            {
+                window.Close();
+            }
+        });
+
+        Assert.Equal((false, true, "Source, 1 (BSD)\nHolder"), (before, asked, attribution));
+        Assert.Contains("SQLite", components, StringComparison.Ordinal);
+        Assert.Equal(0, host.Deletions);
+
+        static bool Question(SettingsWindow window) => window.GetVisualDescendants().OfType<TextBlock>().Single(block => block.Name == "DeleteQuestion").IsEffectivelyVisible;
+        static string? Selectable(SettingsWindow window, string name) => window.GetVisualDescendants().OfType<SelectableTextBlock>().Single(block => block.Name == name).Text;
+    }
+
+    [Fact]
     public async Task TheGeneralPage_SavesTheJournalsSize()
     {
         var host = new FakeSettingsHost();
@@ -306,6 +425,17 @@ public sealed class SettingsWindowTests(TrayUiFixture ui)
         Dispatcher.UIThread.RunJobs();
         return references;
     }
+
+    private static void Show(SettingsWindow window, int page)
+    {
+        window.GetVisualDescendants().OfType<ListBox>().Single(box => box.Name == "Navigation").SelectedIndex = page;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    /// <summary>The texts of the rows made, from the top.</summary>
+    private static string?[] RecordTexts(SettingsWindow window) =>
+        [.. window.GetVisualDescendants().OfType<TextBlock>().Where(block => block.Name == "RecordText" && block.IsEffectivelyVisible)
+            .OrderBy(block => block.TranslatePoint(default, window)?.Y).Select(block => block.Text)];
 
     private static void Check(SettingsWindow window, string name)
     {

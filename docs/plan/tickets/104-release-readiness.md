@@ -6,7 +6,7 @@
 | Environment | `windows-local` (manual checks in real applications) |
 | Size | S |
 | Status | Todo |
-| Blocked by | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109, 112, 113, 114, 115, 116, 117, 124, 126 |
+| Blocked by | 019, 036, 037, 038, 039, 054, 084, 087, 092, 095, 096, 098, 099, 101, 102, 105, 106, 107, 108, 109, 112, 113, 114, 115, 116, 117, 124, 126, 132, 133, 134, 135, 136, 137 |
 | Blocks | 103 |
 
 ## Goal
@@ -36,6 +36,9 @@ A final, evidence-based go/no-go for the first public release.
 - **From 019:** WER's `LocalDumps` key, present on some machines (an administrator's, or a product's such as Service Fabric's on `windows-latest`), turns local dumps on for every application, and the WER exclusion did not always stop them (3 of 200 forced crashes). The app's crash handler now ends the process without a crash (`TerminateProcess`, exit code 4), so an unhandled managed exception leaves no dump anywhere; a crash that never reaches the handler (a stack overflow, a fault inside the runtime) still goes to WER, where on such a machine a dump may be written. Say so in the release notes or the privacy statement, and check the sentinel on the installed build's forced crash.
   database aside (`user.db.newer-*`) and starts with empty user data, so a downgrade loses the user's data in the app (the
   file is kept): say so in the release notes, with "export your data first".
+
+- **From 096 (2026-12-28):** About names each pack source's licence and attribution, not the full licence texts (SCOWL, Lebedev, MPL 1.1,
+  CC BY-SA 4.0): settle with H5 whether they must ship too. `THIRD-PARTY-NOTICES.txt` is checked against the app's packages by a test.
 
 **Out:** signing (103, after the first release).
 

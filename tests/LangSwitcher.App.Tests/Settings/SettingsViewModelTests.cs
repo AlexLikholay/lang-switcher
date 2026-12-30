@@ -1,5 +1,6 @@
 using System.Globalization;
 using LangSwitcher.App.Settings;
+using LangSwitcher.Core;
 using LangSwitcher.Platform.Abstractions;
 using LangSwitcher.Platform.Windows;
 using LangSwitcher.UserData;
@@ -28,7 +29,7 @@ public sealed class SettingsViewModelTests : IDisposable
     {
         SettingsViewModel viewModel = Create();
 
-        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications"], viewModel.Pages.Select(page => page.Title));
+        Assert.Equal(["General", "Languages", "Correction", "Feedback", "Hotkeys", "Applications", "Dictionary", "Exceptions", "Your data", "About"], viewModel.Pages.Select(page => page.Title));
         Assert.Same(viewModel.Pages[0], viewModel.SelectedPage);
         Assert.Equal("Lang Switcher settings", viewModel.TitleText);
     }
@@ -41,7 +42,7 @@ public sealed class SettingsViewModelTests : IDisposable
         _host.Set(_host.Settings with { UiLanguage = UiLanguage.Russian });
         RunPosted();
 
-        Assert.Equal(["Общие", "Языки", "Исправление", "Оповещения", "Горячие клавиши", "Приложения"], viewModel.Pages.Select(page => page.Title));
+        Assert.Equal(["Общие", "Языки", "Исправление", "Оповещения", "Горячие клавиши", "Приложения", "Словарь", "Исключения", "Ваши данные", "О программе"], viewModel.Pages.Select(page => page.Title));
         Assert.Equal("Выкл.", Page<CorrectionPage>(viewModel).TypoModes[0].Text);
     }
 
@@ -414,6 +415,18 @@ public sealed class SettingsViewModelTests : IDisposable
         public IDisposable CaptureKeys(Action<Keystroke> onKey, Action onEnded) => _inner.CaptureKeys(onKey, onEnded);
 
         public HotkeyAvailability CheckHotkey(KeyChord chord) => _inner.CheckHotkey(chord);
+
+        public SqliteUserStore UserStore => _inner.UserStore;
+
+        public IReadOnlyList<LayoutInfo> Layouts => _inner.Layouts;
+
+        public ILanguageInfo? LanguageInfoFor(string language) => _inner.LanguageInfoFor(language);
+
+        public IReadOnlyList<PackLicences> Packs => _inner.Packs;
+
+        public DeleteAllResult DeleteAllMyData() => _inner.DeleteAllMyData();
+
+        public void PauseForWriting(bool isWriting) => _inner.PauseForWriting(isWriting);
 
         public void Save(UserSettings settings) => throw new ArgumentException("Refused (test).", nameof(settings));
     }

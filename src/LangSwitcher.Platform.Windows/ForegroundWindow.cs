@@ -9,6 +9,9 @@ internal readonly unsafe record struct ForegroundWindow(string ClassName, bool I
     /// <summary>The longest name a window class has.</summary>
     private const int MaxClassName = 256;
 
+    /// <summary>Gives the window the foreground again (ticket 096); Windows may refuse, which changes nothing.</summary>
+    internal void Restore() => _ = NativeMethods.SetForegroundWindow(Handle);
+
     /// <summary>Reads the foreground window now.</summary>
     internal static ForegroundWindow Read()
     {

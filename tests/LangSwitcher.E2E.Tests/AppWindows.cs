@@ -34,6 +34,9 @@ internal static unsafe partial class AppWindows
     internal static nint[] VisibleUiWindows(int processId) =>
         [.. WindowsOf(processId).Where(window => IsWindowVisible(window) && ClassOf(window).StartsWith("Avalonia-", StringComparison.Ordinal))];
 
+    /// <summary>The taskbar of the main monitor.</summary>
+    internal static nint Taskbar() => FindWindowEx(0, 0, "Shell_TrayWnd", null);
+
     /// <summary>Counts the clipboard's changes.</summary>
     internal static uint ClipboardSequence() => GetClipboardSequenceNumber();
 

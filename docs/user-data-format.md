@@ -27,7 +27,7 @@ lexicon<TAB>language<TAB>word<TAB>source
 | Field | Value |
 |---|---|
 | language | BCP-47 primary subtag, 2–3 lower-case ASCII letters (`en`, `ru`, `uk`). |
-| word | The word as added (any case; it matches in any case, ticket 041). Not empty; no white space, no control character. |
+| word | The word as added (any case; it matches in any case, ticket 041). Not empty; no white space, no control character. The app also takes only what it takes from the user (ticket 096): from a letter to a letter, no digit, and only characters the language has in a word (not checked for a language without a pack). |
 | source | `manual` (added by the user) or `learned` (implicit learning). |
 
 ### `exception` — never convert a key sequence in one direction
@@ -80,7 +80,7 @@ typo	ru	пирвет	undo
   source, and so is a repeat of an earlier line; likewise a typo exception for a word that matches one in any case, in its
   language. These are counted as *already present*.
 - A **malformed line** is not imported and is reported with its line number (counting every line of the file, from 1) and
-  what is wrong with it: `UnknownKind`, `WrongFieldCount`, `InvalidLanguage`, `InvalidWord`, `InvalidKeys`,
+  what is wrong with it: `UnknownKind`, `WrongFieldCount`, `InvalidLanguage`, `InvalidWord`, `OtherLetters`, `InvalidKeys`,
   `InvalidSource`. The valid lines are imported.
 - A file that cannot be read whole, is not valid UTF-8, or is larger than 16 MiB is a **fatal error**: nothing is
   imported (`Unreadable`, `NotUtf8`, `TooLarge`).
