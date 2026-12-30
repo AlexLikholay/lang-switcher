@@ -1,0 +1,29 @@
+# A common word over its rare twin (ADR-0078, ticket 137), from the manual round of 096 (`мі` stayed, 2026-12-30), with US, Russian and Ukrainian installed. Dominant twins
+# (`было` over `біло`, `мені` over `мены`) win anywhere in a message without a word of the layout's language alone; `мы` at a sentence start; `ты` only with the converted
+# word after it. Then what must stay, and the known cost: a rare word that was meant, before anything tells the message's language.
+id	typed	layout	setup	action	expected	expected_layout	reason
+dominant-twin/my-first	мі	00000422	installed=00000409,00000419,00000422	space	мы␣	00000419	Applied
+dominant-twin/my-capital-after-a-sentence	так.␣Мі	00000422	installed=00000409,00000419,00000422	space	так.␣Мы␣	00000419	Applied
+dominant-twin/my-before-a-converted-word	там␣мі␣біли	00000422	installed=00000409,00000419,00000422	space	там␣мы␣были␣	00000419	Applied
+dominant-twin/my-in-a-russian-message	сейчас␣почему␣только␣конечно␣сегодня␣этот␣который␣здесь␣{switch 00000422}мі	00000419	installed=00000409,00000419,00000422	space	сейчас␣почему␣только␣конечно␣сегодня␣этот␣который␣здесь␣мы␣	00000419	Applied
+dominant-twin/ty-before-a-converted-word	ті␣забіл	00000422	installed=00000409,00000419,00000422	space	ты␣забыл␣	00000419	Applied
+dominant-twin/bylo-first	Біло	00000422	installed=00000409,00000419,00000422	space	Было␣	00000419	Applied
+dominant-twin/bylo-after-a-shared-word	там␣біло	00000422	installed=00000409,00000419,00000422	space	там␣было␣	00000419	Applied
+dominant-twin/bylo-after-a-russian-word	как␣біло	00000422	installed=00000409,00000419,00000422	space	как␣было␣	00000419	Applied
+dominant-twin/bystro-first	бістро	00000422	installed=00000409,00000419,00000422	space	быстро␣	00000419	Applied
+dominant-twin/meni-after-a-shared-word	дай␣мены	00000419	installed=00000409,00000419,00000422	space	дай␣мені␣	00000422	Applied
+dominant-twin/rik-first	рык	00000419	installed=00000409,00000419,00000422	space	рік␣	00000422	Applied
+dominant-twin/povynni-first	повинны	00000419	installed=00000409,00000419,00000422	space	повинні␣	00000422	Applied
+dominant-twin/stays-mi-in-ukrainian	це␣нота␣мі	00000422	installed=00000409,00000419,00000422	space	це␣нота␣мі␣	00000422	NoAction(ShortWord)
+dominant-twin/stays-mi-in-the-middle	нота␣мі	00000422	installed=00000409,00000419,00000422	space	нота␣мі␣	00000422	NoAction(ShortWord)
+dominant-twin/stays-ti-first	ті	00000422	installed=00000409,00000419,00000422	space	ті␣	00000422	NoAction(ShortWord)
+dominant-twin/stays-ti-in-ukrainian	ті␣люди␣пішли	00000422	installed=00000409,00000419,00000422	space	ті␣люди␣пішли␣	00000422	NoAction(Veto)
+dominant-twin/stays-bilo-after-ukrainian	надворі␣біло	00000422	installed=00000409,00000419,00000422	space	надворі␣біло␣	00000422	NoAction(Veto)
+dominant-twin/stays-bistro-in-the-middle	у␣бістро	00000422	installed=00000409,00000419,00000422	space	у␣бістро␣	00000422	NoAction(Veto)
+dominant-twin/stays-bila	біла	00000422	installed=00000409,00000419,00000422	space	біла␣	00000422	NoAction(Veto)
+dominant-twin/stays-hodi	годі	00000422	installed=00000409,00000419,00000422	space	годі␣	00000422	NoAction(Veto)
+dominant-twin/stays-dobrii-noti	на␣добрій	00000422	installed=00000409,00000419,00000422	space	на␣добрій␣	00000422	NoAction(Veto)
+dominant-twin/stays-dogovor-meny	договор␣мены	00000419	installed=00000409,00000419,00000422	space	договор␣мены␣	00000419	NoAction(Veto)
+dominant-twin/stays-povinny-in-russian	они␣повинны	00000419	installed=00000409,00000419,00000422	space	они␣повинны␣	00000419	NoAction(Veto)
+dominant-twin/cost-bilo-first	біло␣на	00000422	installed=00000409,00000419,00000422	space	было␣на␣	00000419	NoAction(ShortWord)
+dominant-twin/cost-ryk-lva	рык␣льва	00000419	installed=00000409,00000419,00000422	space	рік␣льва␣	00000422	NoAction(OtherLanguageWord)

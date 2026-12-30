@@ -44,4 +44,11 @@ public interface ILanguageInfo
     /// <c>добрій</c>, from en and uk), and over the text after a leading letter key (ADR-0069: uk <c>був</c> over <c>,ed</c>, from en). Empty for a pack that lists none.
     /// </summary>
     IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins { get; }
+
+    /// <summary>
+    /// The dominant twins (CONTEXT; ADR-0078, ticket 137): each word of 3 lower-case letters or more that wins over the text the same keys type in another language
+    /// of its script anywhere in a message without a label of that language, to the languages from whose layouts it does (ru <c>было</c> over uk <c>біло</c>, from uk).
+    /// Empty for a pack that lists none.
+    /// </summary>
+    IReadOnlyDictionary<string, IReadOnlySet<string>> DominantTwins { get; }
 }

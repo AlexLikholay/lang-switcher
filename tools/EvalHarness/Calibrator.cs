@@ -238,7 +238,7 @@ internal static class Calibrator
     {
         ThresholdSet floor = chosen.Stricter.Set;
         var replay = new ReplayParams(chosen.Weights, chosen.NormalVerified.Set, floor, floor);
-        var probe = new PairProbe(corpus, grid, chosen.Weights);
+        var probe = new PairProbe(corpus, grid, chosen.Weights, replay.Main);
         ReplayMetrics main = Replay.Run(corpus, replay, probe);
         var targets = new SearchTargets(CalibrationTargets.Pair, CalibrationTargets.WrongLanguage, Floor: floor);
         ThresholdSet pair = ThresholdSearch.BestPair(probe.Counts, corpus, grid, targets, main.Wrong).Set;
@@ -367,7 +367,7 @@ internal static class Calibrator
     }
 
     /// <summary>Reads what every cell of the grid would decide of each short word the retroactive pair judged.</summary>
-    internal sealed class PairProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights) : IReplayProbe
+    internal sealed class PairProbe(RecordedCorpus corpus, ThresholdGrid grid, ScoringWeights weights, ThresholdSet main) : IReplayProbe
     {
         private readonly int _languages = corpus.Languages.Length;
         private readonly int _directions = corpus.Directions.Length;
@@ -385,7 +385,15 @@ internal static class Calibrator
         public void Pair(RecordedRun run, in RecordedDecision decision, int word, IReadOnlyList<string> history)
         {
             // A short word converts only in the cells where every nearer one of its run does (ADR-0057).
-            (double evidence, double margin) = decision.Pairs[word].Analyse(weights, history);
+            ScoredPair pair = decision.Pairs[word];
+            (double evidence, double margin) = pair.Analyse(weights, history);
+            if (pair.IsTwin)
+            {
+                // Decided by normal.verified (ADR-0078), in every cell alike.
+                double converts = pair.Passes(weights, Thresholds.TwinPairOf(main), history) ? double.PositiveInfinity : double.NegativeInfinity;
+                (evidence, margin) = (converts, converts);
+            }
+
             (_evidence, _margin) = word == 0 ? (evidence, margin) : (Math.Min(_evidence, evidence), Math.Min(_margin, margin));
             int metric = run.Clean ? run.Group
                 : ((decision.OwnPairs >> word) & 1) != 0 ? _languages + run.Group

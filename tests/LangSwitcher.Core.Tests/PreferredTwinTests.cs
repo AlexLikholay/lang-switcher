@@ -172,6 +172,17 @@ public sealed class PreferredTwinTests
     }
 
     [Fact]
+    public void OnTheTwinsLayout_OneLabelOfItsLanguageKeepsTheWord_HoweverFarThePreferredTwinLeads()
+    {
+        // ADR-0078, decision 2.
+        FakePlatform platform = On(Layouts.Ukrainian, new KeystrokeScript().Type("привіт. добрій ", Layouts.Ukrainian));
+
+        Run(platform, Listed.WithClass("ru", "добрый", 28));
+
+        Assert.Equal("привіт. добрій ", platform.Surface.Text);
+    }
+
+    [Fact]
     public void OnTheTwinsLayout_AWordOfTheUsersDictionary_Stays()
     {
         // However far the preferred twin leads, the boost of the user lexicon (10) included.

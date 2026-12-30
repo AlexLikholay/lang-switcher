@@ -119,11 +119,11 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056Adr0060AndAdr0069()
+    public void TheCommittedSentenceStartWordsAndNotWords_AreThoseOfAdr0056Adr0060Adr0069AndAdr0078()
     {
         Assert.Equal(["ru", "uk"], Assert.Single(ManifestOf("en").SentenceStartWords, word => word.Key == "the").Value);
         Assert.Single(ManifestOf("en").SentenceStartWords);
-        Assert.Equal(["en"], Assert.Single(ManifestOf("ru").SentenceStartWords, word => word.Key == "мы").Value);
+        Assert.Equal(["en", "uk"], Assert.Single(ManifestOf("ru").SentenceStartWords, word => word.Key == "мы").Value);
         Assert.Equal(["en"], Assert.Single(ManifestOf("uk").SentenceStartWords, word => word.Key == "ми").Value);
         Assert.Single(ManifestOf("ru").SentenceStartWords);
         Assert.Single(ManifestOf("uk").SentenceStartWords);
@@ -133,13 +133,24 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedPreferredTwins_AreThoseOfAdr0063AndAdr0069()
+    public void TheCommittedPreferredTwins_AreThoseOfAdr0063Adr0069AndAdr0078()
     {
         Assert.Empty(ManifestOf("en").PreferredTwins);
         Assert.Equal(["en", "uk"], Assert.Single(ManifestOf("ru").PreferredTwins, word => word.Key == "добрый").Value);
-        Assert.Single(ManifestOf("ru").PreferredTwins);
+        Assert.Equal(["uk"], Assert.Single(ManifestOf("ru").PreferredTwins, word => word.Key == "быстро").Value);
+        Assert.Equal(2, ManifestOf("ru").PreferredTwins.Count);
         Assert.Equal(["en"], Assert.Single(ManifestOf("uk").PreferredTwins, word => word.Key == "був").Value);
         Assert.Single(ManifestOf("uk").PreferredTwins);
+    }
+
+    [Fact]
+    public void TheCommittedDominantTwins_AreThoseOfAdr0078()
+    {
+        Assert.Empty(ManifestOf("en").DominantTwins);
+        Assert.Equal(["были", "было", "взрыв", "забыл", "забыли", "мужчины", "сын"], ManifestOf("ru").DominantTwins.Keys.Order(StringComparer.Ordinal));
+        Assert.All(ManifestOf("ru").DominantTwins.Values, from => Assert.Equal(["uk"], from));
+        Assert.Equal(["листопаді", "мені", "повинні", "провів", "рік", "створені", "стіл"], ManifestOf("uk").DominantTwins.Keys.Order(StringComparer.Ordinal));
+        Assert.All(ManifestOf("uk").DominantTwins.Values, from => Assert.Equal(["ru"], from));
     }
 
     private static Dictionary<string, string[]> ShortWordsOf(string language) =>

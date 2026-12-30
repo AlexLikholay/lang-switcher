@@ -199,6 +199,19 @@ public sealed class PackRejectionTests : IDisposable
         Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
     }
 
+    [Theory]
+    [InlineData("{\"абв\": []}")]
+    [InlineData("{\"аб\": [\"en\"]}")]
+    [InlineData("{\"абґ\": [\"en\"]}")]
+    [InlineData("{\"абв\": [\"uk\"]}")]
+    [InlineData("{\"абв\": [\"en\"]}, \"preferredTwins\": {\"абв\": [\"en\"]}")] // A word of both lists.
+    public void AManifestWithInvalidDominantTwins_IsRejected(string twins)
+    {
+        string json = SamplePacks.ManifestJson().ToJsonString().TrimEnd('}') + ",\"dominantTwins\":" + twins + "}";
+
+        Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
+    }
+
     [Fact]
     public void AManifestThatIsNoJson_IsRejected()
     {

@@ -135,14 +135,14 @@ public sealed class TwinWordTests
     }
 
     [Fact]
-    public void AShortWord_StaysAlone()
+    public void AShortWordThatAListLetsTheRulesJudge_GivesWayAsAnyTwin()
     {
-        // `ds` is listed, so that the word is judged at all (ADR-0049).
+        // `ds` is listed from the Ukrainian layout (ADR-0049); since ADR-0078 two letters give way too.
         FakePlatform platform = AfterRussian(4, "ві ");
 
         Run(platform, Words(("uk", "ві", 1), ("en", "ds", 1)).WithShortWord("en", "ds", "uk"));
 
-        Assert.EndsWith("ві ", platform.Surface.Text, StringComparison.Ordinal);
+        Assert.EndsWith("вы ", platform.Surface.Text, StringComparison.Ordinal);
     }
 
     [Theory]

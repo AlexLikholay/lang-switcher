@@ -93,6 +93,7 @@ public sealed class PackPipeline
         AddListedWords(origin, "shortWords", manifest.ShortWords.Keys, forms);
         AddListedWords(origin, "sentenceStartWords", manifest.SentenceStartWords.Keys, forms);
         AddListedWords(origin, "preferredTwins", manifest.PreferredTwins.Keys, forms);
+        AddListedWords(origin, "dominantTwins", manifest.DominantTwins.Keys, forms);
 
         string[] sorted = [.. forms];
         Array.Sort(sorted, StringComparer.Ordinal);
@@ -181,7 +182,8 @@ public sealed class PackPipeline
         [.. manifest.Sources.Select(s => s.License).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)],
         manifest.ShortWords,
         manifest.SentenceStartWords,
-        manifest.PreferredTwins);
+        manifest.PreferredTwins,
+        manifest.DominantTwins);
 
     private static void Write(
         string outputPath,

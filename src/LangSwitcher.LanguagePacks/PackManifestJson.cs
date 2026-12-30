@@ -34,6 +34,7 @@ internal static class PackManifestJson
             WriteList(writer, "shortWords", manifest.ShortWords);
             WriteList(writer, "sentenceStartWords", manifest.SentenceStartWords);
             WriteList(writer, "preferredTwins", manifest.PreferredTwins);
+            WriteList(writer, "dominantTwins", manifest.DominantTwins);
             writer.WriteStartArray("sources");
             foreach (PackSource source in manifest.Sources)
             {
@@ -110,8 +111,9 @@ internal static class PackManifestJson
                 Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))],
                 ShortWords: WordList(root, "shortWords", alphabet, language, length => length == 2),
                 SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language, length => length >= 2),
-                PreferredTwins: WordList(root, "preferredTwins", alphabet, language, length => length >= 3));
-            if (manifest.SentenceStartWords.Keys.Any(manifest.ShortWords.ContainsKey))
+                PreferredTwins: WordList(root, "preferredTwins", alphabet, language, length => length >= 3),
+                DominantTwins: WordList(root, "dominantTwins", alphabet, language, length => length >= 3));
+            if (manifest.SentenceStartWords.Keys.Any(manifest.ShortWords.ContainsKey) || manifest.DominantTwins.Keys.Any(manifest.PreferredTwins.ContainsKey))
             {
                 throw new PackFormatException(PackRejection.ManifestInvalid);
             }
@@ -176,7 +178,7 @@ internal static class PackManifestJson
     }
 
     /// <summary>
-    /// The <c>shortWords</c> (ADR-0049), <c>sentenceStartWords</c> (ADR-0056) or <c>preferredTwins</c> (ADR-0063) object, none where a pack lacks it: each name lower-case letters of the alphabet, as many as the list takes,
+    /// The <c>shortWords</c> (ADR-0049), <c>sentenceStartWords</c> (ADR-0056), <c>preferredTwins</c> (ADR-0063) or <c>dominantTwins</c> (ADR-0078) object, none where a pack lacks it: each name lower-case letters of the alphabet, as many as the list takes,
     /// once; each value an array of at least one language, not empty, none twice, never the pack's own.
     /// </summary>
     private static Dictionary<string, IReadOnlyList<string>> WordList(JsonElement root, string name, string alphabet, string language, Func<int, bool> takesLength)

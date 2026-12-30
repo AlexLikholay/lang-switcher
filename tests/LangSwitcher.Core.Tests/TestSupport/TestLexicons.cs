@@ -19,6 +19,7 @@ internal sealed class TestLexicons : ILexiconProvider
     private readonly Dictionary<string, Dictionary<string, IReadOnlySet<string>>> _shortWords = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, IReadOnlySet<string>>> _sentenceStartWords = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Dictionary<string, IReadOnlySet<string>>> _preferredTwins = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, Dictionary<string, IReadOnlySet<string>>> _dominantTwins = new(StringComparer.Ordinal);
 
     /// <summary>Creates the provider.</summary>
     /// <param name="lexicons">The words of each language that has a pack, e.g. <c>("ru", ["привет"])</c>.</param>
@@ -92,6 +93,13 @@ internal sealed class TestLexicons : ILexiconProvider
     /// <returns>This provider.</returns>
     internal TestLexicons WithPreferredTwin(string language, string word, params string[] from) => WithListed(_preferredTwins, language, word, from);
 
+    /// <summary>Lists a dominant twin in a language's pack (ADR-0078, ticket 137).</summary>
+    /// <param name="language">A language with words.</param>
+    /// <param name="word">The word, 3 lower-case letters or more.</param>
+    /// <param name="from">The languages from whose layouts it wins.</param>
+    /// <returns>This provider.</returns>
+    internal TestLexicons WithDominantTwin(string language, string word, params string[] from) => WithListed(_dominantTwins, language, word, from);
+
     private TestLexicons WithListed(Dictionary<string, Dictionary<string, IReadOnlySet<string>>> lists, string language, string word, string[] from)
     {
         if (!lists.TryGetValue(language, out Dictionary<string, IReadOnlySet<string>>? words))
@@ -121,7 +129,7 @@ internal sealed class TestLexicons : ILexiconProvider
 
     public ILanguageInfo? LanguageInfoFor(string language) =>
         !_lexicons.ContainsKey(language) ? null
-        : TestLanguages.For(language, MinVetoFreq, _shortWords.GetValueOrDefault(language) ?? [], _sentenceStartWords.GetValueOrDefault(language) ?? [], _preferredTwins.GetValueOrDefault(language) ?? []);
+        : TestLanguages.For(language, MinVetoFreq, _shortWords.GetValueOrDefault(language) ?? [], _sentenceStartWords.GetValueOrDefault(language) ?? [], _preferredTwins.GetValueOrDefault(language) ?? [], _dominantTwins.GetValueOrDefault(language) ?? []);
 
     public ICharModel? CharModelFor(string language) =>
         _lexicons.ContainsKey(language) && !_withoutCharModel.Contains(language)

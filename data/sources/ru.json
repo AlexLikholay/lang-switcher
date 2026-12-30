@@ -10,8 +10,11 @@
   "shortWords": {
     "бы": ["uk"], "вы": ["uk"], "да": ["en"], "ей": ["en"], "на": ["en"], "но": ["en"], "он": ["en"], "от": ["en"]
   },
-  "sentenceStartWords": { "мы": ["en"] },
-  "preferredTwins": { "добрый": ["en", "uk"] },
+  "sentenceStartWords": { "мы": ["en", "uk"] },
+  "preferredTwins": { "добрый": ["en", "uk"], "быстро": ["uk"] },
+  "dominantTwins": {
+    "было": ["uk"], "были": ["uk"], "сын": ["uk"], "забыл": ["uk"], "забыли": ["uk"], "взрыв": ["uk"], "мужчины": ["uk"]
+  },
   "notWords": [],
   "sources": [
     {

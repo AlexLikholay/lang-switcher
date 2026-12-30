@@ -59,7 +59,7 @@ public sealed class ListedShortWordMetricsTests
     [Fact]
     public void TheReplay_DecidesAPreferredTwinAsTheEngineDid_FromEitherLayout()
     {
-        // ADR-0063: `добрій` gives way first in a Ukrainian document and after a full stop, and stays in the middle, where it labels the history.
+        // ADR-0063: `добрій` gives way first in a Ukrainian document, and stays in the middle, where it labels the history; that label keeps the one after the full stop (ADR-0078).
         TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["добрый", "день"]), ("uk", ["добрій", "день"]))
             .WithClass("ru", "добрый", 16).WithClass("uk", "добрій", 9).WithPreferredTwin("ru", "добрый", "en", "uk");
         CorpusDocument[] documents = [new("uk", "добрій день"), new("uk", "день добрій. добрій день"), new("ru", "добрый день добрый")];
@@ -68,12 +68,12 @@ public sealed class ListedShortWordMetricsTests
         CorpusResult result = Evaluation.Run(documents, new EvalSetup(installed, lexicons, Recording.Thresholds));
         RecordedCorpus corpus = Recording.Record(documents, [], installed, lexicons);
 
-        Assert.Equal(2, result.Clean.Single(clean => clean.Language == "uk").FalsePositives);
+        Assert.Equal(1, result.Clean.Single(clean => clean.Language == "uk").FalsePositives);
         Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
 
-        // It leads by 7, and by 6 after the label. The Margin decides, whatever the Act.
-        Assert.Equal(2, Replay.Run(corpus, With(new ThresholdSet(1_000, 6))).FalsePositives.Sum());
-        Assert.Equal(1, Replay.Run(corpus, With(new ThresholdSet(1_000, 6.5))).FalsePositives.Sum());
+        // It leads by 7. The Margin decides, whatever the Act.
+        Assert.Equal(1, Replay.Run(corpus, With(new ThresholdSet(1_000, 7))).FalsePositives.Sum());
+        Assert.Equal(0, Replay.Run(corpus, With(new ThresholdSet(1_000, 7.5))).FalsePositives.Sum());
         Assert.Equal(0, Replay.Run(corpus, With(new ThresholdSet(double.Epsilon, 1_000))).FalsePositives.Sum());
 
         static ReplayParams With(ThresholdSet set) => new(Recording.Thresholds.Weights, set, set);

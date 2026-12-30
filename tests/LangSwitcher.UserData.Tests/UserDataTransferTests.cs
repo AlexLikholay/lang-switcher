@@ -251,6 +251,8 @@ public sealed class UserDataTransferTests : IDisposable
         public IReadOnlyDictionary<string, IReadOnlySet<string>> SentenceStartWords => throw new NotSupportedException();
 
         public IReadOnlyDictionary<string, IReadOnlySet<string>> PreferredTwins => throw new NotSupportedException();
+
+        public IReadOnlyDictionary<string, IReadOnlySet<string>> DominantTwins => throw new NotSupportedException();
     }
 
     [Fact]

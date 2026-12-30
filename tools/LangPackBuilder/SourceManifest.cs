@@ -29,6 +29,7 @@ public sealed partial class SourceManifest
         IReadOnlyDictionary<string, IReadOnlyList<string>> shortWords,
         IReadOnlyDictionary<string, IReadOnlyList<string>> sentenceStartWords,
         IReadOnlyDictionary<string, IReadOnlyList<string>> preferredTwins,
+        IReadOnlyDictionary<string, IReadOnlyList<string>> dominantTwins,
         IReadOnlySet<string> notWords,
         IReadOnlyList<SourceEntry> sources)
     {
@@ -43,6 +44,7 @@ public sealed partial class SourceManifest
         ShortWords = shortWords;
         SentenceStartWords = sentenceStartWords;
         PreferredTwins = preferredTwins;
+        DominantTwins = dominantTwins;
         NotWords = notWords;
         Sources = sources;
     }
@@ -94,6 +96,12 @@ public sealed partial class SourceManifest
     /// letters or more: the words that win over the text the same keys type in another language of their script. May be empty.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> PreferredTwins { get; }
+
+    /// <summary>
+    /// The manifest's <c>dominantTwins</c> (ADR-0078, ticket 137), in the form of <see cref="PreferredTwins"/>: the words that win over that text
+    /// anywhere in a message, not at a sentence start alone. No word is in both. May be empty.
+    /// </summary>
+    public IReadOnlyDictionary<string, IReadOnlyList<string>> DominantTwins { get; }
 
     /// <summary>
     /// The manifest's <c>notWords</c> (ADR-0056, ADR-0060): symbols, units and abbreviations the sources hold as words, each two or
@@ -206,6 +214,18 @@ public sealed partial class SourceManifest
                 .Select(problem => $"{origin}: 'preferredTwins': {problem}."));
         }
 
+        Dictionary<string, IReadOnlyList<string>> dominantTwins = new(StringComparer.Ordinal);
+        if (file.DominantTwins is null)
+        {
+            problems.Add($"{origin}: 'dominantTwins' is missing (it may be empty).");
+        }
+        else if (!string.IsNullOrWhiteSpace(file.Alphabet))
+        {
+            problems.AddRange(ListProblemsOf(IsThreeLettersOrMore, "three lower-case letters or more", file.DominantTwins, file.Alphabet, file.Language, dominantTwins)
+                .Concat(dominantTwins.Keys.Where(preferredTwins.ContainsKey).Select(word => $"'{word}' is in 'preferredTwins' too"))
+                .Select(problem => $"{origin}: 'dominantTwins': {problem}."));
+        }
+
         HashSet<string> notWords = new(StringComparer.Ordinal);
         if (file.NotWords is null)
         {
@@ -217,6 +237,7 @@ public sealed partial class SourceManifest
                 .Select(word => word?.Length is not (2 or 3) || !AreLetters(word, file.Alphabet) ? $"'{word}' is not two or three lower-case letters of the alphabet"
                     : shortWords.ContainsKey(word!) || sentenceStartWords.ContainsKey(word!) ? $"'{word}' is in 'shortWords' or 'sentenceStartWords' too"
                     : preferredTwins.ContainsKey(word!) ? $"'{word}' is in 'preferredTwins' too"
+                    : dominantTwins.ContainsKey(word!) ? $"'{word}' is in 'dominantTwins' too"
                     : !notWords.Add(word!) ? $"'{word}' is listed twice"
                     : null)
                 .OfType<string>()
@@ -262,7 +283,7 @@ public sealed partial class SourceManifest
         }
 
         return new SourceManifest(
-            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sentenceStartWords, preferredTwins, notWords, sources);
+            file.Language!, file.PackVersion!, file.Script!, file.Alphabet!, file.InWordChars!, (byte)file.MinVetoFreq!.Value, variants, oneLetterWords, shortWords, sentenceStartWords, preferredTwins, dominantTwins, notWords, sources);
     }
 
     /// <summary>The problems of the spelling variants; the pairs that have none go into <paramref name="variants"/>.</summary>
@@ -440,6 +461,8 @@ public sealed partial class SourceManifest
         public Dictionary<string, List<string?>?>? SentenceStartWords { get; set; }
 
         public Dictionary<string, List<string?>?>? PreferredTwins { get; set; }
+
+        public Dictionary<string, List<string?>?>? DominantTwins { get; set; }
 
         public List<string?>? NotWords { get; set; }
 

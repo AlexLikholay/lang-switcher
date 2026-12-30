@@ -19,7 +19,8 @@ internal static class SamplePacks
         Licenses: ["MPL-1.1", "CC-BY-SA-4.0"],
         ShortWords: new Dictionary<string, IReadOnlyList<string>> { ["чи"] = ["en"], ["ні"] = ["en", "pl"] },
         SentenceStartWords: new Dictionary<string, IReadOnlyList<string>> { ["ми"] = ["en"] },
-        PreferredTwins: new Dictionary<string, IReadOnlyList<string>> { ["добрий"] = ["en", "pl"] });
+        PreferredTwins: new Dictionary<string, IReadOnlyList<string>> { ["добрий"] = ["en", "pl"] },
+        DominantTwins: new Dictionary<string, IReadOnlyList<string>> { ["мені"] = ["pl"] });
 
     public static Dictionary<PackSectionType, ReadOnlyMemory<byte>> Sections() => new()
     {
