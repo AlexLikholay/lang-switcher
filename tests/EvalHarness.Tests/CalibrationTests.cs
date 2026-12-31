@@ -204,9 +204,12 @@ public sealed class CalibrationTests
     }
 
     [Theory]
+    [InlineData("была она", 1)] // The telling word takes the word before it along (ADR-0080).
+    [InlineData("там была там она", 1)]
+    [InlineData("была она была", 2)]
     [InlineData("она была", 1)] // One telling word (ADR-0079).
     [InlineData("там она была", 1)]
-    [InlineData("была она была", 0)] // The first `біла` stays and labels the history Ukrainian.
+    [InlineData("была была она была", 0)] // The first `біла` stays and labels the history Ukrainian.
     [InlineData("она была она была", 2)]
     [InlineData("там была", 0)]
     public void TheReplay_DecidesATwinAfterATellingWord_AsTheEngine(string text, int converted)
@@ -219,6 +222,32 @@ public sealed class CalibrationTests
         RecordedCorpus corpus = RecordedTelling("ru", text, Recording.Thresholds);
         int fromUkrainian = Array.IndexOf(corpus.Directions, ("uk", "ru"));
         Assert.Equal(converted, corpus.Runs.Single(run => !run.Clean && run.Group == fromUkrainian).Decisions.Count(decision => decision.Recorded.Converted));
+    }
+
+    [Theory]
+    [InlineData("был там", 0, 0)]
+    [InlineData("был она", 1, 1)]
+    [InlineData("мы там был она", 2, 1)] // Past a shared word.
+    [InlineData("мы был выбрал", 3, 1)] // Before a converted word: `вібрал` with its two words.
+    [InlineData("была была она", 0, 0)] // Each keeps the other.
+    public void TheReplay_DecidesTheWordsBeforeATellingOrConvertedWord_AsTheEngine(string text, int right, int conversions)
+    {
+        // ADR-0080. Every word taken must count as its own text, however far before the token it stands.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["там", "она", "была", "был", "мы", "выбрал"]), ("uk", ["там", "біла", "біл", "мі"])) { FrequencyClass = 9 }
+            .WithClass("ru", "был", 20).WithClass("ru", "мы", 20).WithClass("ru", "выбрал", 30);
+        RecordedCorpus Record(Thresholds recordedWith) => Recording.Record([new("ru", text)], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, recordedWith);
+        foreach (Thresholds recordedWith in new[] { Recording.Thresholds, Fixture.Thresholds, Uniform(new ThresholdSet(2, 1)), Uniform(new ThresholdSet(12, 1)), Uniform(new ThresholdSet(1_000, 1)) })
+        {
+            Assert.Equal(0, Replay.Mismatches(Record(recordedWith), recordedWith));
+        }
+
+        Thresholds set = Uniform(new ThresholdSet(5, 1));
+        RecordedCorpus corpus = Record(set);
+        int fromUkrainian = Array.IndexOf(corpus.Directions, ("uk", "ru"));
+        var parameters = new ReplayParams(set.Weights, set.NormalVerified, set.NormalUnverified, set.Pair, set.ShortVerified);
+        ReplayMetrics replayed = Replay.Run(corpus, parameters);
+        Assert.Equal((right, 0), (replayed.PairCorrected[fromUkrainian] + replayed.Corrected[fromUkrainian], replayed.PairWrong[fromUkrainian]));
+        Assert.Equal(conversions, corpus.Runs.Single(run => !run.Clean && run.Group == fromUkrainian).Decisions.Count(decision => decision.Recorded.Converted));
     }
 
     [Theory]
@@ -401,6 +430,38 @@ public sealed class CalibrationTests
             Enumerable.Range(0, grid.ActCount).Select(i => Replay.Run(corpus, parameters with { Pair = grid.SetOf(i, 0) }).PairCorrected[0]),
             Enumerable.Range(0, grid.ActCount).Select(i => probe.Counts.At(corrected, i, 0)));
         Assert.Equal(expected, probe.Counts.At(corrected, grid.ActCount - 1, 0));
+    }
+
+    [Theory]
+    [InlineData(5, 1)] // `была` leads `біла` by 5, and by 6 with the label of `она`.
+    [InlineData(7, 0)]
+    public void ThePairsSearch_CountsALongerTwin_InEveryCellAlike_ByTheMainAct(double mainAct, long expected)
+    {
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["она", "была"]), ("uk", ["біла"])) { FrequencyClass = 9 }.WithClass("ru", "была", 14);
+        RecordedCorpus corpus = Recording.Record([new("ru", "была она")], [], [Layouts.Russian, Layouts.Ukrainian], lexicons);
+        var lowest = new ThresholdSet(double.Epsilon, double.Epsilon);
+        var parameters = new ReplayParams(Recording.Thresholds.Weights, new ThresholdSet(mainAct, 1), lowest, lowest);
+        var grid = new ThresholdGrid(1, 12, 1, 3);
+        var probe = new Calibrator.PairProbe(corpus, grid, parameters.Weights, parameters.Main);
+
+        ReplayMetrics replayed = Replay.Run(corpus, parameters, probe);
+
+        const int corrected = 1; // After the false positives of the one clean language.
+        Assert.Equal((expected, expected), (replayed.PairCorrected[0], probe.Counts.At(corrected, grid.ActCount - 1, 0)));
+    }
+
+    [Fact]
+    public void ATellingWordTheScoresSaw_StillTakesTheWordsBeforeIt_InTheReplay()
+    {
+        // `она` is `jyf` on US, a word here that does not lead it far enough (ADR-0066): it stays, and `біла` goes with it (ADR-0080).
+        TestLexicons lexicons = new TestLexicons(("en", ["jyf"]), ("ru", ["она", "была"]), ("uk", ["біла"])) { FrequencyClass = 9 }.WithClass("ru", "была", 20);
+        Thresholds keeps = Recording.Thresholds.WithShortVerified(new ThresholdSet(1_000, 1_000));
+
+        RecordedCorpus corpus = Recording.Record([new("ru", "была она")], [], [Layouts.Us, Layouts.Russian, Layouts.Ukrainian], lexicons, keeps);
+
+        RecordedDecision last = corpus.Runs.Single(run => !run.Clean && corpus.Directions[run.Group].From == "uk").Decisions[^1];
+        Assert.Equal((ThresholdSetId.BlockedWord, 1), (last.Scored!.Set, last.Recorded.PairWords));
+        Assert.Equal(0, Replay.Mismatches(corpus, keeps));
     }
 
     [Fact]

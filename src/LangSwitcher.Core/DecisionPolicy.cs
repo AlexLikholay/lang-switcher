@@ -193,8 +193,72 @@ internal sealed partial class DecisionPolicy(
         _pairs = [];
         _typo = null;
         Decision decision = DecideOnce(token, current, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier ?? [], previousText);
+        if (decision is Decision.NoAction { Reason: NoActionReason.OtherLanguageWord } stays && _retroactivePair)
+        {
+            decision = DecideTellingWord(stays, token, installed.First(layout => layout.Id == current), installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier ?? []);
+        }
+
         _observer?.Decided(decision, _scored, _pairs, _typo, contextHistory, lastManualLayouts);
         return decision;
+    }
+
+    /// <summary>
+    /// A word that stays as one of another enabled language (ADR-0036): where it is a telling word (ADR-0079), the words before it go to its language (ADR-0080, ticket 139), as before a
+    /// conversion to it (<see cref="WithPair"/>). Its own text is typed again as it is, and the layout follows. It holds only where the text read shows that the run stands alone.
+    /// </summary>
+    /// <returns>The conversion of the words before it, or <c>stays</c>.</returns>
+    private Decision DecideTellingWord(
+        Decision.NoAction stays,
+        Token token,
+        LayoutInfo current,
+        IReadOnlyList<LayoutInfo> installed,
+        FocusSnapshot focus,
+        AppProfile profile,
+        IReadOnlyList<string> contextHistory,
+        IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
+        Token previous,
+        IReadOnlyList<EndedToken> earlier)
+    {
+        if (ToldBy(token.Keys, current, installed, contextHistory, lastManualLayouts) is not { } told)
+        {
+            return stays;
+        }
+
+        string text = Rendering.Render(token.Keys, current.Map)!;
+        var word = new Decision.Convert(
+            told.TargetLanguage, new ReplacementPlan(text.Length, text, token.Boundary, TargetLayoutOf(told), expectedText: text), ThresholdSetId.TwinWord) { OfTellingWord = true };
+        Decision.Convert conversion = WithPair(word, told, previous, earlier, new Source(current, PackOf(current.Language)!.Value), installed, focus, profile, contextHistory);
+        return conversion.Pair is null ? stays
+            : conversion.Otherwise is Decision.Convert { Pair: not null } ? conversion
+            : conversion with { Otherwise = stays, Place = RequiredPlace.StandsAlone };
+    }
+
+    /// <summary>
+    /// What a telling word tells (ADR-0079, <see cref="LanguageToldBy"/>) as a conversion to it would: its language, and the layouts of it that type the word with the same keys, narrowed as a
+    /// text candidate's.
+    /// </summary>
+    /// <returns>The choice; <see langword="null"/> where the word tells no language or no such layout types it.</returns>
+    internal ScoreChoice.Convert? ToldBy(
+        ReadOnlySpan<Keystroke> keys, LayoutInfo current, IReadOnlyList<LayoutInfo> installed, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
+    {
+        if (LanguageToldBy(keys, current, installed) is not { } told || PackOf(told) is not { } pack)
+        {
+            return null;
+        }
+
+        string text = Rendering.Render(keys, current.Map)!;
+        List<ScoredLayout> layouts = [];
+        foreach (LayoutInfo layout in installed)
+        {
+            if (layout.Language == told && Rendering.Render(keys, layout.Map) == text)
+            {
+                layouts.Add(new ScoredLayout(layout.Id, told, pack.Facts.Script, TermsOf(text, told, pack)));
+            }
+        }
+
+        return layouts.Count == 0
+            ? null
+            : new ScoreChoice.Convert(0, ScoredToken.Narrow([.. layouts], new ScoreContext(_thresholds.Weights, contextHistory), lastManualLayouts).Layouts, told);
     }
 
     /// <summary>
@@ -894,7 +958,7 @@ internal sealed partial class DecisionPolicy(
     /// layout of another script, a word of its lexicon, where that has the Evidence and the Margin of <see cref="ThresholdSetId.BlockedWord"/> over the
     /// word's best reading in every enabled language that has it, each with its context prior; under the conditions of
     /// <see cref="MayGiveWay"/> in each of them. The user lexicon gives the text no boost: a word the user added needs no Evidence
-    /// (ADR-0043), but the veto holds for it. The conversion takes the short words before it as any other. A short word gives way in the retroactive pair only (<see cref="TakesShortWord"/>).
+    /// (ADR-0043), but the veto holds for it. The conversion takes the short words before it as any other. A short word gives way in the retroactive pair only (<see cref="TakesWord"/>).
     /// </summary>
     private Decision DecideBlocked(
         NoActionReason reason,
@@ -1163,7 +1227,7 @@ internal sealed partial class DecisionPolicy(
             TargetLanguage = mistyped.Choice.TargetLanguage,
             Plan = new ReplacementPlan(
                 mistyped.AsTyped.Length + 1 + plan.Backspaces, $"{mistyped.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(mistyped.Choice), $"{mistyped.AsTyped} {plan.ExpectedText}"),
-            Pair = new RetroactivePair(conversion.TokenText, mistyped.Exceptions, ShortWords: 0, previous.IsUnproved),
+            Pair = new RetroactivePair(conversion.TokenText, mistyped.Exceptions, Words: 0, previous.IsUnproved),
             Kind = CorrectionKind.Typo,
             TypoException = mistyped.Word,
             Otherwise = conversion,
@@ -1290,7 +1354,7 @@ internal sealed partial class DecisionPolicy(
 
     /// <summary>
     /// Step 9, the retroactive pair correction, where the setting is on: extends a conversion to the short-word run before the
-    /// token (ADR-0057, ticket 113), the nearest word first, up to the first that <see cref="TakesShortWord"/> does not take. With
+    /// token (ADR-0057, ticket 113), the nearest word first, up to the first that <see cref="TakesWord"/> does not take, going past the words among them that are right as they are (ADR-0080). With
     /// <c>provenOnly</c>, for a hint, which reads nothing, a word whose place only reading the text tells ends the run.
     /// </summary>
     /// <returns>The conversion extended, or as it was.</returns>
@@ -1306,14 +1370,69 @@ internal sealed partial class DecisionPolicy(
         IReadOnlyList<string> contextHistory,
         bool provenOnly = false)
     {
-        bool taken = TakesShortWord(ref conversion, ref choice, previous, source, installed, focus, profile, contextHistory, provenOnly);
-        for (int i = 0; taken && i < earlier.Count; i++)
+        // The text of the words passed, between the word judged and what the conversion replaces, each with its Space: they are replaced only with a word before them.
+        string passed = string.Empty;
+        for (int i = 0; i <= earlier.Count; i++)
         {
-            taken = TakesShortWord(ref conversion, ref choice, earlier[i].Token, source, installed, focus, profile, contextHistory, provenOnly);
+            Token word = i == 0 ? previous : earlier[i - 1].Token;
+            if (TakesWord(ref conversion, ref choice, word, passed, distance: i + 1, source, installed, focus, profile, contextHistory, provenOnly))
+            {
+                passed = string.Empty;
+            }
+            else if (RightTextOf(word, choice, source, installed) is { } text)
+            {
+                passed = $"{text} {passed}";
+            }
+            else
+            {
+                break;
+            }
         }
 
         return conversion;
     }
+
+    /// <summary>
+    /// The text of a word that does not end the run before a conversion to another language of the current script (ADR-0080): complete, one Space away, not converted, undone nor converted manually, a word
+    /// of the target language, of the current one too (a shared word) or not (two letters, a name), that every layout the conversion left types with the same keys. It is right as it is and stays; one that labelled the history does not
+    /// go by, as the labels of the twins before it would then not be the newest.
+    /// </summary>
+    /// <returns>The text as typed; <see langword="null"/> for any other word.</returns>
+    private string? RightTextOf(Token word, ScoreChoice.Convert choice, Source source, IReadOnlyList<LayoutInfo> installed)
+    {
+        if (word.Boundary != BoundaryKind.Space
+            || word.IsManual
+            || word.IsUndone
+            || word.IsConverted
+            || word.IsLabelled
+            || !IsAnotherLanguageOfTheScript(choice.TargetLanguage, source)
+            || !word.IsAutoConvertibleIn(source.Layout.Map)
+            || Segmentation.Interpret(word.Keys, source.Layout.Map) is not { } own)
+        {
+            return null;
+        }
+
+        string core = Rendering.Render(word.Keys[own.Core], source.Layout.Map)!;
+        if (!IsWordOf(choice.TargetLanguage!, PackOf(choice.TargetLanguage!)!.Value, core))
+        {
+            return null;
+        }
+
+        string text = Rendering.Render(word.Keys, source.Layout.Map)!;
+        foreach (ScoredLayout left in choice.Layouts)
+        {
+            if (Rendering.Render(word.Keys, installed.First(layout => layout.Id == left.Layout).Map) != text)
+            {
+                return null;
+            }
+        }
+
+        return text;
+    }
+
+    /// <summary>Whether a conversion's target language is another one than the current, of its script: the language of a twin.</summary>
+    private bool IsAnotherLanguageOfTheScript(string? target, Source source) =>
+        target is not null && target != source.Layout.Language && PackOf(target)?.Facts.Script == source.Pack.Facts.Script;
 
     /// <summary>
     /// Extends a conversion to the token right before what it replaces (ADR-0006, ticket 030): at first the previous token before
@@ -1334,11 +1453,12 @@ internal sealed partial class DecisionPolicy(
     /// that may join what is left of the text (ADR-0058): it is taken where the text can be read and stands alone. Anywhere else a word of the
     /// current language, and everywhere one of another enabled language, is a blocked word (ADR-0066): it is taken only for a text of another script that
     /// leads it as <see cref="DecideBlocked"/> asks, with the <c>pair</c> set's Margin. Two letters that are a word of the current language alone join a conversion to another
-    /// language of their script by <see cref="Thresholds.TwinPairOf"/>, anywhere (ADR-0078).
+    /// language of their script by <see cref="Thresholds.TwinPairOf"/>, anywhere (ADR-0078), and so does a longer such word, by <c>normal.verified</c> (ADR-0080); the labels of the
+    /// twins taken do not count against them, and the conversion's label takes their place. The words passed between the word and what the conversion replaces (<c>passed</c>) join the plan as they are.
     /// </summary>
     /// <returns>Whether the word was taken: the conversion and the choice are then the extended ones, and as they were otherwise.</returns>
-    private bool TakesShortWord(
-        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory, bool provenOnly)
+    private bool TakesWord(
+        ref Decision.Convert conversion, ref ScoreChoice.Convert choice, Token previous, string passed, int distance, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile, IReadOnlyList<string> contextHistory, bool provenOnly)
     {
         // (a) complete, or incomplete only until the text read proves its place (ADR-0058).
         bool followsDeletion = previous.IsIncomplete && previous.FollowsDeletion;
@@ -1357,16 +1477,18 @@ internal sealed partial class DecisionPolicy(
         }
 
         string asTypedCore = Rendering.Render(keys[own.Core], source.Layout.Map)!;
-        if (!IsShort(asTypedCore))
+
+        // (d) no word of the current language, but at a sentence start (ADR-0056), nor of another enabled one, unless it is led far enough (ADR-0066).
+        bool word = IsWordOf(source, asTypedCore);
+        bool longer = !IsShort(asTypedCore);
+        bool twin = (longer ? word : IsShortTwin(source, asTypedCore))
+            && IsAnotherLanguageOfTheScript(choice.TargetLanguage, source)
+            && MayGiveWay(source.Layout.Language, asTypedCore, focus, profile);
+        if (longer && !twin)
         {
             return false;
         }
 
-        // (d) no word of the current language, but at a sentence start (ADR-0056), nor of another enabled one, unless it is led far enough (ADR-0066).
-        bool word = IsWordOf(source, asTypedCore);
-        bool twin = IsShortTwin(source, asTypedCore)
-            && choice.TargetLanguage is { } target && target != source.Layout.Language && PackOf(target)?.Facts.Script == source.Pack.Facts.Script
-            && MayGiveWay(source.Layout.Language, asTypedCore, focus, profile);
         bool blocked = !twin && ((word && previous.SentenceStart == SentenceStart.No) || IsWordOfAnotherEnabledLanguage(source.Layout.Language, asTypedCore));
         ScoredReading[]? otherReadings = [];
         if (blocked && (!MayGiveWay(source.Layout.Language, asTypedCore, focus, profile) || (otherReadings = OtherReadingsOf(source, asTypedCore)) is null))
@@ -1409,6 +1531,9 @@ internal sealed partial class DecisionPolicy(
         {
             IsBlocked = blocked,
             IsTwin = twin,
+            IsLonger = longer,
+            Distance = distance,
+            OwnLabels = conversion.LabelsReplaced + (previous.IsLabelled ? 1 : 0),
             OtherReadings = otherReadings,
         };
         if (blocked || twin)
@@ -1418,17 +1543,19 @@ internal sealed partial class DecisionPolicy(
 
         _pairs.Add(scored);
         ThresholdSet blockedPair = Thresholds.BlockedOf(_thresholds.ShortVerified, _thresholds.Pair);
-        if (!scored.Passes(_thresholds.Weights, twin ? Thresholds.TwinPairOf(_thresholds.NormalVerified) : blocked ? blockedPair : _thresholds.Pair, contextHistory))
+        if (!scored.Passes(_thresholds.Weights, twin ? scored.TwinSetOf(_thresholds.NormalVerified) : blocked ? blockedPair : _thresholds.Pair, contextHistory))
         {
             return false;
         }
 
         // Only the start of a line lets a word of the current language join, unless it would join anywhere as a blocked word (ADR-0066).
+        // A longer twin that may join other text leaves the conversion without it (ADR-0080), as one typed after a deletion does.
+        bool mayJoin = followsDeletion || (longer && previous.IsUnproved);
         bool first = word && !blocked && !twin && previous.SentenceStart == SentenceStart.WhereNothingIsBefore
             && !(MayGiveWay(source.Layout.Language, asTypedCore, focus, profile)
                 && IsOfAnotherScript(pair.Candidates[0], source, asTypedCore)
                 && (scored with { Pair = WithoutBoost(scored.Pair) }).Passes(_thresholds.Weights, blockedPair, contextHistory));
-        if (provenOnly && (first || followsDeletion))
+        if (provenOnly && (first || mayJoin))
         {
             return false;
         }
@@ -1448,9 +1575,10 @@ internal sealed partial class DecisionPolicy(
         {
             TargetLanguage = choice.TargetLanguage,
             Plan = new ReplacementPlan(
-                asTyped.Length + 1 + plan.Backspaces, $"{pair.Text} {plan.Text}", plan.Boundary, TargetLayoutOf(choice), $"{asTyped} {plan.ExpectedText}"),
-            Pair = new RetroactivePair(conversion.TokenText, exceptions, (conversion.Pair?.ShortWords ?? 0) + 1, previous.IsUnproved),
-            Otherwise = first || followsDeletion ? conversion : conversion.Otherwise,
+                asTyped.Length + 1 + passed.Length + plan.Backspaces, $"{pair.Text} {passed}{plan.Text}", plan.Boundary, TargetLayoutOf(choice), $"{asTyped} {passed}{plan.ExpectedText}"),
+            Pair = new RetroactivePair(conversion.TokenText, exceptions, (conversion.Pair?.Words ?? 0) + 1, previous.IsUnproved),
+            LabelsReplaced = scored.OwnLabels,
+            Otherwise = first || mayJoin ? conversion : conversion.Otherwise,
             Place = first ? RequiredPlace.StartsALine : RequiredPlace.StandsAlone,
         };
         return true;

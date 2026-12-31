@@ -89,48 +89,61 @@ internal sealed class ContextHistories
     }
 
     /// <summary>
-    /// Removes the newest label of a focus context's history: that of a correction an undo took back, as if it had not
-    /// happened (ADR-0043). A history left without labels is dropped; one that expired changes nothing.
+    /// Removes the newest label of a focus context's history: that of a word whose correction records another (ADR-0080), as if it had not
+    /// been recorded. A history left without labels is dropped; one that expired changes nothing.
     /// </summary>
     /// <param name="context">The focus context.</param>
-    internal void RemoveNewest(FocusContextId context)
+    /// <returns>The label; <see langword="null"/> where there is none.</returns>
+    internal LanguageLabel? RemoveNewest(FocusContextId context)
     {
         if (!_histories.TryGetValue(context, out Queue<LanguageLabel>? history) || IsExpired(history, _time.GetTimestamp()))
         {
-            return;
+            return null;
         }
 
-        if (history.Count == 1)
-        {
-            _ = _histories.Remove(context);
-            return;
-        }
-
-        _histories[context] = new Queue<LanguageLabel>(history.Take(history.Count - 1));
+        LanguageLabel newest = history.Last();
+        Keep(context, history.Take(history.Count - 1));
+        return newest;
     }
 
     /// <summary>
-    /// Removes a label of a focus context's history, whatever was recorded since (ticket 092): that of a correction undone
-    /// from the journal's window. A history left without labels is dropped; a label it no longer has changes nothing.
+    /// Removes a label of a focus context's history, whatever was recorded since (tickets 027, 092): that of a correction undone. The labels that correction
+    /// removed (ADR-0080) stand in its place again. A history left without labels is dropped; a label it no longer has changes nothing.
     /// </summary>
     /// <param name="context">The focus context.</param>
-    /// <param name="label">The label, as <see cref="Record"/> returned it.</param>
-    internal void Remove(FocusContextId context, LanguageLabel label)
+    /// <param name="label">The label, as <see cref="Record"/> returned it; the user's switch since may have changed what it tells (<see cref="ForgetTellingWords"/>).</param>
+    /// <param name="replaced">The labels to put back, the newest first, as <see cref="RemoveNewest"/> returned them; none by default.</param>
+    internal void Remove(FocusContextId context, LanguageLabel label, IReadOnlyList<LanguageLabel>? replaced = null)
     {
-        if (!_histories.TryGetValue(context, out Queue<LanguageLabel>? history) || !history.Contains(label))
+        if (!_histories.TryGetValue(context, out Queue<LanguageLabel>? history))
         {
-            return;
-        }
-
-        if (history.Count == 1)
-        {
-            _ = _histories.Remove(context);
             return;
         }
 
         List<LanguageLabel> labels = [.. history];
-        labels.RemoveAt(labels.LastIndexOf(label));
-        _histories[context] = new Queue<LanguageLabel>(labels);
+        int at = labels.FindLastIndex(kept => kept.Language == label.Language && kept.Timestamp == label.Timestamp);
+        if (at < 0)
+        {
+            return;
+        }
+
+        labels.RemoveAt(at);
+        labels.InsertRange(at, (replaced ?? []).Reverse());
+        Keep(context, labels.TakeLast(Capacity));
+    }
+
+    /// <summary>Gives a focus context's history other labels, or drops it where there are none.</summary>
+    private void Keep(FocusContextId context, IEnumerable<LanguageLabel> labels)
+    {
+        var history = new Queue<LanguageLabel>(labels);
+        if (history.Count == 0)
+        {
+            _ = _histories.Remove(context);
+        }
+        else
+        {
+            _histories[context] = history;
+        }
     }
 
     /// <summary>The message written in a focus context ended (ADR-0062): its labels go.</summary>

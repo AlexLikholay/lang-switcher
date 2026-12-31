@@ -73,7 +73,6 @@ public sealed class TellingWordTests
 
     [Theory]
     [InlineData("біла ")] // First in a message.
-    [InlineData("біла она ")] // The next word tells nothing of the one before (139).
     [InlineData("так біла ")] // A word of both languages.
     [InlineData("он біла ")] // Two letters.
     [InlineData("ОНА біла ")]

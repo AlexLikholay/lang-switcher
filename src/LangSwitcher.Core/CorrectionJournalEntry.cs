@@ -47,6 +47,9 @@ namespace LangSwitcher.Core;
 /// The label the correction recorded in the context history of its focus (ticket 092), which an undo from the journal's
 /// window removes, whatever was labelled since; <see langword="null"/> where it recorded none.
 /// </param>
+/// <param name="LabelsReplaced">
+/// The labels of the words the correction took, which <paramref name="Label"/> took the place of (ADR-0080), the newest first: an undo puts them back; none by default.
+/// </param>
 internal sealed record CorrectionJournalEntry(
     DateTimeOffset At,
     FocusContextId Focus,
@@ -63,7 +66,8 @@ internal sealed record CorrectionJournalEntry(
     bool IsManual = false,
     CorrectionKind Kind = CorrectionKind.Layout,
     TypoWord? TypoException = null,
-    LanguageLabel? Label = null)
+    LanguageLabel? Label = null,
+    IReadOnlyList<LanguageLabel>? LabelsReplaced = null)
 {
     /// <summary>
     /// Whether "never like this" has anything to record (ADR-0035): a typo entry's typo exception, a layout entry's undo

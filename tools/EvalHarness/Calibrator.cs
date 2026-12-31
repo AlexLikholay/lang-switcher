@@ -389,8 +389,8 @@ internal static class Calibrator
             (double evidence, double margin) = pair.Analyse(weights, history);
             if (pair.IsTwin)
             {
-                // Decided by normal.verified (ADR-0078), in every cell alike.
-                double converts = pair.Passes(weights, Thresholds.TwinPairOf(main), history) ? double.PositiveInfinity : double.NegativeInfinity;
+                // Decided by normal.verified (ADR-0078, ADR-0080), in every cell alike.
+                double converts = pair.Passes(weights, pair.TwinSetOf(main), history) ? double.PositiveInfinity : double.NegativeInfinity;
                 (evidence, margin) = (converts, converts);
             }
 

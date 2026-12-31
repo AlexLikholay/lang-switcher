@@ -206,6 +206,42 @@ public sealed class ContextHistoriesTests
     }
 
     [Fact]
+    public void LabelsPutBack_StandWhereTheLabelRemovedStood()
+    {
+        // ADR-0080: an undo gives the words a correction took their labels back; the user's switch since changes only what the label tells.
+        var histories = new ContextHistories(new ManualTime());
+        histories.Record(_a, "en");
+        histories.Record(_a, "uk");
+        histories.Record(_a, "be");
+        LanguageLabel[] taken = [histories.RemoveNewest(_a)!.Value, histories.RemoveNewest(_a)!.Value];
+        LanguageLabel label = histories.Record(_a, "ru", ofTellingWord: true);
+        histories.Record(_a, "en");
+        histories.ForgetTellingWords();
+
+        histories.Remove(_a, label, taken);
+
+        Assert.Equal(["en", "uk", "be", "en"], histories.LanguagesOf(_a));
+        Assert.Null(histories.RemoveNewest(_b));
+    }
+
+    [Fact]
+    public void LabelsPutBack_MakeAHistoryOfTheOnlyLabel_AndNeverMoreThanItKeeps()
+    {
+        var histories = new ContextHistories(new ManualTime());
+        LanguageLabel only = histories.Record(_a, "ru");
+        histories.Remove(_a, only, [new LanguageLabel("uk", 0)]);
+        for (int i = 1; i < ContextHistories.Capacity; i++)
+        {
+            histories.Record(_b, "ru");
+        }
+
+        histories.Remove(_b, histories.Record(_b, "en"), [new LanguageLabel("uk", 0), new LanguageLabel("uk", 0)]);
+
+        Assert.Equal(["uk"], histories.LanguagesOf(_a));
+        Assert.Equal(["ru", "ru", "ru", "ru", "ru", "ru", "uk", "uk"], histories.LanguagesOf(_b));
+    }
+
+    [Fact]
     public void ReplacingTheNewestLabelOfAContextWithoutAHistory_RecordsTheLabel()
     {
         var time = new ManualTime();

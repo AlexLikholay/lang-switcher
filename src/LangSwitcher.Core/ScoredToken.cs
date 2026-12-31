@@ -667,7 +667,7 @@ internal readonly record struct ScoreContext(ScoringWeights Weights, IReadOnlyLi
 }
 
 /// <summary>
-/// A short word of the retroactive pair (step 9, ticket 030) as its thresholds see it, content-free (ticket 052): the terms of the short
+/// A short word of the retroactive pair (step 9, ticket 030), or a longer twin (ADR-0080), as its thresholds see it, content-free (ticket 052): the terms of the short
 /// word's as-typed readings in the current language, of its text's layouts of the target language, and of every other
 /// eligible text of it.
 /// </summary>
@@ -687,6 +687,21 @@ internal sealed record ScoredPair(
     internal bool IsBlocked { get; init; }
 
     /// <summary>
+    /// Whether the word is a twin longer than a short word (ADR-0080), which needs all of <c>normal.verified</c>, its act too; <see cref="IsTwin"/> then holds as well.
+    /// <see langword="false"/> by default.
+    /// </summary>
+    internal bool IsLonger { get; init; }
+
+    /// <summary>How many words before the token it is: 1, the default, for the one right before it. The run may have gone past others (ADR-0080).</summary>
+    internal int Distance { get; init; } = 1;
+
+    /// <summary>
+    /// How many of the newest labels of the history are those of this twin and of the words nearer to the token (ADR-0080): given by the as-typed text the
+    /// conversion replaces, they say nothing against it. 0 by default.
+    /// </summary>
+    internal int OwnLabels { get; init; }
+
+    /// <summary>
     /// Whether the short word is a word of the current language alone that joins a conversion to another language of its script (ADR-0078), under the thresholds of
     /// <see cref="Thresholds.TwinPairOf"/>: that language counts as a label, and one label of the current language keeps the word. <see langword="false"/> by default.
     /// </summary>
@@ -695,9 +710,13 @@ internal sealed record ScoredPair(
     /// <summary>The short word's readings in the other enabled languages that have it (ADR-0066); none by default.</summary>
     internal ScoredReading[] OtherReadings { get; init; } = [];
 
+    /// <summary>The thresholds a twin (<see cref="IsTwin"/>) joins under: <c>normal.verified</c> for a longer one (ADR-0080), its margin alone for two letters (ADR-0078).</summary>
+    /// <param name="normalVerified">The <c>normal.verified</c> set.</param>
+    internal ThresholdSet TwinSetOf(ThresholdSet normalVerified) => IsLonger ? normalVerified : Thresholds.TwinPairOf(normalVerified);
+
     /// <summary>Whether the short word's text meets the <c>pair</c> set: its Evidence and its Margin, under the weights and the context given.</summary>
     /// <param name="weights">The weights.</param>
-    /// <param name="set">The <c>pair</c> set; for a blocked word (<see cref="IsBlocked"/>) that of <see cref="Thresholds.BlockedOf"/>, for a twin (<see cref="IsTwin"/>) that of <see cref="Thresholds.TwinPairOf"/>.</param>
+    /// <param name="set">The <c>pair</c> set; for a blocked word (<see cref="IsBlocked"/>) that of <see cref="Thresholds.BlockedOf"/>, for a twin that of <see cref="TwinSetOf"/>.</param>
     /// <param name="history">The languages of the context history's labels, oldest first.</param>
     /// <returns>Whether the pair converts.</returns>
     internal bool Passes(ScoringWeights weights, ThresholdSet set, IReadOnlyList<string> history)
@@ -715,6 +734,11 @@ internal sealed record ScoredPair(
     /// <returns>The Evidence and the Margin; not a number where a score is none.</returns>
     internal (double Evidence, double Margin) Analyse(ScoringWeights weights, IReadOnlyList<string> history)
     {
+        if (IsTwin)
+        {
+            history = [.. history.SkipLast(OwnLabels)];
+        }
+
         if (IsTwin && history.Contains(SourceLanguage))
         {
             return (double.NegativeInfinity, double.PositiveInfinity);

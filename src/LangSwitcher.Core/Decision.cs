@@ -109,6 +109,17 @@ internal abstract record Decision
         /// </summary>
         internal Hint? HintAfter { get; init; }
 
+        /// <summary>
+        /// Whether the token is a telling word that stays as typed and takes the words before it along (ADR-0080), so that its label is a telling word's (ADR-0079).
+        /// </summary>
+        internal bool OfTellingWord { get; init; }
+
+        /// <summary>
+        /// How many of the newest labels of the context history are those of the words the conversion takes (ADR-0080): the as-typed text gave them, and the
+        /// conversion's label takes their place.
+        /// </summary>
+        internal int LabelsReplaced { get; init; }
+
         /// <summary>The text the token converts to: the plan's text, less the words before it and their Spaces (tickets 030, 116).</summary>
         internal string TokenText => Pair?.TokenText ?? Plan.Text;
 

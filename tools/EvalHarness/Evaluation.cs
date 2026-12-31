@@ -575,7 +575,7 @@ internal static class Evaluation
         public void Decided(
             Decision decision, ScoredToken? scored, IReadOnlyList<ScoredPair> pairs, TypoStage? typo, IReadOnlyList<string> contextHistory, IReadOnlyDictionary<string, ManualLayout> lastManualLayouts)
         {
-            PairWords += decision is Decision.Convert { Pair: { } pair } ? pair.ShortWords : 0;
+            PairWords += decision is Decision.Convert { Pair: { } pair } ? pair.Words : 0;
             Decisions.Add(decision switch
             {
                 Decision.Convert { ThresholdSet: ThresholdSetId.CombinedAutoVerified or ThresholdSetId.CombinedAutoUnverified } => new TokenDecision(TokenChange.Combined),

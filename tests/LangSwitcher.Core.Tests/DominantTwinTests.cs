@@ -307,10 +307,10 @@ public sealed class DominantTwinTests
     [Fact]
     public void AShortTwinThatStays_IsAShortWord_AndLabelsNothing()
     {
-        // `мі` first in a message has no history; a label of it would keep `біло`.
+        // `мі` first in a message has no history; a label of it would keep `біло`. It is too common here to go with that word past `там` (ADR-0080).
         FakePlatform platform = On(Layouts.Ukrainian, new KeystrokeScript().Type("мі там біло ", Layouts.Ukrainian));
 
-        Run(platform, Words());
+        Run(platform, Words(("uk", "мі", 23)));
 
         Assert.Equal("мі там было ", platform.Surface.Text);
         Assert.Equal(1, _diagnostics.CountOf(NoActionReason.ShortWord));
