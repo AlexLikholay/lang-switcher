@@ -9,7 +9,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   --corpus eval/corpora --packs artifacts/packs --thresholds data/thresholds/thresholds.json \
   --split gate --out artifacts/eval [--set normal.verified] \
   --golden tests/golden/golden-pairs.tsv --regression data/eval/regression [--corpus-typos data/eval/corpus-typos] \
-  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages] [--typo-phrases] [--key-times] [--space-slips]
+  [--real-typos eval/real-typos] [--phrases data/eval/phrases] [--messages] [--typo-phrases] [--key-times] [--space-slips] [--same-script]
 ```
 
 - `--corpus`: `<dir>/<language>/*.txt`, UTF-8. Each non-empty line is a *document*: a paragraph typed into a field of
@@ -61,6 +61,9 @@ dotnet run --project tools/EvalHarness -c Release -- run \
 - `--space-slips` (ADR-0076, ticket 131): also types at most 3,000 documents of each language with every eighth pair of neighbouring words, both of 2 letters or more and one of 5 or more, with the Space between them one key early or late in turn, in each layout, in
   the typo mode `auto`. `report.json` (`spaceSlips`) and the section *A Space one key early or late* give per direction those put right and the wrong fixes, which the gate holds. CI passes it for `pair`. Spaces moved in clean text
   (`spaceCorrections`) are counted in every run.
+- `--same-script` (ADR-0079, ticket 138): also types every document whole, in a field of its own, with its layout's keys on each other layout of its script, the engine's switches honoured (every other mode refuses them): the user landed on the wrong
+  Cyrillic layout. `report.json` (`sameScript`) and the section *Typed on the other layout of the script* give per direction the words that layout types otherwise, those that ended right, converted or typed after a switch, those left as typed and the
+  wrong ones. Reported, not gated; CI passes it for `pair`.
 - `--out`: `report.json` and `report.md`, identical for identical inputs; `timing.json` and `timing.md`, measured
   (throughput, the decision-latency histogram).
 

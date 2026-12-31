@@ -32,9 +32,10 @@ internal sealed class ContextHistories
     /// The histories that expired are dropped first, so an expired history starts afresh.
     /// </summary>
     /// <param name="context">The focus context the token was typed in.</param>
-    /// <param name="language">The language: the target language of a correction, or the current language of a token vetoed as a word of it (ADR-0026).</param>
+    /// <param name="language">The language: the target language of a correction, the current language of a token vetoed as a word of it (ADR-0026), or that of a telling word (ADR-0079).</param>
+    /// <param name="ofTellingWord">Whether it is that of a telling word.</param>
     /// <returns>The label recorded.</returns>
-    internal LanguageLabel Record(FocusContextId context, string language)
+    internal LanguageLabel Record(FocusContextId context, string language, bool ofTellingWord = false)
     {
         long now = _time.GetTimestamp();
         foreach ((FocusContextId other, Queue<LanguageLabel> labels) in _histories)
@@ -56,7 +57,7 @@ internal sealed class ContextHistories
             _ = history.Dequeue();
         }
 
-        var recorded = new LanguageLabel(language, now);
+        var recorded = new LanguageLabel(language, now, ofTellingWord);
         history.Enqueue(recorded);
         return recorded;
     }
@@ -154,6 +155,20 @@ internal sealed class ContextHistories
         }
     }
 
+    /// <summary>The user switched the layout: the telling words typed before say nothing about the words typed after it (ADR-0079). Their labels stay, as any other.</summary>
+    internal void ForgetTellingWords()
+    {
+        foreach (FocusContextId context in _histories.Keys)
+        {
+            _histories[context] = new Queue<LanguageLabel>(_histories[context].Select(label => label with { OfTellingWord = false }));
+        }
+    }
+
+    /// <summary>Whether a focus context's history has the label of a telling word typed since the user's own last switch (ADR-0079).</summary>
+    /// <param name="context">The focus context.</param>
+    internal bool HasTellingWord(FocusContextId context) =>
+        _histories.TryGetValue(context, out Queue<LanguageLabel>? history) && !IsExpired(history, _time.GetTimestamp()) && history.Any(label => label.OfTellingWord);
+
     /// <summary>The languages of a focus context's history.</summary>
     /// <param name="context">The focus context.</param>
     /// <returns>Its labels' languages, oldest first; none when it has no history or its history expired.</returns>
@@ -169,4 +184,5 @@ internal sealed class ContextHistories
 /// <summary>A label of a context history: a language and when it was recorded; never a word (ADR-0007).</summary>
 /// <param name="Language">The BCP-47 language, e.g. <c>uk</c>.</param>
 /// <param name="Timestamp">When it was recorded, a timestamp of the histories' clock.</param>
-internal readonly record struct LanguageLabel(string Language, long Timestamp);
+/// <param name="OfTellingWord">Whether it is that of a telling word typed since the user's own last layout switch (ADR-0079).</param>
+internal readonly record struct LanguageLabel(string Language, long Timestamp, bool OfTellingWord = false);

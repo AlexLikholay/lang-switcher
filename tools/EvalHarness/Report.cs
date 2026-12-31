@@ -171,6 +171,7 @@ internal static class ReportWriter
             TypoPhrases(json, report.Corpus.TypoPhrases);
             KeyTimes(json, report.Corpus.KeyTimes);
             SpaceSlips(json, report.Corpus.SpaceSlips);
+            SameScript(json, report.Corpus.SameScript);
             Golden(json, "golden", report.Golden);
             Golden(json, "regression", report.Regression);
             json.WriteEndObject();
@@ -299,6 +300,7 @@ internal static class ReportWriter
         TypoPhrases(md, report.Corpus.TypoPhrases);
         KeyTimes(md, report.Corpus.KeyTimes);
         SpaceSlips(md, report.Corpus);
+        SameScript(md, report.Corpus.SameScript);
         Line(md);
         Line(md, "## Engine counters");
         Line(md);
@@ -510,6 +512,49 @@ internal static class ReportWriter
         foreach (MessageMetrics messages in runs)
         {
             Line(md, $"| {messages.From}→{messages.To} | {messages.Beside} | {messages.LastManual ?? "none"} | {N(messages.Messages)} | {N(messages.Words)} | {N(messages.Wrong)} | {R(PerTenThousand(messages.Wrong, messages.Words))} | {R(Percent(messages.CorrectableCorrected, messages.Correctable))} |");
+        }
+    }
+
+    /// <summary>The documents typed on the other layouts of their script as JSON (ADR-0079); an empty array where they were not typed.</summary>
+    private static void SameScript(Utf8JsonWriter json, IReadOnlyList<SameScriptMetrics> runs)
+    {
+        json.WriteStartArray("sameScript");
+        foreach (SameScriptMetrics run in runs)
+        {
+            json.WriteStartObject();
+            json.WriteString("from", run.From);
+            json.WriteString("to", run.To);
+            json.WriteNumber("documents", run.Documents);
+            json.WriteNumber("words", run.Words);
+            json.WriteNumber("different", run.Different);
+            json.WriteNumber("right", run.Right);
+            json.WriteNumber("left", run.Left);
+            Rate(json, "leftPercent", Percent(run.Left, run.Different));
+            json.WriteNumber("wrong", run.Wrong);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+    }
+
+    /// <summary>The documents typed on the other layouts of their script of the Markdown report (ADR-0079); no section where they were not typed.</summary>
+    private static void SameScript(StringBuilder md, IReadOnlyList<SameScriptMetrics> runs)
+    {
+        if (runs.Count == 0)
+        {
+            return;
+        }
+
+        Line(md);
+        Line(md, "## Typed on the other layout of the script");
+        Line(md);
+        Line(md, "Each document typed whole with its layout's keys in another layout of its script, the engine's switches honoured. Different: the words that layout types otherwise; right: those that ended as their own text, converted or typed after a switch; left: as typed. Wrong: words that ended as a third text. Reported, not gated (ADR-0079).");
+        Line(md);
+        Line(md, "| Direction | Documents | Words | Different | Right | Left | Left % | Wrong |");
+        Line(md, "|---|---|---|---|---|---|---|---|");
+        foreach (SameScriptMetrics run in runs)
+        {
+            Line(md, $"| {run.From}→{run.To} | {N(run.Documents)} | {N(run.Words)} | {N(run.Different)} | {N(run.Right)} | {N(run.Left)} | {R(Percent(run.Left, run.Different))} | {N(run.Wrong)} |");
         }
     }
 

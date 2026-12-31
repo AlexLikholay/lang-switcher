@@ -221,12 +221,40 @@ public sealed class ContextHistoriesTests
     }
 
     [Fact]
+    public void ATellingWord_CountsUntilTheUserSwitches_AndItsLabelStays()
+    {
+        var histories = new ContextHistories(new ManualTime());
+        histories.Record(_a, "ru", ofTellingWord: true);
+        histories.Record(_a, "uk");
+        histories.Record(_b, "ru");
+
+        Assert.Equal((true, false), (histories.HasTellingWord(_a), histories.HasTellingWord(_b)));
+
+        histories.ForgetTellingWords();
+
+        Assert.False(histories.HasTellingWord(_a));
+        Assert.Equal(["ru", "uk"], histories.LanguagesOf(_a));
+    }
+
+    [Fact]
+    public void ATellingWordOfAnExpiredHistory_TellsNothing()
+    {
+        var time = new ManualTime();
+        var histories = new ContextHistories(time);
+        histories.Record(_a, "ru", ofTellingWord: true);
+
+        time.Advance(ContextHistories.IdleTimeout);
+
+        Assert.False(histories.HasTellingWord(_a));
+    }
+
+    [Fact]
     public void TheContextHistories_HoldLanguageLabelsAndTimestampsOnly()
     {
         // ADR-0007: never a word. The histories hold their clock and, keyed by focus context, queues of labels; a label is
-        // a language and a timestamp, the language its only string.
+        // a language, a timestamp and whether a telling word gave it (ADR-0079), the language its only string.
         Assert.Equal([typeof(Dictionary<FocusContextId, Queue<LanguageLabel>>), typeof(TimeProvider)], FieldTypesOf(typeof(ContextHistories)));
-        Assert.Equal([typeof(long), typeof(string)], FieldTypesOf(typeof(LanguageLabel)));
+        Assert.Equal([typeof(bool), typeof(long), typeof(string)], FieldTypesOf(typeof(LanguageLabel)));
         Assert.Equal(typeof(string), typeof(LanguageLabel).GetProperty(nameof(LanguageLabel.Language))!.PropertyType);
         Assert.Equal(typeof(long), typeof(LanguageLabel).GetProperty(nameof(LanguageLabel.Timestamp))!.PropertyType);
     }

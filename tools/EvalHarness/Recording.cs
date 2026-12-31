@@ -27,6 +27,8 @@ internal readonly record struct RecordedChoice(bool Converted, NoActionReason? R
 /// <param name="OwnPairs">Which of <paramref name="Pairs"/> have the short word's own text, bit <c>i</c> for word <c>i</c> (broken runs only).</param>
 /// <param name="LastManualLayouts">The last manual layout of each script the decision read.</param>
 /// <param name="Recorded">What the engine decided.</param>
+/// <param name="ToldLanguage">The language a telling word labels the context history with, where the token stays as one (ADR-0079); none for any other token.</param>
+/// <param name="AfterSwitch">Whether the user switched the layout between the decision before and this one, so that no telling word before it counts.</param>
 internal readonly record struct RecordedDecision(
     string? VetoLanguage,
     ScoredToken? Scored,
@@ -35,7 +37,9 @@ internal readonly record struct RecordedDecision(
     ulong OwnTexts,
     uint OwnPairs,
     IReadOnlyDictionary<string, ManualLayout> LastManualLayouts,
-    RecordedChoice Recorded);
+    RecordedChoice Recorded,
+    string? ToldLanguage = null,
+    bool AfterSwitch = false);
 
 /// <summary>A document typed in one mode, recorded (ticket 052).</summary>
 /// <param name="Clean">Whether it is clean text, typed in its own layout.</param>
@@ -147,6 +151,8 @@ internal static class Recording
             throw new InvalidOperationException($"The engine made {observer.Decisions.Count} decisions on {decided.Length} tokens of {Evaluation.HeldKeys} keys or more.");
         }
 
+        var policy = new DecisionPolicy(
+            setup.Lexicons, Evaluation.NoUserData.Instance, new HashSet<string>(setup.Installed.Select(layout => layout.Language), StringComparer.Ordinal), setup.Thresholds);
         RecordedDecision[] decisions = new RecordedDecision[decided.Length];
         for (int i = 0; i < decided.Length; i++)
         {
@@ -154,9 +160,13 @@ internal static class Recording
             // of the user's switch for a token typed after one), the current layout's in broken text.
             RecordedDecision decision = observer.Decisions[i];
             int token = decided[i];
+            LayoutInfo typedIn = clean ? tokens[token].Layout : current;
+            int before = i == 0 ? 0 : decided[i - 1];
             decisions[i] = decision with
             {
-                VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? (clean ? tokens[token].Layout : current).Language : null,
+                VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? typedIn.Language : null,
+                ToldLanguage = decision.Scored is not null || decision.Recorded.Reason == NoActionReason.OtherLanguageWord ? policy.LanguageToldBy(tokens[token].Keys, typedIn, setup.Installed) : null,
+                AfterSwitch = clean && Enumerable.Range(before + 1, token - before).Any(k => tokens[k].Layout != tokens[k - 1].Layout),
                 Correctable = correctable?[token] ?? false,
                 OwnTexts = !clean && decision.Scored is { } scored ? OwnTextsOf(scored, tokens[token], setup.Installed) : 0,
                 OwnPairs = clean ? 0 : OwnPairsOf(decision.Pairs, tokens, token, setup.Installed),

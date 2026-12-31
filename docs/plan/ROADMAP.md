@@ -216,7 +216,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [135](tickets/135-implicit-learning-is-an-option.md) | Learning words from manual conversions is an option, off by default | M7 | win | S | 096 | Todo |
 | [136](tickets/136-clashes-of-the-users-data.md) | Look for more clashes of the user's words and exceptions | M7 | cloud | M | 132, 133, 135 | Todo |
 | [137](tickets/137-russian-and-ukrainian-twins-that-stay.md) | Common Russian and Ukrainian words that stay as their rare twins | M7 | cloud | M | – | Done |
-| [138](tickets/138-words-both-layouts-type-alike-tell-the-language.md) | Words both layouts type alike tell the language of a message | M7 | cloud | M | 137 | Todo |
+| [138](tickets/138-words-both-layouts-type-alike-tell-the-language.md) | Words both layouts type alike tell the language of a message | M7 | cloud | M | 137 | Done |
 | [139](tickets/139-an-earlier-word-corrected-by-the-next-one.md) | An earlier word corrected once the next one tells the language | M7 | cloud | M | 138 | Todo |
 | [140](tickets/140-one-letter-twins.md) | One letter that is a word of the other Cyrillic language: `ы` → `і`, `э` → `є` | M7 | win | S | 137 | Todo |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
@@ -308,6 +308,8 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | 0075 Two keys pressed together are evidence of an extra letter | 129, 098 |
 | 0076 A Space typed one key early or late | 131, 098 |
 | 0077 A typo hint in a window by the tray | 099, 098 |
+| 0078 A common word over its rare twin | 137, 138, 140 |
+| 0079 A word both layouts type alike tells the language | 138, 139 |
 
 ## Traceability: ARCHITECTURE section → tickets
 

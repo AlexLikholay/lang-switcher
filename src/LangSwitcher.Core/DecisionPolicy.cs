@@ -132,6 +132,9 @@ internal sealed partial class DecisionPolicy(
     /// <summary>What the typo stage found for the decision being made, for the observer (ticket 081).</summary>
     private TypoStage? _typo;
 
+    /// <summary>Whether the context history of the decision being made has the label of a telling word (ADR-0079).</summary>
+    private bool _hasTellingWord;
+
     /// <summary>The index of the typo text the last typo decision was of, in <see cref="_scored"/>'s <see cref="ScoredToken.Typos"/>.</summary>
     private int _bestTypo;
 
@@ -170,6 +173,7 @@ internal sealed partial class DecisionPolicy(
     /// </param>
     /// <param name="earlier">The tokens before that one, the nearest first, each one Space from the next (ADR-0057); none by default.</param>
     /// <param name="previousText">The text on screen for the token before it (ADR-0076); none where the engine does not know it.</param>
+    /// <param name="hasTellingWord">Whether one of the labels is that of a telling word typed since the user's own last switch (ADR-0079).</param>
     /// <returns>The decision.</returns>
     internal Decision Decide(
         Token token,
@@ -181,8 +185,10 @@ internal sealed partial class DecisionPolicy(
         IReadOnlyDictionary<string, ManualLayout> lastManualLayouts,
         Token previous = default,
         IReadOnlyList<EndedToken>? earlier = null,
-        string? previousText = null)
+        string? previousText = null,
+        bool hasTellingWord = false)
     {
+        _hasTellingWord = hasTellingWord;
         _scored = null;
         _pairs = [];
         _typo = null;
@@ -772,7 +778,7 @@ internal sealed partial class DecisionPolicy(
 
     /// <summary>
     /// A word of the current language alone, which the veto keeps, or of two letters the length rule (ADR-0078), that gives way to its twin (ADR-0070, ticket 127), the text the same keys type in another language of its
-    /// script, in a message of the twin's language: the history is strongly it and its newest label is one of it, and the twin has the act of <c>normal.verified</c> over the word, without a boost of the
+    /// script, in a message of the twin's language: the history is strongly it and its newest label is one of it, or it has no other label and one is a telling word's (ADR-0079), and the twin has the act of <c>normal.verified</c> over the word, without a boost of the
     /// user lexicon; under the conditions of <see cref="MayGiveWay"/>. The conversion takes the short words before it as any other.
     /// The observer sees the token whatever the history is, since a replay under other thresholds has another one; where another rule scored the token too, it sees the one that decides.
     /// </summary>
@@ -818,6 +824,7 @@ internal sealed partial class DecisionPolicy(
         {
             Texts = [.. texts.Select(text => WithoutBoost(ScoredLayoutsOf(text)))],
             Vetoed = reason,
+            HasTellingWord = _hasTellingWord,
         };
         if (twin.Choose(_thresholds.Weights, _thresholds[twin.Set], contextHistory, lastManualLayouts) is not ScoreChoice.Convert choice)
         {
@@ -2285,6 +2292,37 @@ internal sealed partial class DecisionPolicy(
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// The language a telling word tells (CONTEXT, ADR-0079, ticket 138): that of a token that stays as a word of another enabled language (ADR-0036), where its core is a word of exactly one,
+    /// one of the current layout's script with an installed layout, longer than a short word, not in ALL CAPS and no name, one its lexicon has capitalised only; a word of the user lexicon, which has no case, tells all the same.
+    /// </summary>
+    /// <param name="keys">The token's keys.</param>
+    /// <param name="current">The layout it was typed in.</param>
+    /// <param name="installed">The installed layouts.</param>
+    /// <returns>The language; <see langword="null"/> where it tells none.</returns>
+    internal string? LanguageToldBy(ReadOnlySpan<Keystroke> keys, LayoutInfo current, IReadOnlyList<LayoutInfo> installed)
+    {
+        if (PackOf(current.Language) is not { } own || Segmentation.Interpret(keys, current.Map) is not { } reading)
+        {
+            return null;
+        }
+
+        string core = Rendering.Render(keys[reading.Core], current.Map)!;
+        if (IsShort(core) || TokenFilter.IsAllCaps(core))
+        {
+            return null;
+        }
+
+        string[] others = [.. enabledLanguages.Where(other => other != current.Language && PackOf(other) is { } pack && IsWordOf(other, pack, core))];
+        return others is [var told]
+            && PackOf(told) is { } toldBy
+            && toldBy.Facts.Script == own.Facts.Script
+            && installed.Any(layout => layout.Language == told)
+            && IsWordOf(told, toldBy, core.ToLowerInvariant())
+                ? told
+                : null;
     }
 
     /// <summary>

@@ -122,11 +122,12 @@ internal static class Evaluation
     /// <param name="typoPhrases">Whether runs of their words are typed with one typo too (ADR-0072, <see cref="TypoPhraseMode"/>).</param>
     /// <param name="keyTimes">Whether the extra neighbouring letters are typed with key times too (ADR-0075, <see cref="KeyTimesMode"/>).</param>
     /// <param name="spaceSlips">Whether Spaces are typed one key early or late too (ADR-0076, <see cref="SpaceSlipMode"/>).</param>
+    /// <param name="sameScript">Whether the documents are typed on the other layouts of their script with the switches honoured too (ADR-0079, <see cref="SameScriptMode"/>).</param>
     /// <returns>The metrics and the timing.</returns>
     /// <exception cref="InvalidOperationException">
     /// A document's language has no installed layout, or a real-typo document's texts are no real typos of each other.
     /// </exception>
-    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false, bool keyTimes = false, bool spaceSlips = false)
+    internal static CorpusResult Run(IReadOnlyList<CorpusDocument> documents, EvalSetup setup, IReadOnlyList<RealTypoDocument>? realTypos = null, IReadOnlyList<CorpusDocument>? phrases = null, bool messages = false, bool typoPhrases = false, bool keyTimes = false, bool spaceSlips = false, bool sameScript = false)
     {
         ArgumentNullException.ThrowIfNull(documents);
         ArgumentNullException.ThrowIfNull(setup);
@@ -223,7 +224,7 @@ internal static class Evaluation
             timing.ByLanguage[document.Language] = (words + typed, elapsed + Stopwatch.GetElapsedTime(start));
         }
 
-        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [], KeyTimes = keyTimes ? KeyTimesMode.Run(documents, setup) : [], SpaceSlips = spaceSlips ? SpaceSlipMode.Run(documents, setup) : [] };
+        return new CorpusResult([.. clean.Values], directions, timing, [.. typo.Values], combinedDirections) { RealTypo = [.. realTypo.Values], Phrases = PhraseMode.Run(phrases ?? [], setup), Messages = messages ? MessageMode.Run(documents, setup) : [], TypoPhrases = typoPhrases ? TypoPhraseMode.Run(documents, setup) : [], KeyTimes = keyTimes ? KeyTimesMode.Run(documents, setup) : [], SpaceSlips = spaceSlips ? SpaceSlipMode.Run(documents, setup) : [], SameScript = sameScript ? SameScriptMode.Run(documents, setup) : [] };
     }
 
     /// <summary>
@@ -509,13 +510,13 @@ internal static class Evaluation
 
     /// <summary>
     /// Types a script into a field of its own, from session start, of an application and a kind as the set measured asks, through
-    /// a new engine that the platform refuses every layout switch.
+    /// a new engine that the platform refuses every layout switch, unless it <paramref name="honoursSwitches"/> as in use.
     /// </summary>
     /// <returns>The field's text afterwards.</returns>
-    internal static string TypeInAField(KeystrokeScript script, LayoutInfo current, EvalSetup setup, IDiagnosticsSink sink, IDecisionObserver? observer, TypoMode typoMode)
+    internal static string TypeInAField(KeystrokeScript script, LayoutInfo current, EvalSetup setup, IDiagnosticsSink sink, IDecisionObserver? observer, TypoMode typoMode, bool honoursSwitches = false)
     {
         var platform = new FakePlatform(setup.Installed, current.Id, script);
-        platform.Layouts.RefusesSwitches = true;
+        platform.Layouts.RefusesSwitches = !honoursSwitches;
         platform.Focus.Publish(new FocusSnapshot(
             new FocusContextId("document"),
             Editor,

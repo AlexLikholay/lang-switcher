@@ -945,6 +945,7 @@ public sealed class Engine
             case KeyboardInput { Event: LayoutChanged { IsUserInitiated: true } change }:
                 _ = _buffer.Apply(change);
                 FollowManualSwitch(change.Layout);
+                _contextHistories.ForgetTellingWords();
                 return Task.CompletedTask;
 
             case KeyboardInput { Event: var inputEvent }:
@@ -1265,7 +1266,7 @@ public sealed class Engine
     /// Decides on the token the held boundary ended, in the focus it was typed in: a change of focus ends the token (ticket
     /// 021), with that focus context's history and the last manual layouts (ticket 025), and applies a conversion
     /// (ARCHITECTURE §5.5, ticket 026). Every no action is counted by its reason; a token vetoed as a word of the current
-    /// language records that language in the context history (ADR-0026). The decision is timed (<see cref="EngineMetric"/>,
+    /// language records that language in the context history (ADR-0026), a telling word its own (ADR-0079). The decision is timed (<see cref="EngineMetric"/>,
     /// ticket 015).
     /// </summary>
     private async Task DecideAsync(BoundaryHeld boundary)
@@ -1302,7 +1303,7 @@ public sealed class Engine
         bool incomplete = ended.IsIncomplete && ended.FollowsDeletion && focus.CanReadText;
         IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
         Decision decision = _policy.Decide(
-            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, saved.Previous, saved.Earlier, saved.PreviousText);
+            incomplete ? ended.AsComplete() : ended, current, installed, focus, _profile, _contextHistories.LanguagesOf(focus.Id), _lastManualLayouts, saved.Previous, saved.Earlier, saved.PreviousText, _contextHistories.HasTellingWord(focus.Id));
         if (incomplete && decision is not Decision.Convert)
         {
             decision = new Decision.NoAction(NoActionReason.Incomplete);
@@ -1357,6 +1358,11 @@ public sealed class Engine
                 {
                     // The policy vetoes a word of the current layout's language only where that layout is installed.
                     _contextHistories.Record(focus.Id, installed.First(layout => layout.Id == current).Language);
+                    _buffer.MarkLabelled(previous: true);
+                }
+                else if (reason == NoActionReason.OtherLanguageWord && _policy.LanguageToldBy(_buffer.Previous.Keys, installed.First(layout => layout.Id == current), installed) is { } told)
+                {
+                    _contextHistories.Record(focus.Id, told, ofTellingWord: true);
                     _buffer.MarkLabelled(previous: true);
                 }
 

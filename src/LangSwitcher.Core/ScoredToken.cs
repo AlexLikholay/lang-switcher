@@ -116,6 +116,12 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal NoActionReason? Vetoed { get; init; }
 
     /// <summary>
+    /// Whether the context history the token is decided in has the label of a telling word (ADR-0079): with <see cref="ThresholdSetId.TwinWord"/> labels of one language alone are then
+    /// enough for the message to be of it. <see langword="false"/> by default.
+    /// </summary>
+    internal bool HasTellingWord { get; init; }
+
+    /// <summary>
     /// The token's typo texts as the scores see them (ARCHITECTURE §5.7 step 3, tickets 082 and 083), in the order of the typo
     /// stage: each the typo candidates that type one text, the whole token with its edges, in their layouts (ADR-0026); none
     /// by default. A token with typo texts has no text candidates (§5.4 left none), and its <see cref="Set"/> is the auto set
@@ -402,9 +408,13 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal static bool IsStrong(string language, ScoreContext context) =>
         context.LabelsOf(language) is int labels && labels >= TwinLabels && labels >= TwinShare * context.History.Count;
 
-    /// <summary>Whether the message is in a language (ADR-0070): the history is strongly the language's and its newest label is one of it.</summary>
-    private static bool IsLanguageOfTheMessage(string language, ScoreContext context) =>
-        IsStrong(language, context) && context.History[^1] == language;
+    /// <summary>
+    /// Whether the message is in a language: the history is strongly the language's and its newest label is one of it (ADR-0070), or every label is one of it and a telling word's is
+    /// among them (ADR-0079).
+    /// </summary>
+    private bool IsLanguageOfTheMessage(string language, ScoreContext context) =>
+        (IsStrong(language, context) && context.History[^1] == language)
+        || (HasTellingWord && context.LabelsOf(language) == context.History.Count);
 
     /// <summary>
     /// Scores the twins of the preferred text (ADR-0063) −∞, so that none is its rival: the texts whose layouts are all of its script and

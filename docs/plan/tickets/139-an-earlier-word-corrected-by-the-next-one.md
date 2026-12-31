@@ -18,6 +18,10 @@
   and a longer word (`біла вібрала`) never goes with another.
 - An upper bound: it asks only that the sign is there, within three words, not that the word leads its twin by enough.
 
+## From 138 (2026-12-30)
+- The word that takes the ones before it along (scope 1) is a *telling word* (ADR-0079, `DecisionPolicy.LanguageToldBy`): names, words in ALL CAPS and languages without an installed layout are out already.
+- A word *after* a telling word gives way now. Left: 3,564 words ru on uk and 3,537 uk on ru (both splits), so measure "Found" again before the prototypes: `eval run --same-script` counts them.
+
 ## Scope
 **In:** measure on prototypes, then an ADR accepted by the user before the code (amends ADR-0006, ADR-0057, ADR-0078):
 1. A word typed right that only the other language has (138) as the word that takes the ones before it along, though it converts nothing itself.
