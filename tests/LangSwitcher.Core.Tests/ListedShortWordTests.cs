@@ -200,7 +200,7 @@ public sealed class ListedShortWordTests
         Decision.Convert conversion = Assert.IsType<Decision.Convert>(decision);
         // ADR-0059 (decision of the user, 2026-12-23), which changed ADR-0049 here.
         Assert.Equal(("он на", ThresholdSetId.ShortVerified), (conversion.Plan.Text, conversion.ThresholdSet));
-        Assert.Equal(1, conversion.Pair?.ShortWords);
+        Assert.Equal(1, conversion.Pair?.Words);
     }
 
     private static Decision Decide(

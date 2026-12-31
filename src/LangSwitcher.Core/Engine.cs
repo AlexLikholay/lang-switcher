@@ -1421,9 +1421,16 @@ public sealed class Engine
             case InjectionStatus.Applied:
                 _diagnostics.Count(CorrectionOutcome.Applied);
                 LanguageLabel? label = null;
+                List<LanguageLabel> replaced = [];
                 if (conversion.TargetLanguage is { } targetLanguage)
                 {
-                    label = _contextHistories.Record(focus.Id, targetLanguage);
+                    // The words taken were labelled as they were typed (ADR-0080).
+                    while (replaced.Count < conversion.LabelsReplaced && _contextHistories.RemoveNewest(focus.Id) is { } ofWord)
+                    {
+                        replaced.Add(ofWord);
+                    }
+
+                    label = _contextHistories.Record(focus.Id, targetLanguage, conversion.OfTellingWord);
                     _buffer.MarkLabelled(previous: true);
                 }
 
@@ -1459,7 +1466,8 @@ public sealed class Engine
                     IsUndo: false,
                     Kind: conversion.Kind,
                     TypoException: conversion.TypoException,
-                    Label: label);
+                    Label: label,
+                    LabelsReplaced: replaced.Count > 0 ? replaced : null);
                 RecordInJournal(correction);
 
                 // The mistyped word before it was not ignored: it was corrected too (ADR-0072, ADR-0076), or its hint comes back for both.
@@ -1546,11 +1554,10 @@ public sealed class Engine
         }
 
         CountUndo(correction);
-        if (correction.TargetLanguage is not null)
+        if (correction.Label is { } label)
         {
-            // The correction recorded its target language as the newest label (ticket 025): the same keys are decided again as
-            // they were before it.
-            _contextHistories.RemoveNewest(focus.Id);
+            // The correction recorded its target language (ticket 025): the same keys are decided again as they were before it.
+            _contextHistories.Remove(focus.Id, label, correction.LabelsReplaced);
         }
 
         // The as-typed text is on screen again (ticket 028), and its token the current one (ADR-0050).
@@ -2869,7 +2876,7 @@ public sealed class Engine
 
                 if (entry.Label is { } label)
                 {
-                    _contextHistories.Remove(entry.Focus, label);
+                    _contextHistories.Remove(entry.Focus, label, entry.LabelsReplaced);
                 }
 
                 RecordInJournal(UndoOf(entry, before, restored, switched));

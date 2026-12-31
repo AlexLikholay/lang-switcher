@@ -149,9 +149,9 @@ internal static class Replay
 
             if (decision.Scored is not { } recorded)
             {
-                if (decision.ToldLanguage is { } told)
+                if (decision.ToldLanguage is not null)
                 {
-                    Label(history, telling, told, ofTellingWord: true);
+                    DecideTellingWord(run, decision, parameters, metrics, probe, mismatches, history, telling);
                 }
 
                 continue;
@@ -176,28 +176,11 @@ internal static class Replay
                     CountShort(metrics, run, own);
                 }
 
-                while (parameters.Pair is { } pairSet && pairWords < decision.Pairs.Count
-                    && decision.Pairs[pairWords] is var pair && pair.TargetLanguage == convert.TargetLanguage)
-                {
-                    if (pair.IsBlocked && parameters.Short is null)
-                    {
-                        break;
-                    }
-
-                    probe?.Pair(run, decision, pairWords, history);
-                    if (!pair.Passes(parameters.Weights, pair.IsTwin ? Thresholds.TwinPairOf(parameters.Main) : pair.IsBlocked ? Thresholds.BlockedOf(parameters.Short!.Value, pairSet) : pairSet, history))
-                    {
-                        break;
-                    }
-
-                    choice = convert = pair.Narrow(convert);
-                    CountPair(metrics, run, ((decision.OwnPairs >> pairWords) & 1) != 0);
-                    pairWords++;
-                }
-
+                (convert, pairWords) = WithWordsBefore(convert, run, decision, parameters, metrics, probe, history);
+                choice = convert;
                 if (convert.TargetLanguage is { } target)
                 {
-                    Label(history, telling, target);
+                    LabelConversion(history, telling, target, decision, pairWords);
                 }
             }
 
@@ -205,15 +188,58 @@ internal static class Replay
             {
                 Label(history, telling, scored.CurrentLanguage);
             }
-            else if (choice is ScoreChoice.NoAction { Reason: NoActionReason.OtherLanguageWord } && decision.ToldLanguage is { } told)
+            else if (choice is ScoreChoice.NoAction { Reason: NoActionReason.OtherLanguageWord } && decision.ToldLanguage is not null)
             {
-                Label(history, telling, told, ofTellingWord: true);
+                DecideTellingWord(run, decision, parameters, metrics, probe, mismatches, history, telling);
+                continue;
             }
 
             if (mismatches is not null && !Matches(decision.Recorded, choice, pairWords))
             {
                 mismatches[0]++;
             }
+        }
+    }
+
+    /// <summary>The words before a conversion that go with it, the nearest first, up to the first that does not convert (ADR-0057, ADR-0080).</summary>
+    /// <returns>The conversion, narrowed where a word tells its language, and how many words it takes.</returns>
+    private static (ScoreChoice.Convert Convert, int Words) WithWordsBefore(
+        ScoreChoice.Convert convert, RecordedRun run, in RecordedDecision decision, ReplayParams parameters, ReplayMetrics metrics, IReplayProbe? probe, List<string> history)
+    {
+        int words = 0;
+        while (parameters.Pair is { } pairSet && words < decision.Pairs.Count
+            && decision.Pairs[words] is var pair && pair.TargetLanguage == convert.TargetLanguage
+            && !(pair.IsBlocked && parameters.Short is null))
+        {
+            probe?.Pair(run, decision, words, history);
+            if (!pair.Passes(parameters.Weights, pair.IsTwin ? pair.TwinSetOf(parameters.Main) : pair.IsBlocked ? Thresholds.BlockedOf(parameters.Short!.Value, pairSet) : pairSet, history))
+            {
+                break;
+            }
+
+            convert = pair.Narrow(convert);
+            CountPair(metrics, run, ((decision.OwnPairs >> words) & 1) != 0);
+            words++;
+        }
+
+        return (convert, words);
+    }
+
+    /// <summary>A telling word that stays (ADR-0079): it takes the words before it along as a conversion does (ADR-0080), itself no conversion that counts, and labels the history.</summary>
+    private static void DecideTellingWord(
+        RecordedRun run, in RecordedDecision decision, ReplayParams parameters, ReplayMetrics metrics, IReplayProbe? probe, long[]? mismatches, List<string> history, List<bool> telling)
+    {
+        ScoreChoice choice = new ScoreChoice.NoAction(NoActionReason.OtherLanguageWord);
+        int words = 0;
+        if (decision.Told is { } told && WithWordsBefore(told, run, decision, parameters, metrics, probe, history) is { Words: > 0 } taken)
+        {
+            (choice, words) = taken;
+        }
+
+        LabelConversion(history, telling, decision.ToldLanguage!, decision, words, ofTellingWord: true);
+        if (mismatches is not null && !Matches(decision.Recorded, choice, words))
+        {
+            mismatches[0]++;
         }
     }
 
@@ -274,6 +300,15 @@ internal static class Replay
         ScoreChoice.NoAction noAction => !recorded.Converted && recorded.Reason == noAction.Reason,
         _ => false,
     };
+
+    /// <summary>Records a conversion's label, in place of those of the words it takes (ADR-0080).</summary>
+    private static void LabelConversion(List<string> history, List<bool> telling, string language, in RecordedDecision decision, int words, bool ofTellingWord = false)
+    {
+        int replaced = words == 0 ? 0 : Math.Min(decision.Pairs[words - 1].OwnLabels, history.Count);
+        history.RemoveRange(history.Count - replaced, replaced);
+        telling.RemoveRange(telling.Count - replaced, replaced);
+        Label(history, telling, language, ofTellingWord);
+    }
 
     /// <summary>Records a label as the engine's context history does: the newest of at most <see cref="ContextHistories.Capacity"/>.</summary>
     private static void Label(List<string> history, List<bool> telling, string language, bool ofTellingWord = false)

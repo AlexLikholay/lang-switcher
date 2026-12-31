@@ -1,0 +1,29 @@
+# A word before the one just typed is corrected once that one tells the language (ADR-0080, ticket 139): `хорошо` is Russian alone, so the `ті` before it is `ты`, past a word that is right as it is too.
+# Then what must stay: text without a word of the other language alone, a run with a word of the layout's language alone in it, `Мері`, and everything without a Russian layout. The last cases are the known cost,
+# Ukrainian with a Russian word in it.
+id	typed	layout	setup	action	expected	expected_layout	reason
+earlier-word/ty-before-khorosho	Ті␣хорошо	00000422	installed=00000409,00000419,00000422;retro=on	space	Ты␣хорошо␣	00000419	Applied
+earlier-word/byla-before-ona	біла␣она	00000422	installed=00000409,00000419,00000422;retro=on	space	была␣она␣	00000419	Applied
+earlier-word/bukvy-before-pochemu	букві␣почему	00000422	installed=00000409,00000419,00000422;retro=on	space	буквы␣почему␣	00000419	Applied
+earlier-word/ty-past-a-shared-word	ті␣так␣хорошо	00000422	installed=00000409,00000419,00000422;retro=on	space	ты␣так␣хорошо␣	00000419	Applied
+earlier-word/ty-past-one-letter	ті␣в␣школе	00000422	installed=00000409,00000419,00000422;retro=on	space	ты␣в␣школе␣	00000419	Applied
+earlier-word/ty-after-a-russian-word	Сергей␣сказал␣ті␣хорошо	00000422	installed=00000409,00000419,00000422;retro=on	space	Сергей␣сказал␣ты␣хорошо␣	00000419	Applied
+earlier-word/usi-before-duzhe	усы␣дуже	00000419	installed=00000409,00000419,00000422;retro=on	space	усі␣дуже␣	00000422	Applied
+earlier-word/ye-before-shchos	э␣щось	00000419	installed=00000409,00000419,00000422;retro=on	space	є␣щось␣	00000422	Applied
+earlier-word/undo	ті␣хорошо	00000422	installed=00000409,00000419,00000422;retro=on	undo	ті␣хорошо	00000422	Undone
+earlier-word/undo-a-longer-word	біла␣она	00000422	installed=00000409,00000419,00000422;retro=on	undo	біла␣она	00000422	Undone
+earlier-word/stays-ti-liudy	ті␣люди	00000422	installed=00000409,00000419,00000422;retro=on	space	ті␣люди␣	00000422	NoAction(SharedWord)
+earlier-word/stays-bila-kishka	біла␣кішка	00000422	installed=00000409,00000419,00000422;retro=on	space	біла␣кішка␣	00000422	NoAction(Veto)
+earlier-word/stays-ti-liudy-pishly	ті␣люди␣пішли␣вообще	00000422	installed=00000409,00000419,00000422;retro=on	space	ті␣люди␣пішли␣вообще␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-bila-kava	біла␣кава␣вообще	00000422	installed=00000409,00000419,00000422;retro=on	space	біла␣кава␣вообще␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-nadvori-bila	надворі␣біла␣вообще	00000422	installed=00000409,00000419,00000422;retro=on	space	надворі␣біла␣вообще␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-mylii-mami	Милій␣мамі␣вообще	00000422	installed=00000409,00000419,00000422;retro=on	space	Милій␣мамі␣вообще␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-tsiny-novi	ціни␣нові␣вообще	00000422	installed=00000409,00000419,00000422;retro=on	space	ціни␣нові␣вообще␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-meri	Мері␣хорошо	00000422	installed=00000409,00000419,00000422;retro=on	space	Мері␣хорошо␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-ti-before-a-name	Ті␣Сергей	00000422	installed=00000409,00000419,00000422;retro=on	space	Ті␣Сергей␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-were-before-duzhe	они␣были␣дуже	00000419	installed=00000409,00000419,00000422;retro=on	space	они␣были␣дуже␣	00000419	NoAction(OtherLanguageWord)
+earlier-word/stays-in-another-message	біла⏎она	00000422	installed=00000409,00000419,00000422;retro=on	space	біла⏎она␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-without-a-russian-layout	ті␣вообще	00000422	installed=00000409,00000422;retro=on	space	ті␣вообще␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/stays-with-the-pair-off	ті␣хорошо	00000422	installed=00000409,00000419,00000422;retro=off	space	ті␣хорошо␣	00000422	NoAction(OtherLanguageWord)
+earlier-word/cost-bila-before-a-russian-word	біла␣вообще	00000422	installed=00000409,00000419,00000422;retro=on	space	была␣вообще␣	00000419	Applied
+earlier-word/cost-ti-liudy-before-a-russian-word	ті␣люди␣хорошо	00000422	installed=00000409,00000419,00000422;retro=on	space	ты␣люди␣хорошо␣	00000419	Applied

@@ -26,7 +26,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   whose text cannot, of an application with the normal or the strict profile (an as-typed core in ALL CAPS decides with the
   profile's unverified set wherever it is typed). The retroactive pair correction is on, as by default, in every set but
   `normal.verified`; `pair` is `normal.verified` with it on (ADR-0061), and
-  the counter `Pair.Converted` counts the short words it converted (in clean text, each a false positive).
+  the counter `Pair.Converted` counts the words before a token it converted (in clean text, each a false positive).
   ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which the pair and the
   listed short words change: per clean language and direction their count, how many became their own text (right) and how
   many another, then each run's ten most frequent changes (`word → became`); `report.json` has all of them

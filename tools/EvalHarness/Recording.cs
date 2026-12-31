@@ -28,6 +28,7 @@ internal readonly record struct RecordedChoice(bool Converted, NoActionReason? R
 /// <param name="LastManualLayouts">The last manual layout of each script the decision read.</param>
 /// <param name="Recorded">What the engine decided.</param>
 /// <param name="ToldLanguage">The language a telling word labels the context history with, where the token stays as one (ADR-0079); none for any other token.</param>
+/// <param name="Told">That language as a conversion to it (ADR-0080), which takes the words before the token along; none where no layout of it types the token alike.</param>
 /// <param name="AfterSwitch">Whether the user switched the layout between the decision before and this one, so that no telling word before it counts.</param>
 internal readonly record struct RecordedDecision(
     string? VetoLanguage,
@@ -39,6 +40,7 @@ internal readonly record struct RecordedDecision(
     IReadOnlyDictionary<string, ManualLayout> LastManualLayouts,
     RecordedChoice Recorded,
     string? ToldLanguage = null,
+    ScoreChoice.Convert? Told = null,
     bool AfterSwitch = false);
 
 /// <summary>A document typed in one mode, recorded (ticket 052).</summary>
@@ -162,10 +164,12 @@ internal static class Recording
             int token = decided[i];
             LayoutInfo typedIn = clean ? tokens[token].Layout : current;
             int before = i == 0 ? 0 : decided[i - 1];
+            bool mayTell = decision.Scored is not null || decision.Recorded.Reason == NoActionReason.OtherLanguageWord || decision.Pairs.Count > 0;
             decisions[i] = decision with
             {
                 VetoLanguage = decision.Recorded.Reason == NoActionReason.Veto ? typedIn.Language : null,
-                ToldLanguage = decision.Scored is not null || decision.Recorded.Reason == NoActionReason.OtherLanguageWord ? policy.LanguageToldBy(tokens[token].Keys, typedIn, setup.Installed) : null,
+                ToldLanguage = mayTell ? policy.LanguageToldBy(tokens[token].Keys, typedIn, setup.Installed) : null,
+                Told = mayTell ? policy.ToldBy(tokens[token].Keys, typedIn, setup.Installed, [], decision.LastManualLayouts) : null,
                 AfterSwitch = clean && Enumerable.Range(before + 1, token - before).Any(k => tokens[k].Layout != tokens[k - 1].Layout),
                 Correctable = correctable?[token] ?? false,
                 OwnTexts = !clean && decision.Scored is { } scored ? OwnTextsOf(scored, tokens[token], setup.Installed) : 0,
@@ -196,13 +200,13 @@ internal static class Recording
         return own;
     }
 
-    /// <summary>Which of the short words judged before a token have their own text: the nearest is the token before it.</summary>
+    /// <summary>Which of the words judged before a token have their own text: each says how far before it it is.</summary>
     private static uint OwnPairsOf(IReadOnlyList<ScoredPair> pairs, List<TypedToken> tokens, int token, IReadOnlyList<LayoutInfo> installed)
     {
         uint own = 0;
         for (int i = 0; i < pairs.Count; i++)
         {
-            if (TypesItsText(tokens[token - 1 - i], pairs[i].PairLayouts, installed))
+            if (TypesItsText(tokens[token - pairs[i].Distance], pairs[i].PairLayouts, installed))
             {
                 own |= 1U << i;
             }
@@ -233,7 +237,7 @@ internal static class Recording
         {
             RecordedChoice recorded = decision switch
             {
-                Decision.Convert convert => new RecordedChoice(true, null, convert.TargetLanguage, convert.Plan.TargetLayout, convert.Pair?.ShortWords ?? 0),
+                Decision.Convert convert => new RecordedChoice(true, null, convert.TargetLanguage, convert.Plan.TargetLayout, convert.Pair?.Words ?? 0),
                 Decision.NoAction noAction => new RecordedChoice(false, noAction.Reason, null, null, 0),
                 Decision.Hint hint => new RecordedChoice(false, hint.Reason, null, null, 0),
                 _ => throw new InvalidOperationException("An unknown decision."),

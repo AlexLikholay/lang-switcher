@@ -407,7 +407,7 @@ internal sealed class TokenBuffer
     private void End(BoundaryKind boundary)
     {
         _earlier = _previousBoundary == BoundaryKind.Space && _previousCount > 0 && _count > 0
-            ? [new EndedToken(Previous), .. _earlier.Take(RetroactivePair.MaxShortWords - 2)]
+            ? [new EndedToken(Previous), .. _earlier.Take(RetroactivePair.MaxWords - 2)]
             : [];
         (_previousSentenceStart, _previousEndsSentence, _previousText) = (SentenceStartOfCurrent, false, null);
         (_keys, _previousKeys) = (_previousKeys, _keys);

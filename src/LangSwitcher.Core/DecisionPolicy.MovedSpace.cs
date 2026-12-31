@@ -188,7 +188,7 @@ internal sealed partial class DecisionPolicy
             targetLanguage,
             new ReplacementPlan(expected.Length, best.Text, token.Boundary, left is [var only] ? only.Layout : null, expected),
             ThresholdSetId.SpaceAuto,
-            new RetroactivePair(fixes[0].Second!, ExceptionsOf(before), ShortWords: 0, previous.IsUnproved),
+            new RetroactivePair(fixes[0].Second!, ExceptionsOf(before), Words: 0, previous.IsUnproved),
             CorrectionKind.Typo,
             left.Length > 0 ? ExceptionsOf(keys) : null,
             new TypoWord(current.Language, previousKnown ? asTypedCore : previousCore),

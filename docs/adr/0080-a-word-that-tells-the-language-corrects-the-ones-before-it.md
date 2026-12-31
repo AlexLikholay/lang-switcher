@@ -1,6 +1,6 @@
 # ADR-0080: A word that tells the language corrects the ones before it
 
-Status: Proposed · 2026-12-31 (ticket 139) · Amends ADR-0006, ADR-0057, ADR-0078, ADR-0079; ARCHITECTURE §5.4 step 9, §5.5, §5.6
+Status: Accepted · 2026-12-31 (ticket 139; decision of the user, variant A of the measurement below) · Amends ADR-0006, ADR-0057, ADR-0078, ADR-0079; ARCHITECTURE §5.4 step 9, §5.5, §5.6
 
 ## Context
 `ті хорошо␣` typed on the Ukrainian layout stays, though `хорошо` is a *telling word* (ADR-0079): Russian alone, typed alike on both layouts. It helps the words after it only. `ті` is too common a Ukrainian word to give way before anything tells the language.
@@ -34,6 +34,9 @@ Prototypes, set `pair`, the committed thresholds and packs, both splits, the eng
 **`eval run`, gate split, A** (switches refused): raw recall uk→ru 83.96 → 86.62 %, ru→uk 88.92 → 92.07 %; the other directions, false positives and wrong conversions are unchanged. Chat phrases corrected whole: uk→ru 17 → 26 of 36, ru→uk 49 → 51 of 57.
 With one word between the twin and the telling word, *Right after* changes 6 Ukrainian phrases of 4,732 with A and 1 with D.
 
+**As implemented:** the same `eval run` and the same words left (gate split 1,029 and 1,409, calibration split 1,117 and 1,470), and `eval gate` passes with both sets.
+`eval calibrate-short` still finds 20.25 for `short.verified`'s act (ADR-0079); the committed 17.5 stays.
+
 **Phrases,** each first in a field:
 
 | Typed | Today | D | A |
@@ -41,16 +44,17 @@ With one word between the twin and the telling word, *Right after* changes 6 Ukr
 | `Ті хорошо`, `біла она`, `букві почему`, `Сергей сказал ті хорошо` | stay | `Ты хорошо`, `была она`, `буквы почему`, `Сергей сказал ты хорошо` | the same |
 | `ті так хорошо`, `ті в школе`, `ті не хочешь` | stay | stay | `ты так хорошо`, `ты в школе`, `ты не хочешь` |
 | `ы дуже`, `э щось`, `усы дуже`, `новы дуже` | stay | `і дуже`, `є щось`, `усі дуже`, `нові дуже` | the same |
-| `ті люди`, `біла кішка`, `ті люди пішли вообще`, `біла кава вообще`, `надворі біла вообще`, `Милій мамі вообще`, `ціни нові конечно`, `Мері хорошо`, `ті хлопці вообще` | stay | stay | stay |
+| `ті люди`, `біла кішка`, `ті люди пішли вообще`, `біла кава вообще`, `надворі біла вообще`, `Милій мамі вообще`, `ціни нові вообще`, `Мері хорошо`, `ті хлопці вообще` | stay | stay | stay |
 | `біла вообще`, `годі вообще`, `Милій хорошо`, `ті вообще люди` | stay | **`была вообще`**, **`годы вообще`**, **`Милый хорошо`**, **`ты вообще люди`** | the same |
 | `ті люди хорошо`, `короче ті люди вообще` | stay | stay | **`ты люди хорошо`**, **`короче ты люди вообще`** |
 
-## Decision (variant A, proposed)
+## Decision (variant A)
 1. **A telling word takes the words before it along,** as a conversion to its language would (ADR-0057), where the retroactive pair is on and the text can be read. Its own text stays. If no word before it converts, it only records its label (ADR-0079).
 2. **A longer twin joins the run too,** before a telling word and before a converted one: a word of the current language alone, longer than a short word, for the text its keys type in the telling or converted word's language, of the same script.
    It needs `normal.verified`'s act and margin, that language counted as one more label. A word of two letters keeps ADR-0078's margin. The conditions of ADR-0066 hold for both: normal profile, not in ALL CAPS, no word of the user lexicon and no boost for the text, no exception.
-3. **No label of the current language** may be in the history, as in ADR-0078, except the labels of the words taken: `біла` recorded one for Ukrainian as it was typed. One other word of Ukrainian alone keeps the run.
-4. **A shared word is no end of the run:** typed alike on both layouts and a word of both languages, it stays as it is and the word before it is judged. The run is still at most four words, shared ones included.
+3. **No label of the current language** may be in the history, as in ADR-0078, except those of the word judged and of the words nearer, already taken: `біла` recorded one for Ukrainian as it was typed. Another word of
+   Ukrainian alone before it keeps it, a longer twin too: `Милій мамі вообще` stays.
+4. **A word that is right as it is does not end the run:** a word of the language told that both layouts type alike, mostly a shared word (`так`, `в`), but also one that tells nothing itself (`он`, a name). It stays and the word before it is judged. The run is still at most four words, those included.
 5. **One correction:** one plan for the run and the word that tells the language, verified as a whole. With a telling word, the text read must show that the run stands alone, else nothing changes and the word only records its label. The layout goes to the language told. The labels of the words taken
    give way to one of that language. One undo restores the text, the layout and the labels; the exceptions are those of the words changed, and the telling word stays as typed after it.
 
