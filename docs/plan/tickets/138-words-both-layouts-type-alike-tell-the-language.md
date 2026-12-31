@@ -85,6 +85,8 @@ Core tests; regression cases; both splits of EvalHarness with both sets; the aut
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), the two projects beside each other: Core.Tests `TellingWordTests`,
   `ContextHistoriesTests`, `EngineOnTheFakePlatformTests`; EvalHarness.Tests `SameScriptModeTests`, `CalibrationTests`, `CliTests`: 10 of 10 each.
 - **Not checked:** no manual round in a real application on Windows.
+- **CI:** [run 52849479527](https://github.com/AlexLikholay/lang-switcher/actions/runs/52849479527) (push): all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 6222 tests in 11 projects on `windows-latest`,
+  4932 in 8 on `ubuntu-latest`, none failed or skipped.
 
 ### Open for later tickets
 - **139:** `ты` is what is left most ru on uk (`Ты` 324, `ты` 234 of 1,784 on the calibration split): after a telling word it reaches 10.3 of the act of 10.75. `Мері` (about 500) is left most uk on ru.
