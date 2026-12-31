@@ -81,6 +81,8 @@ Core tests, undo and verification included; regression cases; both splits of Eva
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): keystrokes on fake time, memory and files; no thread, timer or wall clock of their own: no check applies. **Repeated runs** (§2), the two projects beside each other: Core.Tests `EarlierWordTests`,
   `ContextHistoriesTests`, `DominantTwinTests`, `TellingWordTests`, `ListedShortWordTests`; EvalHarness.Tests `CalibrationTests`: 10 of 10 each.
 - **Not checked:** no manual round in a real application on Windows.
+- **CI:** [run 52929726083](https://github.com/AlexLikholay/lang-switcher/actions/runs/52929726083) (push) on `cb51f81`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 6299 tests in 11 projects on `windows-latest`,
+  5009 in 8 on `ubuntu-latest`, none failed or skipped.
 
 ### Left
 - Most left: ru on uk `ты` about 100, uk on ru `Мері` about 950 (by design, ticket 137). `біла вібрала` stays: `вібрала` does not convert after `біла` has labelled the message Ukrainian.
