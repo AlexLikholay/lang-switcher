@@ -77,6 +77,30 @@ public sealed class WindowsInputGateTests(ITestOutputHelper output)
     }
 
     [Fact]
+    public async Task AnArmedBoundaryAfterAOneKeyWord_IsHeld_AndReplayedInOrder()
+    {
+        using KeyEventObserver observer = KeyEventObserver.Install();
+        using TestWindow window = TestWindow.Open();
+        using WindowsKeyboardSource source = TestSource();
+        await using var reader = new InputEventReader(source);
+        source.SetArming(_armed with { OneKeyWords = [_a] });
+        TestKey[] word = [.. TestKey.Tap(_a), TestKey.Down(_space)];
+        TestKey[] meanwhile = [TestKey.Up(_space), .. TestKey.Tap(_b), .. TestKey.Tap(_f24)];
+
+        // ADR-0081: `ы` and `э` are such keys on the Russian layout.
+        TestInput.Send(window, word);
+        GateEpoch epoch = Assert.IsType<BoundaryHeld>((await reader.ReadUntilAsync(e => e is BoundaryHeld, _timeout))[^1]).Epoch;
+        TestInput.Send(window, meanwhile);
+        _ = await reader.ReadUntilAsync(IsF24Release, _timeout);
+        source.OpenGate(new GateRelease(epoch, ReplayClosingKey: true, Layout: null));
+
+        TestKey[] all = [.. word, .. meanwhile];
+        Assert.Equal(all.Select(Received), window.WaitForKeys(all, _timeout));
+        Assert.Equal([$"{_space} Down replay", $"{_space} Up replay"], observer.SeenFor(_space));
+        AssertNoKeyIsDown(0x20, 0x41, 0x42, 0x87); // Space, A, B, F24
+    }
+
+    [Fact]
     public async Task AnArmedBoundary_IsHeldUntilOpenGate_AndTheKeysTypedMeanwhileFollowInOrder()
     {
         using KeyEventObserver observer = KeyEventObserver.Install();

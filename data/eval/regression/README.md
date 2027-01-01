@@ -40,6 +40,8 @@ lists each case that ends otherwise than it expects in its report.
   (`Сергей біла`), after the user's own switch, after a word of the layout's language, without a Russian layout; and the known cost (`вообще біла`).
 - `earlier-word.tsv` (ticket 139, ADR-0080): such a word corrects the words before it (`Ті хорошо` → `Ты хорошо`, `ті так хорошо`, `усы дуже`), and one undo restores them; Ukrainian text that must stay, with a Russian word
   after it too (`надворі біла вообще`, `Милій мамі вообще`); and the known cost (`біла вообще`, `ті люди хорошо`).
+- `one-letter-twins.tsv` (ticket 140, ADR-0081): `ы` and `э` alone on the Russian layout (`ы` → `і`, `в нас э` → `в нас є`); what must stay: after a word that Russian alone has (`пишется ы`), with punctuation (`э...`), without a
+  Ukrainian layout; and the known cost (`буква ы`, `э нет`).
 - `typo-evidence.tsv` (ticket 117, ADR-0074): typos corrected in the mode `auto` (`пирвет`, `gbhdtn`, `активированый`, the first word of a field), and what must stay: two close
   fixes (`человке`), an unknown short word (`upsert`), names, a capitalised word that is not first.
 - `moved-space.tsv` (ticket 131, ADR-0076): a Space typed one key early or late moved in the mode `auto` (`приве ткак`, `ghbdt nrfr`, `th eother`) and offered in `hint`; what must stay: a word beside a fragment

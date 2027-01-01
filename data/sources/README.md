@@ -48,11 +48,11 @@ entry. Raw data are never committed (ADR-0012); the builder downloads them into 
   `alphabet`, none listed twice; anything else fails `check`. The merge normalisation keeps a one-letter form only where
   this list has it, in either case, and drops the others (letters' names, abbreviations). It does not go into the pack's
   manifest. Committed: en `a`, `i`; ru `а в и к о с у я`; uk `а б в є ж з і й о у я`.
-- `shortWords` (ticket 039, ADR-0049; may be `{}`): the *listed short words* (CONTEXT), each two lower-case letters of
+- `shortWords` (ticket 039, ADR-0049; may be `{}`): the *listed short words* (CONTEXT), each one (ADR-0081) or two lower-case letters of
   `alphabet`, to the other languages from whose layouts it may be typed (at least one, none blank, none twice, never the
   pack's own); anything else fails `check`. Each must be a form of the merged lexicon in some case, or the build fails;
   one the sources hold only in another case is added in lower case with that form's class (en `OK` → `ok`). It goes into
-  the pack's manifest as `shortWords`. Committed: ADR-0049's lists and uk `де` from en (ADR-0063).
+  the pack's manifest as `shortWords`. Committed: ADR-0049's lists, uk `де` from en (ADR-0063) and uk `і`, `є` from ru (ADR-0081).
 - `sentenceStartWords` (ticket 112, ADR-0056; may be `{}`): the *sentence-start words* (CONTEXT), in the form and under the rules of
   `shortWords`, but each of two letters or more (ADR-0069), no word in both. It goes into the pack's manifest too. Committed: ru `мы`, from en and uk (ADR-0078), and uk `ми`, from en; en `the`, from ru and uk.
 - `preferredTwins` (ticket 120, ADR-0063; may be `{}`): the *preferred twins* (CONTEXT), in the form and under the rules of `shortWords`, but each of three

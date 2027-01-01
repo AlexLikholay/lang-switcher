@@ -11,6 +11,9 @@ internal sealed class PrintableKeyCounter
     /// <summary>The printable keys of the token being typed; never negative.</summary>
     internal int Count { get; private set; }
 
+    /// <summary>The key the token being typed began with (ADR-0081); of no meaning while <see cref="Count"/> is 0, none where an undo put keys before it that the count does not know.</summary>
+    internal ScanCode? First { get; private set; }
+
     /// <summary>Whether every key counted since the last undo request joins the token the undo may put back (ADR-0050).</summary>
     private bool _joinsUndoneToken;
 
@@ -24,6 +27,11 @@ internal sealed class PrintableKeyCounter
         if (keystroke.Direction == KeyDirection.Up || keystroke.Kind.IsModifier())
         {
             return;
+        }
+
+        if (Count == 0)
+        {
+            First = keystroke.Code;
         }
 
         Count = keystroke.Kind switch
@@ -45,7 +53,7 @@ internal sealed class PrintableKeyCounter
     {
         if (_joinsUndoneToken)
         {
-            Count += keys;
+            (Count, First) = (Count + keys, null);
         }
 
         _joinsUndoneToken = false;

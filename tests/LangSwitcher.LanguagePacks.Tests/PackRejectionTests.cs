@@ -152,7 +152,9 @@ public sealed class PackRejectionTests : IDisposable
     [InlineData("{\"бв\": [\"\"]}")]
     [InlineData("{\"бв\": [\"uk\"]}")]
     [InlineData("{\"бв\": [\"en\", \"en\"]}")]
-    [InlineData("{\"б\": [\"en\"]}")]
+    [InlineData("{\"\": [\"en\"]}")]
+    [InlineData("{\"Б\": [\"en\"]}")]
+    [InlineData("{\"ґ\": [\"en\"]}")]
     [InlineData("{\"бва\": [\"en\"]}")]
     [InlineData("{\"Бв\": [\"en\"]}")]
     [InlineData("{\"бґ\": [\"en\"]}")]
@@ -175,6 +177,16 @@ public sealed class PackRejectionTests : IDisposable
         string json = SamplePacks.ManifestJson().ToJsonString().TrimEnd('}') + "," + fields + "}";
 
         Assert.Equal(PackRejection.ManifestInvalid, Rejection(SamplePacks.WriteRaw(json)));
+    }
+
+    [Fact]
+    public void AShortWordOfOneLetter_IsAccepted()
+    {
+        // ADR-0081.
+        string json = SamplePacks.ManifestJson().ToJsonString().TrimEnd('}') + ",\"shortWords\":{\"б\": [\"en\"]}}";
+        using PackReader reader = PackReader.Open(_packs.Save(SamplePacks.WriteRaw(json)));
+
+        Assert.Equal(["en"], Assert.Single(reader.Manifest.ShortWords, word => word.Key == "б").Value);
     }
 
     [Fact]

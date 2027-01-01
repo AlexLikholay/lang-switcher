@@ -332,6 +332,12 @@ internal sealed partial class DecisionPolicy(
         List<Candidate> candidates = [];
         Decision decision = DecideRendered(
             token, asTypedCore, source, filter, installed, focus, profile, contextHistory, lastManualLayouts, previous, earlier, candidates, out bool word, out bool exactCandidate);
+        if (keys.Length == 1)
+        {
+            // One letter (ADR-0081): no leading key, no typo and no moved Space.
+            return decision;
+        }
+
         if (decision is Decision.NoAction { Reason: NoActionReason.ShortWord or NoActionReason.Veto or NoActionReason.SharedWord or NoActionReason.OtherLanguageWord } stays)
         {
             decision = DecideLeadingLetterKey(stays, token, asTypedCore, source, previous, earlier, installed, focus, profile, contextHistory, lastManualLayouts);
@@ -705,6 +711,7 @@ internal sealed partial class DecisionPolicy(
         {
             Twins = TwinsOf(candidateLanguages, texts),
             Preferred = texts.FindIndex(text => text.Candidates.Exists(candidate => IsPreferredTwin(candidate, source))),
+            IsOneLetter = keys.Length == 1,
         };
         ScoreChoice scoreChoice = _scored.Choose(_thresholds.Weights, _thresholds[set], contextHistory, lastManualLayouts);
         if (scoreChoice is not ScoreChoice.Convert choice)
@@ -1154,12 +1161,13 @@ internal sealed partial class DecisionPolicy(
     /// The list that lets a short word take the steps after the length rule (ADR-0049, ADR-0056): in the normal profile, where the text can be
     /// read, not in ALL CAPS, a listed short word not right after a hyphen (ADR-0063; an unproved token converts on the verifier's Ok, as every token, ADR-0045), and with a candidate whose core rendering is a word its pack lists
     /// for the current layout's language, among the short words or, where the token is or may be at a sentence start, the
-    /// sentence-start words. Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
+    /// sentence-start words. One letter typed alone is no ALL CAPS, and typed with anything else no listed word (ADR-0081). Any other short word ends in <see cref="NoActionReason.ShortWord"/>, as before.
     /// </summary>
     /// <returns>The list; <see langword="null"/> where none has the word.</returns>
     private ShortWordList? ListFor(Token token, string asTypedCore, Source source, IReadOnlyList<LayoutInfo> installed, FocusSnapshot focus, AppProfile profile)
     {
-        if (profile.Mode != ProfileMode.Normal || !focus.CanReadText || TokenFilter.IsAllCaps(asTypedCore))
+        bool isOneKey = token.Keys.Length == 1;
+        if (profile.Mode != ProfileMode.Normal || !focus.CanReadText || (!isOneKey && TokenFilter.IsAllCaps(asTypedCore)))
         {
             return null;
         }
@@ -1177,7 +1185,8 @@ internal sealed partial class DecisionPolicy(
                 continue;
             }
 
-            if (!afterHyphen && IsListed(candidate, source, ShortWordList.Short))
+            // A word of one letter is listed for its key alone: with punctuation it is mostly the interjection `э` (ADR-0081).
+            if (!afterHyphen && (isOneKey || candidate.Word.Length > 1) && IsListed(candidate, source, ShortWordList.Short))
             {
                 return ShortWordList.Short;
             }

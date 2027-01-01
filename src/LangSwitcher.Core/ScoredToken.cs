@@ -122,6 +122,12 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
     internal bool HasTellingWord { get; init; }
 
     /// <summary>
+    /// Whether the token is one letter (ADR-0081): a label in the context history of a language none of its texts is in keeps it from converting, whatever they score, since the scores cannot tell the letter from a word.
+    /// <see langword="false"/> by default.
+    /// </summary>
+    internal bool IsOneLetter { get; init; }
+
+    /// <summary>
     /// The token's typo texts as the scores see them (ARCHITECTURE §5.7 step 3, tickets 082 and 083), in the order of the typo
     /// stage: each the typo candidates that type one text, the whole token with its edges, in their layouts (ADR-0026); none
     /// by default. A token with typo texts has no text candidates (§5.4 left none), and its <see cref="Set"/> is the auto set
@@ -351,6 +357,12 @@ internal sealed record ScoredToken(string CurrentLanguage, ScoreTerms[] AsTyped,
         {
             // ADR-0078: one word of the current language in the message keeps a word from its preferred or dominant twin, however far that leads.
             return new ScoreAnalysis(0, double.NegativeInfinity, double.PositiveInfinity, -1, double.NaN, double.NaN);
+        }
+
+        if (IsOneLetter && history.Any(label => !Array.Exists(Texts, text => Array.Exists(text, layout => layout.Language == label))))
+        {
+            // ADR-0081: no Evidence and no Margin, so that a boost of the user lexicon converts nothing either.
+            return new ScoreAnalysis(0, double.NegativeInfinity, double.NegativeInfinity, -1, double.NaN, double.NaN);
         }
 
         LeaveOutTwins(scores, context);

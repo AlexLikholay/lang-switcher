@@ -68,6 +68,49 @@ public sealed class InputGateTests
         Assert.Single(gate.Events.Events, e => e is BoundaryHeld);
     }
 
+    [Fact]
+    public void AnArmedBoundary_IsHeldAfterOneKey_OnlyForTheKeysPublished()
+    {
+        // ADR-0081: `ы` and `э` on the Russian layout; the keys are the current layout's, so a new publication replaces them.
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: false) { OneKeyWords = [D.Code, B.Code] });
+
+        HookAction afterAnother = gate.Send([.. A.Tap, Space.Down])[^1];
+        HookAction afterTheKey = gate.Send([Space.Up, .. B.Tap, Space.Down])[^1];
+        gate.Open(Assert.IsType<BoundaryHeld>(gate.Events.Events[^1]).Epoch, replayClosingKey: true);
+        gate.Arm();
+        HookAction withdrawn = gate.Send([Space.Up, .. B.Tap, Space.Down])[^1];
+
+        Assert.Equal((HookAction.Pass, HookAction.Swallow, HookAction.Pass), (afterAnother, afterTheKey, withdrawn));
+    }
+
+    [Fact]
+    public void OneKeyLeftByBackspaces_IsTheTokensFirst()
+    {
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: false) { OneKeyWords = [B.Code] });
+
+        HookAction theSecond = gate.Send([.. A.Tap, .. B.Tap, .. Backspace.Tap, Space.Down])[^1];
+        HookAction theFirst = gate.Send([Space.Up, .. B.Tap, .. A.Tap, .. Backspace.Tap, Space.Down])[^1];
+
+        Assert.Equal((HookAction.Pass, HookAction.Swallow), (theSecond, theFirst));
+    }
+
+    [Fact]
+    public void UnarmedOrWithAShortcut_OneKeyHoldsNothing()
+    {
+        var gate = new GateHarness();
+        gate.Gate.SetArming(new GateArming(IsArmed: false, IsUndoPending: false) { OneKeyWords = [B.Code] });
+        HookAction unarmed = gate.Send([.. B.Tap, Space.Down])[^1];
+        gate.Gate.SetArming(new GateArming(IsArmed: true, IsUndoPending: false) { OneKeyWords = [B.Code] });
+        gate.WindowsState = KeyStates.LeftCtrl;
+        _ = gate.Send([Space.Up, .. B.Tap]);
+        gate.WindowsState = KeyStates.None;
+        HookAction afterAShortcut = gate.Send(Space.Down);
+
+        Assert.Equal((HookAction.Pass, HookAction.Pass), (unarmed, afterAShortcut));
+    }
+
     [Theory]
     [InlineData((int)KeyStates.LeftCtrl)]
     [InlineData((int)KeyStates.RightCtrl)]

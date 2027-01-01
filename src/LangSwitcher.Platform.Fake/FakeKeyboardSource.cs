@@ -32,7 +32,7 @@ namespace LangSwitcher.Platform.Fake;
 /// </remarks>
 public sealed class FakeKeyboardSource : IKeyboardSource
 {
-    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021, ADR-0049: 2, for the listed short words).</summary>
+    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021, ADR-0049: 2, for the listed short words), but for the one-key words published (ADR-0081).</summary>
     private const int HeldTokenLength = 2;
 
     /// <summary>How long the engine has to open a closing before the watchdog does (ARCHITECTURE §4.1).</summary>
@@ -57,6 +57,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
 
     private bool _armed;
     private bool _undoPending;
+    private IReadOnlyList<ScanCode> _oneKeyWords = [];
     private HotkeyBinding[] _hotkeys = [];
     private long _lastEpoch;
     private ITimer? _watchdog;
@@ -104,7 +105,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
     public IAsyncEnumerable<InputEvent> Events => PlayAsync();
 
     /// <inheritdoc/>
-    public void SetArming(GateArming arming) => (_armed, _undoPending) = (arming.IsArmed, arming.IsUndoPending);
+    public void SetArming(GateArming arming) => (_armed, _undoPending, _oneKeyWords) = (arming.IsArmed, arming.IsUndoPending, arming.OneKeyWords ?? []);
 
     /// <summary>The hotkey chords assigned last (<see cref="SetHotkeys"/>); none at first.</summary>
     public IReadOnlyList<HotkeyBinding> Hotkeys => _hotkeys;
@@ -307,7 +308,7 @@ public sealed class FakeKeyboardSource : IKeyboardSource
                 }
             }
 
-            if (_armed && key.Kind.IsBoundary() && !key.IsShortcut() && _counter.Count >= HeldTokenLength)
+            if (_armed && key.Kind.IsBoundary() && !key.IsShortcut() && (_counter.Count >= HeldTokenLength || (_counter is { Count: 1, First: { } only } && _oneKeyWords.Contains(only))))
             {
                 Close(key, isUndo: false);
                 return;

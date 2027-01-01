@@ -91,7 +91,7 @@ public sealed class RepositorySourcesTests
     }
 
     [Fact]
-    public void TheCommittedShortWords_AreThoseOfAdr0049AndAdr0063()
+    public void TheCommittedShortWords_AreThoseOfAdr0049Adr0063AndAdr0081()
     {
         Assert.Equal(
             new Dictionary<string, string[]>
@@ -112,6 +112,7 @@ public sealed class RepositorySourcesTests
         Assert.Equal(
             new Dictionary<string, string[]>
             {
+                ["і"] = ["ru"], ["є"] = ["ru"],
                 ["де"] = ["en"], ["зі"] = ["ru"], ["із"] = ["ru"], ["їй"] = ["ru"], ["її"] = ["ru"], ["їм"] = ["ru"], ["їх"] = ["ru"], ["на"] = ["en"],
                 ["ні"] = ["en", "ru"], ["ці"] = ["ru"], ["ця"] = ["en"], ["чи"] = ["en"],
             },

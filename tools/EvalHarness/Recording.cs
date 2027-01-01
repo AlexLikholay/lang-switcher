@@ -140,17 +140,17 @@ internal static class Recording
 
     /// <summary>
     /// Types the tokens as <see cref="Evaluation.Run"/> does and keeps the engine's decisions. A decision is made at each
-    /// boundary the gate held: after each token of 3 printable keys or more.
+    /// boundary the gate held (<see cref="Evaluation.Decided"/>).
     /// </summary>
     private static RecordedRun Run(
         List<TypedToken> tokens, LayoutInfo current, LayoutInfo own, bool clean, int group, EvalSetup setup, EvalTiming timing, bool[]? correctable)
     {
         var observer = new Observer();
         _ = Evaluation.Play(tokens, current, clean, setup, timing, observer);
-        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= Evaluation.HeldKeys)];
+        int[] decided = Evaluation.Decided(tokens, current, clean, setup);
         if (decided.Length != observer.Decisions.Count)
         {
-            throw new InvalidOperationException($"The engine made {observer.Decisions.Count} decisions on {decided.Length} tokens of {Evaluation.HeldKeys} keys or more.");
+            throw new InvalidOperationException($"The engine made {observer.Decisions.Count} decisions on {decided.Length} tokens the gate holds.");
         }
 
         var policy = new DecisionPolicy(

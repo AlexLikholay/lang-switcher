@@ -27,7 +27,7 @@ internal sealed class InputGate : IHookThreadHandler
     private const long UndoPendingBit = 2;
     private const int ArmingBits = 2;
 
-    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021, ADR-0049: 2, for the listed short words).</summary>
+    /// <summary>The printable keys a token needs before its boundary is held (ADR-0021, ADR-0049: 2, for the listed short words), but for the one-key words published (ADR-0081).</summary>
     private const int HeldTokenLength = 2;
 
     /// <summary>The modifier keys that make a chord with another key (Caps Lock does not).</summary>
@@ -109,10 +109,14 @@ internal sealed class InputGate : IHookThreadHandler
     /// <summary>The arming published by <see cref="SetArming"/>: a version, then the two bits.</summary>
     private long _published;
 
+    /// <summary>The one-key words of the arming published (ADR-0081), written before <see cref="_published"/>, so that the hook never sees an arming without its keys.</summary>
+    private IReadOnlyList<ScanCode>? _publishedOneKeyWords;
+
     private long _publications;
     private long _seen;
     private bool _armed;
     private bool _undoPending;
+    private IReadOnlyList<ScanCode>? _oneKeyWords;
 
     private int _first;
     private long _lastEpoch;
@@ -198,13 +202,14 @@ internal sealed class InputGate : IHookThreadHandler
         get
         {
             long published = Volatile.Read(ref _published);
-            return new GateArming((published & ArmedBit) != 0, (published & UndoPendingBit) != 0);
+            return new GateArming((published & ArmedBit) != 0, (published & UndoPendingBit) != 0) { OneKeyWords = Volatile.Read(ref _publishedOneKeyWords) };
         }
     }
 
     /// <summary>Publishes what the gate may hold from now on (ADR-0021). Any thread; never blocks.</summary>
     internal void SetArming(GateArming arming)
     {
+        Volatile.Write(ref _publishedOneKeyWords, arming.OneKeyWords);
         long version = Interlocked.Increment(ref _publications);
         Volatile.Write(ref _published, (version << ArmingBits) | (arming.IsArmed ? ArmedBit : 0) | (arming.IsUndoPending ? UndoPendingBit : 0));
     }
@@ -473,6 +478,26 @@ internal sealed class InputGate : IHookThreadHandler
         _seen = published;
         _armed = (published & ArmedBit) != 0;
         _undoPending = (published & UndoPendingBit) != 0;
+        _oneKeyWords = Volatile.Read(ref _publishedOneKeyWords);
+    }
+
+    /// <summary>Whether the token being typed is one key that is a word the engine corrects at once (ADR-0081). Allocates nothing.</summary>
+    private bool IsOneKeyWord()
+    {
+        if (_oneKeyWords is not { } words || _counter is not { Count: 1, First: { } only })
+        {
+            return false;
+        }
+
+        for (int i = 0; i < words.Count; i++)
+        {
+            if (words[i] == only)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private HookAction OnPhysical(in LowLevelKeyEvent keyEvent, Keystroke keystroke, KeyStates heldBefore, bool holding)
@@ -494,7 +519,7 @@ internal sealed class InputGate : IHookThreadHandler
                 }
             }
 
-            if (_armed && !_holdsSwitchChord && keystroke.Kind.IsBoundary() && !keystroke.IsShortcut() && _counter.Count >= HeldTokenLength)
+            if (_armed && !_holdsSwitchChord && keystroke.Kind.IsBoundary() && !keystroke.IsShortcut() && (_counter.Count >= HeldTokenLength || IsOneKeyWord()))
             {
                 return Close(keyEvent, keystroke, heldBefore, holding, isUndo: false);
             }

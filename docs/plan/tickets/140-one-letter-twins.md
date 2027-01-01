@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `win` |
 | Size | S |
-| Status | Todo |
+| Status | In progress |
 | Blocked by | 137 |
 | Blocks | 104 |
 
@@ -27,26 +27,59 @@
 **Out:** `є` → `э`: a common Ukrainian word.
 
 ## References
-ADR-0006, 0021, 0045, 0047, 0048, 0049, 0078; ARCHITECTURE §4, §5.4 steps 2, 9, §11.2; tickets 037, 039, 137, 138, 139.
+ADR-0006, 0021, 0045, 0047, 0048, 0049, 0078, 0080, 0081; ARCHITECTURE §4, §5.4 steps 2, 9, §11.2; tickets 037, 039, 137, 138, 139.
 
 ## Projects and interfaces
 `Platform.Windows` (`InputGate`), `Platform.Fake` (`FakeKeyboardSource`), `Core` (`DecisionPolicy`), `data/sources/uk.json`, `LangPackBuilder` and `LanguagePacks` (a listed word of one letter), `EvalHarness`.
 
 ## Acceptance criteria
-- [ ] The measurement: letters won back, changes in clean Russian text, the boundary's delay after one key.
-- [ ] As the ADR decides: `ы␣` → `і␣`, `э␣` → `є␣`; Russian text with the letters named stays (regression cases on the real packs).
+- [x] The measurement: letters won back, changes in clean Russian text, the boundary's delay after one key.
+- [x] As the ADR decides: `ы␣` → `і␣`, `э␣` → `є␣`; Russian text with the letters named stays (regression cases on the real packs): once a word that Russian alone has stands before the letter. `буква ы`, `э нет` change, the cost the user accepted.
 - [ ] If the gate changes: its tests on Windows and the fake gate alike, 50 `flake-rate` runs (`docs/TEST-STABILITY.md` §2).
-- [ ] The gates pass; no threshold target is loosened.
+- [x] The gates pass; no threshold target is loosened.
 
 ## Test plan
 Core and gate tests first; regression cases; both splits of EvalHarness; `[win]` tests for the gate.
 
 ## Definition of Done (CLAUDE.md)
-- [ ] Acceptance criteria restated, tests listed, task list created
-- [ ] Tests written first and observed failing for the right reason
-- [ ] Smallest change that makes them pass
-- [ ] `dotnet build -warnaserror` and `dotnet test` fully green
-- [ ] EvalHarness gates
-- [ ] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
+- [x] Acceptance criteria restated, tests listed, task list created
+- [x] Tests written first and observed failing for the right reason
+- [x] Smallest change that makes them pass
+- [x] `dotnet build -warnaserror` and `dotnet test` fully green
+- [x] EvalHarness gates
+- [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
 - [ ] Docs updated; commit message references `#140`
 - [ ] Report: what was done, test counts, deferred items, open questions
+
+## Implementation notes (2027-01-01)
+- **ADR-0081, variant R, decided by the user before the code:** at once, unless a word of Russian alone is in the message. The measurement recommended N (nothing): ADR-0080 had won most of it since "Found" was written, 686 letters left → 181. The user was told which Russian text changes.
+- **What changed:** uk's `shortWords` hold `і` and `є` from ru, one letter since now. `DecisionPolicy.ListFor` takes one only as a whole token of one key, a capital too; `ScoredToken.IsOneLetter` lets any label of another language than the word's own keep it, inside the scored type, so that the replay
+  decides as the engine; a token of one key gets no leading key, typo or moved Space. `OneKeyWords.Of` names the keys, the engine publishes them (`GateArming.OneKeyWords`) with the arming, made anew only for another layout or other settings, and both gates hold a boundary after one such key
+  (`PrintableKeyCounter.First`). EvalHarness: `Evaluation.Decided` names the tokens the gate holds, in place of four copies of "2 keys or more". No threshold or weight.
+- **The gate holds for the two keys only,** not after every single letter: those are 10.3 % of the Russian words and would be delayed and injected again for nothing.
+- **Changed expectations (ADR-0081):** `SourceManifestTests` and `PackRejectionTests`: a listed short word may have one letter (an empty one, a capital, a letter of another alphabet fail as before). Regression `earlier-word/ye-before-shchos`: the same text and layout, but `э` converts by itself
+  now, so `щось` ends as `NoAction(Veto)`, not `Applied`; `usi-before-duzhe` still shows ADR-0080 on that layout.
+
+### Measured, before → after (acceptance criterion 1: the table of variants is in the ADR)
+| | Gate split | Calibration split |
+|---|---|---|
+| Left on screen, uk on ru | 1,409 → 1,319 | 1,470 → 1,350 |
+| Left on screen, ru on uk | 1,029, unchanged | 1,117, unchanged |
+| Raw recall ru→uk, `pair` | 92.07 → 92.70 % | 91.86 → 92.53 % |
+| False positives en, ru, uk | 12, 9, 13, unchanged | 17, 9, 9, unchanged |
+
+- The same 2,669 words left as the prototype. Wrong conversions are unchanged; listed short words in clean text 0, the authored sets no false positive. **Regression set** 495 → 512 cases (`one-letter-twins.tsv`, 17 new), 0 failures with both sets. **Golden suite on the real packs:** 20 differences of 285, as before.
+- **The delay:** not measured anew. A boundary held without a correction waits 0.3 to 0.5 ms at p50, with one some 5 ms, 24 ms where the text is read (RISKS, 015 and 090); the path after one key is the same.
+- `eval calibrate-short`: the replay decides every token of the calibration split as the engine; the act it finds is 20.25, the tie of ADR-0079. The committed 17.5 stays.
+
+### Found on the way
+- **English text:** the prototype kept the letter after a Russian word only and never typed English on the Russian layout. There `s` and `"` became `і` and `Є`: 3 → 14 wrong conversions ru→en, inside the gate's limit. The rule now asks for a label of any other language: 3 again, at no cost in the table above.
+- **A fault while the keys are looked up** stopped the engine before it armed the gate (`AppHostTests.WhenADecisionFaults_…`, the first full run). It now costs the keys alone and is counted (ADR-0016), with a test in Core.
+
+### Checks
+- **Tests:** 6353 on Windows in 11 projects (6299 before), none failed or skipped. 37 cases failed before the code changed.
+- **Checked by mutation:** 30 places in two rounds. Eight survived the first: five were code that changed nothing and is gone, the others got tests. One is left: new installed layouts refresh the keys, which the fake platform cannot change.
+- **Stability self-check** (`docs/TEST-STABILITY.md` §1): Core, fake platform, packs and EvalHarness: keystrokes on fake time, memory and files, no check applies. `InputGateTests` use the gate harness, no hook. `WindowsInputGateTests.AnArmedBoundaryAfterAOneKeyWord_…`: waits for each event it needs (published is not idle), sends
+  its keys through the test window, checks that no key stays down (leave the session as found). **Repeated runs** (§2): Core `OneLetterTwinTests`, `ListedShortWordTests`; Platform.Fake `FakeKeyboardSourceTests`, `PrintableKeyCounterTests`; LangPackBuilder `SourceManifestTests`, `RepositorySourcesTests`; LanguagePacks
+  `PackRejectionTests`; EvalHarness `ListedShortWordMetricsTests`: 10 of 10 each, beside each other.
+- **Not checked:** no manual round in a real application.
