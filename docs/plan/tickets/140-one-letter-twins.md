@@ -5,7 +5,7 @@
 | Milestone | M7 — App, UI, onboarding |
 | Environment | `win` |
 | Size | S |
-| Status | In progress |
+| Status | Done |
 | Blocked by | 137 |
 | Blocks | 104 |
 
@@ -35,7 +35,7 @@ ADR-0006, 0021, 0045, 0047, 0048, 0049, 0078, 0080, 0081; ARCHITECTURE §4, §5.
 ## Acceptance criteria
 - [x] The measurement: letters won back, changes in clean Russian text, the boundary's delay after one key.
 - [x] As the ADR decides: `ы␣` → `і␣`, `э␣` → `є␣`; Russian text with the letters named stays (regression cases on the real packs): once a word that Russian alone has stands before the letter. `буква ы`, `э нет` change, the cost the user accepted.
-- [ ] If the gate changes: its tests on Windows and the fake gate alike, 50 `flake-rate` runs (`docs/TEST-STABILITY.md` §2).
+- [x] If the gate changes: its tests on Windows and the fake gate alike, 50 `flake-rate` runs (`docs/TEST-STABILITY.md` §2).
 - [x] The gates pass; no threshold target is loosened.
 
 ## Test plan
@@ -48,8 +48,8 @@ Core and gate tests first; regression cases; both splits of EvalHarness; `[win]`
 - [x] `dotnet build -warnaserror` and `dotnet test` fully green
 - [x] EvalHarness gates
 - [x] Self-review against this ticket, ARCHITECTURE and CLAUDE.md; no dead code or untracked TODOs
-- [ ] Docs updated; commit message references `#140`
-- [ ] Report: what was done, test counts, deferred items, open questions
+- [x] Docs updated; commit message references `#140`
+- [x] Report: what was done, test counts, deferred items, open questions
 
 ## Implementation notes (2027-01-01)
 - **ADR-0081, variant R, decided by the user before the code:** at once, unless a word of Russian alone is in the message. The measurement recommended N (nothing): ADR-0080 had won most of it since "Found" was written, 686 letters left → 181. The user was told which Russian text changes.
@@ -78,8 +78,11 @@ Core and gate tests first; regression cases; both splits of EvalHarness; `[win]`
 
 ### Checks
 - **Tests:** 6353 on Windows in 11 projects (6299 before), none failed or skipped. 37 cases failed before the code changed.
-- **Checked by mutation:** 30 places in two rounds. Eight survived the first: five were code that changed nothing and is gone, the others got tests. One is left: new installed layouts refresh the keys, which the fake platform cannot change.
+- **Checked by mutation:** 31 places in two rounds. Eight survived the first: five were code that changed nothing and is gone, the others got tests. One is left: new installed layouts refresh the keys, which the fake platform cannot change.
 - **Stability self-check** (`docs/TEST-STABILITY.md` §1): Core, fake platform, packs and EvalHarness: keystrokes on fake time, memory and files, no check applies. `InputGateTests` use the gate harness, no hook. `WindowsInputGateTests.AnArmedBoundaryAfterAOneKeyWord_…`: waits for each event it needs (published is not idle), sends
   its keys through the test window, checks that no key stays down (leave the session as found). **Repeated runs** (§2): Core `OneLetterTwinTests`, `ListedShortWordTests`; Platform.Fake `FakeKeyboardSourceTests`, `PrintableKeyCounterTests`; LangPackBuilder `SourceManifestTests`, `RepositorySourcesTests`; LanguagePacks
   `PackRejectionTests`; EvalHarness `ListedShortWordMetricsTests`: 10 of 10 each, beside each other.
+- **Repeated runs on Windows** (§2): [flake-rate run 53153359622](https://github.com/AlexLikholay/lang-switcher/actions/runs/53153359622), `tests/LangSwitcher.Platform.Windows.Tests` with `InputGate` and `PrintableKeyCounter`: 50 `windows-latest` runs, 172 tests each, 0 failures.
+- **CI:** [run 53153346271](https://github.com/AlexLikholay/lang-switcher/actions/runs/53153346271) (push) on `25070a7`: all 9 jobs green (both test jobs, packs, the five quality gates, perf gate); 6353 tests in 11 projects on `windows-latest`, 5058 in 8 on `ubuntu-latest`, none failed or skipped.
+  Its uk pack is the one in `docs/packs/README.md`; en and ru have the bytes they had.
 - **Not checked:** no manual round in a real application.

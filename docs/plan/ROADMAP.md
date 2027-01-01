@@ -218,7 +218,7 @@ The real-app matrix (098) sits in M7 because it needs the composed app (090) wit
 | [137](tickets/137-russian-and-ukrainian-twins-that-stay.md) | Common Russian and Ukrainian words that stay as their rare twins | M7 | cloud | M | – | Done |
 | [138](tickets/138-words-both-layouts-type-alike-tell-the-language.md) | Words both layouts type alike tell the language of a message | M7 | cloud | M | 137 | Done |
 | [139](tickets/139-an-earlier-word-corrected-by-the-next-one.md) | An earlier word corrected once the next one tells the language | M7 | cloud | M | 138 | Done |
-| [140](tickets/140-one-letter-twins.md) | One letter that is a word of the other Cyrillic language: `ы` → `і`, `э` → `є` | M7 | win | S | 137 | In progress |
+| [140](tickets/140-one-letter-twins.md) | One letter that is a word of the other Cyrillic language: `ы` → `і`, `э` → `є` | M7 | win | S | 137 | Done |
 | [100](tickets/100-installer.md) | Publish mode + Velopack installer | M8 | win | M | 090, 091, 097 | Todo |
 | [101](tickets/101-release-pipeline.md) | Release pipeline | M8 | win | M | 054, 100 | Todo |
 | [102](tickets/102-update-checker.md) | Opt-in update checker | M8 | win | S | 100 | Todo |
