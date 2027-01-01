@@ -290,7 +290,7 @@ internal static class TypoRecording
     {
         var observer = new Observer();
         (surface, _, _) = Evaluation.Play(tokens, current, clean, setup, timing, observer, TypoMode.Hint);
-        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= Evaluation.HeldKeys)];
+        int[] decided = Evaluation.Decided(tokens, current, clean, setup);
         var observed = new Observed[tokens.Count];
         for (int i = 0; i < decided.Length; i++)
         {

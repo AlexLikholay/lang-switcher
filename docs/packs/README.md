@@ -5,7 +5,7 @@ it, regenerate it (see "Regenerating" below). CI builds the packs from the pinne
 that a second build gives identical bytes, writes this report and keeps the packs, their attribution texts and the
 report as the `language-packs` artifact of the run.
 
-Measured on: Ubuntu 24.04.5 LTS, .NET 10.0.16, 4 logical processors, Release build. Load time: the median of 5 loads of the pack through the app's provider
+Measured on: Ubuntu 26.04.1 LTS, .NET 10.0.16, 4 logical processors, Release build. Load time: the median of 5 loads of the pack through the app's provider
 (`PackLexiconProvider`: open, map, body checksum, manifest, section checks), after a warm-up load of every pack, the file in
 the OS cache. Mapped memory: the resident pages of the pack's mapping after one load (`Rss` in `/proc/self/smaps`;
 on another OS, how much the process working set grew); the body checksum reads every page, so it is about the
@@ -16,9 +16,9 @@ Managed heap: how much it grew with one load.
 
 | Language | Pack version | File bytes | Forms | Lexicon bytes | Character-model bytes | Load time | Mapped memory after load | Managed heap after load |
 |---|---|---|---|---|---|---|---|---|
-| en | 0.1.0 | 2,882,886 | 129,371 | 1,354,710 | 1,524,774 | 4.1 ms | 2.88 MB | 19.3 KB |
-| ru | 0.1.0 | 7,682,994 | 1,437,349 | 5,007,040 | 2,673,762 | 10.7 ms | 7.68 MB | 14.0 KB |
-| uk | 0.1.0 | 12,055,062 | 3,530,514 | 7,453,924 | 4,598,950 | 18.1 ms | 12.06 MB | 15.1 KB |
+| en | 0.1.0 | 2,882,886 | 129,371 | 1,354,710 | 1,524,774 | 2.7 ms | 2.88 MB | 19.4 KB |
+| ru | 0.1.0 | 7,682,994 | 1,437,349 | 5,007,040 | 2,673,762 | 6.7 ms | 7.68 MB | 14.0 KB |
+| uk | 0.1.0 | 12,055,126 | 3,530,514 | 7,453,924 | 4,598,950 | 10.7 ms | 12.06 MB | 15.7 KB |
 
 ## SHA-256 of the pack files
 
@@ -26,7 +26,7 @@ Managed heap: how much it grew with one load.
 |---|---|
 | en | `c2aee58d57e9df96123df718f86cd6c2d9912b13b32c2a8d1dfe210664f1a2f3` |
 | ru | `47a41ca9562f66698a27d9e07ce026daec6e18cd386f2ef8a0e9cba43d1afaaa` |
-| uk | `33eaf6314c9439925da266f83a7033097ab4e942e0d8dccdb7cdb057d2838d79` |
+| uk | `b691e707b83a97aa86c2511bb613dccc270e157de3c9b6a660090b8ff34e20ce` |
 
 ## Section budget
 

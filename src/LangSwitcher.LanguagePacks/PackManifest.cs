@@ -17,7 +17,7 @@ namespace LangSwitcher.LanguagePacks;
 /// <param name="Sources">The licence ledger: every upstream source of the pack.</param>
 /// <param name="Licenses">The licences of the pack, as SPDX ids.</param>
 /// <param name="ShortWords">
-/// The listed short words (ADR-0049, ticket 039): each word, 2 lower-case letters of the alphabet, to the other languages
+/// The listed short words (ADR-0049, ADR-0081): each word, 1 or 2 lower-case letters of the alphabet, to the other languages
 /// from whose layouts it may be typed (at least one, none twice, never the pack's own). Optional in the JSON: a pack
 /// without it lists none; <see langword="null"/> here is none.
 /// </param>

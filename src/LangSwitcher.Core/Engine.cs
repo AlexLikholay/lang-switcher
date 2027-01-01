@@ -131,6 +131,9 @@ public sealed class Engine
     /// <summary>The arming the engine published last; <see langword="null"/> before its first publication.</summary>
     private GateArming? _arming;
 
+    /// <summary>The one-key words of a layout (<see cref="OneKeyWordsNow"/>), with what they were made of.</summary>
+    private (LayoutId Current, IReadOnlyList<LayoutInfo>? Installed, string[]? Enabled, IReadOnlyList<ScanCode>? Keys) _oneKeyWords;
+
     /// <summary>The undo window open, if one is (ADR-0025, ticket 027), or the deletion window an undo opened (ADR-0051).</summary>
     private UndoWindow? _undoWindow;
 
@@ -1131,11 +1134,37 @@ public sealed class Engine
         var arming = new GateArming(
             IsArmed: _states.CorrectsAutomatically && snapshot.Id != default && _profile.AllowsAutomaticCorrection(snapshot.PasswordStatus),
             IsUndoPending: _undoWindow is { Step: UndoStep.Pending });
+        arming = arming with { OneKeyWords = arming.IsArmed ? OneKeyWordsNow() : null };
         if (_arming != arming)
         {
             _arming = arming;
             _keyboard.SetArming(arming);
         }
+    }
+
+    /// <summary>
+    /// The one-key words of the current layout (ADR-0081). Asked at every key-down, which closes the undo window and publishes the arming: the list is made anew only where the layout, the installed
+    /// layouts or the enabled languages changed, so that the same one is published only once.
+    /// </summary>
+    private IReadOnlyList<ScanCode>? OneKeyWordsNow()
+    {
+        IReadOnlyList<LayoutInfo> installed = _layouts.Installed;
+        LayoutId current = _layouts.Current;
+        if (_oneKeyWords.Current != current || !ReferenceEquals(_oneKeyWords.Installed, installed) || !ReferenceEquals(_oneKeyWords.Enabled, _enabledLanguages))
+        {
+            // None, until something changes, where the packs cannot be read: the arming is published all the same (ADR-0016).
+            _oneKeyWords = (current, installed, _enabledLanguages, null);
+            try
+            {
+                _oneKeyWords.Keys = installed.FirstOrDefault(layout => layout.Id == current) is { } layout ? OneKeyWords.Of(_lexicons, _enabledLanguages, layout, installed) : null;
+            }
+            catch (Exception)
+            {
+                _diagnostics.Count(NoActionReason.InternalError);
+            }
+        }
+
+        return _oneKeyWords.Keys;
     }
 
     /// <summary>

@@ -30,7 +30,7 @@ dotnet run --project tools/EvalHarness -c Release -- run \
   ADR-0048 (ticket 037): every report also lists the *short words changed*, tokens of 1–2 keys, which the pair and the
   listed short words change: per clean language and direction their count, how many became their own text (right) and how
   many another, then each run's ten most frequent changes (`word → became`); `report.json` has all of them
-  (`shortWordChanges`). ADR-0049 (ticket 039): every token of 2 keys or more is decided (the gate holds it); `report.json`
+  (`shortWordChanges`). ADR-0049 (ticket 039): every token of 2 keys or more, and the one-key words of ADR-0081, is decided (the gate holds it); `report.json`
   gives per clean language `shortWordConversions` (listed short words converted, decided with `short.verified`, each a false
   positive too) and its rate per 100,000 words, per direction `listedShortWords` (wrong-layout tokens whose own text the
   target pack lists for the layout typed in), `listedShortWordsCorrected` and `listedShortWordRecallPercent`.

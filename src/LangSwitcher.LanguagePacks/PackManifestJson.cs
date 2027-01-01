@@ -109,7 +109,7 @@ internal static class PackManifestJson
                 SpellingVariants: SpellingVariants(root, alphabet),
                 Sources: [.. Array(root, "sources").Select(Source)],
                 Licenses: [.. Array(root, "licenses").Select(license => StringValue(license, allowEmpty: false))],
-                ShortWords: WordList(root, "shortWords", alphabet, language, length => length == 2),
+                ShortWords: WordList(root, "shortWords", alphabet, language, length => length is 1 or 2),
                 SentenceStartWords: WordList(root, "sentenceStartWords", alphabet, language, length => length >= 2),
                 PreferredTwins: WordList(root, "preferredTwins", alphabet, language, length => length >= 3),
                 DominantTwins: WordList(root, "dominantTwins", alphabet, language, length => length >= 3));

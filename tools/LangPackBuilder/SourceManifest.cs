@@ -80,7 +80,7 @@ public sealed partial class SourceManifest
     public string OneLetterWords { get; }
 
     /// <summary>
-    /// The manifest's <c>shortWords</c> (ADR-0049, ticket 039): each listed short word, two lower-case letters of the
+    /// The manifest's <c>shortWords</c> (ADR-0049, ADR-0081): each listed short word, one or two lower-case letters of the
     /// alphabet, to the other languages from whose layouts it may be typed, in the file's order. May be empty.
     /// </summary>
     public IReadOnlyDictionary<string, IReadOnlyList<string>> ShortWords { get; }
@@ -188,7 +188,7 @@ public sealed partial class SourceManifest
         }
         else if (!string.IsNullOrWhiteSpace(file.Alphabet))
         {
-            problems.AddRange(ListProblemsOf(IsTwoLetters, "two lower-case letters", file.ShortWords, file.Alphabet, file.Language, shortWords).Select(problem => $"{origin}: 'shortWords': {problem}."));
+            problems.AddRange(ListProblemsOf(IsOneOrTwoLetters, "one or two lower-case letters", file.ShortWords, file.Alphabet, file.Language, shortWords).Select(problem => $"{origin}: 'shortWords': {problem}."));
         }
 
         Dictionary<string, IReadOnlyList<string>> sentenceStartWords = new(StringComparer.Ordinal);
@@ -360,7 +360,7 @@ public sealed partial class SourceManifest
         }
     }
 
-    private static bool IsTwoLetters(string? word, string alphabet) => word?.Length == 2 && AreLetters(word, alphabet);
+    private static bool IsOneOrTwoLetters(string? word, string alphabet) => word?.Length is 1 or 2 && AreLetters(word, alphabet);
 
     private static bool IsTwoLettersOrMore(string? word, string alphabet) => word?.Length >= 2 && AreLetters(word, alphabet);
 

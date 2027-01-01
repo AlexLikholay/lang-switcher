@@ -282,13 +282,14 @@ public sealed class SourceManifestTests
     public void ShortWords_AreRead_WithTheLanguagesInTheFilesOrder()
     {
         JsonObject json = Fixture.Manifest();
-        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("ru", "en"), ["чи"] = new JsonArray("en") };
+        json["shortWords"] = new JsonObject { ["ні"] = new JsonArray("ru", "en"), ["чи"] = new JsonArray("en"), ["і"] = new JsonArray("ru") };
 
         IReadOnlyDictionary<string, IReadOnlyList<string>> words = SourceManifest.Parse(json.Text(), "uk.json").ShortWords;
 
-        Assert.Equal(2, words.Count);
+        Assert.Equal(3, words.Count);
         Assert.Equal(["ru", "en"], words["ні"]);
         Assert.Equal(["en"], words["чи"]);
+        Assert.Equal(["ru"], words["і"]); // One letter since ADR-0081.
     }
 
     [Fact]
@@ -298,11 +299,14 @@ public sealed class SourceManifestTests
     }
 
     [Theory]
-    [InlineData("н", "en", "'н' is not two lower-case letters of the alphabet")]
-    [InlineData("нів", "en", "'нів' is not two lower-case letters of the alphabet")]
-    [InlineData("Ні", "en", "'Ні' is not two lower-case letters of the alphabet")]
-    [InlineData("ны", "en", "'ны' is not two lower-case letters of the alphabet")]
-    [InlineData("н-", "en", "'н-' is not two lower-case letters of the alphabet")]
+    [InlineData("", "en", "'' is not one or two lower-case letters of the alphabet")]
+    [InlineData("Н", "en", "'Н' is not one or two lower-case letters of the alphabet")]
+    [InlineData("ы", "en", "'ы' is not one or two lower-case letters of the alphabet")]
+    [InlineData("-", "en", "'-' is not one or two lower-case letters of the alphabet")]
+    [InlineData("нів", "en", "'нів' is not one or two lower-case letters of the alphabet")]
+    [InlineData("Ні", "en", "'Ні' is not one or two lower-case letters of the alphabet")]
+    [InlineData("ны", "en", "'ны' is not one or two lower-case letters of the alphabet")]
+    [InlineData("н-", "en", "'н-' is not one or two lower-case letters of the alphabet")]
     [InlineData("ні", "uk", "'ні' is listed for the pack's own language")]
     [InlineData("ні", "", "'ні' is listed for a blank language")]
     public void AShortWordThatBreaksARule_Fails(string word, string language, string problem)

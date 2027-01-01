@@ -555,6 +555,33 @@ public sealed class FakeKeyboardSourceTests
         Assert.Throws<ArgumentNullException>(() => new FakeKeyboardSource(new KeystrokeScript(), surface, layouts, focus, null!));
     }
 
+    [Theory]
+    [InlineData("s ", true)] // One of the keys published (ADR-0081).
+    [InlineData("S ", true)]
+    [InlineData("s\n", true)]
+    [InlineData("a ", false)] // Another key alone.
+    [InlineData("x\bs ", true)] // The key left in the token.
+    [InlineData("sa\b ", true)]
+    [InlineData("as\b ", false)]
+    public async Task ABoundaryAfterOneKey_IsHeldOnlyForTheKeysPublished(string typed, bool held)
+    {
+        var script = new KeystrokeScript();
+        foreach (char character in typed)
+        {
+            _ = character == '\b' ? script.Press(KeyKind.Backspace) : script.Type(character.ToString(), Snapshots.Us);
+        }
+
+        FakePlatform platform = Platform(script);
+        platform.Keyboard.SetArming(_armed with { OneKeyWords = [new ScanCode(0x1F, IsExtended: false)] });
+        List<InputEvent> events = [];
+        await foreach (InputEvent inputEvent in platform.Keyboard.Events)
+        {
+            events.Add(inputEvent);
+        }
+
+        Assert.Equal(held, events.Exists(inputEvent => inputEvent is BoundaryHeld));
+    }
+
     /// <summary>A platform with US and Russian installed, US active, an empty surface, and the gate armed.</summary>
     private static FakePlatform Armed(KeystrokeScript script)
     {

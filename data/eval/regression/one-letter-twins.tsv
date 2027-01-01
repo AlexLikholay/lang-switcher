@@ -1,0 +1,21 @@
+# One letter that is a word of the other Cyrillic language (ADR-0081, ticket 140): `ы` and `э` typed alone on the Russian layout are `і` and `є` at once, unless a word that Russian alone has stands before
+# them in the message. Then what must stay: after such a word, with punctuation, `є` on the Ukrainian layout, and everything without a Ukrainian layout. The last cases are the known cost, Russian text with the
+# letter named after words both languages have, or `э` first in a message.
+id	typed	layout	setup	action	expected	expected_layout	reason
+one-letter-twins/i	ы	00000419	installed=00000409,00000419,00000422;retro=on	space	і␣	00000422	Applied
+one-letter-twins/ye	э	00000419	installed=00000409,00000419,00000422;retro=on	space	є␣	00000422	Applied
+one-letter-twins/capital-i	Ы	00000419	installed=00000409,00000419,00000422;retro=on	space	І␣	00000422	Applied
+one-letter-twins/ye-between-shared-words	в␣нас␣э	00000419	installed=00000409,00000419,00000422;retro=on	space	в␣нас␣є␣	00000422	Applied
+one-letter-twins/i-after-a-ukrainian-word	дуже␣ы	00000419	installed=00000409,00000419,00000422;retro=on	space	дуже␣і␣	00000422	Applied
+one-letter-twins/i-in-a-new-message	привет⏎ы	00000419	installed=00000409,00000419,00000422;retro=on	space	привет⏎і␣	00000422	Applied
+one-letter-twins/stays-after-a-russian-word	пишется␣ы	00000419	installed=00000409,00000419,00000422;retro=on	space	пишется␣ы␣	00000419	NoAction(InsufficientEvidence)
+one-letter-twins/stays-after-ts	после␣ц␣пишется␣ы	00000419	installed=00000409,00000419,00000422;retro=on	space	после␣ц␣пишется␣ы␣	00000419	NoAction(InsufficientEvidence)
+one-letter-twins/stays-chto-takoe	что␣такое␣ы	00000419	installed=00000409,00000419,00000422;retro=on	space	что␣такое␣ы␣	00000419	NoAction(InsufficientEvidence)
+one-letter-twins/stays-privet-e	привет␣э	00000419	installed=00000409,00000419,00000422;retro=on	space	привет␣э␣	00000419	NoAction(InsufficientEvidence)
+one-letter-twins/stays-e-comma	э,	00000419	installed=00000409,00000419,00000422;retro=on	space	э,␣	00000419	NoAction(ShortWord)
+one-letter-twins/stays-e-dots	э...	00000419	installed=00000409,00000419,00000422;retro=on	space	э...␣	00000419	NoAction(ShortWord)
+one-letter-twins/cost-bukva	буква␣ы	00000419	installed=00000409,00000419,00000422;retro=on	space	буква␣і␣	00000422	Applied
+one-letter-twins/cost-e-net	э␣нет	00000419	installed=00000409,00000419,00000422;retro=on	space	є␣нет␣	00000422	NoAction(OtherLanguageWord)
+one-letter-twins/undo	ы	00000419	installed=00000409,00000419,00000422;retro=on	undo	ы	00000419	Undone
+one-letter-twins/stays-ye-on-the-ukrainian-layout	є	00000422	installed=00000409,00000419,00000422;retro=on	space	є␣	00000422	-
+one-letter-twins/stays-without-a-ukrainian-layout	ы	00000419	installed=00000409,00000419;retro=on	space	ы␣	00000419	-

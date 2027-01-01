@@ -493,10 +493,10 @@ internal static class Evaluation
             throw new InvalidOperationException($"The surface holds {surface.Length} tokens after {tokens.Count} were typed.");
         }
 
-        int[] decided = [.. Enumerable.Range(0, tokens.Count).Where(i => tokens[i].Keys.Length >= HeldKeys)];
+        int[] decided = Decided(tokens, current, clean, setup);
         if (decided.Length != log.Decisions.Count)
         {
-            throw new InvalidOperationException($"The engine made {log.Decisions.Count} decisions on {decided.Length} tokens of {HeldKeys} keys or more.");
+            throw new InvalidOperationException($"The engine made {log.Decisions.Count} decisions on {decided.Length} tokens the gate holds.");
         }
 
         var decisions = new TokenDecision[tokens.Count];
@@ -701,7 +701,7 @@ internal static class Evaluation
 
     /// <summary>Whether a token's own text is a short word its pack lists for the language of the layout typed in (ADR-0049).</summary>
     private static bool IsListedShortWord(string truth, LayoutInfo current, LayoutInfo own, EvalSetup setup) =>
-        truth.Length == 2
+        truth.Length is 1 or 2
         && setup.Lexicons.LanguageInfoFor(own.Language) is { } facts
         && facts.ShortWords.TryGetValue(truth.ToLowerInvariant(), out IReadOnlySet<string>? from)
         && from.Contains(current.Language);
@@ -714,9 +714,22 @@ internal static class Evaluation
 
     /// <summary>
     /// The printable keys after which the gate holds a boundary (ADR-0021, amended by ADR-0049): the engine decides every
-    /// token of this many keys or more, and nothing of a shorter one.
+    /// token of this many keys or more, and of a shorter one only the one-key words of the layout (ADR-0081).
     /// </summary>
-    internal const int HeldKeys = 2;
+    private const int HeldKeys = 2;
+
+    /// <summary>The tokens the engine decides, by their index: those whose boundary the gate holds.</summary>
+    /// <param name="tokens">The tokens typed.</param>
+    /// <param name="current">The layout they are typed in, unless <paramref name="clean"/>.</param>
+    /// <param name="clean">Whether each is typed in its own layout.</param>
+    /// <param name="setup">The layouts and packs.</param>
+    internal static int[] Decided(IReadOnlyList<TypedToken> tokens, LayoutInfo current, bool clean, EvalSetup setup)
+    {
+        HashSet<string> enabled = new(setup.Installed.Select(layout => layout.Language), StringComparer.Ordinal);
+        Dictionary<LayoutId, IReadOnlyList<ScanCode>> oneKeyWords = setup.Installed.ToDictionary(layout => layout.Id, layout => OneKeyWords.Of(setup.Lexicons, enabled, layout, setup.Installed) ?? []);
+        return [.. Enumerable.Range(0, tokens.Count).Where(i =>
+            tokens[i].Keys is var keys && (keys.Length >= HeldKeys || (keys is [var only] && oneKeyWords[(clean ? tokens[i].Layout : current).Id].Contains(only.Code))))];
+    }
 
     private static void Count(SortedDictionary<ShortWordChange, int> changes, ShortWordChange change) =>
         changes[change] = changes.GetValueOrDefault(change) + 1;

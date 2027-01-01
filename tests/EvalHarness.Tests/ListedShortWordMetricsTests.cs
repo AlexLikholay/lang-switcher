@@ -95,6 +95,25 @@ public sealed class ListedShortWordMetricsTests
     }
 
     [Fact]
+    public void AListedWordOfOneLetter_IsCountedLikeAnyOther_AndTheReplayDecidesItAsTheEngineDid()
+    {
+        // ADR-0081: the engine decides the tokens of one key that the gate holds, `ы` here, and no other; after a Russian word `ы` stays.
+        TestLexicons lexicons = new TestLexicons(("en", ["hello"]), ("ru", ["дом", "в"]), ("uk", ["і", "в", "тато"])) { FrequencyClass = 10 }.WithShortWord("uk", "і", "ru");
+        CorpusDocument[] documents = [new("uk", "і тато в"), new("ru", "ы в дом ы")];
+        LayoutInfo[] installed = [Layouts.Us, Layouts.Russian, Layouts.Ukrainian];
+
+        CorpusResult result = Evaluation.Run(documents, new EvalSetup(installed, lexicons, Recording.Thresholds));
+        RecordedCorpus corpus = Recording.Record(documents, [], installed, lexicons);
+
+        BrokenMetrics ruUk = result.Broken.Single(broken => broken.From == "ru" && broken.To == "uk");
+        Assert.Equal((1, 1), (ruUk.ListedShortWords, ruUk.ListedShortWordsCorrected));
+        CleanMetrics ru = result.Clean.Single(clean => clean.Language == "ru");
+        Assert.Equal((1, 1), (ru.ShortWordConversions, ru.FalsePositives));
+        Assert.Equal(0, Replay.Mismatches(corpus, Recording.Thresholds));
+        Assert.Equal(1, Replay.Run(corpus, Calibrator.ReplayParamsOf(Recording.Thresholds)).ShortFalsePositives.Sum());
+    }
+
+    [Fact]
     public void TheReport_GivesTheShortWordConversions_AndTheListedWordsRecall()
     {
         CorpusResult result = Evaluation.Run(_documents, new EvalSetup([Layouts.Us, Layouts.Russian], Lexicons(), Recording.Thresholds));
